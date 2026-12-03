@@ -399,3 +399,63 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #place-bar .align-actions { margin-left: 0; width: 100%; }
   #place-bar .align-actions button { flex: 1 1 auto; padding: 9px 6px; white-space: nowrap; }
 }
+
+/* KML and KMZ map layers. */
+#overlay-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.section-label { font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.overlay-empty { margin: 0; font-size: 14px; color: var(--muted); }
+#overlay-row.has-overlays .overlay-empty { display: none; }
+#overlay-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#overlay-list:empty { display: none; }
+li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel); border-radius: 6px; }
+.overlay-head { display: flex; align-items: flex-start; gap: 4px; }
+.overlay-head .check { flex: 1; min-width: 0; align-items: center; }
+.overlay-head strong { overflow-wrap: anywhere; line-height: 1.25; }
+.swatch { width: 14px; height: 14px; flex-shrink: 0; border-radius: 3px; border: 1px solid rgba(0,0,0,.35); }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px; border: none; border-radius: 6px; background: none; color: var(--muted); }
+.icon-btn:hover { color: var(--fg); background: var(--bg); }
+.overlay-meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.overlay-datum { display: flex; align-items: center; gap: 8px; font: 13px var(--font-sans); color: var(--muted); }
+.overlay-datum select { flex: 1; min-width: 0; max-width: none; font-size: 13px; }
+.overlay-folders > summary { cursor: pointer; font: 600 13px var(--font-sans); color: var(--link); padding: 2px 0; }
+.overlay-folders ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.overlay-folders > ul { padding-left: 0; margin-top: 4px; }
+.overlay-folders li { margin: 2px 0; }
+.overlay-folders .check { font-size: 14px; }
+
+/* A placemark's description, in a popup over the map. */
+.kml-popup .maplibregl-popup-content {
+  padding: 12px 14px 10px; background: var(--bg); color: var(--fg); border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.35); font-family: var(--font-serif);
+}
+.kml-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.kml-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.kml-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--bg); }
+.kml-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.kml-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.kml-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--bg); }
+.kml-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--bg); }
+.kml-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--bg); }
+.kml-popup .maplibregl-popup-close-button { font-size: 22px; width: 32px; height: 32px; color: var(--muted); }
+.kml-pop h3 { margin: 0 28px 6px 0; font: 600 17px var(--font-serif); text-transform: none; letter-spacing: 0; color: var(--fg); overflow-wrap: anywhere; }
+.kml-desc { max-height: 42vh; overflow: auto; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.kml-desc table { border-collapse: collapse; width: 100%; font: 13px var(--font-sans); }
+.kml-desc td, .kml-desc th { padding: 3px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.kml-desc th { font-weight: 600; }
+.kml-desc img { max-width: 100%; height: auto; border-radius: 4px; }
+.kml-desc h1, .kml-desc h2, .kml-desc h3, .kml-desc h4 { font-size: 15px; margin: 8px 0 4px; text-transform: none; letter-spacing: 0; color: var(--fg); }
+.kml-desc font[color] { color: inherit; }
+.kml-desc p { margin: 4px 0; }
+.kml-coords { margin: 8px 0 0; font: 13px var(--font-mono); }
+.kml-coords .muted { font-family: var(--font-sans); }
+.kml-from { margin: 6px 0 0; font: 12px var(--font-sans); color: var(--muted); }
+@media (pointer: coarse) {
+  .icon-btn { padding: 10px; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .overlay-folders > summary { padding: 8px 0; font-size: 15px; }
+  .overlay-folders .check { padding: 5px 0; font-size: 15px; }
+  .overlay-datum select { font-size: 15px; padding: 8px 10px; }
+  .kml-desc { font-size: 15px; }
+  .kml-desc table { font-size: 14px; }
+}
+.kml-popup { z-index: 3; }

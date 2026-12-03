@@ -59,6 +59,17 @@
             </label>
           </section>
 
+          <section id="overlay-row">
+            <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
+            <input id="overlay-input" type="file" multiple hidden />
+            <div class="fxl-head"><span class="section-label">Map layers</span></div>
+            <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center.</p>
+            <ul id="overlay-list"></ul>
+            <div class="fxl-actions">
+              <label for="overlay-input" class="link">Add a KML or KMZ</label>
+            </div>
+          </section>
+
           <section id="projection" hidden>
             <p id="proj-text"></p>
             <label id="units-row" hidden>
@@ -158,7 +169,7 @@
             <button id="place-done" class="primary">Done</button>
           </div>
         </div>
-        <div id="drop-overlay" hidden>Drop a .job, .jxl or .rw5 job, an .fxl feature library or a .ggf geoid model</div>
+        <div id="drop-overlay" hidden>Drop a .job, .jxl or .rw5 job, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -10,6 +10,7 @@ import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './library
 import { initLineMap, LINE_LAYERS } from './linemap';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
 import { initJobs, type JobOrigin } from './jobs';
+import { initOverlays, isOverlayFile } from './overlays';
 import { buildLinework, parseCode, type LineFigure, type Linework } from './linework';
 import { lineGroups, linesAtPoint } from './lineprops';
 import { gridFitsProjection, projectGrid, resolveProjection } from './projection';
@@ -141,6 +142,16 @@ const jobs = initJobs({
   viewChanged: () => applyStyle(),
 });
 const lineMap = initLineMap(map);
+// KML and KMZ context layers, kept under the job's linework, points and pins.
+const overlays = initOverlays({
+  map,
+  alignToImagery: () => alignToImagery,
+  epoch: mapEpoch,
+  above: () => ['local-grid-lines', ...LINE_LAYERS, 'points-circle', 'jobs-pin'],
+  status: (html, error) => setStatus(html, error),
+  readPref,
+  writePref,
+});
 const localGrid = initLocalGrid(map);
 const imagery = initImagery(map, 'imagery');
 
@@ -150,6 +161,7 @@ map.on('style.load', () => {
   styleReady = true;
   imagery.styleLoaded();
   localGrid.addLayers();
+  overlays.styleLoaded();
   addPointLayers();
   refreshLines();
   jobs.addLayers();
@@ -293,6 +305,7 @@ map.on('click', (e) => {
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
   if (line && (!point || line.d < point.d)) selectLine(line.fid, false);
   else if (point) select(point.index, false);
+  else overlays.handleClick(e.point, TAP_TOLERANCE);
 });
 // Layers the cursor shows as tappable; the highlight is under the line itself.
 const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected');
@@ -433,6 +446,7 @@ function refreshMap(fit: boolean) {
 async function loadFile(file: File) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
+  if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
   const text = new TextDecoder().decode(bytes);
   if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
@@ -731,8 +745,13 @@ window.addEventListener('drop', (e) => {
   e.preventDefault();
   dragDepth = 0;
   $('#drop-overlay').hidden = true;
-  const file = e.dataTransfer?.files[0];
-  if (file) loadFile(file);
+  // Several KML/KMZ layers can be dropped at once, with or without a job.
+  const files = Array.from(e.dataTransfer?.files ?? []);
+  const job = files.find((f) => !/\.(kml|kmz)$/i.test(f.name));
+  (async () => {
+    for (const f of files) if (f !== job) await loadFile(f);
+    if (job) await loadFile(job);
+  })();
 });
 
 // ---------------------------------------------------------------- feature library
@@ -913,6 +932,7 @@ $<HTMLInputElement>('#align-toggle').addEventListener('change', (e) => {
   refreshMap(false);
   rebuildLinework();
   renderDetail();
+  overlays.realign();
 });
 
 function readPref(key: string): string | null {
