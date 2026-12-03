@@ -144,6 +144,31 @@ TBC exports. The whole feature library is in the project too
 (`FeatureDefinitionBlock`, `PointFeatureDefinition`, `LineFeatureDefinition`,
 attribute definitions), as are the `Linestring`s TBC built from the codes.
 
+### Linework
+
+Each `Linestring` is a line as it stands in TBC: built from the codes when
+TBC processed them, then edited by hand. `m_name`, `m_Closed`, and
+`m_FeatureSerialNumber`, a `LineFeature` whose `m_Definition` is the library's
+`LineFeatureDefinition` (`m_Code`). `m_Elements` are the vertices in order,
+each with an `IElementTypeId` that says how the line arrives at it:
+
+| `IElementTypeId` | Element |
+| --- | --- |
+| 4 | straight segment to the point `m_PointSerialNumber` |
+| 17 | smooth curve to the point `m_PointSerialNumber` |
+| 0 | a bare position, `m_Position.x` east, `.y` north (lines from imported KML) |
+
+TBC draws a run of smooth segments as one curve through the points that
+meets the straight segments either side, and the next line, without a corner.
+The app draws it the same way (Hermite curves whose tangents continue the
+neighbouring straights). When a project has linestrings, the app draws them
+instead of building lines from the codes, so edits made in TBC show. They go
+into the JobXML as a `<Linework>` block of `<Linestring>`s, which isn't part of
+Trimble's JobXML.
+
+**Known:** on L2 the curb nose matches TBC's drawing. Bare-position elements
+are skipped.
+
 ### Coordinate system
 
 `CSDContainer.CSD` has `m_CoordinateSystemName`, `m_ZoneName` and, in newer
@@ -169,8 +194,8 @@ projection types are a guess away; the reader reports them as unknown.
 
 - Other projection types in the CSIB; the datum transformation blob
   (`TDDTransformationParametersV2`).
-- Linestrings TBC built, and the embedded feature library (the app builds
-  linework from the codes with its own FXL instead).
+- The embedded feature library (the app styles lines with its own FXL), arcs
+  and other element types in linestrings besides 0, 4 and 17.
 - Raw-data details beyond the circle readings, EDM distance, prism and target
   of a shot and the vector of a GNSS point; setups and backsight results.
 - Surfaces, CAD, imagery and everything else a TBC project can hold.

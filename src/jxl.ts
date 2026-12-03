@@ -82,6 +82,22 @@ export interface JxlDocument {
   placement?: Placement;
   /** Site calibration, checkshots and RTK base connections, when the job has any. */
   calibration?: Calibration;
+  /**
+   * Lines as the office drew them (Trimble Business Center linestrings,
+   * edits included). When present they're drawn instead of lines built from
+   * the field codes.
+   */
+  linestrings?: Linestring[];
+}
+
+/** A line through job points, by point ID. */
+export interface Linestring {
+  name: string;
+  /** Feature code, for the library's line style. */
+  code: string;
+  closed: boolean;
+  /** `smooth`: the segment arriving at this vertex is a smooth curve, not a straight. */
+  vertices: { id: string; smooth: boolean }[];
 }
 
 export class JxlParseError extends Error {}
@@ -210,6 +226,15 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
 
   const gridOnlyCount = points.filter((p) => p.coords.lat === undefined && p.coords.north !== undefined).length;
 
+  // Not JobXML: the VCE reader writes the office linework this way.
+  const linework = child(root, 'Linework');
+  const linestrings: Linestring[] = (linework ? children(linework, 'Linestring') : []).map((l) => ({
+    name: l.getAttribute('Name') ?? '',
+    code: l.getAttribute('Code') ?? '',
+    closed: l.getAttribute('Closed') === 'true',
+    vertices: children(l, 'Vertex').map((v) => ({ id: v.getAttribute('Point') ?? '', smooth: v.getAttribute('Segment') === 'Smooth' })),
+  }));
+
   const calibration = calibrationFromJob(root, {
     toGrid: toGrid
       ? (lat, lon) => {
@@ -226,6 +251,7 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
     crs,
     job: Object.fromEntries(attrEntries(root)),
     ...(calibration && { calibration }),
+    ...(linestrings.length ? { linestrings } : {}),
   };
 }
 

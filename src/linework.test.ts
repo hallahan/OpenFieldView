@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { LineString, Polygon, Position } from 'geojson';
 import { parseFxl } from './fxl';
 import type { JxlPoint } from './jxl';
-import { buildLinework, offsetPolyline, parseCode, rectangle } from './linework';
+import { buildLinework, buildLineworkFromLinestrings, lineworkFor, offsetPolyline, parseCode, rectangle } from './linework';
 
 const lib = parseFxl(readFileSync(resolve(__dirname, 'fixtures/library.fxl'), 'utf8'), 'library.fxl');
 
@@ -239,5 +239,54 @@ describe('geometry', () => {
   it('offsets a polyline with mitred corners', () => {
     const out = offsetPolyline([[0, 0], [10, 0], [10, 10]], 1);
     expect(out.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000])).toEqual([[0, -1], [11, -1], [11, 10]]);
+  });
+});
+
+describe("TBC's linestrings", () => {
+  // A curb nose: straight in, round the end with smooth segments, straight out.
+  const pts = points([
+    ['A', 'EGL BL', 0, 0],
+    ['B', 'EGL', 10, 0],
+    ['C', 'EGL', 13, 2],
+    ['D', 'EGL', 13, 5],
+    ['E', 'EGL', 10, 7],
+    ['F', 'EGL', 0, 7],
+  ]).map((p) => ({ ...p, id: p.name }));
+  const v = (id: string, smooth = false) => ({ id, smooth });
+  const nose = { name: 'TOC1', code: 'TOC', closed: false, vertices: [v('A'), v('B'), v('C', true), v('D', true), v('E', true), v('F')] };
+
+  it('are drawn in place of lines from the codes, curving smoothly where TBC does', () => {
+    const lw = lineworkFor({ points: pts, linestrings: [nose] }, lib);
+    expect(lw.figures).toHaveLength(1);
+    const c = coordsOf(lw.lines.features[0].geometry);
+    // Every vertex is on the line, the straights stay straight…
+    for (const p of [[0, 0], [10, 0], [13, 2], [13, 5], [10, 7], [0, 7]]) expect(c).toContainEqual(p);
+    expect(c[0]).toEqual([0, 0]);
+    expect(c[1]).toEqual([10, 0]);
+    expect(c[c.length - 1]).toEqual([0, 7]);
+    // …and the curve leaves B and arrives at E along them, with no corner.
+    const after = c[2];
+    expect(Math.abs(after[1] / (after[0] - 10))).toBeLessThan(0.1);
+    const before = c[c.length - 3];
+    expect(Math.abs((before[1] - 7) / (before[0] - 10))).toBeLessThan(0.1);
+    expect(c.length).toBeGreaterThan(20);
+  });
+
+  it('carry a curve on across lines that meet', () => {
+    // The nose split in two at D, the second line starting with a smooth segment.
+    const first = { ...nose, vertices: nose.vertices.slice(0, 4) };
+    const second = { name: 'TOC2', code: 'TOC', closed: false, vertices: [v('D'), v('E', true), v('F')] };
+    const lw = buildLineworkFromLinestrings(pts, [first, second], lib);
+    expect(lw.figures.map((f) => [f.lead, f.trail])).toEqual([
+      [undefined, [lw.figures[1].nodes[1].x, lw.figures[1].nodes[1].y]],
+      [[lw.figures[0].nodes[2].x, lw.figures[0].nodes[2].y], undefined],
+    ]);
+    expect(lw.onLines.size).toBe(6);
+  });
+
+  it('fall back to the codes when the file has none', () => {
+    const lw = lineworkFor({ points: pts }, lib);
+    expect(lw.figures.length).toBeGreaterThan(0);
+    expect(lw.figures[0].nodes.some((n) => n.smoothIn)).toBe(false);
   });
 });

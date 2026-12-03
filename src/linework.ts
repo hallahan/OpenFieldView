@@ -18,7 +18,7 @@ import {
   type FeatureLibrary,
   type OffsetLine,
 } from './fxl';
-import type { JxlPoint } from './jxl';
+import type { JxlPoint, Linestring } from './jxl';
 
 export interface LineProps {
   /** Index into Linework.figures (and lines.features), for selecting it. */
@@ -57,6 +57,8 @@ export interface FigureNode {
   y: number;
   curveStart?: 'arc' | 'tangentArc' | 'smooth';
   curveEnd?: boolean;
+  /** The segment arriving here is a smooth curve (office linework, not field codes). */
+  smoothIn?: boolean;
 }
 
 /** A drawn line or polygon, and how it was built from the job's points. */
@@ -75,6 +77,12 @@ export interface LineFigure {
   value?: number;
   /** A line the library draws alongside another figure, such as the back of a curb. */
   offset?: { of: number; line: OffsetLine };
+  /**
+   * Where a line joining this one at its start (lead) or end (trail) comes
+   * from, so a smooth curve at that end runs on from it.
+   */
+  lead?: [number, number];
+  trail?: [number, number];
 }
 
 export interface Linework {
@@ -138,51 +146,9 @@ export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit
   const open = new Map<string, Draft>();
   const shapes = new Map<string, Draft>();
   const byName = new Map<string, FigureNode>();
-  const figures: LineFigure[] = [];
-  const features: Feature<LineString | Polygon, LineProps>[] = [];
+  const { figures, features, emit } = emitter(plane);
   const undefinedCodes = new Set<string>();
   const onLines = new Set<number>();
-
-  const emit = (draft: Draft) => {
-    const coords = figureOutline(draft);
-    if (coords.length < 2) return;
-    const f: LineFigure = { ...draft, fid: figures.length, polygon: draft.def?.kind === 'polygon' && coords.length >= 3 };
-    figures.push(f);
-    const ring = coords.map(([x, y]) => plane.toLonLat(x, y));
-    const style = f.def?.style;
-    const props: LineProps = {
-      fid: f.fid,
-      code: f.code,
-      feature: f.def?.code ?? '',
-      description: f.def?.description ?? '',
-      kind: f.polygon ? 'polygon' : 'line',
-      lineStyle: style?.lineStyle ?? '',
-      scale: style?.lineStyleScale ?? 1,
-    };
-    if (style?.color) props.color = style.color;
-    if (f.polygon && style?.fill) {
-      props.fill = style.fill;
-      props.fillOpacity = style.fillOpacity ?? 0.5;
-    }
-    if (f.polygon) {
-      const closed = sameXY(coords[0], coords[coords.length - 1]) ? ring : [...ring, ring[0]];
-      features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [closed] }, properties: props });
-    } else {
-      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: ring }, properties: props });
-    }
-    // Parallel lines the library adds, such as the back of a curb.
-    for (const o of f.def?.offsets ?? []) {
-      if (!o.offset) continue;
-      const parallel: LineFigure = { ...f, fid: figures.length, polygon: false, offset: { of: f.fid, line: o } };
-      figures.push(parallel);
-      const line = offsetPolyline(coords, o.offset).map(([x, y]) => plane.toLonLat(x, y));
-      const oprops: LineProps = { ...props, fid: parallel.fid, kind: 'line', description: o.name || props.description, lineStyle: o.lineStyle ?? '' };
-      delete oprops.fill;
-      delete oprops.fillOpacity;
-      if (o.color) oprops.color = o.color;
-      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: line }, properties: oprops });
-    }
-  };
 
   const flush = (code: string) => {
     const f = open.get(code);
@@ -257,15 +223,117 @@ export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit
   return { lines: { type: 'FeatureCollection', features }, figures, undefinedCodes: [...undefinedCodes].sort(), onLines };
 }
 
+
+/** Turns figures into map features, with the library's styles and offset lines. */
+function emitter(plane: ReturnType<typeof localPlane>) {
+  const figures: LineFigure[] = [];
+  const features: Feature<LineString | Polygon, LineProps>[] = [];
+  const emit = (draft: Draft) => {
+    const coords = figureOutline(draft);
+    if (coords.length < 2) return;
+    const f: LineFigure = { ...draft, fid: figures.length, polygon: draft.def?.kind === 'polygon' && coords.length >= 3 };
+    figures.push(f);
+    const ring = coords.map(([x, y]) => plane.toLonLat(x, y));
+    const style = f.def?.style;
+    const props: LineProps = {
+      fid: f.fid,
+      code: f.code,
+      feature: f.def?.code ?? '',
+      description: f.def?.description ?? '',
+      kind: f.polygon ? 'polygon' : 'line',
+      lineStyle: style?.lineStyle ?? '',
+      scale: style?.lineStyleScale ?? 1,
+    };
+    if (style?.color) props.color = style.color;
+    if (f.polygon && style?.fill) {
+      props.fill = style.fill;
+      props.fillOpacity = style.fillOpacity ?? 0.5;
+    }
+    if (f.polygon) {
+      const closed = sameXY(coords[0], coords[coords.length - 1]) ? ring : [...ring, ring[0]];
+      features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [closed] }, properties: props });
+    } else {
+      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: ring }, properties: props });
+    }
+    // Parallel lines the library adds, such as the back of a curb.
+    for (const o of f.def?.offsets ?? []) {
+      if (!o.offset) continue;
+      const parallel: LineFigure = { ...f, fid: figures.length, polygon: false, offset: { of: f.fid, line: o } };
+      figures.push(parallel);
+      const line = offsetPolyline(coords, o.offset).map(([x, y]) => plane.toLonLat(x, y));
+      const oprops: LineProps = { ...props, fid: parallel.fid, kind: 'line', description: o.name || props.description, lineStyle: o.lineStyle ?? '' };
+      delete oprops.fill;
+      delete oprops.fillOpacity;
+      if (o.color) oprops.color = o.color;
+      features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: line }, properties: oprops });
+    }
+  };
+
+  return { figures, features, emit };
+}
+
+/**
+ * Lines the office drew (TBC linestrings), through the job's points by ID,
+ * styled from the library by feature code. A smooth segment at either end of
+ * a line carries on from a line that meets it there.
+ */
+export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Linestring[], library?: FeatureLibrary): Linework {
+  const located = points.filter((p) => !p.deleted && p.coords.mapLat !== undefined && p.coords.mapLon !== undefined);
+  const plane = localPlane(located);
+  const byId = new Map(located.map((p) => [p.id, p]));
+  const { figures, features, emit } = emitter(plane);
+  const undefinedCodes = new Set<string>();
+  const onLines = new Set<number>();
+  const nodesOf = (l: Linestring) =>
+    l.vertices.flatMap((v): FigureNode[] => {
+      const p = byId.get(v.id);
+      if (!p) return [];
+      const [x, y] = plane.toXY(p.coords.mapLon!, p.coords.mapLat!);
+      return [{ index: p.index, name: p.name, x, y, ...(v.smooth && { smoothIn: true }) }];
+    });
+  const lines = linestrings.map((l) => ({ l, nodes: nodesOf(l) })).filter((x) => x.nodes.length >= 2);
+  // Where another line ends at a point, the point before it there.
+  const neighbour = (index: number, self: (typeof lines)[number]): [number, number] | undefined => {
+    for (const other of lines) {
+      if (other === self || other.l.closed) continue;
+      const n = other.nodes;
+      if (n[n.length - 1].index === index) return [n[n.length - 2].x, n[n.length - 2].y];
+      if (n[0].index === index) return [n[1].x, n[1].y];
+    }
+    return undefined;
+  };
+  for (const line of lines) {
+    const { l, nodes } = line;
+    const def = lookupFeature(library, l.code);
+    if (l.code && !def) undefinedCodes.add(l.code);
+    for (const n of nodes) onLines.add(n.index);
+    const draft: Draft = { code: l.code || l.name, def, shape: 'line', nodes, closed: l.closed };
+    if (!l.closed) {
+      const lead = neighbour(nodes[0].index, line);
+      const trail = neighbour(nodes[nodes.length - 1].index, line);
+      if (lead) draft.lead = lead;
+      if (trail) draft.trail = trail;
+    }
+    emit(draft);
+  }
+  return { lines: { type: 'FeatureCollection', features }, figures, undefinedCodes: [...undefinedCodes].sort(), onLines };
+}
+
+/** The job's linework: the office's lines when the file has them, else built from the field codes. */
+export function lineworkFor(doc: { points: JxlPoint[]; linestrings?: Linestring[] }, library?: FeatureLibrary, unit = 1): Linework {
+  return doc.linestrings?.length ? buildLineworkFromLinestrings(doc.points, doc.linestrings, library) : buildLinework(doc.points, library, unit);
+}
+
 /**
  * A figure's outline from its points' x/y, with curves densified and shapes
  * completed. `detail` multiplies the number of vertices on curves: the map
  * needs few, measuring along a curve more.
  */
-export function figureOutline(f: Pick<LineFigure, 'shape' | 'nodes' | 'closed' | 'value'>, detail = 1): [number, number][] {
+export function figureOutline(f: Pick<LineFigure, 'shape' | 'nodes' | 'closed' | 'value' | 'lead' | 'trail'>, detail = 1): [number, number][] {
   const pts = f.nodes.map((n): [number, number] => [n.x, n.y]);
   if (f.shape === 'join') return pts;
   if (f.shape !== 'line') return shapeRing(f, detail) ?? pts;
+  if (f.nodes.some((n) => n.smoothIn)) return smoothPath(pts, f.nodes.map((n) => !!n.smoothIn), f.closed, f.lead, f.trail, detail);
   const coords = figureCoords(f.nodes, detail);
   if (f.closed && f.nodes.length >= 3 && !sameXY(coords[0], coords[coords.length - 1])) coords.push(coords[0]);
   return coords;
@@ -419,6 +487,78 @@ export function rectangle(pts: [number, number][], width?: number): [number, num
 }
 
 /** Centripetal Catmull–Rom spline through every point. */
+/**
+ * A line of straights and smooth curves, as TBC draws a linestring. Each
+ * smooth segment is a cubic Hermite curve. At a vertex between a straight and
+ * a curve the curve runs on along the straight; between two curves it takes
+ * the direction halfway between its two chords. `smooth[i]` is for the
+ * segment arriving at point i.
+ */
+function smoothPath(
+  pts: [number, number][],
+  smooth: boolean[],
+  closed: boolean,
+  lead: [number, number] | undefined,
+  trail: [number, number] | undefined,
+  detail: number,
+): [number, number][] {
+  const n = pts.length;
+  const segs = closed ? n : n - 1;
+  const at = (i: number) => pts[((i % n) + n) % n];
+  const isSmooth = (seg: number) => smooth[(seg + 1) % n] === true;
+  const unit = (a: [number, number], b: [number, number]): [number, number] | undefined => {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return d > 1e-9 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : undefined;
+  };
+  // Direction of the line through point i.
+  const tangent = (i: number): [number, number] | undefined => {
+    const before = closed || i > 0 ? at(i - 1) : lead;
+    const after = closed || i < n - 1 ? at(i + 1) : trail;
+    const inSmooth = closed || i > 0 ? isSmooth(i - 1) : false;
+    const outSmooth = closed || i < n - 1 ? isSmooth(i) : false;
+    const din = before && unit(before, at(i));
+    const dout = after && unit(at(i), after);
+    if (din && dout) {
+      if (inSmooth && !outSmooth) return dout;
+      if (outSmooth && !inSmooth) return din;
+      return unit([0, 0], [din[0] + dout[0], din[1] + dout[1]]) ?? dout;
+    }
+    return undefined;
+  };
+  const out: [number, number][] = [pts[0]];
+  for (let s = 0; s < segs; s++) {
+    const a = at(s);
+    const b = at(s + 1);
+    if (!isSmooth(s)) {
+      out.push(b);
+      continue;
+    }
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const chord = unit(a, b) ?? [1, 0];
+    let ta = tangent(s);
+    let tb = tangent(s + 1);
+    // An open end with nothing beyond it: the curve's own natural end.
+    if (!ta && tb) ta = unit([0, 0], [2 * chord[0] - tb[0], 2 * chord[1] - tb[1]]) ?? chord;
+    if (!tb && ta) tb = unit([0, 0], [2 * chord[0] - ta[0], 2 * chord[1] - ta[1]]) ?? chord;
+    ta ??= chord;
+    tb ??= chord;
+    const steps = 12 * detail;
+    for (let k = 1; k <= steps; k++) {
+      const u = k / steps;
+      const h00 = 2 * u ** 3 - 3 * u ** 2 + 1;
+      const h10 = u ** 3 - 2 * u ** 2 + u;
+      const h01 = -2 * u ** 3 + 3 * u ** 2;
+      const h11 = u ** 3 - u ** 2;
+      out.push(
+        k === steps
+          ? b
+          : [h00 * a[0] + h10 * len * ta[0] + h01 * b[0] + h11 * len * tb[0], h00 * a[1] + h10 * len * ta[1] + h01 * b[1] + h11 * len * tb[1]],
+      );
+    }
+  }
+  return out;
+}
+
 function catmullRom(pts: [number, number][], detail: number): [number, number][] {
   const out: [number, number][] = [pts[0]];
   const p = [pts[0], ...pts, pts[pts.length - 1]];
