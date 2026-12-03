@@ -11,7 +11,7 @@ import { initLineMap, LINE_LAYERS } from './linemap';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
 import { initJobs, type JobOrigin } from './jobs';
 import { initOverlays, isOverlayFile } from './overlays';
-import { buildLinework, parseCode, type LineFigure, type Linework } from './linework';
+import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
 import { lineGroups, linesAtPoint } from './lineprops';
 import { gridFitsProjection, projectGrid, resolveProjection } from './projection';
 import { isGgf, readGgf, type GeoidGrid } from './geoid';
@@ -266,7 +266,7 @@ function rebuildLinework() {
   const was = (fid: number | undefined) => (fid !== undefined ? linework?.figures[fid] : undefined);
   const line = was(selectedLine);
   const from = was(backLine());
-  linework = doc ? buildLinework(doc.points, library, jobUnit().metres) : undefined;
+  linework = doc ? lineworkFor(doc, library, jobUnit().metres) : undefined;
   // Keep the selected line, and the line a point was opened from, if they're still drawn.
   if (line) {
     selectedLine = sameFigure(line);
@@ -619,7 +619,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   $('#align-row').hidden = !doc.crs.nad83;
   alignPoints();
   setImageryOffset(readOffset(), false);
-  linework = buildLinework(doc.points, library, jobUnit().metres);
+  linework = lineworkFor(doc, library, jobUnit().metres);
   renderProjection();
   $('#tabs').hidden = false;
   showTab('points');

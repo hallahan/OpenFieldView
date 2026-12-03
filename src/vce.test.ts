@@ -101,7 +101,7 @@ function writeStruct(o: Out, fields: Fields) {
   o.tag('cq');
 }
 
-const CLASSES = ['Project', 'CSDContainer', 'FeatureCode', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint'];
+const CLASSES = ['Project', 'CSDContainer', 'FeatureCode', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint', 'LineFeatureDefinition', 'LineFeature', 'Linestring'];
 
 function project(objects: { serial: number; cls: string; fields: Fields }[]): Uint8Array {
   const data = new Out();
@@ -294,6 +294,25 @@ const bytes = project([
       },
     },
   },
+  // A line drawn in TBC: straight from CP1 to 1001, then a smooth curve to CP1-1.
+  { serial: 60, cls: 'LineFeatureDefinition', fields: { m_Code: { str: 'TOC' } } },
+  { serial: 61, cls: 'LineFeature', fields: { m_Definition: { u32: 60 } } },
+  {
+    serial: 62,
+    cls: 'Linestring',
+    fields: {
+      m_name: { str: 'Curb' },
+      m_Closed: { bool: false },
+      m_FeatureSerialNumber: { u32: 61 },
+      m_Elements: {
+        structs: [
+          { IElementTypeId: { i32: 4 }, m_PointSerialNumber: { u32: 20 } },
+          { IElementTypeId: { i32: 4 }, m_PointSerialNumber: { u32: 21 } },
+          { IElementTypeId: { i32: 17 }, m_PointSerialNumber: { u32: 50 } },
+        ],
+      },
+    },
+  },
 ]);
 
 // ---------------------------------------------------------------- tests
@@ -307,7 +326,7 @@ describe('VCE', () => {
 
   it('decodes the object database', async () => {
     const v = await readVce(bytes);
-    expect(v.objects.map((o) => o.type)).toEqual(['Project', 'CSDContainer', 'FeatureCode', 'FeatureCode', 'Point', 'Point', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint']);
+    expect(v.objects.map((o) => o.type)).toEqual(['Project', 'CSDContainer', 'FeatureCode', 'FeatureCode', 'Point', 'Point', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint', 'LineFeatureDefinition', 'LineFeature', 'Linestring']);
     expect(v.bySerial.get(20)?.fields.m_PointID).toBe('CP1');
     expect(v.bySerial.get(30)?.fields.m_EDMDistance).toBe(12.345);
   });
@@ -364,5 +383,18 @@ describe('VCE', () => {
     expect(jxl).toContain('<ReferenceGlobalFrameEpoch>2025.00</ReferenceGlobalFrameEpoch>');
     expect(jxl).toContain('<GeoidName>GEOID18 (Conus)</GeoidName>');
     expect(jxl).toMatch(/<Deleted>true<\/Deleted>/);
+  });
+
+  it("keeps the lines drawn in TBC, with their smooth segments", async () => {
+    const doc = await parseVce(bytes);
+    const ids = new Map(doc.points.map((p) => [p.id, p.name]));
+    expect(doc.linestrings).toHaveLength(1);
+    const [l] = doc.linestrings!;
+    expect(l).toMatchObject({ name: 'Curb', code: 'TOC', closed: false });
+    expect(l.vertices.map((v) => [ids.get(v.id), v.smooth])).toEqual([
+      ['CP1', false],
+      ['1001', false],
+      ['CP1-1', true],
+    ]);
   });
 });

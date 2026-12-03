@@ -674,6 +674,7 @@ export function vceToJxl(v: VceFile, opts: VceOptions = {}): string {
     x.close('Point');
   }
   x.close('Reductions');
+  writeLinework(x, v);
 
   // ------------------------------------------------ environment
   const head = [
@@ -733,6 +734,43 @@ export function vceToJxl(v: VceFile, opts: VceOptions = {}): string {
   x.close('Environment');
 
   return [...head, ...x.out, '</JOBFile>', ''].join('\n');
+}
+
+/**
+ * Segment type of a linestring element: how the line arrives at that vertex.
+ * 4 is a straight and 17 a smooth curve; only those have been seen on point
+ * vertices, and anything else is drawn straight.
+ */
+const SEGMENT_SMOOTH = 17;
+
+/**
+ * TBC's linestrings through the project's points: what feature coding built,
+ * with any edits made in TBC afterwards. Not JobXML; the JobXML parser reads
+ * it as the job's office linework. Lines through coordinates rather than
+ * points (imported from KML or CAD) are left out.
+ */
+function writeLinework(x: Xml, v: VceFile) {
+  const lines = v.objects.filter((o) => o.type === 'Linestring');
+  const written: string[] = [];
+  for (const l of lines) {
+    const elements = (l.fields.m_Elements as VceFields[]) ?? [];
+    const vertices = elements
+      .map((e) => ({ point: v.bySerial.get(e.m_PointSerialNumber as number), type: e.IElementTypeId }))
+      .filter((e) => e.point && POINT_TYPES.has(e.point.type));
+    if (vertices.length < 2 || vertices.length !== elements.length) continue;
+    const feature = v.bySerial.get(l.fields.m_FeatureSerialNumber as number);
+    const definition = feature && v.bySerial.get(feature.fields.m_Definition as number);
+    const code = String(definition?.fields.m_Code ?? '');
+    written.push(
+      `<Linestring Name="${escAttr(String(l.fields.m_name ?? ''))}" Code="${escAttr(code)}" Closed="${l.fields.m_Closed ? 'true' : 'false'}">`,
+      ...vertices.map((e, i) => `  <Vertex Point="${hexId(e.point!.serial)}"${i > 0 && e.type === SEGMENT_SMOOTH ? ' Segment="Smooth"' : ''}/>`),
+      '</Linestring>',
+    );
+  }
+  if (!written.length) return;
+  x.open('Linework');
+  for (const line of written) x.out.push(`${'  '.repeat(2)}${line}`);
+  x.close('Linework');
 }
 
 /** The files imported into the project: field jobs, JobXML, feature libraries... */
