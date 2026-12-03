@@ -160,7 +160,8 @@ function localTime(seconds: number): string {
   return new Date(Date.UTC(1980, 0, 1) + Math.round(seconds) * 1000).toISOString().slice(0, 19);
 }
 
-class Cursor {
+/** Little-endian reader over a byte array. Also used for the coordinate system blob in VCE files. */
+export class Cursor {
   private view: DataView;
   constructor(
     private bytes: Uint8Array,
@@ -511,7 +512,8 @@ class Journal {
 
 // ---------------------------------------------------------------- JobXML output
 
-class Xml {
+/** Writes indented JobXML. Shared with the VCE reader, which also translates to JobXML. */
+export class Xml {
   out: string[] = [];
   private depth = 1;
   open(tag: string, attrs: Record<string, string> = {}) {
@@ -543,7 +545,7 @@ function num(v: number): string {
   return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(14)));
 }
 
-function hexId(id: number): string {
+export function hexId(id: number): string {
   return id.toString(16).padStart(8, '0');
 }
 
@@ -1481,7 +1483,7 @@ function writeQc1(x: Xml, c: Cursor) {
  * Grid distance ÷ ground distance near lat/lon (radians) at ellipsoid height
  * h: the projection's point scale times the elevation factor R / (R + h).
  */
-function combinedScaleFactor(toGrid: proj4.Converter, lat: number, lon: number, h: number): number {
+export function combinedScaleFactor(toGrid: proj4.Converter, lat: number, lon: number, h: number): number {
   const d = 50;
   const ends = [-d, d].map((e) => {
     const [la, lo] = offset([lat, lon, 0], enuToEcef(lat, lon, e, e, 0));
