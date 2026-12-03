@@ -172,6 +172,9 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
           if (!(k in attributes)) attributes[`FieldBook.${k}`] = v;
         }
         features = parseFeatures(record);
+      } else {
+        // Trimble Business Center's JobXML has no FieldBook: features are on the point.
+        features = parseFeatures(p);
       }
       points.push({
         index: points.length,

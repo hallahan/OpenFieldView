@@ -14,7 +14,7 @@
         <button id="sheet-handle" aria-label="Expand or collapse panel"><span></span></button>
         <header>
           <h1><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</h1>
-          <p class="sub">View Trimble job (.job, .jxl) and Carlson raw (.rw5) files in the browser. Nothing leaves your device unless you tap Upload.</p>
+          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce) and Carlson raw (.rw5) files in the browser. Nothing leaves your device unless you tap Upload.</p>
         </header>
 
         <nav id="views" class="segmented">
@@ -26,7 +26,7 @@
           <label id="dropzone" for="file-input">
             <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
             <input id="file-input" type="file" hidden />
-            <strong>Open a .job, .jxl or .rw5 file</strong>
+            <strong>Open a .job, .jxl, .vce or .rw5 file</strong>
             <span class="drop-hint">or drop it anywhere on the page</span>
           </label>
           <div class="samples">
@@ -169,7 +169,7 @@
             <button id="place-done" class="primary">Done</button>
           </div>
         </div>
-        <div id="drop-overlay" hidden>Drop a .job, .jxl or .rw5 job, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
+        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -17,6 +17,7 @@ import { gridFitsProjection, projectGrid, resolveProjection } from './projection
 import { isGgf, readGgf, type GeoidGrid } from './geoid';
 import { geoidKey, getGeoid, saveGeoid } from './geoidstore';
 import { isJob, jobGeoidFile, jobToJxl } from './job';
+import { isVce, readVce, vceToJxl } from './vce';
 import { isRw5, parseRw5, UNIT_LABELS, type Rw5Units } from './rw5';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
@@ -448,6 +449,7 @@ async function loadFile(file: File) {
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
+  if (isVce(bytes)) return loadVce(bytes, file.name, file.size);
   const text = new TextDecoder().decode(bytes);
   if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
   else load(text, file.name, file.size);
@@ -482,6 +484,18 @@ async function loadJob(bytes: Uint8Array, name: string, size: number) {
     setStatus(esc((e as Error).message), true);
   } finally {
     nextJob = undefined;
+  }
+}
+
+// A Trimble Business Center project is read as JobXML too, with the
+// coordinates TBC computed for each point.
+async function loadVce(bytes: Uint8Array, name: string, size: number) {
+  try {
+    setStatus('Reading the project…');
+    const jobName = name.replace(/\.vce$/i, '');
+    load(vceToJxl(await readVce(bytes), { jobName }), name, size);
+  } catch (e) {
+    setStatus(esc((e as Error).message), true);
   }
 }
 

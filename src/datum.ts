@@ -176,7 +176,10 @@ export interface PlaneAdjustment {
 export function planeAdjustmentFromJob(root: Element): PlaneAdjustment | undefined {
   const fieldBook = child(root, 'FieldBook');
   const records = fieldBook ? Array.from(fieldBook.children).filter((c) => c.tagName === 'HorizontalAdjustmentRecord') : [];
-  const r = records[records.length - 1];
+  // Trimble Business Center's JobXML has the calibration in Environment only.
+  const env = child(root, 'Environment');
+  const envCs = env && child(env, 'CoordinateSystem');
+  const r = records[records.length - 1] ?? (envCs && child(envCs, 'HorizontalAdjustment'));
   if (!r || text_(r, 'Type') !== 'PlaneAdjustment') return undefined;
   const v = {
     originNorth: num(r, 'OriginNorth'),
