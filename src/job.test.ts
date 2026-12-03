@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { readGgf } from './geoid';
 import { crc16, groundUnderAntenna, isJob, jobGeoidFile, jobToJxl, JobParseError, parseJob, readJob } from './job';
+import { combinedScaleAt } from './projection';
 
 const NULL = new Uint8Array([0xa0, 0xc8, 0xeb, 0x85, 0xf3, 0xcc, 0xe1, 0x7f]);
 const RAD = Math.PI / 180;
@@ -242,6 +243,62 @@ describe('parseJob', () => {
     expect([c.north, c.east, c.elevation]).toEqual([600000, 1900000, 25]);
     expect(byName.get('CP1')!.classification).toBe('Control');
     expect(doc.gridOnlyCount).toBe(1);
+  });
+});
+
+// A setup on CP1 backsighting CP2, 100 m due north, with the circle reading
+// 30° on the backsight, and one topo shot.
+function totalStationJob(): Uint8Array {
+  const observation = (ha: number, va: number, sd: number, target: number) =>
+    new Bytes().u8(0).f64(ha * RAD).f64(va * RAD).f64(sd).u16(1).f64(1e-5).f64(1e-5).f64(0.002).u16(2).f64(null).u32(50).u32(target).u32(51).u16(0x854).bytes;
+  return sampleJob((add) => {
+    add(record(NEW, 0, 2, 45, point('CP2', [], 'KI', 1, 0, 4)));
+    add(record(CHILD, 45, 17, 46, new Bytes().u8(0).f64(600100).f64(1900000).f64(24).bytes));
+    // Station: name, instrument height, then ids and flags not yet decoded, and the station scale factor.
+    add(record(NEW, 0, 29, 50, new Bytes().u8(0).str('CP1').f64(1.5).zeros(18).u32(0).u32(0).u32(1).u32(1).zeros(2).f64(1).f64(null).u32(1).f64(null).f64(null).f64(null).bytes));
+    // Backsight: station, backsight point and the grid azimuth between them.
+    add(record(NEW, 0, 27, 51, new Bytes().u8(0).str('CP1').str('CP2').f64(0).f64(null).f64(null).bytes));
+    // Targets: name, number, height, then the prism constant.
+    const target = (name: string, n: number, height: number, pc: number) =>
+      new Bytes().u8(0).str(name).u16(n).u8(0).f64(height).zeros(53).f64(pc).zeros(19).bytes;
+    add(record(NEW, 0, 135, 52, target('Target 1', 1, 0, 0)));
+    add(record(NEW, 0, 135, 53, target('Target 2', 2, 1.8, 0.01)));
+    // The backsight observation, classified BackSight.
+    add(record(NEW, 0, 2, 54, point('CP2', [], 'F1', 39, 3, 1)));
+    add(record(CHILD, 54, 21, 55, observation(30, 90, 100, 52)));
+    add(record(NEW, 0, 2, 56, point('200', [{ name: 'TOC' }], 'F1', 39, 3, 4)));
+    add(record(CHILD, 56, 21, 57, observation(120, 80, 50, 53)));
+  });
+}
+
+describe('a total station setup', () => {
+  const doc = parseJob(totalStationJob());
+  const xml = jobToJxl(totalStationJob());
+
+  it('writes the setup as JobXML station, backsight and target records', () => {
+    expect(xml).toMatch(/<StationRecord ID="00000032"[^>]*>\s*<StationName>CP1<\/StationName>\s*<TheodoliteHeight>1.5<\/TheodoliteHeight>\s*<ScaleFactor>1<\/ScaleFactor>/);
+    expect(xml).toMatch(/<BackSight>CP2<\/BackSight>\s*<Face1HorizontalCircle>30<\/Face1HorizontalCircle>\s*<OrientationCorrection>330<\/OrientationCorrection>/);
+    expect(xml).toMatch(/<TargetRecord ID="00000035"[^>]*>\s*<TargetHeight>1.8<\/TargetHeight>\s*<PrismConstant>0.01<\/PrismConstant>/);
+    expect(xml).toMatch(/<HorizontalCircle>120<\/HorizontalCircle>\s*<VerticalCircle>80<\/VerticalCircle>\s*<EDMDistance>50<\/EDMDistance>\s*<Face>Face1<\/Face>/);
+  });
+
+  it('reduces the shot from the keyed-in setup, with the prism constant and scale factor', () => {
+    const p = doc.points.find((x) => x.name === '200')!;
+    expect(p.type).toBe('Total station');
+    const k = combinedScaleAt(doc.crs.projection!.proj4, undefined, 600000, 1900000, 25);
+    const d = 50.01;
+    // Circle 120° less the 30° backsight reading: due east.
+    expect(p.coords.north).toBeCloseTo(600000, 6);
+    expect(p.coords.east).toBeCloseTo(1900000 + d * Math.sin(80 * RAD) * k, 6);
+    expect(p.coords.elevation).toBeCloseTo(25 + 1.5 + d * Math.cos(80 * RAD) - 1.8, 6);
+    expect(k).toBeGreaterThan(0.9999);
+    expect(k).toBeLessThan(1);
+  });
+
+  it('keeps the keyed-in backsight point over its observation', () => {
+    const cp2 = doc.points.find((x) => x.name === 'CP2')!;
+    expect([cp2.coords.north, cp2.coords.east]).toEqual([600100, 1900000]);
+    expect(xml).toContain('<Classification>BackSight</Classification>');
   });
 });
 

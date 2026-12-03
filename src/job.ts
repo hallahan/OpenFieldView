@@ -50,6 +50,8 @@ export const RecordType = {
   GridPosition: 17,
   Polar: 19,
   TotalStationObservation: 21,
+  BackBearing: 27,
+  Station: 29,
   PointEnd: 31,
   QualityControl1: 32,
   QualityControl2: 33,
@@ -74,6 +76,7 @@ export const RecordType = {
   TimeZone: 146,
   NtripDataSource: 151,
   AverageResiduals: 155,
+  Target: 135,
   BubbleTilt: 172,
   KinematicTransformations: 216,
   Deleted: 1000,
@@ -259,7 +262,7 @@ const METHODS: Record<number, string> = {
   60: 'FromBase',
 };
 const SURVEY_METHODS: Record<number, string> = { 0: 'KeyedIn', 1: 'Autonomous', 14: 'RTK', 15: 'NetworkRTK' };
-const CLASSIFICATIONS: Record<number, string> = { 0: 'Check', 3: 'Construction', 4: 'Normal', 7: 'Averaged', 9: 'Control' };
+const CLASSIFICATIONS: Record<number, string> = { 0: 'Check', 1: 'BackSight', 3: 'Construction', 4: 'Normal', 7: 'Averaged', 9: 'Control' };
 
 function enumName(map: Record<number, string>, v: number): string {
   return map[v] ?? `Unknown${v}`;
@@ -831,6 +834,7 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
       }
     : undefined;
 
+  const backsightReadings = backsightCircles(j);
   const x = new Xml();
   const ctx: Context = { j, jobName: name, positions: new Map(), held: new Map(), references: new Map(), toGrid };
   const points: PointState[] = [];
@@ -968,6 +972,41 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
         x.close('NoteRecord');
         break;
       }
+      case RecordType.Station: {
+        x.open('StationRecord', attrs);
+        x.el('StationName', c.at(1).str());
+        x.el('TheodoliteHeight', c.f64());
+        x.el('ScaleFactor', c.at(c.o + 36).f64());
+        x.close('StationRecord');
+        break;
+      }
+      case RecordType.BackBearing: {
+        const station = c.at(1).str();
+        const backsight = c.str();
+        const azimuth = c.f64();
+        const reading = backsightReadings.get(r.id);
+        x.open('BackBearingRecord', attrs);
+        x.el('Station', station);
+        x.el('BackSight', backsight);
+        x.el('Face1HorizontalCircle', degOrUndefined(reading));
+        // The circle reading plus this is a grid azimuth.
+        if (azimuth !== undefined && reading !== undefined) x.el('OrientationCorrection', deg(wrapAngle(azimuth - reading)));
+        x.close('BackBearingRecord');
+        break;
+      }
+      case RecordType.Target: {
+        // Name, target number, then the height; the prism constant follows
+        // 53 bytes not yet decoded.
+        c.at(1).str();
+        c.o += 3;
+        const height = c.f64();
+        c.o += 53;
+        x.open('TargetRecord', attrs);
+        x.el('TargetHeight', height);
+        x.el('PrismConstant', c.f64());
+        x.close('TargetRecord');
+        break;
+      }
       case RecordType.Point:
         points.push(writePoint(x, ctx, r));
         break;
@@ -1029,6 +1068,51 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
   x.close('Environment');
 
   return [...head, ...x.out, '</JOBFile>', ''].join('\n');
+}
+
+/** Radians in [0, 2π). */
+function wrapAngle(a: number): number {
+  const t = a % (2 * Math.PI);
+  return t < 0 ? t + 2 * Math.PI : t;
+}
+
+/**
+ * Total station observation: circle readings and the setup they were made in.
+ * Angles in radians, the vertical one a zenith angle; the slope distance is as
+ * the instrument measured it.
+ */
+function decodeObservation(payload: Uint8Array) {
+  const c = new Cursor(payload, 1);
+  const ha = c.f64();
+  const va = c.f64();
+  const sd = c.f64();
+  c.at(61);
+  return { ha, va, sd, station: c.u32(), target: c.u32(), backBearing: c.u32() };
+}
+
+/**
+ * The horizontal circle reading to each backsight, by backsight record. The
+ * backsight record has the azimuth to the backsight point but not the reading;
+ * that is the first observation in the setup to a point of the backsight's name.
+ */
+function backsightCircles(j: Journal): Map<number, number> {
+  const out = new Map<number, number>();
+  const names = new Map<number, string>();
+  for (const r of j.topLevel()) {
+    if (r.type === RecordType.BackBearing) {
+      const c = new Cursor(r.payload, 1);
+      c.str(); // station
+      names.set(r.id, c.str());
+    }
+    if (r.type !== RecordType.Point) continue;
+    const obs = j.latestChild(r.id, RecordType.TotalStationObservation);
+    if (!obs) continue;
+    const o = decodeObservation(obs.payload);
+    const name = j.latestChild(r.id, RecordType.JobName);
+    const pointName = name ? new Cursor(name.payload, 2).str() : decodePoint(r.payload).name;
+    if (o.ha !== undefined && !out.has(o.backBearing) && names.get(o.backBearing) === pointName) out.set(o.backBearing, o.ha);
+  }
+  return out;
 }
 
 // Trimble Access's search rules: of several points with one name, the
@@ -1252,6 +1336,21 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
       state.wgs84 = offset(from, enuToEcef(from[0], from[1], hd * Math.sin(azimuth), hd * Math.cos(azimuth), vd));
       measured = true;
     }
+  }
+  const observation = j.latestChild(r.id, RecordType.TotalStationObservation);
+  if (observation) {
+    // Reduced to grid by the JobXML reader, from the setup records.
+    const o = decodeObservation(observation.payload);
+    x.open('Circle');
+    x.el('HorizontalCircle', degOrUndefined(o.ha));
+    x.el('VerticalCircle', degOrUndefined(o.va));
+    x.el('EDMDistance', o.sd);
+    // The point's source tag is F1 for every shot so far; F2 is a guess.
+    x.el('Face', point.source === 'F1' ? 'Face1' : point.source === 'F2' ? 'Face2' : undefined);
+    x.close('Circle');
+    x.el('StationID', hexId(o.station));
+    x.el('BackBearingID', hexId(o.backBearing));
+    x.el('TargetID', hexId(o.target));
   }
   // Grid coordinates of anything that only has a WGS84 position. JobXML
   // calls them computed, to tell them from keyed-in ones.

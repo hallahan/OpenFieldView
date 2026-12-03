@@ -88,3 +88,26 @@ export function projectGrid(points: JxlPoint[], def: string, adjustment?: PlaneA
   if (!n) throw new Error('no grid points landed inside valid lat/lon bounds');
   return n;
 }
+
+/**
+ * Grid distance over ground distance at a grid position (metres): the
+ * projection's point scale times the elevation factor, and the scale of a
+ * plane adjustment if there is one. The elevation stands in for the ellipsoid
+ * height, which needs a geoid model; the difference is a few parts per million.
+ */
+export function combinedScaleAt(def: string, adjustment: PlaneAdjustment | undefined, north: number, east: number, elevation = 0): number {
+  const toMeter = toMeterOf(def);
+  const [n, e] = adjustment ? removePlaneAdjustment(adjustment, north, east) : [north, east];
+  const p = proj4('EPSG:4326', def);
+  const [lon, lat] = p.inverse([e / toMeter, n / toMeter]);
+  // Point scale from a short north-south line, against the GRS80 meridian.
+  const d = 1e-4;
+  const [a, b] = [p.forward([lon, lat - d]), p.forward([lon, lat + d])];
+  const A = 6378137;
+  const E2 = 0.00669438002290;
+  const s2 = Math.sin((lat * Math.PI) / 180) ** 2;
+  const m = (A * (1 - E2)) / (1 - E2 * s2) ** 1.5;
+  const k = (Math.hypot(b[0] - a[0], b[1] - a[1]) * toMeter) / ((m * 2 * d * Math.PI) / 180);
+  const r = Math.sqrt(m * (A / Math.sqrt(1 - E2 * s2)));
+  return (k * r) / (r + elevation) * (adjustment?.scale ?? 1);
+}

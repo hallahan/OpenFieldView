@@ -171,11 +171,14 @@ function totalStation(r: Element, records: RecordIndex): PropGroup {
   }
   const bb = records.get('BackBearingRecord', text_(r, 'BackBearingID'));
   if (bb && text_(bb, 'BackSight')) props.push({ label: 'Backsight', value: text_(bb, 'BackSight') });
+  const target = records.get('TargetRecord', text_(r, 'TargetID'));
   const circle = child(r, 'Circle');
   if (circle) {
     const ha = num(circle, 'HorizontalCircle');
     const va = num(circle, 'VerticalCircle');
-    const sd = num(circle, 'EDMDistance');
+    // The EDM distance doesn't include the prism constant.
+    const edm = num(circle, 'EDMDistance');
+    const sd = edm === undefined ? undefined : edm + ((target && num(target, 'PrismConstant')) ?? 0);
     if (ha !== undefined) props.push({ label: 'Horizontal angle', value: ha, kind: 'angle' });
     if (va !== undefined) props.push({ label: 'Vertical angle', value: va, kind: 'angle' });
     length(props, 'Slope distance', sd);
@@ -186,7 +189,6 @@ function totalStation(r: Element, records: RecordIndex): PropGroup {
     const face = text_(circle, 'Face');
     if (face) props.push({ label: 'Face', value: face.replace('Face', 'Face ') });
   }
-  const target = records.get('TargetRecord', text_(r, 'TargetID'));
   if (target) {
     length(props, 'Target height', num(target, 'TargetHeight'));
     const pc = num(target, 'PrismConstant');

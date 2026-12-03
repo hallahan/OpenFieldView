@@ -407,7 +407,7 @@
       <Circle>
         <HorizontalCircle>284.80258182</HorizontalCircle>
         <VerticalCircle>88.12076163</VerticalCircle>
-        <EDMDistance>81.9220</EDMDistance>
+        <EDMDistance>81.95762</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -423,7 +423,7 @@
       <Circle>
         <HorizontalCircle>282.47374362</HorizontalCircle>
         <VerticalCircle>85.27438393</VerticalCircle>
-        <EDMDistance>34.8726</EDMDistance>
+        <EDMDistance>34.90499</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -439,7 +439,7 @@
       <Circle>
         <HorizontalCircle>242.75184588</HorizontalCircle>
         <VerticalCircle>90.14790289</VerticalCircle>
-        <EDMDistance>42.9586</EDMDistance>
+        <EDMDistance>42.99155</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -455,7 +455,7 @@
       <Circle>
         <HorizontalCircle>222.05817618</HorizontalCircle>
         <VerticalCircle>84.21726882</VerticalCircle>
-        <EDMDistance>20.6011</EDMDistance>
+        <EDMDistance>20.63251</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -471,7 +471,7 @@
       <Circle>
         <HorizontalCircle>248.99815664</HorizontalCircle>
         <VerticalCircle>90.74144169</VerticalCircle>
-        <EDMDistance>67.3153</EDMDistance>
+        <EDMDistance>67.34991</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -487,7 +487,7 @@
       <Circle>
         <HorizontalCircle>285.88956279</HorizontalCircle>
         <VerticalCircle>86.51538739</VerticalCircle>
-        <EDMDistance>28.7830</EDMDistance>
+        <EDMDistance>28.81497</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -503,7 +503,7 @@
       <Circle>
         <HorizontalCircle>127.13520017</HorizontalCircle>
         <VerticalCircle>88.70066509</VerticalCircle>
-        <EDMDistance>107.7570</EDMDistance>
+        <EDMDistance>107.79439</EDMDistance>
         <Face>Face1</Face>
       </Circle>
       <Features>
@@ -525,7 +525,7 @@
       <Circle>
         <HorizontalCircle>258.14350409</HorizontalCircle>
         <VerticalCircle>90.00887229</VerticalCircle>
-        <EDMDistance>59.0582</EDMDistance>
+        <EDMDistance>59.09225</EDMDistance>
         <Face>Face1</Face>
       </Circle>
       <Features>
@@ -547,7 +547,7 @@
       <Circle>
         <HorizontalCircle>192.15830306</HorizontalCircle>
         <VerticalCircle>89.10767473</VerticalCircle>
-        <EDMDistance>39.6533</EDMDistance>
+        <EDMDistance>39.68602</EDMDistance>
         <Face>Face1</Face>
       </Circle>
       <Features>
@@ -569,7 +569,7 @@
       <Circle>
         <HorizontalCircle>183.72310447</HorizontalCircle>
         <VerticalCircle>88.61705900</VerticalCircle>
-        <EDMDistance>80.2820</EDMDistance>
+        <EDMDistance>80.31750</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -585,7 +585,7 @@
       <Circle>
         <HorizontalCircle>251.00008570</HorizontalCircle>
         <VerticalCircle>90.20018077</VerticalCircle>
-        <EDMDistance>59.3894</EDMDistance>
+        <EDMDistance>59.42347</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -601,7 +601,7 @@
       <Circle>
         <HorizontalCircle>297.85097230</HorizontalCircle>
         <VerticalCircle>89.26689593</VerticalCircle>
-        <EDMDistance>119.3952</EDMDistance>
+        <EDMDistance>119.43339</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -617,7 +617,7 @@
       <Circle>
         <HorizontalCircle>285.76178151</HorizontalCircle>
         <VerticalCircle>87.48539320</VerticalCircle>
-        <EDMDistance>35.9862</EDMDistance>
+        <EDMDistance>36.01867</EDMDistance>
         <Face>Face1</Face>
       </Circle>
       <Features>
@@ -639,7 +639,7 @@
       <Circle>
         <HorizontalCircle>220.79140817</HorizontalCircle>
         <VerticalCircle>88.34059076</VerticalCircle>
-        <EDMDistance>96.0374</EDMDistance>
+        <EDMDistance>96.07398</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -655,7 +655,7 @@
       <Circle>
         <HorizontalCircle>154.15140985</HorizontalCircle>
         <VerticalCircle>90.31248005</VerticalCircle>
-        <EDMDistance>61.9012</EDMDistance>
+        <EDMDistance>61.93544</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
@@ -671,7 +671,7 @@
       <Circle>
         <HorizontalCircle>214.37397626</HorizontalCircle>
         <VerticalCircle>89.20603108</VerticalCircle>
-        <EDMDistance>73.9670</EDMDistance>
+        <EDMDistance>74.00207</EDMDistance>
         <Face>Face1</Face>
       </Circle>
     </PointRecord>
