@@ -43,7 +43,7 @@ describe('point properties', () => {
     expect(ts.Station).toBe('CP1');
     expect(ts.Backsight).toBe('CP2');
     expect(ts['Horizontal angle']).toBe(dms(284.80258182));
-    expect(ts['Slope distance']).toBe('81.922 m');
+    expect(ts['Slope distance']).toBe('81.928 m');
     expect(ts['Target height']).toBe('1.800 m');
     expect(ts['Prism constant']).toBe('-30.0 mm');
     expect(p.observation.find((g) => g.title === 'GNSS quality')).toBeUndefined();

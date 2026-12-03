@@ -76,7 +76,9 @@ Kinds:
 | 15 | `WGS84` | keyed-in or base position: lat, lon (radians), height |
 | 17 | `Grid` | keyed-in grid: north, east, elevation (metres) |
 | 19 | `SourcePoint`, `Polar` | COGO point: source name, azimuth, horizontal and vertical distance |
-| 21 | (not in the samples' JobXML) | total station observation, probably HA, VA, SD and IDs of setup, backsight, target |
+| 21 | `Circle`, `StationID`, `BackBearingID`, `TargetID` | child of a point: total station observation, see below |
+| 27 | `BackBearingRecord` | see below |
+| 29 | `StationRecord` | see below |
 | 31 | — | end of a point's records (payload `00`) |
 | 32 | `QualityControl1` | satellites, DOPs, epochs, start and end time |
 | 33 | `QualityControl2` | vector covariance (VCV xx, xy, xz, yy, yz, zz) |
@@ -101,6 +103,7 @@ Kinds:
 | 125 | `LinkedFilesRecord` | not decoded |
 | 127 | `ActiveMapFilesRecord` | `u8` 0, then the file's path when there is one. **Guess** for more than one file |
 | 128 | `JobPropertiesRecord` | not decoded |
+| 135 | `TargetRecord` | see below |
 | 144 | `GridStandardDeviations` | after an averaged point: `u8` 0, north, east, elevation |
 | 146 | `TimeZoneRecord` | `u8` 0, zone name, `f64` hours to UTC |
 | 151 | `NTRIPDataSourceRecord` | `u8` 0, mount point, data format, solution, IP address (strings), `u16` port |
@@ -113,8 +116,10 @@ Kinds:
 | 1003 | `jobName`, point `Name` | child of record 0: the job's current name (`00 02`, name). Child of a point: its new name after a rename (`00 00`, name) |
 | 1004 | `Features` | child of a point: its whole code and attribute list again, after an edit. Latest wins |
 
-Types 124, 197 and 220 appear alongside total station work and are not
-decoded yet. Types 55 to 60, 66, 73 to 82, 85, 88, 117, 126, 156, 164, 182,
+Types 92, 124, 138, 197 and 220 appear alongside total station work and are
+not decoded yet. 220 follows every observation (`00 01 01 00` so far); 124 has
+three angles, a distance and standard deviations like an observation, but no
+point refers to it. Types 55 to 60, 66, 73 to 82, 85, 88, 117, 126, 156, 164, 182,
 187, 195, 198, 200 and 221 are in every GNSS job and have no JobXML record of
 their own; they look like survey style settings and aren't needed to read
 the job.
@@ -129,10 +134,10 @@ the job.
 | description 1 | string |
 | ? | 7 bytes, all zero in the samples. **Guess:** the first is an empty description 2 |
 | name | string |
-| source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `SN`, `F2`… |
-| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 13 GpsRTKControlPoint, 59 CopiedPoint, 60 FromBase |
-| survey method | `u16`: 0 KeyedIn, 1 Autonomous, 14 RTK, 15 NetworkRTK |
-| classification | `u16`: 0 Check, 3 Construction, 4 Normal, 7 Averaged, 9 Control |
+| source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `F1` total station face 1, `SN`, `F2`… |
+| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 13 GpsRTKControlPoint, 59 CopiedPoint, 60 FromBase. Not yet named: 39 and 44 (total station shots), 32 (a point keyed in to replace a deleted shot) |
+| survey method | `u16`: 0 KeyedIn, 1 Autonomous, 14 RTK, 15 NetworkRTK; 3 on total station shots, not yet named |
+| classification | `u16`: 0 Check, 1 BackSight, 3 Construction, 4 Normal, 7 Averaged, 9 Control; 2 not yet named |
 | ? | `u8` 0 |
 | source file | string: for a copied point, the path of the file it came from |
 | ? | `u16` 0 or 1 |
@@ -189,6 +194,35 @@ Residuals (155): `u8` 0, `u32` count, then 72 bytes for each observation: 17
 bytes (not understood), `u32` ID of the observation's point record, `u8`
 included in the average, north, east and elevation residuals, three empty
 doubles (the angle residuals of a total station observation), 2 bytes.
+
+### Total station (21, 27, 29, 135)
+
+Worked out from a real job with one setup, checked against TBC's export of it.
+Angles are radians, distances metres.
+
+- **Station (29):** `u8` 0, station point name, instrument height, 18 zero
+  bytes, two record IDs (not yet known what of), `u32` 1, `u32` 1, 2 bytes,
+  the station scale factor, then an empty double, `u32` 1 and three empty
+  doubles.
+- **Backsight (27):** `u8` 0, station name, backsight name, the grid azimuth
+  from station to backsight, two empty doubles. The circle reading to the
+  backsight isn't here: it's the observation (21) in that setup to a point
+  of the backsight's name, and the orientation correction is the azimuth less
+  that reading.
+- **Target (135):** `u8` 0, name ("Target 2"), `u16` target number, `u8` 0,
+  target height, 53 bytes (not decoded), prism constant, 19 bytes.
+- **Observation (21, child of the point):** `u8` 0, horizontal circle,
+  zenith angle, slope distance as measured (without the prism constant),
+  `u16` 1, three standard deviations, `u16` 0 or 2, an empty double, then the
+  record IDs of the station, target and backsight, and `54 08`. The point's
+  source tag gives the face.
+
+Reduced like this, which matches TBC: slope distance plus prism constant, times the
+sine of the zenith angle for the horizontal distance, times the station scale
+factor and the combined scale factor at the station (point scale of the
+projection, and the ellipsoid height for the elevation factor) to get grid.
+On that job the shots' vectors from the station match TBC's to under a millimetre;
+the positions differ by TBC's own adjustment of the station point.
 
 ### Calibration point (44)
 
@@ -283,7 +317,8 @@ bilinear interpolation is off by up to 1 mm).
 
 ## Still to work out
 
-- Total station setups, backsights, observations and targets, and stakeouts.
+- Resections, more than one setup, face 2 and rounds; stakeouts; types 92, 124, 138 and 220.
+- Curvature and refraction on total station elevations (under 0.5 mm on the sample job's shots, all under 170 m).
 - What's in the 7 bytes after description 1, using a point with description 2.
 - Enum values not in the samples: other projections, units, methods.
 - The satellite list and warning flags in quality control 1.

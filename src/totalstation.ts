@@ -2,9 +2,10 @@
 //
 // Trimble normally writes the reduced coordinates of every point to the
 // <Reductions> section, and those are preferred. This is the fallback for
-// files without it. It's a plane reduction: no grid scale factor, sea-level
-// or curvature correction, so expect small differences from Trimble Access
-// over long shots.
+// files without it. Distances get the prism constant and, when the reader
+// knows the projection, the combined scale factor at the station. There is no
+// curvature or refraction correction to the elevation, so expect small
+// differences from Trimble Access on long shots.
 
 import { child, children, num, text_ } from './xml';
 
@@ -12,12 +13,16 @@ export interface Grid {
   north: number;
   east: number;
   elevation?: number;
+  /** Ellipsoid height, for a point measured by GNSS. */
+  height?: number;
 }
 
 export interface TsContext {
   fieldBook: Element | undefined;
-  /** Latest known grid position of each point name, filled in file order. */
+  /** Grid position of each point name: the Reductions point, else the latest record in file order. */
   gridByName: Map<string, Grid>;
+  /** Ground to grid scale for a setup at this position (1 when left out). */
+  scaleAt?: (station: Grid) => number;
 }
 
 const RAD = Math.PI / 180;
@@ -41,9 +46,13 @@ export function reduceTotalStation(record: Element, ctx: TsContext): Partial<Gri
   const correction = backBearing ? orientationCorrection(backBearing, from, ctx) : undefined;
   if (correction === undefined) return {};
 
+  // The EDM distance doesn't include the prism constant.
+  const target = byId(ctx.fieldBook, 'TargetRecord', text_(record, 'TargetID'));
+  const distance = sd + ((target && num(target, 'PrismConstant')) ?? 0);
   // Vertical circle is a zenith angle; default to level if it's missing.
   const zenith = (va ?? 90) * RAD;
-  const hd = sd * Math.sin(zenith);
+  const scale = (num(station, 'ScaleFactor') ?? 1) * (ctx.scaleAt?.(from) ?? 1);
+  const hd = distance * Math.sin(zenith) * scale;
   const az = (ha + correction) * RAD;
   const out: Grid & { reduced: true } = {
     north: from.north + hd * Math.cos(az),
@@ -53,9 +62,8 @@ export function reduceTotalStation(record: Element, ctx: TsContext): Partial<Gri
 
   if (from.elevation !== undefined && va !== undefined) {
     const hi = num(station, 'TheodoliteHeight') ?? 0;
-    const target = byId(ctx.fieldBook, 'TargetRecord', text_(record, 'TargetID'));
     const ht = target ? (num(target, 'TargetHeight') ?? 0) : 0;
-    out.elevation = from.elevation + hi + sd * Math.cos(zenith) - ht;
+    out.elevation = from.elevation + hi + distance * Math.cos(zenith) - ht;
   }
   return out;
 }

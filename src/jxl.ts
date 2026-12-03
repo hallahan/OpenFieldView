@@ -7,8 +7,9 @@ import proj4 from 'proj4';
 import { detectCrs, type CrsInfo } from './crs';
 import { calibrationFromJob, type Calibration } from './calibration';
 import { applyPlaneAdjustment } from './datum';
+import { combinedScaleAt } from './projection';
 import { attrEntries, child, children, flatten, num, text_, type Attrs } from './xml';
-import { reduceTotalStation, type TsContext } from './totalstation';
+import { reduceTotalStation, type Grid, type TsContext } from './totalstation';
 import { humanize, observationProperties, RecordIndex, type PropGroup } from './properties';
 import type { Placement } from './placement';
 
@@ -122,21 +123,37 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
   // Positions of every FieldBook record, reducing total station shots that
   // don't carry their own coordinates. Records are processed in file order so
   // a setup on a previously observed point can use that point's position.
-  const ts: TsContext = { fieldBook, gridByName: new Map() };
+  const ts: TsContext = {
+    fieldBook,
+    gridByName: new Map(),
+    scaleAt: gridDef ? (g) => combinedScaleAt(gridDef, crs.adjustment, g.north, g.east, g.height ?? g.elevation) : undefined,
+  };
+  // Of several records with one name, Reductions has the one that is the
+  // point, which is the one a setup on that name uses.
+  const reducedGrid = new Map<string, Grid>();
+  for (const p of reductions ? children(reductions, 'Point') : []) {
+    const c = coordinates(p);
+    if (c.north !== undefined && c.east !== undefined) {
+      reducedGrid.set(text_(p, 'Name'), { north: c.north, east: c.east, elevation: c.elevation, height: c.height });
+    }
+  }
   const recordCoords = new Map<Element, Coordinates>();
   for (const r of records) {
     let c = coordinates(r);
     if (c.north === undefined && c.lat === undefined) c = { ...c, ...reduceTotalStation(r, ts) };
     recordCoords.set(r, c);
     if (isDeleted(r)) continue;
-    if (c.north !== undefined && c.east !== undefined) {
-      ts.gridByName.set(text_(r, 'Name'), { north: c.north, east: c.east, elevation: c.elevation });
+    const held = reducedGrid.get(text_(r, 'Name'));
+    if (held) {
+      ts.gridByName.set(text_(r, 'Name'), held);
+    } else if (c.north !== undefined && c.east !== undefined) {
+      ts.gridByName.set(text_(r, 'Name'), { north: c.north, east: c.east, elevation: c.elevation, height: c.height });
     } else if (toGrid && c.lat !== undefined && c.lon !== undefined) {
       // A GNSS-measured setup or backsight. Its elevation needs a geoid model,
       // so shots from it get plan positions only.
       const [e, n] = toGrid.forward([c.lon, c.lat]);
       const [north, east] = crs.adjustment ? applyPlaneAdjustment(crs.adjustment, n, e) : [n, e];
-      ts.gridByName.set(text_(r, 'Name'), { north, east });
+      ts.gridByName.set(text_(r, 'Name'), { north, east, height: c.height });
     }
   }
 
