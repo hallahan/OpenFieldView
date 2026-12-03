@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test file: made-up survey areas near nowhere in particular. -->
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+<Document>
+  <name>Test survey areas</name>
+  <description>Synthetic overlay for tests.</description>
+  <Style id="limit_n">
+    <LineStyle><color>ff0000ff</color><width>3</width></LineStyle>
+    <PolyStyle><color>400000ff</color></PolyStyle>
+  </Style>
+  <Style id="limit_h">
+    <LineStyle><color>ff00ffff</color><width>5</width></LineStyle>
+  </Style>
+  <StyleMap id="limit">
+    <Pair><key>normal</key><styleUrl>#limit_n</styleUrl></Pair>
+    <Pair><key>highlight</key><styleUrl>#limit_h</styleUrl></Pair>
+  </StyleMap>
+  <Style id="ctrl">
+    <IconStyle><color>ff00ffff</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/triangle.png</href></Icon></IconStyle>
+    <LabelStyle><scale>0.8</scale></LabelStyle>
+    <BalloonStyle><text><![CDATA[<b>$[name]</b> stamped $[Stamping]]]></text></BalloonStyle>
+  </Style>
+  <Style id="logo"><IconStyle><Icon><href>files/flag.png</href></Icon><hotSpot x="0" y="0" xunits="fraction" yunits="fraction"/></IconStyle></Style>
+  <Folder>
+    <name>Limits</name>
+    <Placemark>
+      <name>Area A</name>
+      <styleUrl>#limit</styleUrl>
+      <Polygon>
+        <outerBoundaryIs><LinearRing><coordinates>
+          -120.0,35.0,0 -119.99,35.0,0 -119.99,35.01,0 -120.0,35.01,0 -120.0,35.0,0
+        </coordinates></LinearRing></outerBoundaryIs>
+        <innerBoundaryIs><LinearRing><coordinates>-119.998,35.002 -119.996,35.002 -119.996,35.004</coordinates></LinearRing></innerBoundaryIs>
+      </Polygon>
+    </Placemark>
+    <Folder>
+      <name>Old limits</name>
+      <visibility>0</visibility>
+      <Placemark>
+        <name>Area B</name>
+        <Style><LineStyle><color>7fff0000</color><width>2</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+        <Polygon><outerBoundaryIs><LinearRing><coordinates>-120.01,35.0 -120.0,35.0 -120.0,35.01</coordinates></LinearRing></outerBoundaryIs></Polygon>
+      </Placemark>
+    </Folder>
+  </Folder>
+  <Folder>
+    <name>Control</name>
+    <Placemark>
+      <name>CP 1</name>
+      <description><![CDATA[<table><tr><td>Northing</td><td>2000000.00</td></tr></table><script>alert(1)</script><img src="files/cp1.jpg"><a href="javascript:alert(1)" onclick="x()">bad</a>]]></description>
+      <styleUrl>#ctrl</styleUrl>
+      <ExtendedData>
+        <Data name="Stamping"><value>CP 1 2026</value></Data>
+        <Data name="h"><displayName>Ellipsoid height</displayName><value>-30.1</value></Data>
+      </ExtendedData>
+      <Point><coordinates>-119.995, 35.005, 12.5</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Hidden point</name>
+      <visibility>0</visibility>
+      <Point><coordinates>-119.994,35.006</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Base and route</name>
+      <styleUrl>#logo</styleUrl>
+      <MultiGeometry>
+        <Point><coordinates>-119.993,35.007</coordinates></Point>
+        <LineString><coordinates>-119.993,35.007 -119.992,35.008</coordinates></LineString>
+      </MultiGeometry>
+    </Placemark>
+    <Placemark>
+      <name>Track</name>
+      <gx:Track><gx:coord>-119.99 35.0 0</gx:coord><gx:coord>-119.98 35.01 0</gx:coord></gx:Track>
+    </Placemark>
+  </Folder>
+  <GroundOverlay>
+    <name>Scan</name>
+    <color>80ffffff</color>
+    <Icon><href>files/scan.png</href></Icon>
+    <LatLonBox><north>35.01</north><south>35.0</south><east>-119.99</east><west>-120.0</west><rotation>0</rotation></LatLonBox>
+  </GroundOverlay>
+  <ScreenOverlay><name>Logo</name><Icon><href>files/logo.png</href></Icon></ScreenOverlay>
+  <NetworkLink><name>Live</name><Link><href>http://example.com/live.kml</href></Link></NetworkLink>
+</Document>
+</kml>

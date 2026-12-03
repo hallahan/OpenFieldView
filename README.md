@@ -10,9 +10,18 @@ OpenFieldView is a fully client-side web app. Open a `.jxl`, `.job` or `.rw5` fi
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
+- KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
 Opening or dropping a file only shows it; it's parsed in the browser. It leaves your machine only if you tap **Upload** to send it to a GitHub repo.
+
+## KML and KMZ map layers
+
+Drop one or more `.kml` or `.kmz` files on the page, or tap **Add a KML or KMZ** under **Map layers**, to show them as context under the job. They're drawn with their own KML styles: line colours and widths, polygon fills and outlines, point icons tinted and scaled, and point labels. Icons bundled in a KMZ are used as they are; Google Earth's stock icons (pushpins, paddles, shapes) are drawn as look-alikes rather than fetched from Google, so layers work offline. Image overlays (`GroundOverlay`) bundled in a KMZ are draped on the map. Folders can be switched on and off as in Google Earth, and anything hidden in the file starts hidden. Tap a placemark for its description (cleaned of scripts; images show only when bundled in the KMZ), or its `ExtendedData` when it has none. Network links, 3D models, photo and screen overlays aren't shown.
+
+KML positions are WGS84 by definition, and are drawn as they are. Many survey KMLs are really NAD83(2011) latitudes and longitudes, though, which sit about 1.5 m off the imagery in California. A layer whose name or description mentions NAD83, or that was exported from Trimble Business Center, is read as NAD83(2011) and shifted to WGS84 the same way as the job's points (and not at all when that shift is switched off). The choice is under each layer and is remembered for the file.
+
+Layers stay for the session; they aren't uploaded or kept on the device yet.
 
 ## Trimble Access job files (JOB)
 
