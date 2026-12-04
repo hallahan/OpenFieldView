@@ -109,7 +109,7 @@ describe('calibrationFromJob', () => {
       slopeEast: -0.0000085,
     });
     const crs = parseJxl(job).metadata.find((s) => s.title === 'Datum and projection')!.entries;
-    expect(crs).toContainEqual(['Vertical adjustment', 'constant -0.017 m, slope N 4.60 ppm, E -8.50 ppm']);
+    expect(crs).toContainEqual(['Vertical adjustment', 'constant -0.017 m (-0.057 sft), slope N 4.60 ppm, E -8.50 ppm']);
   });
 
   it('keeps stored residuals and works out blank ones from the computed grid', () => {
@@ -187,6 +187,16 @@ describe('calibrationHtml', () => {
     expect(html).toContain('-0.630″');
     expect(html).toContain('+6.80 ppm');
     expect(html).toContain('NET_CMRx');
+  });
+
+  it('shows calibration lengths in metres and US survey feet', () => {
+    expect(html).toContain('<span class="unit-main">-0.017 m</span><span class="unit-alt">-0.057 sft</span>');
+    expect(html).toContain('<th>Plane origin east</th><td><span class="unit-main">2000.000 m</span><span class="unit-alt">6561.667 sft</span>');
+  });
+
+  it('puts the job unit first when the job is in feet', () => {
+    const feet = calibrationHtml(doc.calibration!, unitOf('USSurveyFeet'), () => undefined);
+    expect(feet).toContain('<span class="unit-main">-0.057 sft</span><span class="unit-alt">-0.017 m</span>');
   });
 
   it('warns about checkshots and a moved base', () => {
