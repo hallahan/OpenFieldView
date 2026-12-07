@@ -263,7 +263,7 @@ const METHODS: Record<number, string> = {
   60: 'FromBase',
 };
 const SURVEY_METHODS: Record<number, string> = { 0: 'KeyedIn', 1: 'Autonomous', 14: 'RTK', 15: 'NetworkRTK' };
-const CLASSIFICATIONS: Record<number, string> = { 0: 'Check', 1: 'BackSight', 3: 'Construction', 4: 'Normal', 7: 'Averaged', 9: 'Control' };
+const CLASSIFICATIONS: Record<number, string> = { 0: 'Check', 1: 'BackSight', 2: 'Stakeout', 3: 'Construction', 4: 'Normal', 7: 'Averaged', 9: 'Control' };
 
 function enumName(map: Record<number, string>, v: number): string {
   return map[v] ?? `Unknown${v}`;
@@ -1277,8 +1277,12 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
   }
   if (grid) {
     const c = new Cursor(grid.payload, 1);
-    state.grid = { north: c.f64Raw(), east: c.f64Raw(), elevation: c.f64() };
-    writeGrid(x, 'Grid', state.grid);
+    const [north, east, elevation] = [c.f64(), c.f64(), c.f64()];
+    // A point keyed in with no coordinates (a placeholder name) stores the "no value" double.
+    if (north !== undefined && east !== undefined) {
+      state.grid = { north, east, elevation };
+      writeGrid(x, 'Grid', state.grid);
+    }
   }
   if (vector) {
     const v = decodeVector(vector.payload);

@@ -171,7 +171,7 @@ tr.link-row td::after { content: ' ›'; color: var(--link); font-weight: 600; }
 .warn { color: #b45309; margin: 8px 0 0; }
 details { margin-top: 12px; }
 summary { cursor: pointer; color: var(--muted); }
-#map-tools { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; }
+#map-tools { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 70px); }
 #basemap-toggle { display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.3); border-radius: 6px; overflow: hidden; }
 #align-imagery, #place-job {
   position: relative; padding: 6px 12px; border: none; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
@@ -315,7 +315,7 @@ button.github { display: inline-flex; align-items: center; justify-content: cent
   #proj-form button, #tabs button { padding: 12px; }
   #points-table td { padding: 11px 6px; }
   table.kv th, table.kv td { padding: 7px 6px; }
-  #basemap-toggle button { padding: 10px 14px; }
+  #basemap-toggle button, #view-3d button { padding: 10px 14px; }
   #align-imagery, #place-job, #local-badge { padding: 10px 14px; }
   #place-offer button { padding: 11px 16px; }
   #align-bar, #place-bar { top: 62px; }
@@ -399,6 +399,28 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #place-bar .align-actions { margin-left: 0; width: 100%; }
   #place-bar .align-actions button { flex: 1 1 auto; padding: 9px 6px; white-space: nowrap; }
 }
+
+/* The surface (DTM) of the open job. */
+#dtm-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+#dtm-row[hidden], #dtm-controls[hidden], #dtm-ramp[hidden], #view-3d[hidden], #dtm-exaggeration[hidden] { display: none; }
+#dtm-status { margin: 0; font-size: 14px; color: var(--muted); }
+#dtm-controls { display: flex; flex-direction: column; gap: 6px; }
+.dtm-toggles { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.dtm-toggles .check { align-items: center; }
+.dtm-toggles .check input { margin-top: 0; }
+#dtm-ramp { display: flex; flex-direction: column; gap: 2px; max-width: 280px; }
+#dtm-ramp .ramp-bar { height: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); }
+#dtm-ramp .ramp-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.dtm-hint { margin: 0; font-size: 13px; color: var(--muted); }
+#dtm-crossings p { margin: 0; font-size: 14px; }
+#dtm-crossings ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+#dtm-crossings li { margin: 2px 0; }
+#dtm-crossings button.link { font: 500 13px var(--font-mono); text-align: left; }
+#dtm-crossings:empty { display: none; }
+#view-3d { display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.3); border-radius: 6px; overflow: hidden; background: #fffbf0; }
+#view-3d button { padding: 6px 12px; border: none; background: #fffbf0; color: #1e1b4b; }
+#view-3d button.active { background: #404d45; color: #fff; }
+#view-3d select { border: none; border-left: 1px solid #ddd5c0; border-radius: 0; background: #fffbf0; color: #1e1b4b; padding: 0 6px; font: inherit; }
 
 /* KML and KMZ map layers. */
 #overlay-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }

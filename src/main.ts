@@ -12,6 +12,7 @@ import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from 
 import { initJobs, type JobOrigin } from './jobs';
 import { initOverlays, isOverlayFile } from './overlays';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
+import { initSurfaceView } from './surfaceview';
 import { lineGroups, linesAtPoint } from './lineprops';
 import { gridFitsProjection, projectGrid, resolveProjection } from './projection';
 import { isGgf, readGgf, type GeoidGrid } from './geoid';
@@ -130,6 +131,15 @@ map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAc
 map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
+// The job's surface (DTM), drawn under its linework and points.
+const surfaceView = initSurfaceView({
+  map,
+  font: ['Noto Sans Regular'],
+  before: () => [...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  readPref,
+  writePref,
+});
+
 const jobs = initJobs({
   map,
   open: (text, name, size, origin) => {
@@ -140,7 +150,10 @@ const jobs = initJobs({
   setSheet: (expanded) => setSheet(expanded),
   showLines: () => showLines,
   // The Jobs map always needs real streets or imagery under its pins.
-  viewChanged: () => applyStyle(),
+  viewChanged: () => {
+    applyStyle();
+    surfaceView.setHidden(jobs.isActive());
+  },
 });
 const lineMap = initLineMap(map);
 // KML and KMZ context layers, kept under the job's linework, points and pins.
@@ -165,6 +178,7 @@ map.on('style.load', () => {
   overlays.styleLoaded();
   addPointLayers();
   refreshLines();
+  surfaceView.refresh();
   jobs.addLayers();
 });
 
@@ -278,6 +292,12 @@ function rebuildLinework() {
   }
   refreshLines();
   setSelectedFilter();
+  rebuildSurface();
+}
+
+/** Build the surface again from the job's shots and linework as they now stand. */
+function rebuildSurface() {
+  surfaceView.update(doc?.points, linework?.figures ?? [], library, jobUnit());
 }
 
 /** The figure in the current linework built from the same points as `f`. */
@@ -620,6 +640,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   alignPoints();
   setImageryOffset(readOffset(), false);
   linework = lineworkFor(doc, library, jobUnit().metres);
+  rebuildSurface();
   renderProjection();
   $('#tabs').hidden = false;
   showTab('points');

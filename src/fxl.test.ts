@@ -46,6 +46,8 @@ describe('parseFxl', () => {
       description: 'Identifies the type of surface',
       entryMethod: 'Required',
       items: ['Ground', 'None'],
+      // From DefaultItemIndex.
+      defaultItem: 'Ground',
     });
     expect(attrs.get('Desc_1')!.type).toBe('String');
     expect(lib.features.get('TREE')!.attributes.get('Diameter')).toMatchObject({ type: 'Double', decimals: 2 });
