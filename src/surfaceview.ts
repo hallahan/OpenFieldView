@@ -1,0 +1,203 @@
+// The open job's surface (DTM): built from its shots and linework whenever
+// they change, with its panel (what's in it, the layer toggles, crossing
+// breaklines) and the 2D / 3D control on the map.
+
+import type maplibregl from 'maplibre-gl';
+import type { FeatureLibrary } from './fxl';
+import type { JxlPoint } from './jxl';
+import type { LineFigure } from './linework';
+import type { Unit } from './properties';
+import { dtmInput, type DtmInput } from './dtm';
+import { initDtm, type DtmLayers } from './dtmmap';
+import { buildSurface, RAMP, surfaceArea, type Surface } from './surface';
+import { esc } from './util';
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+export interface SurfaceViewOptions {
+  map: maplibregl.Map;
+  /** Glyph font for contour labels. */
+  font: string[];
+  /** The layer to draw the surface under (linework and points stay on top). */
+  before: () => string | undefined;
+  readPref: (key: string) => string | null;
+  writePref: (key: string, value: string) => void;
+}
+
+interface Job {
+  points: JxlPoint[];
+  figures: LineFigure[];
+  library?: FeatureLibrary;
+  unit: Unit;
+}
+
+const NONE: DtmLayers = { contours: false, color: false, hillshade: false };
+const DEFAULT: DtmLayers = { contours: true, color: false, hillshade: false };
+const EXAGGERATIONS = [1, 2, 3, 5, 10];
+/** Most crossings listed in the panel; all are ringed on the map. */
+const LIST_MAX = 50;
+
+export function initSurfaceView(o: SurfaceViewOptions) {
+  const { map } = o;
+  // Read by the map layers each time a surface is shown, so it follows the job's units.
+  const options = { unit: 1, unitLabel: 'm', font: o.font, before: o.before };
+  const dtm = initDtm(map, options);
+  let layers = readLayers();
+  let hidden = false;
+  let shown: { job: Job; surface: Surface; input: DtmInput } | undefined;
+  let empty: DtmInput | undefined;
+
+  function readLayers(): DtmLayers {
+    try {
+      const saved = JSON.parse(o.readPref('dtmLayers') ?? '');
+      if (saved && typeof saved === 'object') return { contours: !!saved.contours, color: !!saved.color, hillshade: !!saved.hillshade };
+    } catch {
+      // No saved choice yet.
+    }
+    return { ...DEFAULT };
+  }
+
+  // Builds run one at a time, each on the newest job, and a short while after
+  // the last change: placing a job by hand moves its points every frame.
+  let next: Job | null | undefined;
+  let running = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Rebuild the surface of these shots and lines, or clear it (no job). */
+  function update(points: JxlPoint[] | undefined, figures: LineFigure[], library: FeatureLibrary | undefined, unit: Unit) {
+    next = points ? { points, figures, library, unit } : null;
+    clearTimeout(timer);
+    timer = setTimeout(run, shown ? 200 : 0);
+  }
+
+  async function run() {
+    if (running) return;
+    running = true;
+    try {
+      while (next !== undefined) {
+        const job = next;
+        next = undefined;
+        await build(job);
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  async function build(job: Job | null) {
+    shown = undefined;
+    empty = undefined;
+    if (job) {
+      const input = dtmInput(job.points, job.figures, job.library);
+      const surface = input.vertices.length >= 3 ? buildSurface(input.vertices, input.lines) : undefined;
+      if (surface?.triangles.length) shown = { job, surface, input };
+      else empty = input;
+    }
+    options.unit = job?.unit.metres ?? 1;
+    options.unitLabel = job?.unit.label ?? 'm';
+    await dtm.set(shown?.surface, shown?.input.plane);
+    if (!shown && dtm.is3d()) set3d(false);
+    sync();
+    render(job);
+  }
+
+  function sync() {
+    dtm.setLayers(hidden ? NONE : layers);
+    $('#view-3d').hidden = hidden || !shown;
+  }
+
+  function render(job: Job | null) {
+    const row = $('#dtm-row');
+    row.hidden = !job;
+    $('#dtm-controls').hidden = !shown;
+    if (!job) return;
+    if (!shown) {
+      $('#dtm-status').textContent =
+        empty && empty.vertices.length
+          ? 'Too few ground shots for a surface.'
+          : 'No ground shots in this job, so no surface. Shots coded with a feature the library puts in the surface (or that the crew recorded as DTM_Type Ground) make one.';
+      $('#dtm-crossings').innerHTML = '';
+      return;
+    }
+    const { surface, input } = shown;
+    const info = dtm.info()!;
+    const u = job.unit.label;
+    const n = (v: number) => `${Number(v.toFixed(2))}`;
+    const why = {
+      attributes: 'The shots the crew recorded as DTM_Type Ground',
+      library: `The shots whose feature ${esc(job.library?.name ?? 'the library')} puts in the surface`,
+      all: 'With no feature library, every coded shot except control and checks',
+    }[input.basis];
+    $('#dtm-status').innerHTML =
+      `${surface.vertices.length} ground shots and ${input.lines.length} breaklines, ${area(surfaceArea(surface), job.unit)}, ` +
+      `elevations ${n(info.range[0])} to ${n(info.range[1])} ${esc(u)}. ${why}; lines of them are breaklines. ` +
+      `Contours every ${n(info.interval)} ${esc(u)}, heavier every ${n(info.indexInterval)}.` +
+      (surface.duplicates.length ? ` ${surface.duplicates.length} shot${surface.duplicates.length > 1 ? 's' : ''} at the same spot as another left out.` : '');
+    $('#dtm-ramp .ramp-bar').style.background = `linear-gradient(to right, ${RAMP.map(([t, c]) => `${c} ${t * 100}%`).join(', ')})`;
+    $('#dtm-ramp .ramp-ends').innerHTML = `<span>${n(info.range[0])} ${esc(u)}</span><span>${n(info.range[1])} ${esc(u)}</span>`;
+    renderToggles();
+    const crossings = surface.crossings;
+    $('#dtm-crossings').innerHTML = crossings.length
+      ? `<p><strong>${crossings.length} breakline${crossings.length > 1 ? 's cross' : ' crossing'}</strong>, ringed in pink. The surface keeps the first line at each.</p><ul>${crossings
+          .slice(0, LIST_MAX)
+          .map(
+            (c, i) =>
+              `<li><button class="link" data-crossing="${i}">${esc(c.a.code)} ${esc(c.a.from)}–${esc(c.a.to)} × ${esc(c.b.code)} ${esc(c.b.from)}–${esc(c.b.to)}</button> <span class="muted">${n(Math.abs(c.dz) / job.unit.metres)} ${esc(u)} apart in elevation</span></li>`,
+          )
+          .join('')}${crossings.length > LIST_MAX ? `<li class="muted">and ${crossings.length - LIST_MAX} more</li>` : ''}</ul>`
+      : '<p class="muted">No breaklines cross.</p>';
+  }
+
+  function renderToggles() {
+    document.querySelectorAll<HTMLInputElement>('#dtm-row input[data-dtm]').forEach((i) => (i.checked = layers[i.dataset.dtm as keyof DtmLayers]));
+    $('#dtm-ramp').hidden = !layers.color;
+  }
+
+  function area(m2: number, unit: Unit): string {
+    if (unit.metres < 0.5) return `${(m2 / 4046.8564224).toFixed(2)} ac`;
+    return m2 >= 10000 ? `${(m2 / 10000).toFixed(2)} ha` : `${Math.round(m2)} m²`;
+  }
+
+  function setLayers(nextLayers: DtmLayers) {
+    layers = nextLayers;
+    o.writePref('dtmLayers', JSON.stringify(layers));
+    renderToggles();
+    sync();
+  }
+
+  function set3d(on: boolean) {
+    if (on && !layers.contours && !layers.color && !layers.hillshade) setLayers({ ...layers, hillshade: true });
+    dtm.set3d(on);
+    document.querySelectorAll<HTMLButtonElement>('#view-3d button').forEach((b) => b.classList.toggle('active', (b.dataset.v === '3d') === on));
+    $('#dtm-exaggeration').hidden = !on;
+  }
+
+  document.querySelectorAll<HTMLInputElement>('#dtm-row input[data-dtm]').forEach((i) =>
+    i.addEventListener('change', () => setLayers({ ...layers, [i.dataset.dtm!]: i.checked })),
+  );
+  $('#dtm-crossings').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-crossing]');
+    const c = b && shown?.surface.crossings[Number(b.dataset.crossing)];
+    if (!c || !shown) return;
+    map.flyTo({ center: shown.input.plane.toLonLat(c.x, c.y), zoom: Math.max(map.getZoom(), 20) });
+  });
+  document.querySelectorAll<HTMLButtonElement>('#view-3d button').forEach((b) => b.addEventListener('click', () => set3d(b.dataset.v === '3d')));
+  const select = $<HTMLSelectElement>('#dtm-exaggeration');
+  select.innerHTML = EXAGGERATIONS.map((x) => `<option value="${x}">${x}×</option>`).join('');
+  select.value = String(dtm.exaggeration());
+  select.title = 'Heights drawn this many times over in 3D';
+  select.addEventListener('change', () => dtm.setExaggeration(Number(select.value)));
+
+  return {
+    update,
+    /** Put the surface back on the map after the basemap style changes. */
+    refresh: () => dtm.refresh(),
+    /** Hide the surface while the Jobs view shows its pins instead. */
+    setHidden(on: boolean) {
+      if (on === hidden) return;
+      hidden = on;
+      if (on && dtm.is3d()) set3d(false);
+      sync();
+    },
+  };
+}

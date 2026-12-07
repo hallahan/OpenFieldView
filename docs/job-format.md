@@ -58,7 +58,8 @@ Kinds:
 ## Value encodings
 
 - Strings are null-terminated UTF-8.
-- Doubles are IEEE `f64`. `a0 c8 eb 85 f3 cc e1 7f` (about 1e308) means "no value".
+- Doubles are IEEE `f64`. `a0 c8 eb 85 f3 cc e1 7f` (about 1e308) means "no value". A point keyed in with a name
+  and no coordinates (a placeholder the crew fills in later) has it for its northing, easting and elevation.
 - Geodetic coordinates and projection angles are radians. Lengths are metres,
   whatever units the job displays in.
 - Several records start with the two letters `KI` after the first byte. Points
@@ -137,7 +138,7 @@ the job.
 | source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `F1` total station face 1, `SN`, `F2`… |
 | method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 13 GpsRTKControlPoint, 59 CopiedPoint, 60 FromBase. Not yet named: 39 and 44 (total station shots), 32 (a point keyed in to replace a deleted shot) |
 | survey method | `u16`: 0 KeyedIn, 1 Autonomous, 14 RTK, 15 NetworkRTK; 3 on total station shots, not yet named |
-| classification | `u16`: 0 Check, 1 BackSight, 3 Construction, 4 Normal, 7 Averaged, 9 Control; 2 not yet named |
+| classification | `u16`: 0 Check, 1 BackSight, 2 Stakeout, 3 Construction, 4 Normal, 7 Averaged, 9 Control |
 | ? | `u8` 0 |
 | source file | string: for a copied point, the path of the file it came from |
 | ? | `u16` 0 or 1 |

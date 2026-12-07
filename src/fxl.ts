@@ -62,6 +62,8 @@ export interface AttributeDef {
   /** Required, Optional or OfficeUseOnly. */
   entryMethod: string;
   items?: string[];
+  /** List attributes: the item picked when the crew picks none (DefaultItemIndex). */
+  defaultItem?: string;
   decimals?: number;
 }
 
@@ -102,6 +104,8 @@ export interface FeatureDef {
   style: FeatureStyle;
   offsets: OffsetLine[];
   attributes: Map<string, AttributeDef>;
+  /** The library's IncludeInSurface flag: whether the feature can go in a surface (DTM) at all. */
+  includeInSurface?: boolean;
 }
 
 export interface ControlDef {
@@ -267,6 +271,7 @@ export function parseFxl(source: string, fileName = ''): FeatureLibrary {
         })),
       ),
       attributes,
+      includeInSurface: el.hasAttribute('IncludeInSurface') ? el.getAttribute('IncludeInSurface') === 'true' : undefined,
     });
   }
 
@@ -356,6 +361,8 @@ function parseAttributes(el: Element): Map<string, AttributeDef> {
     };
     const items = a.getElementsByTagName('Item');
     if (items.length) def.items = Array.from(items).map((i) => i.textContent?.trim() ?? '');
+    const pick = number(a.getAttribute('DefaultItemIndex'));
+    if (def.items && pick !== undefined && def.items[pick] !== undefined) def.defaultItem = def.items[pick];
     const decimals = number(a.getAttribute('NumberOfDecimals'));
     if (decimals !== undefined) def.decimals = decimals;
     out.set(name, def);

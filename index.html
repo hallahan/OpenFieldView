@@ -59,6 +59,21 @@
             </label>
           </section>
 
+          <section id="dtm-row" hidden>
+            <div class="fxl-head"><span class="section-label">Surface (DTM)</span></div>
+            <p id="dtm-status"></p>
+            <div id="dtm-controls" hidden>
+              <div class="dtm-toggles">
+                <label class="check"><input type="checkbox" data-dtm="contours" /><span>Contours</span></label>
+                <label class="check"><input type="checkbox" data-dtm="color" /><span>Elevation colors</span></label>
+                <label class="check"><input type="checkbox" data-dtm="hillshade" /><span>Hillshade</span></label>
+              </div>
+              <div id="dtm-ramp" hidden><span class="ramp-bar"></span><span class="ramp-ends"></span></div>
+              <p class="dtm-hint">3D on the map tilts and turns the surface.</p>
+            </div>
+            <div id="dtm-crossings"></div>
+          </section>
+
           <section id="overlay-row">
             <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
             <input id="overlay-input" type="file" multiple hidden />
@@ -143,6 +158,11 @@
           <div id="basemap-toggle">
             <button data-basemap="streets" class="active">Streets</button>
             <button data-basemap="satellite">Satellite</button>
+          </div>
+          <div id="view-3d" hidden>
+            <button data-v="2d" class="active" title="Flat, looking straight down">2D</button>
+            <button data-v="3d" title="Tilt and turn the surface">3D</button>
+            <select id="dtm-exaggeration" hidden></select>
           </div>
           <button id="align-imagery" title="Drag the imagery to line it up with the survey" hidden>Align</button>
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>

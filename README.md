@@ -8,6 +8,7 @@ OpenFieldView is a fully client-side web app. Open a `.jxl`, `.job` or `.rw5` fi
 
 - its points on a MapLibre map (streets or satellite basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
+- a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
@@ -31,7 +32,7 @@ A job stores what was measured, not the coordinates Trimble Access shows, so Ope
 
 Elevations need the geoid model, which isn't in the job. The job names it (`g18us` for GEOID18), and the file is in the controller's `Trimble Data/System Files` folder. Open or drop that `.ggf` once and it's kept on the device for every job that uses it. Until then, measured points have a position and an ellipsoid height but no elevation.
 
-Not read yet: total station observations and stakeouts, which haven't turned up in a job that also has JobXML to check against. Uploading a job from the Jobs tab stores its JobXML translation.
+Total station shots are reduced from the setup, backsight and observations (one setup and face 1 so far). Not read yet: stakeouts, resections, more than one setup, and a GNSS shot's IMU alignment state; the format notes list what's still open. Uploading a job from the Jobs tab stores its JobXML translation.
 
 ## Carlson raw data (RW5)
 
@@ -64,6 +65,18 @@ Tap a line or polygon to see its properties, as for a point:
 A point's properties list the lines through it in the same way. A tap within a few pixels of a point picks the point; further along a line, the line.
 
 Grid distance is horizontal, between the points' grid coordinates. Ground distance is horizontal too, worked out the way Trimble Access does it: the distance on the ellipsoid between the points' latitudes and longitudes, scaled up to their average height above the ellipsoid. That's grid ÷ a combined scale factor for each line, so it follows the ground's height across the job instead of a single project height. Where points have no latitude, longitude and ellipsoid height (total station shots in an RW5 file, say), the job's own scale factor is used: the combined scale factor in a JobXML file, or SF in an RW5 file's MO record. Slope distance adds the rise and fall between points to the ground distance.
+
+## Surface (DTM)
+
+Every job gets a surface as soon as it opens, rebuilt whenever its linework is (a new library, the imagery shift, a job placed by hand). It's a TIN of the job's ground shots, with the lines through them as breaklines:
+
+- A shot is ground when the crew recorded `DTM_Type` as Ground with its code, as Caltrans libraries ask at every shot (Bridge deck and None are not). Where a shot has no `DTM_Type`, the library's default for it counts, then the feature's **Include in surface** setting. `IgnoreElev` = Yes keeps a shot out. With no library and no `DTM_Type` anywhere, every coded shot is used.
+- Control, checks, backsights, stakeouts and construction points are left out, and so are points keyed in to a field job, unless they carry a feature code (a shot the crew deleted and keyed in again).
+- A line is a breakline between consecutive ground shots; it's split where a shot on it isn't ground. Shapes (rectangles, circles), polygons and offset lines aren't breaklines.
+- Where two breaklines cross, the TIN can only follow one: it keeps the first and the crossing is listed under **Surface (DTM)** and ringed in pink on the map, with how far apart the two lines are in elevation there. Tap one in the list to go to it.
+- Shots within 5 mm of each other are one point. Long triangles round the outside are trimmed (edges over four times the median, and at least 10 m), so the surface doesn't bridge gaps the crew never shot.
+
+Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20 lines, every fifth one heavier and labelled), **Elevation colors** (blue low to red high, with a legend) and **Hillshade**. The choice is remembered on the device. **3D** on the map draws the surface as terrain to tilt and turn (right-drag or two fingers), with the heights drawn 1 to 10 times over (3 by default) so the shape of flat sites shows; **2D** goes back to looking straight down. The surface is made in the browser (`surface.ts`, `dtm.ts`, `dtmmap.ts`); nothing is uploaded.
 
 ## Uploading jobs to GitHub
 
