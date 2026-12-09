@@ -2,7 +2,7 @@
 
 import { verticalAdjustment } from './calibration';
 import { nad83ChainFromJob, planeAdjustmentFromJob, type Helmert, type PlaneAdjustment } from './datum';
-import { formatLength, unitOf } from './properties';
+import { formatLength, otherUnit, unitOf } from './properties';
 import { child, num, text_ } from './xml';
 
 export interface CrsPreset {
@@ -117,10 +117,13 @@ export function detectCrs(root: Element): CrsInfo {
   const horizontal = last(fieldBook, 'HorizontalAdjustmentRecord');
   const calibration = [horizontal && text_(horizontal, 'Type'), vertical && text_(vertical, 'Type')].filter(Boolean);
   if (calibration.length) entries.push(['Site calibration', calibration.join(', ')]);
+  // Calibration lengths in the job's unit with the other in brackets: "0.123 m (0.404 sft)".
+  const jobUnit = unitOf(distanceUnits);
+  const bothUnits = (metres: number) => `${formatLength(metres, jobUnit)} (${formatLength(metres, otherUnit(jobUnit))})`;
   if (adjustment) {
     entries.push([
       'Horizontal adjustment',
-      `shift N ${adjustment.translationNorth.toFixed(3)} m, E ${adjustment.translationEast.toFixed(3)} m, ` +
+      `shift N ${bothUnits(adjustment.translationNorth)}, E ${bothUnits(adjustment.translationEast)}, ` +
         `rotation ${(adjustment.rotation * 3600).toFixed(2)}″, scale ${((adjustment.scale - 1) * 1e6).toFixed(2)} ppm`,
     ]);
   }
@@ -128,7 +131,7 @@ export function detectCrs(root: Element): CrsInfo {
   if (plane && /InclinedPlane/.test(plane.type) && num(vertical!, 'ConstantAdjustment') !== undefined) {
     entries.push([
       'Vertical adjustment',
-      `constant ${plane.constant.toFixed(3)} m, slope N ${(plane.slopeNorth * 1e6).toFixed(2)} ppm, E ${(plane.slopeEast * 1e6).toFixed(2)} ppm`,
+      `constant ${bothUnits(plane.constant)}, slope N ${(plane.slopeNorth * 1e6).toFixed(2)} ppm, E ${(plane.slopeEast * 1e6).toFixed(2)} ppm`,
     ]);
   }
   if (distanceUnits) entries.push(['Distance units', distanceUnits]);
