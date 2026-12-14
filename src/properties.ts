@@ -226,12 +226,23 @@ export interface Unit {
   metres: number;
 }
 
+export const METRES: Unit = { label: 'm', metres: 1 };
+export const US_SURVEY_FEET: Unit = { label: 'sft', metres: 1200 / 3937 };
+
 /** The unit a job's distance units name, such as USSurveyFeet. */
 export function unitOf(distanceUnits: string | undefined): Unit {
   const u = (distanceUnits ?? '').toLowerCase();
-  if (u.includes('survey')) return { label: 'sft', metres: 1200 / 3937 };
+  if (u.includes('survey')) return US_SURVEY_FEET;
   if (u.includes('feet') || u.includes('foot')) return { label: 'ift', metres: 0.3048 };
-  return { label: 'm', metres: 1 };
+  return METRES;
+}
+
+/**
+ * The unit to show beside the job's own: metres for a job in feet, and US
+ * survey feet for a job in metres (California's State Plane foot for NAD83).
+ */
+export function otherUnit(unit: Unit): Unit {
+  return unit.metres === 1 ? US_SURVEY_FEET : METRES;
 }
 
 export function formatProp(p: Prop, unit: Unit): string {

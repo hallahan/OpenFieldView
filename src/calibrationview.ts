@@ -2,7 +2,7 @@
 // residuals, checkshots on control, and the RTK bases the job was measured from.
 
 import type { BaseCheck, Calibration, CalibrationPair, Checkshot, RtkBase } from './calibration';
-import { formatLength, latLonDms, type Unit } from './properties';
+import { formatLength, latLonDms, otherUnit, type Unit } from './properties';
 import { esc } from './util';
 
 /** Checkshots and base offsets larger than this are flagged (about 0.1 ft). */
@@ -62,27 +62,42 @@ function summary(cal: Calibration, unit: Unit): string {
 }
 
 function parameters(cal: Calibration, unit: Unit): string {
+  // Each row is [label, value HTML]. Lengths show the job's unit and, beneath
+  // it, the other one: metres for a job in feet, US survey feet for one in metres.
+  const other = otherUnit(unit);
   const rows: [string, string][] = [];
+  const text = (s: string) => esc(s);
   const h = cal.horizontal;
-  rows.push(['Horizontal', humanType(cal.horizontalType) || 'None']);
+  rows.push(['Horizontal', text(humanType(cal.horizontalType) || 'None')]);
   if (h) {
-    rows.push(['Origin', `N ${grid(h.originNorth, unit)}, E ${grid(h.originEast, unit)}`]);
-    rows.push(['Shift', `N ${signed(h.translationNorth, unit)}, E ${signed(h.translationEast, unit)}`]);
-    rows.push(['Rotation', `${(h.rotation * 3600).toFixed(3)}″`]);
-    rows.push(['Scale', `${h.scale.toFixed(9)} (${signedNumber((h.scale - 1) * 1e6, 2)} ppm)`]);
+    // North and east get a row each, so a State Plane coordinate and its
+    // metric twin never wrap mid-number on the controller's narrow panel.
+    rows.push(['Origin north', dual((u) => coord(h.originNorth, u), unit, other)]);
+    rows.push(['Origin east', dual((u) => coord(h.originEast, u), unit, other)]);
+    rows.push(['Shift north', dual((u) => signed(h.translationNorth, u), unit, other)]);
+    rows.push(['Shift east', dual((u) => signed(h.translationEast, u), unit, other)]);
+    rows.push(['Rotation', text(`${(h.rotation * 3600).toFixed(3)}″`)]);
+    rows.push(['Scale', text(`${h.scale.toFixed(9)} (${signedNumber((h.scale - 1) * 1e6, 2)} ppm)`)]);
   }
   const v = cal.vertical;
-  rows.push(['Vertical', v ? humanType(v.type) : 'None']);
-  if (v?.geoid) rows.push(['Geoid', v.geoid]);
+  rows.push(['Vertical', text(v ? humanType(v.type) : 'None')]);
+  if (v?.geoid) rows.push(['Geoid', text(v.geoid)]);
   if (v && /InclinedPlane/.test(v.type)) {
-    rows.push(['Constant', signed(v.constant, unit)]);
-    rows.push(['Slope north', `${signedNumber(v.slopeNorth * 1e6, 2)} ppm`]);
-    rows.push(['Slope east', `${signedNumber(v.slopeEast * 1e6, 2)} ppm`]);
+    rows.push(['Constant', dual((u) => signed(v.constant, u), unit, other)]);
+    rows.push(['Slope north', text(`${signedNumber(v.slopeNorth * 1e6, 2)} ppm`)]);
+    rows.push(['Slope east', text(`${signedNumber(v.slopeEast * 1e6, 2)} ppm`)]);
     if (v.originNorth !== undefined && v.originEast !== undefined) {
-      rows.push(['Plane origin', `N ${grid(v.originNorth, unit)}, E ${grid(v.originEast, unit)}`]);
+      const [n, e] = [v.originNorth, v.originEast];
+      rows.push(['Plane origin north', dual((u) => coord(n, u), unit, other)]);
+      rows.push(['Plane origin east', dual((u) => coord(e, u), unit, other)]);
     }
   }
-  return `<h3>Parameters</h3><table class="kv">${rows.map(([k, val]) => `<tr><th>${esc(k)}</th><td>${esc(val)}</td></tr>`).join('')}</table>`;
+  return `<h3>Parameters</h3><table class="kv cal-params">${rows.map(([k, val]) => `<tr><th>${esc(k)}</th><td>${val}</td></tr>`).join('')}</table>`;
+}
+
+/** The job's unit on the first line, the other unit muted on the second. */
+function dual(format: (u: Unit) => string, unit: Unit, other: Unit): string {
+  return `<span class="unit-main">${esc(format(unit))}</span><span class="unit-alt">${esc(format(other))}</span>`;
 }
 
 function pairsTable(pairs: CalibrationPair[], unit: Unit, pointIndex: (name: string) => number | undefined): string {
@@ -200,8 +215,8 @@ function length(metres: number, unit: Unit, mark?: Mark): string {
   return marked((metres / unit.metres).toFixed(3), mark);
 }
 
-/** A grid coordinate in the job's units. */
-function grid(metres: number, unit: Unit): string {
+/** A grid coordinate with its unit. */
+function coord(metres: number, unit: Unit): string {
   return formatLength(metres, unit);
 }
 

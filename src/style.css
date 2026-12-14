@@ -128,6 +128,9 @@ table.cal-table td { font-family: var(--font-mono); font-size: 14px; font-varian
 table.cal-table .n { text-align: right; white-space: nowrap; }
 table.cal-table .cal-name { word-break: break-all; }
 table.cal-table .sub-value { font-family: var(--font-sans); font-size: 12px; word-break: break-word; }
+/* Calibration lengths: the job's unit, then the other unit beneath it, muted. */
+table.kv .unit-main, table.kv .unit-alt { display: block; white-space: nowrap; }
+table.kv .unit-alt { margin-top: 2px; font-size: .87em; color: var(--muted); }
 table.cal-table tr[data-point] { cursor: pointer; }
 table.cal-table tr[data-point]:hover { background: var(--panel); }
 /* Properties of the selected point, in place of the list. */
