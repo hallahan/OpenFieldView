@@ -230,6 +230,7 @@ export interface JobAttribute {
 }
 
 export interface JobFeature {
+  /** The code as JobXML writes it: the library code and its string number, "EL" + "1" = "EL1". */
   name: string;
   attributes: JobAttribute[];
 }
@@ -274,8 +275,10 @@ function readFeatures(c: Cursor): JobFeature[] {
   const n = c.u32();
   const out: JobFeature[] = [];
   for (let i = 0; i < n; i++) {
-    c.u8();
-    const name = c.str();
+    // Each code opens with its string number (usually empty, so a lone zero
+    // byte), then the code itself. JobXML joins them: "1" + "EL" is "EL1".
+    const stringNumber = c.str();
+    const name = c.str() + stringNumber;
     c.u8();
     c.u16();
     const count = c.u32();

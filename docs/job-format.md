@@ -130,7 +130,7 @@ the job.
 | What | Encoding |
 | --- | --- |
 | note | string, usually empty. A point whose attributes were edited before it was stored opens with "Modified 2:01:25 PM 11/6/2026", "Old values CTRLP", a line each |
-| feature codes | `u32` count, then for each: `u8` 0, name, `u8` 3, `u16` 0, `u32` attribute count, attributes |
+| feature codes | `u32` count, then for each: string number, code, `u8` 3, `u16` 0, `u32` attribute count, attributes. The string number is usually empty (a lone zero byte); JobXML appends it to the code, so `1` + `EL` is `EL1` |
 | attribute | `u16` type, name, value: type 0 Numeric `f64`; 1 Text string; 2 Menu `u16` item index + string; 5 File string; 8 Photo string (file name only; JobXML adds `<job> Files/`) |
 | description 1 | string |
 | ? | 7 bytes, all zero in the samples. **Guess:** the first is an empty description 2 |

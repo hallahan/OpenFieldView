@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { readGgf } from './geoid';
-import { crc16, groundUnderAntenna, isJob, jobGeoidFile, jobToJxl, JobParseError, parseJob, readJob } from './job';
+import { crc16, decodePoint, groundUnderAntenna, isJob, jobGeoidFile, jobToJxl, JobParseError, parseJob, readJob } from './job';
 import { combinedScaleAt } from './projection';
 
 const NULL = new Uint8Array([0xa0, 0xc8, 0xeb, 0x85, 0xf3, 0xcc, 0xe1, 0x7f]);
@@ -70,13 +70,15 @@ function header() {
 
 interface Feature {
   name: string;
+  /** Trimble Access's string number for the code: "EL" with "1" is EL1. */
+  stringNumber?: string;
   attrs?: [type: number, name: string, value: string | number | null, index?: number][];
 }
 
 function features(list: Feature[]) {
   const b = new Bytes().u8(0).u32(list.length);
   for (const f of list) {
-    b.u8(0).str(f.name).u8(3).u16(0).u32(f.attrs?.length ?? 0);
+    b.str(f.stringNumber ?? '').str(f.name).u8(3).u16(0).u32(f.attrs?.length ?? 0);
     for (const [type, name, value, index] of f.attrs ?? []) {
       b.u16(type).str(name);
       if (type === 0) b.f64(value as number | null);
@@ -161,6 +163,16 @@ function sampleJob(more?: (add: (r: Uint8Array) => void) => void): Uint8Array {
   }
   return out;
 }
+
+describe('decodePoint', () => {
+  it('reads a code with a string number', () => {
+    // Trimble Access stores "EL1" as the code EL with string number 1.
+    const p = decodePoint(point('261209558', [{ name: 'AC' }, { name: 'ACBK' }, { name: 'EL', stringNumber: '1' }], 'TP', 13, 15, 4));
+    expect(p.name).toBe('261209558');
+    expect(p.features.map((f) => f.name)).toEqual(['AC', 'ACBK', 'EL1']);
+    expect(p.source).toBe('TP');
+  });
+});
 
 describe('readJob', () => {
   it('recognises a job file and splits it into records', () => {
