@@ -74,7 +74,7 @@ Open the site, open a job, and tap **Sign in with GitHub to upload**.
 
 ## If the site moves to its own domain
 
-Sign-in only works from the addresses GitHub and the Worker know about. After a move, change the GitHub App's **Homepage URL**, **Callback URL** and **Setup URL** to the new address (in the app's **General** settings), and add the new origin, e.g. `https://example.org`, to the Worker's `ALLOWED_ORIGINS`.
+Sign-in only works from the addresses GitHub and the Worker know about. For the move to openfieldview.org, see step 4 of [cloudflare-hosting.md](cloudflare-hosting.md). After a move, change the GitHub App's **Homepage URL**, **Callback URL** and **Setup URL** to the new address (in the app's **General** settings), and add the new origin, e.g. `https://example.org`, to the Worker's `ALLOWED_ORIGINS`.
 
 ## How it works for people using the site
 

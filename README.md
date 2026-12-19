@@ -2,7 +2,7 @@
 
 A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) and Carlson SurvCE / SurvPC raw data (`.rw5`), and will grow to cover other data collector formats.
 
-Try it at https://hallahan.github.io/OpenFieldView/.
+Try it at https://openfieldview.org/ (until the move is finished: https://hallahan.github.io/OpenFieldView/).
 
 OpenFieldView is a fully client-side web app. Open a `.jxl`, `.job` or `.rw5` file and you get:
 
@@ -146,4 +146,6 @@ MIT. See [LICENSE](LICENSE).
 
 ## Deployment
 
-`.github/workflows/deploy.yml` builds and deploys to GitHub Pages on every push to `main`. In the repo settings, set **Pages → Source** to **GitHub Actions**.
+Cloudflare Workers Builds deploys https://openfieldview.org/ on every push to `main` (so on every merged pull request), using [`wrangler.jsonc`](wrangler.jsonc). Setup steps: [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
+
+`.github/workflows/deploy.yml` runs the tests on every pull request. On `main` it also publishes to GitHub Pages: the full app, or, once the repo variable `OFV_SITE_URL` is set, a page that forwards to that address.

@@ -1,0 +1,4 @@
+# Read by Cloudflare when serving dist/ (ignored by GitHub Pages).
+# Vite puts a content hash in every file name under /assets/, so they never change.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
