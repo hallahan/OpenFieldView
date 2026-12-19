@@ -21,7 +21,7 @@ About 20 minutes of clicking. Do the steps in order.
    | Non-production branch deploy command | leave the default |
    | Path / root directory | leave empty (`/`) |
 
-5. Open **Advanced settings → Build variables** (if you use Sign in with GitHub, see [docs/github-sign-in.md](github-sign-in.md)) and add the same three values you have under GitHub's **Settings → Secrets and variables → Actions → Variables**. The names change from `OFV_…` to `VITE_…`:
+5. Open **Advanced settings → Build variables** (if you use Sign in with GitHub, see [docs/github-sign-in.md](github-sign-in.md)) and add the same three values you have under GitHub's **Settings → Secrets and variables → Actions → Variables** (copy them before step 5). The names change from `OFV_…` to `VITE_…`:
 
    | Variable name | Value |
    | --- | --- |
@@ -49,23 +49,23 @@ You can change any of these later under the Worker's **Settings → Build**. Che
 
 1. GitHub App settings (<https://github.com/settings/apps> → your app → **General**):
    - **Homepage URL**: `https://openfieldview.org/`
-   - **Callback URL**: click **Add Callback URL** and add `https://openfieldview.org/` (keep the github.io ones until step 5 is done).
+   - **Callback URL**: click **Add Callback URL** and add `https://openfieldview.org/` (remove the github.io ones after step 5).
    - **Setup URL**: `https://openfieldview.org/`
    - Click **Save changes**.
 2. The sign-in Worker (`openfieldview-auth`): **Settings → Variables and Secrets**, edit `ALLOWED_ORIGINS` to
-   `https://openfieldview.org,https://hallahan.github.io,http://localhost:5173` and click **Deploy**.
+   `https://openfieldview.org,http://localhost:5173` and click **Deploy**.
 3. On https://openfieldview.org, sign in once to check it.
 
 Things saved in the browser (sign-in, remembered settings) belong to each address, so on every device you sign in once more at the new address.
 
-## 5. Retire the GitHub Pages copy
+## 5. Turn off GitHub Pages
 
-Once openfieldview.org works, make the old address forward to it:
+Once openfieldview.org works:
 
-1. <https://github.com/hallahan/OpenFieldView/settings/variables/actions> → **New repository variable**: Name `OFV_SITE_URL`, Value `https://openfieldview.org`.
-2. **Actions → Test, and GitHub Pages → Run workflow** on `main`.
+1. <https://github.com/hallahan/OpenFieldView/settings/pages> → **Unpublish site** (in the box at the top that shows the live address). The old https://hallahan.github.io/OpenFieldView/ address stops working.
+2. Optional tidy-up: the `OFV_…` variables under **Settings → Secrets and variables → Actions → Variables** are no longer used and can be deleted.
 
-From then on https://hallahan.github.io/OpenFieldView/ sends visitors (with any `#…` in the link) to openfieldview.org. The GitHub workflow keeps running the tests on every pull request.
+GitHub Actions (the **Test** workflow) still runs the tests on every pull request; it no longer deploys anything.
 
 ## Day to day
 
