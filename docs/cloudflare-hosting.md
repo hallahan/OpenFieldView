@@ -21,16 +21,7 @@ About 20 minutes of clicking. Do the steps in order.
    | Non-production branch deploy command | leave the default |
    | Path / root directory | leave empty (`/`) |
 
-5. Open **Advanced settings → Build variables** (if you use Sign in with GitHub, see [docs/github-sign-in.md](github-sign-in.md)) and add the same three values you have under GitHub's **Settings → Secrets and variables → Actions → Variables** (copy them before step 5). The names change from `OFV_…` to `VITE_…`:
-
-   | Variable name | Value |
-   | --- | --- |
-   | `VITE_GITHUB_CLIENT_ID` | same as `OFV_GITHUB_CLIENT_ID` |
-   | `VITE_GITHUB_APP_SLUG` | same as `OFV_GITHUB_APP_SLUG` |
-   | `VITE_AUTH_URL` | same as `OFV_AUTH_URL` |
-
-   None of these are secret. Skip this if you never set up sign-in; the viewer works without it.
-6. Click **Deploy**. The first build takes 1 to 2 minutes. When it finishes, the Worker opens with an address like `https://openfieldview.<your-account>.workers.dev`. Open it and load a sample job to check it.
+5. Click **Deploy**. The first build takes 1 to 2 minutes. When it finishes, the Worker opens with an address like `https://openfieldview.<your-account>.workers.dev`. Open it and load a sample job to check it.
 
 You can change any of these later under the Worker's **Settings → Build**. Check there that **Branch control → Production branch** is `main` and **Builds for non-production branches** is on (that gives each pull request a preview link, which Cloudflare posts as a comment on the PR; turn it off if you don't want those).
 
@@ -45,25 +36,11 @@ You can change any of these later under the Worker's **Settings → Build**. Che
 1. Open **openfieldview.org → DNS → Records → Add record**: Type **AAAA**, Name `www`, IPv6 address `100::`, Proxy status **Proxied** (orange cloud). This address goes nowhere on purpose; it only lets Cloudflare answer for `www`.
 2. Open **openfieldview.org → Rules → Overview → Create rule → Redirect Rule** and pick the template **Redirect from WWW to Root**. Check it targets `https://openfieldview.org` and keeps the query string, then click **Deploy**.
 
-## 4. Point sign-in at the new address (only if you use Sign in with GitHub)
-
-1. GitHub App settings (<https://github.com/settings/apps> → your app → **General**):
-   - **Homepage URL**: `https://openfieldview.org/`
-   - **Callback URL**: click **Add Callback URL** and add `https://openfieldview.org/` (remove the github.io ones after step 5).
-   - **Setup URL**: `https://openfieldview.org/`
-   - Click **Save changes**.
-2. The sign-in Worker (`openfieldview-auth`): **Settings → Variables and Secrets**, edit `ALLOWED_ORIGINS` to
-   `https://openfieldview.org,http://localhost:5173` and click **Deploy**.
-3. On https://openfieldview.org, sign in once to check it.
-
-Things saved in the browser (sign-in, remembered settings) belong to each address, so on every device you sign in once more at the new address.
-
-## 5. Turn off GitHub Pages
+## 4. Turn off GitHub Pages
 
 Once openfieldview.org works:
 
 1. <https://github.com/hallahan/OpenFieldView/settings/pages> → **Unpublish site** (in the box at the top that shows the live address). The old https://hallahan.github.io/OpenFieldView/ address stops working.
-2. Optional tidy-up: the `OFV_…` variables under **Settings → Secrets and variables → Actions → Variables** are no longer used and can be deleted.
 
 GitHub Actions (the **Test** workflow) still runs the tests on every pull request; it no longer deploys anything.
 

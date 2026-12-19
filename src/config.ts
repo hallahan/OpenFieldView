@@ -1,5 +1,5 @@
 // The "Sign in with GitHub" setup for this site, filled in at build time from
-// the Cloudflare build variables (docs/github-sign-in.md). None of these are
+// the repo's Actions variables (docs/github-sign-in.md). None of these are
 // secret: the client secret lives only in the sign-in worker (worker/auth.js).
 
 /** Client ID of the OpenFieldView GitHub App (github.com/settings/apps). */
