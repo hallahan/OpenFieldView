@@ -414,8 +414,9 @@ export function initAgent(host: AgentHost) {
 
     async set_basemap(args) {
       if (host.plain()) throw new ToolError("This job is drawn in its own assumed coordinates, which aren't a real place, so there is no basemap under it.");
+      // The buttons sit in the Basemap panel, which may be closed: they work all the same.
       const button = $<HTMLButtonElement>(`#basemap-toggle button[data-basemap="${args.basemap}"]`);
-      if (!usable(button)) throw new ToolError('The basemap buttons are not on the page just now.');
+      if (!button) throw new ToolError('The basemap buttons are not on the page just now.');
       if (!button.classList.contains('active')) {
         button.click();
         await sleep(300);
@@ -439,6 +440,12 @@ export function initAgent(host: AgentHost) {
         if (!book?.comparable.length) throw new ToolError('Changes need a field book with an earlier day of uploads.');
         host.book.compareWith(on ? (book.since ?? book.comparable[0]) : undefined);
         return { layer: name, on, ...(on ? { compared_with: book.since ?? book.comparable[0] } : {}) };
+      }
+      // A surface is made when it is first asked for, as Make a surface does.
+      const make = $<HTMLButtonElement>('#dtm-make');
+      if (on && (name === 'contours' || name === 'elevation_colors' || name === 'hillshade' || name === '3d') && usable(make)) {
+        make.click();
+        await sleep(1500);
       }
       const s = switches[name]?.();
       if (!(name in switches)) throw new ToolError(`There is no layer called "${name}". Layers: ${LAYERS.join(', ')}, or file:<name>.`);

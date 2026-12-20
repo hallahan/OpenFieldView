@@ -3,6 +3,9 @@
 @import '@fontsource-variable/source-serif-4/opsz.css';
 @import '@fontsource-variable/open-sans/wght.css';
 @import '@fontsource-variable/inconsolata/wght.css';
+/* Headers in EB Garamond; the name OpenFieldView alone in Cormorant Garamond bold. */
+@import '@fontsource-variable/eb-garamond/wght.css';
+@import '@fontsource/cormorant-garamond/latin-700.css';
 
 :root {
   --bg: #fffbf0;
@@ -21,6 +24,9 @@
   --font-serif: 'Aptos Serif', 'Source Serif 4 Variable', Georgia, serif;
   --font-sans: Aptos, 'Open Sans Variable', system-ui, sans-serif;
   --font-mono: 'Aptos Mono', 'Inconsolata Variable', ui-monospace, monospace;
+  /* Both run small beside the body text: set them a couple of points larger. */
+  --font-head: 'EB Garamond Variable', 'EB Garamond', Georgia, serif;
+  --font-brand: 'Cormorant Garamond', 'EB Garamond Variable', Georgia, serif;
   font-family: var(--font-serif);
   font-size: 15px;
   line-height: 1.4;

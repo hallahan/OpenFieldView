@@ -202,7 +202,7 @@ const str = (description: string, more: JsonSchema = {}): JsonSchema => ({ type:
 const number = (description: string, more: JsonSchema = {}): JsonSchema => ({ type: 'number', description, ...more });
 const flag = (description: string): JsonSchema => ({ type: 'boolean', description });
 
-export const BASEMAPS = ['streets', 'satellite', 'topo', 'usgs'] as const;
+export const BASEMAPS = ['streets', 'satellite', 'topo', 'usgs', 'grid'] as const;
 export const LAYERS = ['linework', 'shot_lines', 'gnss_baselines', 'contours', 'elevation_colors', 'hillshade', '3d', 'changes'] as const;
 export const SHEETS = ['letter', '11x17', '18x26'] as const;
 
@@ -328,7 +328,8 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'set_basemap',
     title: 'Change the basemap',
-    description: 'Switches the map under the job: `streets` (OpenStreetMap), `satellite` (imagery), `topo` (hill shading and contours from public elevation data) or `usgs` (the USGS topographic map from The National Map, United States only). A job shown in its own assumed coordinates has no basemap.',
+    description:
+      "Switches the map under the job: `streets` (OpenStreetMap), `satellite` (imagery), `topo` (hill shading and contours from public elevation data), `usgs` (the USGS topographic map from The National Map, United States only) or `grid` (a blank sheet with the grid lines of the job's coordinate system). A job shown in its own assumed coordinates has no basemap.",
     inputSchema: obj({ basemap: str('Which basemap.', { enum: [...BASEMAPS] }) }, ['basemap']),
     readOnly: false,
   },

@@ -3,7 +3,8 @@
 // the map without streets or imagery. MapLibre still needs a lat/long for
 // everything, so the job is laid out around 0°, 0° by a stand-in placement
 // with no rotation; there Web Mercator keeps distances true and the scale
-// bar stays right.
+// bar stays right. The Grid Lines basemap draws the same grid for a job on
+// the map, in its coordinate system (state plane, say).
 
 import type { GeoJSONSource, Map as MaplibreMap, StyleSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -34,33 +35,53 @@ export function gridLabel(axis: 'N' | 'E', meters: number, unit: number, step: n
   return `${axis} ${(meters / unit).toFixed(places)}`;
 }
 
+/** How a grid is laid on the map: grid [north, east] in meters to and from [lat, lon]. */
+export interface GridFrame {
+  toGrid(lat: number, lon: number): [number, number] | undefined;
+  toMap(north: number, east: number): [number, number] | undefined;
+}
+
+/** A placement (a turn, a scale and a shift) as a grid frame. */
+export function placementFrame(p: Placement): GridFrame {
+  return { toGrid: (lat, lon) => toGrid(p, lat, lon), toMap: (north, east) => placeGrid(p, north, east) };
+}
+
+/** Pieces each grid line is drawn in: a coordinate system's grid lines are curves on the map, if gentle ones. */
+const PIECES = 8;
+
 /**
  * Grid lines across the view, in job units of `unit` meters, with northings
  * labeled along the left edge and eastings along the bottom.
  */
-export function gridFeatures(frame: Placement, bounds: [number, number, number, number], unit: number): FeatureCollection {
+export function gridFeatures(frameOrPlacement: GridFrame | Placement, bounds: [number, number, number, number], unit: number): FeatureCollection {
+  const frame = 'toMap' in frameOrPlacement ? frameOrPlacement : placementFrame(frameOrPlacement);
   const [w, s, e, n] = bounds;
-  const corners = [
+  const features: Feature[] = [];
+  const found = [
     [s, w],
     [s, e],
     [n, w],
     [n, e],
-  ].map(([lat, lon]) => toGrid(frame, lat, lon));
+  ].map(([lat, lon]) => frame.toGrid(lat, lon));
+  if (found.some((c) => !c || !Number.isFinite(c[0]) || !Number.isFinite(c[1]))) return { type: 'FeatureCollection', features };
+  const corners = found as [number, number][];
   const minN = Math.min(...corners.map((c) => c[0]));
   const maxN = Math.max(...corners.map((c) => c[0]));
   const minE = Math.min(...corners.map((c) => c[1]));
   const maxE = Math.max(...corners.map((c) => c[1]));
   const span = Math.min(maxN - minN, maxE - minE) / unit;
-  const features: Feature[] = [];
   if (!(span > 0)) return { type: 'FeatureCollection', features };
   const step = gridStep(span);
   const m = step * unit;
   const at = (north: number, east: number) => {
-    const [lat, lon] = placeGrid(frame, north, east);
-    return [lon, lat];
+    const p = frame.toMap(north, east);
+    return p ? [p[1], p[0]] : [NaN, NaN];
   };
+  /** A grid line from one grid position to another, in pieces. */
+  const line = (n0: number, e0: number, n1: number, e1: number) =>
+    Array.from({ length: PIECES + 1 }, (_, i) => at(n0 + ((n1 - n0) * i) / PIECES, e0 + ((e1 - e0) * i) / PIECES)).filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]));
   for (let v = Math.ceil(minE / m) * m; v <= maxE; v += m) {
-    features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [at(minN, v), at(maxN, v)] } });
+    features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line(minN, v, maxN, v) } });
     features.push({
       type: 'Feature',
       properties: { label: gridLabel('E', v, unit, step), anchor: 'bottom', offset: [0, -0.3] },
@@ -68,7 +89,7 @@ export function gridFeatures(frame: Placement, bounds: [number, number, number, 
     });
   }
   for (let v = Math.ceil(minN / m) * m; v <= maxN; v += m) {
-    features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [at(v, minE), at(v, maxE)] } });
+    features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line(v, minE, v, maxE) } });
     features.push({
       type: 'Feature',
       properties: { label: gridLabel('N', v, unit, step), anchor: 'left', offset: [0.4, 0] },
@@ -79,13 +100,14 @@ export function gridFeatures(frame: Placement, bounds: [number, number, number, 
 }
 
 export function initLocalGrid(map: MaplibreMap) {
-  let frame: Placement | undefined;
+  let frame: GridFrame | undefined;
   let unit = 1;
   let queued = false;
 
   function update() {
     const source = map.getSource(SOURCE) as GeoJSONSource | undefined;
-    if (!source || !frame) return;
+    if (!source) return;
+    if (!frame) return source.setData({ type: 'FeatureCollection', features: [] });
     const b = map.getBounds();
     source.setData(gridFeatures(frame, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], unit));
   }
@@ -100,9 +122,9 @@ export function initLocalGrid(map: MaplibreMap) {
   });
 
   return {
-    /** Add the grid to the plain style, under the survey. */
+    /** Add the grid to a new style, under the survey: empty until a frame is set. */
     addLayers() {
-      if (!frame || map.getSource(SOURCE)) return;
+      if (map.getSource(SOURCE)) return;
       map.addSource(SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
         id: 'local-grid-lines',
@@ -127,9 +149,9 @@ export function initLocalGrid(map: MaplibreMap) {
       });
       update();
     },
-    /** Draw the grid for this stand-in placement, or none. */
-    set(f: Placement | undefined, metersPerUnit: number) {
-      frame = f;
+    /** Draw the grid in this frame (a stand-in placement, or a coordinate system), or none. */
+    set(f: GridFrame | Placement | undefined, metersPerUnit: number) {
+      frame = f && ('toMap' in f ? f : placementFrame(f));
       unit = metersPerUnit;
       update();
     },

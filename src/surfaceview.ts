@@ -1,6 +1,7 @@
-// The open job's surface (DTM): built from its shots and linework whenever
-// they change, with its panel (what's in it, the layer toggles, crossing
-// breaklines) and the 2D / 3D control on the map.
+// The open job's surface (DTM): built from its shots and linework once the
+// person asks for it with Make a surface, and again whenever they change,
+// with its panel (what's in it, the layer toggles, crossing breaklines) and
+// the 2D / 3D control on the map.
 
 import type maplibregl from 'maplibre-gl';
 import type { FeatureLibrary } from './fxl';
@@ -48,6 +49,10 @@ export function initSurfaceView(o: SurfaceViewOptions) {
   let hidden = false;
   let shown: { job: Job; surface: Surface; input: DtmInput } | undefined;
   let empty: DtmInput | undefined;
+  /** Whether a surface was asked for: none is built for a job until it is. */
+  let wanted = false;
+  /** The job as it stands, built or not. */
+  let latest: Job | null = null;
 
   function readLayers(): DtmLayers {
     try {
@@ -67,7 +72,13 @@ export function initSurfaceView(o: SurfaceViewOptions) {
 
   /** Rebuild the surface of these shots and lines, or clear it (no job). */
   function update(points: JxlPoint[] | undefined, figures: LineFigure[], library: FeatureLibrary | undefined, unit: Unit) {
-    next = points ? { points, figures, library, unit } : null;
+    latest = points ? { points, figures, library, unit } : null;
+    if (!latest) wanted = false;
+    schedule();
+  }
+
+  function schedule() {
+    next = wanted ? latest : null;
     clearTimeout(timer);
     timer = setTimeout(run, shown ? 200 : 0);
   }
@@ -100,7 +111,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     await dtm.set(shown?.surface, shown?.input.plane);
     if (!shown && dtm.is3d()) set3d(false);
     sync();
-    render(job);
+    render(latest && !wanted ? latest : job);
   }
 
   function sync() {
@@ -112,7 +123,13 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     const row = $('#dtm-row');
     row.hidden = !job;
     $('#dtm-controls').hidden = !shown;
+    $('#dtm-make').hidden = !job || wanted;
     if (!job) return;
+    if (!wanted) {
+      $('#dtm-status').textContent = 'Contours, elevation colors and hillshade, from the ground shots and breaklines of the open job.';
+      $('#dtm-crossings').innerHTML = '';
+      return;
+    }
     if (!shown) {
       $('#dtm-status').textContent =
         empty && empty.vertices.length
@@ -174,6 +191,12 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     $('#dtm-exaggeration').hidden = !on;
   }
 
+  $('#dtm-make').addEventListener('click', () => {
+    wanted = true;
+    $('#dtm-make').hidden = true;
+    $('#dtm-status').textContent = 'Making the surface…';
+    schedule();
+  });
   document.querySelectorAll<HTMLInputElement>('#dtm-row input[data-dtm]').forEach((i) =>
     i.addEventListener('change', () => setLayers({ ...layers, [i.dataset.dtm!]: i.checked })),
   );
@@ -192,6 +215,10 @@ export function initSurfaceView(o: SurfaceViewOptions) {
 
   return {
     update,
+    /** A different job is open: its surface waits to be asked for. */
+    newJob() {
+      wanted = false;
+    },
     /** Put the surface back on the map after the basemap style changes. */
     refresh: () => dtm.refresh(),
     /** Hide the surface while the Jobs view shows its pins instead. */

@@ -6,8 +6,8 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); }
 body { -webkit-text-size-adjust: 100%; }
 #root { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 a { color: var(--link); }
-h1 { margin: 0 0 12px; font-size: 30px; font-weight: 600; line-height: 1.15; }
-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
+h1 { margin: 0 0 12px; font: 600 33px/1.15 var(--font-head); }
+h2 { margin: 0 0 8px; font: 600 21px/1.25 var(--font-head); }
 p { margin: 0 0 12px; }
 .muted { color: var(--muted); }
 .small, small { font-size: 13.5px; }
@@ -19,7 +19,7 @@ button, input, select, .btn, nav, .badge, .meter-text, label > span, small { fon
   padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
   background: var(--sage); color: #1e1b4b;
 }
-.brand { display: flex; align-items: center; gap: 8px; color: #1e1b4b; text-decoration: none; font-size: 22px; font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 8px; color: #1e1b4b; text-decoration: none; font: 700 26px/1.1 var(--font-brand); }
 .brand img { width: 30px; height: 30px; }
 .top nav { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-size: 15px; font-weight: 600; }
 .top nav a, .nav-button {

@@ -51,6 +51,6 @@ button.report-link {
   font: 600 inherit; font-family: var(--font-sans); color: inherit; text-decoration: underline;
 }
 #status button.report-link { display: block; margin-top: 6px; font-size: 14.5px; }
-#ai-foot button.report-link { font-weight: 400; color: var(--link); white-space: nowrap; }
+#help-pop button.report-link { font-weight: 400; color: var(--link); white-space: nowrap; }
 #proj-text button.report-link { font-weight: 400; color: var(--link); }
 .foot button.report-link { font-weight: 400; color: var(--link); }
