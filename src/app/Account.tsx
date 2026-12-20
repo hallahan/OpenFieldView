@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, type User } from '../api';
 import { RequireUser, useSession } from './App';
-import { Meter } from './parts';
+import { Meter, PlainFields, typed } from './parts';
 
 export function Account() {
   return <RequireUser>{(user) => <AccountPage user={user} />}</RequireUser>;
@@ -58,20 +58,30 @@ function Photos({ user }: { user: User }) {
   );
 }
 
+const CHANGE_PASSWORD_FIELDS = `
+  <label>
+    <span>Current password</span>
+    <input id="current-password" name="current" type="password" autocomplete="current-password" required>
+  </label>
+  <label>
+    <span>New password</span>
+    <input id="new-password" name="next" type="password" autocomplete="new-password" required minlength="8">
+    <small class="muted">At least 8 characters.</small>
+  </label>`;
+
 function ChangePassword() {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean }>();
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
+    const { current, next } = typed(form);
     setBusy(true);
     setMessage(undefined);
     try {
       await api.changePassword(current, next);
-      setCurrent('');
-      setNext('');
+      form.reset();
       setMessage({ text: 'Password changed. Other devices have been signed out.', error: false });
     } catch (err) {
       setMessage({ text: (err as Error).message, error: true });
@@ -82,15 +92,7 @@ function ChangePassword() {
   return (
     <form className="card" onSubmit={submit}>
       <h2>Change your password</h2>
-      <label>
-        <span>Current password</span>
-        <input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
-      </label>
-      <label>
-        <span>New password</span>
-        <input type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
-        <small className="muted">At least 8 characters.</small>
-      </label>
+      <PlainFields html={CHANGE_PASSWORD_FIELDS} />
       {message && (
         <p className={message.error ? 'error' : 'ok'} role="status">
           {message.text}
@@ -103,16 +105,22 @@ function ChangePassword() {
   );
 }
 
+const DELETE_FIELDS = `
+  <label>
+    <span>Your password, to confirm</span>
+    <input id="delete-password" name="password" type="password" autocomplete="current-password" required>
+  </label>`;
+
 function DeleteAccount() {
   const { setUser } = useSession();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const { password } = typed(e.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -135,10 +143,7 @@ function DeleteAccount() {
         </button>
       ) : (
         <form onSubmit={submit}>
-          <label>
-            <span>Your password, to confirm</span>
-            <input type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
+          <PlainFields html={DELETE_FIELDS} focus />
           {error && (
             <p className="error" role="alert">
               {error}

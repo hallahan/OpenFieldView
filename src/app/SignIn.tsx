@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, ApiError } from '../api';
 import { useSession } from './App';
+import { PlainFields, typed } from './parts';
 
 /** After signing in, go back to the field book the person came from, if any. */
 function nextAddress(): string {
@@ -17,14 +18,7 @@ function leave(navigate: (to: string) => void) {
   else navigate(next);
 }
 
-/**
- * The email and password boxes of both forms, as plain HTML that React never
- * touches again. React rewrites the `name` and `type` attributes of any input
- * it manages at every keystroke, and browser autofill and password manager
- * extensions watch those attributes on a new-account form: Brave closed
- * outright while someone typed their email here. So the browser owns these
- * boxes, and the forms read them when they are sent.
- */
+/** The email and password boxes of the two forms (why they're plain HTML: PlainFields). */
 const fieldsHtml = (signup: boolean) => `
   <label>
     <span>Email</span>
@@ -35,18 +29,8 @@ const fieldsHtml = (signup: boolean) => `
     <input id="password" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required${signup ? ' minlength="8"' : ''}>
     ${signup ? '<small class="muted">At least 8 characters.</small>' : ''}
   </label>`;
-
-const Credentials = memo(function Credentials({ signup }: { signup: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.querySelector('input')?.focus(), []);
-  return <div ref={box} className="fields" dangerouslySetInnerHTML={{ __html: fieldsHtml(signup) }} />;
-});
-
-/** What was typed into the form's email and password boxes. */
-function credentials(form: HTMLFormElement) {
-  const data = new FormData(form);
-  return { email: String(data.get('email') ?? ''), password: String(data.get('password') ?? '') };
-}
+const SIGNIN_FIELDS = fieldsHtml(false);
+const SIGNUP_FIELDS = fieldsHtml(true);
 
 export function SignIn() {
   const { session, setUser } = useSession();
@@ -62,7 +46,7 @@ export function SignIn() {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { email, password } = credentials(e.currentTarget);
+    const { email, password } = typed(e.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -77,7 +61,7 @@ export function SignIn() {
     <section className="narrow card">
       <h1>Sign in</h1>
       <form onSubmit={submit}>
-        <Credentials signup={false} />
+        <PlainFields html={SIGNIN_FIELDS} focus />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -169,7 +153,7 @@ export function SignUp() {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { email, password } = credentials(e.currentTarget);
+    const { email, password } = typed(e.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -191,7 +175,7 @@ export function SignUp() {
       <h1>Create your account</h1>
       <p className="muted">Free. Your email and a password are all it takes.</p>
       <form onSubmit={submit}>
-        <Credentials signup />
+        <PlainFields html={SIGNUP_FIELDS} focus />
         {session.turnstileSiteKey && <Turnstile siteKey={session.turnstileSiteKey} onToken={setToken} />}
         {error && (
           <p className="error" role="alert">
