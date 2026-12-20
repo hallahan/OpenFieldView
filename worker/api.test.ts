@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unstable_startWorker } from 'wrangler';
+import { encodePoints, type PointRow } from '../src/pointtable';
 import { packSignature } from './versions';
 
 const ORIGIN = 'http://example.com';
@@ -48,6 +49,8 @@ function client() {
     put: (path: string, body: unknown) => call('PUT', path, body),
     del: (path: string) => call('DELETE', path),
     send: (path: string, bytes: Uint8Array) => call('PUT', path, undefined, bytes),
+    /** What this browser would send as its Cookie header. */
+    cookie: () => [...cookies].map(([k, v]) => `${k}=${v}`).join('; '),
   };
 }
 
@@ -185,6 +188,21 @@ describe('field books', () => {
     const back = await owner.patch(`/books/${book}/files/${second[1].fileId}`, { versionOf: first[0].logicalId });
     expect(back.data.file.logicalId).toBe(first[0].logicalId);
     expect((await client().patch(`/books/${book}/files/${second[1].fileId}`, { versionOf: 'none' })).status).toBe(404);
+  });
+
+  it('keeps two files of one name that land in the same upload folder', async () => {
+    // A big upload is planned in several calls that share a folder, and two uploads can fall in the same second.
+    const [one, two] = [bytesOf('the photo from the first subfolder'), bytesOf('another photo, same name, from the second')];
+    const first = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [describeFile('IMG_0001.jpg', one)] });
+    const second = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [describeFile('IMG_0001.jpg', two)], stamp: first.data.stamp });
+    expect(second.data.stamp).toBe(first.data.stamp);
+    const [a, b] = [first.data.files[0].fileId, second.data.files[0].fileId];
+    expect((await owner.send(`/books/${book}/files/${a}`, one)).status).toBe(200);
+    expect((await owner.send(`/books/${book}/files/${b}`, two)).status).toBe(200);
+    // Each version still downloads as what was sent for it.
+    expect(new TextDecoder().decode((await owner.get(`/books/${book}/files/${a}`)).data)).toBe('the photo from the first subfolder');
+    expect(new TextDecoder().decode((await owner.get(`/books/${book}/files/${b}`)).data)).toBe('another photo, same name, from the second');
+    expect((await owner.del(`/books/${book}/files/${a}?versions=all`)).data.deleted).toBe(2);
   });
 
   it('refuses bytes that are not what was planned', async () => {
@@ -359,5 +377,166 @@ describe('admin', () => {
     expect((await client().get(`/books/${book}`)).status).toBe(404);
     expect((await client().get(`/books/${book}/files/${file}`)).status).toBe(404);
     expect((await user.post('/signin', { email: 'rodman@example.com', password: 'chosen-by-admin' })).status).toBe(401);
+  });
+});
+
+describe('the connector for AI apps', () => {
+  const owner = client();
+  let book: string;
+  let job: { one: number; two: number };
+  let photo: number;
+
+  const point = (name: string, north: number, east: number, code: string): PointRow => ({ name, code, north, east, elevation: 100, lat: 37.5, lon: -122.3, type: 'GNSS' });
+  const table = (rows: PointRow[]) => bytesOf(encodePoints({ unit: 'sft', system: 'California Zone 3', rows }));
+  const dayOne = table([point('1', 5000, 5000, 'CP'), point('2', 5000, 5100, 'EP1')]);
+  const dayTwo = table([point('1', 5000, 5000, 'CP'), point('2', 5000, 5100.5, 'EP1'), point('3', 5100, 5100, 'EP1')]);
+  const CSV = '1,5000,5000,100,CP\n2,5000,5100,101,EP1\n';
+
+  /** Ask the connector as a chat app's server would: no Origin, no cookies unless given. */
+  async function mcp(method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
+    const res = await worker.fetch(`${ORIGIN}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18', ...headers },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { status: res.status, body: (await res.json()) as any, headers: res.headers };
+  }
+  async function tool(name: string, args: Record<string, unknown>, headers: Record<string, string> = {}) {
+    const { status, body } = await mcp('tools/call', { name, arguments: args }, headers);
+    expect(status).toBe(200);
+    return body.result.isError ? { error: body.result.content[0].text as string } : body.result.structuredContent;
+  }
+
+  beforeAll(async () => {
+    expect((await owner.post('/signup', { email: 'partychief@example.com', password: 'surveying1' })).status).toBe(200);
+    book = (await owner.post('/books', { name: '12-345 Oak Ave' })).data.book.id;
+    const signature = Array.from({ length: 40 }, (_, i) => i * 3 + 1);
+    const first = await upload(owner, book, '2026-12-18', [
+      { name: 'Oak Ave.job', bytes: bytesOf('the job on day one'), signature },
+      { name: 'control.csv', bytes: bytesOf(CSV) },
+      { name: 'IMG_0001.jpg', bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9]) },
+    ]);
+    const second = await upload(owner, book, '2026-12-19', [{ name: 'Oak Ave.job', bytes: bytesOf('the job on day two, with more shots'), signature: [...signature, 500] }]);
+    job = { one: first[0].fileId!, two: second[0].fileId! };
+    photo = first[2].fileId!;
+  });
+
+  it("keeps a survey file's points as a table beside it", async () => {
+    const before = (await owner.get(`/books/${book}`)).data;
+    expect(before.files.every((f: { hasPoints: boolean }) => !f.hasPoints)).toBe(true);
+    // Only the owner's page sends one, and only for a file that holds points.
+    expect((await client().send(`/books/${book}/files/${job.one}/points`, dayOne)).status).toBe(404);
+    expect((await owner.send(`/books/${book}/files/${photo}/points`, dayOne)).status).toBe(400);
+    expect((await owner.send(`/books/${book}/files/${job.one}/points`, new Uint8Array(70_000))).status).toBe(413);
+    expect((await owner.get(`/books/${book}/files/${job.one}/points`)).status).toBe(404);
+
+    const kept = await owner.send(`/books/${book}/files/${job.one}/points`, dayOne);
+    expect(kept.status).toBe(200);
+    expect(kept.data.file).toMatchObject({ id: job.one, hasPoints: true });
+    expect((await owner.send(`/books/${book}/files/${job.two}/points`, dayTwo)).status).toBe(200);
+    // It counts toward the account's storage, and sending it again replaces it.
+    const after = (await owner.get(`/books/${book}`)).data;
+    expect(after.usage.usedBytes).toBe(before.usage.usedBytes + dayOne.length + dayTwo.length);
+    expect((await owner.send(`/books/${book}/files/${job.one}/points`, dayOne)).status).toBe(200);
+    expect((await owner.get(`/books/${book}`)).data.usage.usedBytes).toBe(after.usage.usedBytes);
+
+    // Anyone who can open the book can fetch it, as text and never as a page.
+    const got = await client().get(`/books/${book}/files/${job.one}/points`);
+    expect(new TextDecoder().decode(got.data)).toBe(new TextDecoder().decode(dayOne));
+    expect(got.headers.get('content-type')).toContain('text/plain');
+    expect(got.headers.get('content-disposition')).toContain('Oak%20Ave.job.points.tsv');
+  });
+
+  it('speaks both eras of the protocol on one address', async () => {
+    const hello = await mcp('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    expect(hello.body.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'openfieldview' } });
+    expect(hello.headers.get('access-control-allow-origin')).toBe('*');
+    // It never starts a session or sets a cookie.
+    expect(hello.headers.get('mcp-session-id')).toBeNull();
+    expect(hello.headers.getSetCookie()).toEqual([]);
+    expect((await mcp('tools/list')).body.result.tools).toHaveLength(6);
+
+    const modern = await worker.fetch(`${ORIGIN}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'server/discover' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'd', method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } } }),
+    });
+    expect(((await modern.json()) as { result: { supportedVersions: string[] } }).result.supportedVersions[0]).toBe('2026-07-28');
+
+    const browser = await worker.fetch(`${ORIGIN}/mcp`, { headers: { accept: 'text/html' }, redirect: 'manual' });
+    expect(browser.status).toBe(302);
+    expect(browser.headers.get('location')).toBe(`${ORIGIN}/ai`);
+    expect((await worker.fetch(`${ORIGIN}/mcp`, { headers: { accept: 'text/event-stream' } })).status).toBe(405);
+  });
+
+  it('reads a public book for anyone who has its address', async () => {
+    const seen = await tool('get_field_book', { book: `${ORIGIN}/b/${book.toUpperCase()}` });
+    expect(seen).toMatchObject({ name: '12-345 Oak Ave', address: `${ORIGIN}/b/${book}`, password_protected: false });
+    expect(seen.days).toEqual([
+      { day: '2026-12-18', uploads: 3 },
+      { day: '2026-12-19', uploads: 1 },
+    ]);
+    expect(seen.files.find((f: { name: string }) => f.name === 'Oak Ave.job')).toMatchObject({ versions: 2, points_ready: true, download: `${ORIGIN}/api/books/${book}/files/${job.two}` });
+    expect(seen.files.find((f: { name: string }) => f.name === 'control.csv')).toMatchObject({ points_ready: false, text: true });
+
+    const points = await tool('list_points', { book, code: 'EP' });
+    expect(points).toMatchObject({ file: 'Oak Ave.job', uploaded: '2026-12-19', unit: 'sft', total: 2 });
+    expect((await tool('measure', { book, points: ['1', '2'] })).length).toBe(100.5);
+    const diff = await tool('what_changed', { book });
+    expect(diff).toMatchObject({ compared_with: '2026-12-18', added: 1, moved: 1, removed: 0 });
+    expect(diff.changes[0]).toMatchObject({ point: '2', kind: 'moved', moved: 0.5 });
+
+    // Text files come straight from storage, a part at a time.
+    const part = await tool('read_file', { book, file: 'control.csv', length: 20 });
+    expect(part).toMatchObject({ bytes: CSV.length, text: CSV.slice(0, 20), more: true, next_offset: 20 });
+    expect((await tool('read_file', { book, file: 'control.csv', offset: 20 })).text).toBe(CSV.slice(20));
+    expect((await tool('read_file', { book, file: 'Oak Ave.job' })).error).toContain("isn't a text file");
+    expect((await tool('list_points', { book, file: 'control.csv' })).error).toContain("haven't been made into a table");
+  });
+
+  it('opens a book with a password only to the password, whoever is signed in', async () => {
+    expect((await owner.patch(`/books/${book}`, { viewPassword: 'crew' })).data.book.hasPassword).toBe(true);
+    expect((await tool('get_field_book', { book })).error).toContain('view password');
+    expect((await tool('get_field_book', { book, password: 'guess' })).error).toContain("isn't the view password");
+    // The owner's own browser session opens nothing here: the connector doesn't read cookies.
+    expect((await tool('get_field_book', { book }, { cookie: owner.cookie() })).error).toContain('view password');
+
+    const opened = await tool('get_field_book', { book, password: 'crew' });
+    expect(opened).toMatchObject({ name: '12-345 Oak Ave', password_protected: true });
+    expect(opened.access).toMatch(/^[0-9a-f]{64}$/);
+    expect(opened.files.some((f: object) => 'download' in f)).toBe(false);
+    // What it handed back stands for the password from then on, until the password changes.
+    expect((await tool('list_points', { book, password: opened.access, limit: 1 })).returned).toBe(1);
+    await owner.patch(`/books/${book}`, { viewPassword: 'new crew' });
+    expect((await tool('list_points', { book, password: opened.access })).error).toContain("isn't the view password");
+    await owner.patch(`/books/${book}`, { viewPassword: null });
+    expect((await tool('list_points', { book })).total).toBe(3);
+  });
+
+  it('throws the tables away with the file, and when the coordinate system changes', async () => {
+    const used = async () => (await owner.get(`/books/${book}`)).data.usage.usedBytes as number;
+    const before = await used();
+    expect((await owner.del(`/books/${book}/files/${job.two}`)).status).toBe(200);
+    expect(await used()).toBe(before - bytesOf('the job on day two, with more shots').length - dayTwo.length);
+    expect(await tool('list_points', { book })).toMatchObject({ uploaded: '2026-12-18', total: 2 });
+
+    // A summary or a name is no reason to make them again; another coordinate system is.
+    await owner.patch(`/books/${book}`, { summary: { points: 2 } });
+    expect((await owner.get(`/books/${book}`)).data.files.find((f: { id: number }) => f.id === job.one).hasPoints).toBe(true);
+    await owner.patch(`/books/${book}`, { crs: JSON.stringify({ input: 'EPSG:2227', proj4: '+proj=lcc' }) });
+    const after = (await owner.get(`/books/${book}`)).data;
+    expect(after.files.every((f: { hasPoints: boolean }) => !f.hasPoints)).toBe(true);
+    expect(after.usage.usedBytes).toBe(before - bytesOf('the job on day two, with more shots').length - dayTwo.length - dayOne.length);
+    expect((await owner.get(`/books/${book}/files/${job.one}/points`)).status).toBe(404);
+    expect((await tool('list_points', { book })).error).toMatch(/haven't been made into tables.*owner opens/);
+  });
+
+  it('stops looking books up for whoever keeps asking for ones that are not there', async () => {
+    for (let i = 0; i < 60; i++) expect((await tool('get_field_book', { book: `zz${String(i).padStart(4, '0')}` })).error).toContain('no field book');
+    expect((await tool('get_field_book', { book: 'zz9999' })).error).toContain('Too many field book addresses');
+    // Even a real one, so there is nothing to learn by carrying on. The site's own pages count apart.
+    expect((await tool('get_field_book', { book })).error).toContain('Too many field book addresses');
+    expect((await client().get(`/books/${book}`)).status).toBe(200);
   });
 });

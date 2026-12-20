@@ -87,6 +87,43 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 .features article { padding: 18px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); }
 .features p { margin: 0; }
 
+/* ---------------------------------------------------------------- use with AI */
+.ai h3 { margin: 18px 0 6px; font: 700 13px var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.ai-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: 28px; align-items: center; padding: 20px 0 8px; }
+.ai-hero h1 { font-size: clamp(32px, 5vw, 48px); color: var(--accent); }
+.ai-kicker { margin: 0 0 6px; font: 700 13px var(--font-sans); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+/* A conversation, drawn: what asking looks like. */
+.ai-talk { margin: 0; padding: 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; font-family: var(--font-sans); font-size: 14.5px; }
+.ai-talk figcaption { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.ai-said { margin: 0; padding: 10px 13px; border-radius: 12px; max-width: 92%; overflow-wrap: anywhere; }
+.ai-said.you { align-self: flex-end; background: var(--active); color: var(--bg); border-bottom-right-radius: 3px; }
+.ai-said.it { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
+.ai-said p { margin: 0 0 6px; }
+.ai-said p:last-child { margin: 0; }
+.ai-said ul { margin: 0 0 8px; padding-left: 20px; }
+.ai-link { color: var(--link); text-decoration: underline; }
+.ai-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; margin-top: 22px; align-items: start; }
+.ai-ways .card { margin: 0; scroll-margin-top: 12px; }
+.ai-ways .badge { margin: 0 0 10px; }
+.ai-ways h2 { font-size: 24px; }
+.ai-ways ol { margin: 0 0 4px; padding-left: 22px; }
+.ai-ways li { margin-bottom: 4px; }
+.ai-other { margin: 10px 0 0; }
+.ai-copy { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.ai-copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 15px var(--font-mono); }
+.ai-asks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ai-asks li { margin: 0; padding: 8px 12px; border-radius: 8px; border-left: 3px solid var(--sage); background: var(--bg); font-style: italic; overflow-wrap: anywhere; }
+.ai-know { margin-top: 30px; }
+/* Three across at most: these cards hold more words than the start page's. */
+.ai-know .features { margin: 12px 0 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.ai-know .features h3 { margin: 0 0 6px; font: 600 17px var(--font-serif); text-transform: none; letter-spacing: 0; color: var(--fg); }
+.ai-dev { margin: 22px 0; }
+.ai-dev details { padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; }
+.ai-dev summary { cursor: pointer; font: 600 15px var(--font-sans); }
+.ai-dev code { font: 14px var(--font-mono); overflow-wrap: anywhere; }
+.ai-tools { margin: 0 0 12px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 16px; font-family: var(--font-sans); font-size: 14px; }
+.ai-tools code { font-weight: 600; margin-right: 4px; }
+
 /* ---------------------------------------------------------------- field books */
 .books-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .books-head h1 { margin: 0; }
@@ -154,6 +191,9 @@ label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; colo
 
 .turnstile:empty { display: none; }
 
+@media (max-width: 760px) {
+  .ai-hero { grid-template-columns: 1fr; gap: 18px; }
+}
 @media (max-width: 640px) {
   .page { padding-top: 18px; }
   h1 { font-size: 26px; }

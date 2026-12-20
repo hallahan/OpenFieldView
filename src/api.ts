@@ -61,6 +61,8 @@ export interface BookFile {
   /** When it was uploaded, UTC: also its folder in storage. */
   stamp: string;
   createdAt: string;
+  /** The book keeps this survey file's points as a table too, for the AI connector. */
+  hasPoints: boolean;
 }
 
 export interface BookView {
@@ -169,6 +171,9 @@ export const api = {
     call<{ stamp: string; day: string; files: PlannedUpload[] }>('POST', `/books/${id}/uploads`, { day, files, stamp }),
   deleteFile: (id: string, file: number, allVersions = false) =>
     call<{ ok: true; deleted: number }>('DELETE', `/books/${id}/files/${file}${allVersions ? '?versions=all' : ''}`),
+  /** Keep a survey file's points beside it as a table (src/pointtable.ts), which the AI connector answers from. */
+  sendPoints: (id: string, file: number, table: string) =>
+    call<{ file: BookFile }>('PUT', `/books/${id}/files/${file}/points`, new Blob([table], { type: 'text/tab-separated-values' })),
   /** Make a version its own file ('none'), or a version of another file. */
   setVersionOf: (id: string, file: number, versionOf: string) => call<{ file: BookFile }>('PATCH', `/books/${id}/files/${file}`, { versionOf }),
 

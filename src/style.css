@@ -52,9 +52,14 @@ button.link { background: none; border: none; color: var(--link); padding: 0; al
 .local-view #local-badge { display: flex; }
 .local-view #basemap-toggle, .local-view #align-imagery, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
 #proj-form { display: flex; gap: 6px; }
-#units-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-#units-row[hidden] { display: none; }
-#units-row select { flex: 1; min-width: 0; }
+#units-row, #order-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+#units-row[hidden], #order-row[hidden] { display: none; }
+#units-row select, #order-row select { flex: 1; min-width: 0; }
+/* Room for the whole of "Point, northing, easting (PNEZD)". */
+#order-row select { max-width: none; }
+/* How the order was settled, on a line of its own under the choice. */
+#order-row { flex-wrap: wrap; }
+#order-note { flex-basis: 100%; }
 input[type=search], #proj-input {
   flex: 1; width: 100%; padding: 6px 8px; font: inherit; color: var(--fg);
   background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
@@ -136,16 +141,16 @@ details { margin-top: 12px; }
 summary { cursor: pointer; color: var(--muted); }
 #map-tools { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 70px); }
 #basemap-toggle { display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.3); border-radius: 6px; overflow: hidden; }
-#align-imagery, #place-job {
+#align-imagery, #place-job, #draw-toggle {
   position: relative; padding: 6px 12px; border: none; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
   background: #fffbf0; color: #1e1b4b;
 }
-#align-imagery.active, #place-job.active { background: var(--accent); color: #fff; }
-/* A dot when this job's imagery has been moved. */
-#align-imagery.moved::after, #place-job.moved::after {
+#align-imagery.active, #place-job.active, #draw-toggle.active { background: var(--accent); color: #fff; }
+/* A dot when this job's imagery has been moved, or something is drawn on the map. */
+#align-imagery.moved::after, #place-job.moved::after, #draw-toggle.has::after {
   content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
 }
-#align-imagery.active.moved::after, #place-job.active.moved::after { background: #fff; }
+#align-imagery.active.moved::after, #place-job.active.moved::after, #draw-toggle.active.has::after { background: #fff; }
 .maplibregl-canvas-container.aligning { touch-action: none !important; }
 #align-bar, #place-bar {
   position: absolute; left: 10px; right: 60px; top: 52px; max-width: 460px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
@@ -216,6 +221,9 @@ button:disabled { opacity: .6; cursor: default; }
 .error-text { color: #e03131; }
 .small { font-size: 12px; margin: 0; }
 a { color: var(--accent); }
+/* Open a position in a maps app. */
+.map-links { display: flex; flex-wrap: wrap; gap: 2px 14px; font-family: var(--font-sans); font-size: 14px; font-weight: 500; }
+.map-links a { color: var(--link); white-space: nowrap; }
 .map-error { margin: 40px auto; max-width: 420px; padding: 16px; text-align: center; color: var(--muted); }
 
 /* Touch screens (phones, the controller): bigger targets, no zoom-on-focus. */
@@ -226,7 +234,7 @@ a { color: var(--accent); }
   #points-table td { padding: 11px 6px; }
   table.kv th, table.kv td { padding: 7px 6px; }
   #basemap-toggle button, #view-3d button { padding: 10px 14px; }
-  #align-imagery, #place-job, #local-badge { padding: 10px 14px; }
+  #align-imagery, #place-job, #draw-toggle, #local-badge { padding: 10px 14px; }
   #place-offer button { padding: 11px 16px; }
   #align-bar, #place-bar { top: 62px; }
   #place-rotation { font-size: 16px; padding: 9px 10px; }
@@ -234,6 +242,8 @@ a { color: var(--accent); }
   .align-actions button { padding: 10px 16px; }
   #dropzone { padding: 22px; }
   .fxl-actions label.link, .fxl-actions button.link { padding: 6px 0; }
+  .map-links { gap: 0 18px; }
+  .map-links a { padding: 8px 0; }
   .samples button.link { padding: 6px 0; }
   .drop-hint { display: none; }
   .detail-nav { font-size: 15px; }
@@ -306,6 +316,83 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #place-bar .align-actions button { flex: 1 1 auto; padding: 9px 6px; white-space: nowrap; }
 }
 
+/* Drawing on the map: the bar of tools, and the handles of what is being changed. */
+#draw-bar {
+  position: absolute; left: 10px; right: 60px; top: 52px; max-width: 540px; display: flex; flex-direction: column; gap: 8px;
+  padding: 8px 10px 10px; border-radius: 8px; background: var(--bg); color: var(--fg); box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  font: 14.5px var(--font-sans); max-height: calc(100% - 70px); overflow-y: auto;
+}
+#draw-bar[hidden] { display: none; }
+#draw-bar p { margin: 0; }
+.draw-tools { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.draw-tools button {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 0 auto; min-width: 50px;
+  padding: 6px 5px 4px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: 500 12px var(--font-sans);
+}
+.draw-tools button:hover { background: var(--panel); }
+.draw-tools button.active { background: var(--active); color: var(--bg); }
+.draw-tools button[data-act] { min-width: 34px; font-size: 19px; line-height: 1; }
+.draw-tools button:disabled { opacity: .35; }
+.draw-gap { flex: 1 1 6px; }
+.draw-prompt { font-weight: 500; }
+.draw-prompt.muted { font-weight: 400; }
+.draw-what { font-weight: 600; font-variant-numeric: tabular-nums; }
+.draw-hint { font-size: 12.5px; margin-top: 6px !important; }
+.draw-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.draw-actions button, #draw-keep button:not(.link) {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 600 14px var(--font-sans);
+}
+.draw-actions button.primary, #draw-keep button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.draw-actions button.danger { color: #b42318; }
+.draw-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
+#draw-label, #draw-cmd {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg);
+}
+#draw-label { flex: 1 1 160px; width: auto; font: 15px var(--font-sans); }
+#draw-cmd { font: 500 14px var(--font-mono); }
+.draw-colors { display: inline-flex; gap: 5px; }
+.draw-colors button { width: 24px; height: 24px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--sk); box-shadow: 0 0 0 1px var(--border); }
+.draw-colors button.on { box-shadow: 0 0 0 2px var(--fg); }
+#draw-note, #draw-keep p { font-size: 13.5px; }
+#draw-keep { display: flex; flex-direction: column; gap: 4px; }
+#draw-keep:empty { display: none; }
+.draw-unsaved { font-weight: 600; color: var(--accent); margin-right: 4px; }
+.sk-handle {
+  width: 16px; height: 16px; padding: 0; box-sizing: border-box; border: 3px solid var(--sk, #d6336c); border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.55); cursor: grab; touch-action: none;
+}
+/* A target a finger can find. */
+.sk-handle::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
+.sk-handle.start { background: var(--sk, #d6336c); border-color: #fff; }
+.sk-handle.mid { width: 11px; height: 11px; border-width: 2px; opacity: .8; }
+.sk-handle.mid::after { inset: -8px; }
+.sk-handle.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--sk, #d6336c); }
+/* Phones: drawing takes the panel's place under the map, so the map stays clear. */
+@media (max-width: 760px) {
+  .drawing #sidebar { display: none; }
+  .drawing main { display: flex; flex-direction: column; }
+  .drawing #map { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
+  #draw-bar {
+    /* As tall as the panel it stands in for, whatever it holds, so the map never jumps under a finger. */
+    position: static; flex: 0 0 auto; box-sizing: border-box; height: 42dvh; max-width: none; max-height: none; gap: 7px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .draw-tools { flex-wrap: wrap; justify-content: space-between; }
+  .draw-tools button[data-tool] { flex: 1 1 0; min-width: 44px; }
+  .draw-gap { flex-basis: 100%; height: 0; }
+  .draw-tools button[data-act] { flex: 0 0 44px; margin-left: auto; }
+  .draw-tools button[data-act] ~ button[data-act] { margin-left: 0; }
+  .draw-hint { display: none; }
+}
+@media (pointer: coarse) {
+  #draw-bar { top: 62px; }
+  .draw-tools button { min-width: 56px; padding: 8px 6px 6px; }
+  .draw-actions button, #draw-keep button:not(.link) { padding: 10px 14px; }
+  #draw-label, #draw-cmd { font-size: 16px; padding: 9px 10px; }
+  .draw-colors button { width: 30px; height: 30px; }
+  .sk-handle { width: 22px; height: 22px; }
+  .sk-handle.mid { width: 15px; height: 15px; }
+}
 /* The surface (DTM) of the open job. */
 #dtm-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 #observations-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
@@ -314,8 +401,9 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #export-row[hidden] { display: none; }
 .export-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .export-fields select { min-width: 0; width: 100%; max-width: none; }
-#export-pdf { align-self: flex-start; padding: 8px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
-#export-pdf:disabled { opacity: 0.6; cursor: default; }
+.export-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-buttons button { padding: 8px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.export-buttons button:disabled { opacity: 0.6; cursor: default; }
 #export-note { margin: 0; }
 #export-note:empty { display: none; }
 #export-note.error { color: var(--accent); }
@@ -346,9 +434,13 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #overlay-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 .section-label { font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .overlay-empty { margin: 0; font-size: 14px; color: var(--muted); }
-#overlay-row.has-overlays .overlay-empty { display: none; }
-#overlay-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-#overlay-list:empty { display: none; }
+#overlay-row.has-overlays .overlay-empty, #overlay-row.has-drawings .overlay-empty { display: none; }
+#overlay-list, #drawing-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#overlay-list:empty, #drawing-list:empty { display: none; }
+/* A drawing's CAD layers: a long list, so it scrolls inside its own box. */
+#drawing-list .overlay-folders > ul { max-height: 260px; overflow-y: auto; }
+#drawing-list .swatch.cad { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: baseline; }
+.drawing-problem { color: #b42318; }
 li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel); border-radius: 6px; }
 .overlay-head { display: flex; align-items: flex-start; gap: 4px; }
 .overlay-head .check { flex: 1; min-width: 0; align-items: center; }
@@ -406,6 +498,10 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decoration: none; }
 #book-hint { margin: 0; font-size: 14px; color: var(--muted); }
 #book-hint a { color: var(--link); }
+/* Where the page says an AI assistant can use it. Pushed to the foot of the panel. */
+#ai-foot { margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--border); font: 13px var(--font-sans); color: var(--muted); }
+#ai-foot a, .ai-note a { color: var(--link); white-space: nowrap; }
+.ai-note { margin: 8px 0 0; font: 13.5px var(--font-sans); color: var(--muted); }
 .book-mode #dropzone, .book-mode .samples, .book-mode header .sub, .book-mode #book-hint { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
 #book-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -433,6 +529,27 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 #book-days select { flex: 1; min-width: 0; max-width: none; font-weight: 600; }
 #book-days .icon-btn { font-size: 22px; line-height: 1; width: 34px; height: 34px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
 #book-days .icon-btn:disabled { opacity: .35; }
+/* What changed between two days of a field book. */
+#book-changes { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 14.5px; }
+#book-changes p { margin: 0; }
+.chg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.chg-head .check { flex: 1 1 auto; font-weight: 600; }
+.chg-head select { flex: 1 1 130px; min-width: 0; max-width: none; }
+.chg-summary { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.chg-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.chg-dot { display: inline-block; flex-shrink: 0; width: 11px; height: 11px; border-radius: 50%; border: 2px solid; margin-right: 2px; vertical-align: -1px; }
+.chg-dot.added { border-color: #2f9e44; background: rgba(47, 158, 68, .35); }
+.chg-dot.moved { border-color: #e8590c; background: rgba(232, 89, 12, .35); }
+.chg-dot.recoded { border-color: #1c7ed6; background: rgba(28, 126, 214, .35); }
+.chg-dot.removed { border: 0; width: 13px; height: 13px; border-radius: 0; background: linear-gradient(45deg, transparent 42%, #c92a2a 42%, #c92a2a 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #c92a2a 42%, #c92a2a 58%, transparent 58%); }
+.chg-list summary { cursor: pointer; color: var(--accent); }
+.chg-list ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 300px; overflow-y: auto; border-top: 1px solid var(--border); }
+.chg-list li { border-bottom: 1px solid var(--border); }
+#book #book-changes .chg-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; width: 100%; min-height: 40px; padding: 7px 4px; border: 0; border-radius: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+#book #book-changes .chg-row:hover { background: var(--panel); }
+.chg-row strong { font-family: var(--font-mono, monospace); }
+.chg-what { flex-basis: 100%; color: var(--muted); font-size: 13.5px; }
+.context-popup .chg-dot { margin-right: 6px; }
 #book-flash:empty { display: none; }
 #book-flash { padding: 8px 10px; border-radius: 6px; background: var(--panel); font-size: 14.5px; }
 #book-flash p { margin: 0; }

@@ -74,6 +74,13 @@ export const MIGRATIONS: string[][] = [
       updated_at TEXT NOT NULL
     )`,
   ],
+  [
+    // A survey file's points as a plain table (src/pointtable.ts), kept beside
+    // the file in the bucket at <its key>.points.tsv by the owner's browser,
+    // which can read the job formats. The connector for AI chat apps answers
+    // from it (worker/mcp.ts). Null until the table has been sent.
+    `ALTER TABLE files ADD COLUMN points_size INTEGER`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

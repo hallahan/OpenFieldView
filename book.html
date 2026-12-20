@@ -14,7 +14,7 @@
         <button id="sheet-handle" aria-label="Expand or collapse panel"><span></span></button>
         <header>
           <h1><a href="/" title="Your field books"><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</a></h1>
-          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce) and Carlson raw (.rw5) files in the browser. Files you open here stay on your device.</p>
+          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce), Carlson raw (.rw5) and points (.csv) files, and AutoCAD or Civil 3D drawings (.dwg), in the browser. Files you open here stay on your device.</p>
         </header>
 
         <!-- A field book, when the address is one (/b/k7m2xq). Filled in by src/fieldbook.ts. -->
@@ -30,6 +30,7 @@
           <div id="book-share-panel" class="book-panel" hidden>
             <p id="book-share-text"></p>
             <div class="row"><input id="book-link" readonly aria-label="Link to this field book" /><button id="book-copy">Copy link</button></div>
+            <p class="ai-note">An AI assistant can take this link too, and tell you what was shot or what changed. <a href="/ai">Use with AI</a></p>
           </div>
           <div id="book-settings" class="book-panel" hidden>
             <form id="book-rename-form">
@@ -44,13 +45,14 @@
             </form>
             <form id="book-crs-form">
               <label for="book-crs">Coordinate system</label>
-              <p class="muted">For files that don't say their own, such as Carlson RW5. Job files that carry a coordinate system keep using theirs.</p>
+              <p class="muted">For files that don't say their own, such as Carlson RW5 and points CSVs. Job files that carry a coordinate system keep using theirs.</p>
               <div class="row"><input id="book-crs" list="book-crs-presets" placeholder="EPSG:6419 or a proj4 string" autocomplete="off" spellcheck="false" /><button>Apply</button></div>
               <datalist id="book-crs-presets"></datalist>
             </form>
             <button type="button" id="book-delete" class="link danger">Delete this field book…</button>
           </div>
           <div id="book-days" hidden></div>
+          <div id="book-changes" hidden></div>
           <div id="book-flash" role="status"></div>
           <div id="book-empty" hidden></div>
           <ul id="book-files"></ul>
@@ -77,12 +79,13 @@
           <label id="dropzone" for="file-input">
             <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
             <input id="file-input" type="file" hidden />
-            <strong>Open a .job, .jxl, .vce or .rw5 file</strong>
+            <strong>Open a .job, .jxl, .vce, .rw5, .csv or .dwg file</strong>
             <span class="drop-hint">or drop it anywhere on the page</span>
           </label>
           <div class="samples">
             <button id="sample-btn" class="link">Try a sample file</button>
             <button id="sample-rw5-btn" class="link">Try an RW5 sample</button>
+            <button id="sample-csv-btn" class="link">Try a points CSV</button>
             <button id="sample-local-btn" class="link">Try assumed coordinates</button>
           </div>
 
@@ -139,7 +142,7 @@
           </section>
 
           <section id="export-row" hidden>
-            <div class="fxl-head"><span class="section-label">Plan (PDF)</span></div>
+            <div class="fxl-head"><span class="section-label">Plan (PDF or DXF)</span></div>
             <div class="export-fields">
               <label for="export-sheet">Sheet</label>
               <select id="export-sheet"></select>
@@ -160,7 +163,10 @@
               <label class="check"><input id="export-turn" type="checkbox" checked /><span>Turn to fit the sheet</span></label>
               <label class="check"><input id="export-color" type="checkbox" checked /><span>Colour</span></label>
             </div>
-            <button id="export-pdf" class="primary">Save as PDF</button>
+            <div class="export-buttons">
+              <button id="export-pdf" class="primary">Save as PDF</button>
+              <button id="export-dxf">Save as DXF</button>
+            </div>
             <p id="export-note" class="muted"></p>
           </section>
 
@@ -168,10 +174,11 @@
             <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
             <input id="overlay-input" type="file" multiple hidden />
             <div class="fxl-head"><span class="section-label">Map layers</span></div>
-            <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center.</p>
+            <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center, or the linework of an AutoCAD or Civil 3D drawing.</p>
             <ul id="overlay-list"></ul>
+            <ul id="drawing-list"></ul>
             <div class="fxl-actions">
-              <label for="overlay-input" class="link">Add a KML or KMZ</label>
+              <label for="overlay-input" class="link">Add a KML, KMZ or DWG</label>
             </div>
           </section>
 
@@ -184,6 +191,14 @@
                 <option value="ift">International feet</option>
                 <option value="m">Metres</option>
               </select>
+            </label>
+            <label id="order-row" hidden>
+              <span>Columns</span>
+              <select id="order-select">
+                <option value="PNEZD">Point, northing, easting (PNEZD)</option>
+                <option value="PENZD">Point, easting, northing (PENZD)</option>
+              </select>
+              <small id="order-note" class="muted"></small>
             </label>
             <form id="proj-form">
               <input id="proj-input" list="proj-presets" placeholder="EPSG:6419 or +proj=… string" autocomplete="off" />
@@ -228,6 +243,11 @@
           <section id="tab-metadata" class="tab" hidden></section>
         </div>
 
+        <!-- For people, and for an assistant reading the page: where its tools are (src/agent.ts). -->
+        <p id="ai-foot">
+          An AI assistant can read and work this page.
+          <a href="/ai" title="For assistants: this page's tools are at window.openfieldview. Start with openfieldview.help().">Use with AI</a>
+        </p>
       </aside>
       <main>
         <div id="map"></div>
@@ -235,6 +255,7 @@
           <div id="basemap-toggle">
             <button data-basemap="streets" class="active">Streets</button>
             <button data-basemap="satellite">Satellite</button>
+            <button data-basemap="topo">Topo</button>
           </div>
           <div id="view-3d" hidden>
             <button data-v="2d" class="active" title="Flat, looking straight down">2D</button>
@@ -244,6 +265,7 @@
           <button id="align-imagery" title="Drag the imagery to line it up with the survey" hidden>Align</button>
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
           <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
+          <button id="draw-toggle" class="map-tool" title="Draw on the map: lines, shapes and notes for the crew" aria-pressed="false" hidden>Draw</button>
         </div>
         <div id="align-bar" role="status" hidden>
           <p><strong>Drag the imagery</strong> to line it up with your points and linework. <span id="align-offset" class="muted"></span></p>
@@ -266,6 +288,7 @@
             <button id="place-done" class="primary">Done</button>
           </div>
         </div>
+        <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
         <div id="book-lock" hidden>
           <form class="lock-card">
             <img src="/field-book.svg" alt="" />
@@ -277,7 +300,7 @@
             <a href="/">OpenFieldView</a>
           </form>
         </div>
-        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
+        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .csv of points, a .dwg drawing, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

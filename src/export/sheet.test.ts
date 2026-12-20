@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { parseFxl } from '../fxl';
-import { parseJxl, type JxlDocument } from '../jxl';
+import { codedJob, FOOT } from '../fixtures/coded-job';
+import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
 import { METRES, US_SURVEY_FEET, type Unit } from '../properties';
 import { buildPlan, type Plan } from './plan';
@@ -14,7 +15,7 @@ function planOf(pts: [number, number][], unit: Unit = US_SURVEY_FEET): Plan {
   return {
     unit,
     frame: 'grid',
-    points: pts.map(([x, y], index) => ({ index, name: String(100 + index), code: '', x, y, z: 10 + index, color: '#c2410c', onLine: false })),
+    points: pts.map(([x, y], index) => ({ index, name: String(100 + index), code: '', x, y, z: 10 + index, color: '#c2410c', onLine: false, layer: 'POINTS' })),
     lines: [],
     fitted: { count: 0, worst: 0 },
   };
@@ -127,56 +128,22 @@ describe('laying a plan out on a sheet', () => {
     expect(layoutSheet(far, { sheet: 'letter', title: 'Far', focus: new Set([0, 1, 2, 3]) }).scale.text).toBe('1 in = 40 ft');
   });
 
+  it('makes room for what it is told to hold, such as a working area drawn round the job', () => {
+    const far = planOf([...box, [6050000, 2050000]]);
+    const focus = new Set([0, 1, 2, 3]);
+    const tight = layoutSheet(far, { sheet: 'letter', title: 'Far', focus });
+    const wide = layoutSheet(far, { sheet: 'letter', title: 'Far', focus, hold: [[6000000 - 2000, 2000000 - 2000], [6000000 + 2000, 2000000 + 2000]] });
+    expect(wide.scale.value).toBeGreaterThan(tight.scale.value);
+    // Still not the control miles away.
+    expect(wide.scale.value).toBeLessThan(layoutSheet(far, { sheet: 'letter', title: 'Far' }).scale.value);
+  });
+
   it('works in metres', () => {
     const layout = layoutSheet(planOf([[500000, 4000000], [500100, 4000060]], METRES), { sheet: 'tabloid', title: 'Metric' });
     expect(layout.scale.text).toBe('1:500');
     expect(layout.grid).toBe(50);
   });
 });
-
-// A small job in US survey feet on a California grid, coded with the test
-// library: a dashed edge of concrete with a curve in it, a fence, a filled
-// building, trees with a symbol and two control points.
-const FOOT = 1200 / 3937;
-function codedJob(): JxlDocument {
-  const rows: [string, string, number, number][] = [
-    ['CP1', 'CP', 20, 20],
-    ['CP2', 'CP', 380, 230],
-    ['100', 'PCC BL', 40, 60],
-    ['101', 'PCC', 120, 62],
-    ['102', 'PCC BC', 200, 70],
-    ['103', 'PCC', 250, 100],
-    ['104', 'PCC EC', 270, 150],
-    ['105', 'PCC EL', 275, 220],
-    ['110', 'FENCL BL', 40, 30],
-    ['111', 'FENCL', 180, 28],
-    ['112', 'FENCL EL', 330, 60],
-    ['120', 'BLDG BL', 80, 120],
-    ['121', 'BLDG', 160, 120],
-    ['122', 'BLDG', 160, 180],
-    ['123', 'BLDG CL', 80, 180],
-    ['130', 'TREE', 220, 190],
-    ['131', 'TREE', 300, 110],
-    ['132', 'TREE', 60, 205],
-  ];
-  const [lat0, lon0] = [38.5, -121.5];
-  const perLat = 1 / 111195;
-  const perLon = perLat / Math.cos((lat0 * Math.PI) / 180);
-  const points = rows.map(([name, code, e, n], index) => ({
-    index,
-    name,
-    code,
-    deleted: false,
-    coords: {
-      north: (2000000 + n) * FOOT,
-      east: (6000000 + e) * FOOT,
-      elevation: (100 + index * 0.37) * FOOT,
-      mapLat: lat0 + n * FOOT * perLat,
-      mapLon: lon0 + e * FOOT * perLon,
-    },
-  }));
-  return { points, crs: { distanceUnits: 'USSurveyFeet' } } as unknown as JxlDocument;
-}
 
 describe('ink', () => {
   it('darkens colours too pale for white paper and reads short and long hex', () => {

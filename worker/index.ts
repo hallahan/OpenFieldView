@@ -4,7 +4,9 @@
 
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { ToolError } from '../src/pointtable';
 import { checkPassword, hashPassword, hex, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256, sha256Hex } from './crypto';
+import { handleMcp, type McpBackend, type McpFile } from './mcp';
 import { ensureSchema } from './schema';
 import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
 
@@ -64,6 +66,8 @@ interface FileRow {
   signature: string | null;
   ready: number;
   created_at: string;
+  /** The size of its table of points in the bucket; null when it has none. */
+  points_size: number | null;
 }
 
 interface LibraryRow {
@@ -92,6 +96,10 @@ const DEFAULTS = {
 /** Cloudflare caps a request body at 100 MB on the free and pro plans. */
 const MAX_FILE_BYTES = 95 * MB;
 const MAX_THUMB_BYTES = 400 * 1024;
+/** A survey file's points as a table: about 80 bytes a point. */
+const MAX_POINTS_BYTES = 4 * MB;
+/** The kinds of file that hold points: jobs and points files, and drawings with COGO points. */
+const POINT_KINDS = ['survey', 'drawing'];
 /**
  * Where the feature libraries the admin shares with everyone are kept in the
  * bucket. Every account's folder is an email address, so has an @: this can
@@ -119,6 +127,13 @@ const MAX_FILES_PER_DAY = 3000;
 const MAX_SIGNATURE = 4000;
 /** Addresses with no book behind them that one network may ask for in ten minutes. */
 const MAX_MISSES = 30;
+/**
+ * The same for the connector for AI apps, counted apart and set higher: an
+ * app's servers ask for all of its users from a few addresses.
+ */
+const MCP_MAX_MISSES = 60;
+/** Wrong passwords for one book from one address in ten minutes. */
+const MAX_UNLOCK_TRIES = 20;
 const SESSION_COOKIE = 'ofv_session';
 const SESSION_DAYS = 30;
 /** An upload that was planned but never arrived stops counting after this. */
@@ -209,7 +224,7 @@ async function startSession(c: Ctx, userId: number) {
 
 async function usedBytes(db: D1Database, userId: number): Promise<number> {
   const row = await db
-    .prepare('SELECT COALESCE(SUM(f.size), 0) AS n FROM files f JOIN books b ON b.id = f.book_id WHERE b.user_id = ?')
+    .prepare('SELECT COALESCE(SUM(f.size + COALESCE(f.points_size, 0)), 0) AS n FROM files f JOIN books b ON b.id = f.book_id WHERE b.user_id = ?')
     .bind(userId)
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -218,7 +233,7 @@ async function usedBytes(db: D1Database, userId: number): Promise<number> {
 /** Everything in the bucket: every account's files and the shared feature libraries. */
 async function siteBytes(db: D1Database): Promise<number> {
   const row = await db
-    .prepare('SELECT (SELECT COALESCE(SUM(size), 0) FROM files) + (SELECT COALESCE(SUM(size), 0) FROM libraries) AS n')
+    .prepare('SELECT (SELECT COALESCE(SUM(size + COALESCE(points_size, 0)), 0) FROM files) + (SELECT COALESCE(SUM(size), 0) FROM libraries) AS n')
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
@@ -311,7 +326,12 @@ const fileJson = (f: FileRow) => ({
   day: f.day,
   stamp: f.stamp,
   createdAt: f.created_at,
+  /** Its points are kept as a table too, for the AI connector. */
+  hasPoints: f.points_size != null,
 });
+
+/** Where a survey file's table of points is kept: beside the file. */
+export const pointsKey = (f: Pick<FileRow, 'r2_key'>) => `${f.r2_key}.points.tsv`;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A real calendar date no later than tomorrow (UTC), so any time zone's today fits. */
@@ -796,7 +816,7 @@ app.post('/api/books/:book/unlock', async (c) => {
   const book = await findBook(c);
   if (!book) return fail(c, 404, "That field book doesn't exist.");
   if (!book.view_pass_hash) return c.json({ ok: true });
-  if (!(await allow(c.env.DB, `unlock:${book.id}:${clientIp(c)}`, 20, 600))) return fail(c, 429, 'Too many tries. Wait ten minutes and try again.');
+  if (!(await allow(c.env.DB, `unlock:${book.id}:${clientIp(c)}`, MAX_UNLOCK_TRIES, 600))) return fail(c, 429, 'Too many tries. Wait ten minutes and try again.');
   const password = str((await body(c)).password, 200) ?? '';
   if (!(await checkPassword(password, book.view_pass_hash))) return fail(c, 403, "That isn't the password for this field book.");
   setCookie(c, unlockCookie(book.id), await unlockValue(c.env.DB, book), {
@@ -829,6 +849,12 @@ app.patch('/api/books/:book', async (c) => {
     const crs = b.crs === null ? null : str(b.crs, 2000);
     if (crs === undefined) return fail(c, 400, 'That coordinate system is too long.');
     await db.prepare('UPDATE books SET crs = ? WHERE id = ?').bind(crs || null, book.id).run();
+    if ((crs || null) !== book.crs) {
+      // The tables of points were made with the old coordinate system and units. The owner's page makes them again.
+      const { results } = await db.prepare('SELECT * FROM files WHERE book_id = ? AND points_size IS NOT NULL').bind(book.id).all<FileRow>();
+      for (let i = 0; i < results.length; i += 1000) await c.env.BUCKET.delete(results.slice(i, i + 1000).map(pointsKey));
+      if (results.length) await db.prepare('UPDATE files SET points_size = NULL WHERE book_id = ?').bind(book.id).run();
+    }
   }
   if (b.summary !== undefined) {
     const summary = JSON.stringify(b.summary);
@@ -921,6 +947,11 @@ app.post('/api/books/:book/uploads', async (c) => {
   const prefix = `${bookPrefix(user.email, book)}${stamp}/`;
   const plan: { file: PlannedFile; action: string; of?: string; reason?: string; logicalId: string; key?: string }[] = [];
   const names = new Set<string>();
+  // The folder can hold files already: from an earlier call of the same upload, or from
+  // another upload in the same second. A name taken there is taken here too, or the
+  // second file's bytes would land on the first's.
+  const there = await db.prepare('SELECT r2_key FROM files WHERE book_id = ? AND stamp = ?').bind(book.id, stamp).all<{ r2_key: string }>();
+  for (const f of there.results) if (f.r2_key.startsWith(prefix)) names.add(f.r2_key.slice(prefix.length).toLowerCase());
   for (const file of files as PlannedFile[]) {
     const d = decide(existing, file);
     if (d.action === 'duplicate') {
@@ -1040,7 +1071,7 @@ app.delete('/api/books/:book/files/:file', async (c) => {
   const { results } = all
     ? await c.env.DB.prepare('SELECT * FROM files WHERE book_id = ? AND logical_id = ?').bind(book.id, file.logical_id).all<FileRow>()
     : { results: [file] };
-  await c.env.BUCKET.delete(results.map((f) => f.r2_key));
+  await c.env.BUCKET.delete(results.flatMap((f) => (f.points_size != null ? [f.r2_key, pointsKey(f)] : [f.r2_key])));
   await c.env.DB.batch([
     ...results.map((f) => c.env.DB.prepare('DELETE FROM files WHERE id = ?').bind(f.id)),
     c.env.DB.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id),
@@ -1064,6 +1095,124 @@ app.patch('/api/books/:book/files/:file', async (c) => {
   }
   await c.env.DB.prepare('UPDATE files SET logical_id = ? WHERE id = ?').bind(logicalId, file.id).run();
   return c.json({ file: fileJson({ ...file, logical_id: logicalId }) });
+});
+
+// ------------------------------------------------------------------ a file's points as a table
+
+// The owner's browser reads the job formats; the Worker can't. So the page
+// sends each survey file's points as a small table, and the connector for AI
+// chat apps (worker/mcp.ts) answers from that.
+app.put('/api/books/:book/files/:file/points', async (c) => {
+  const book = await findBook(c);
+  const user = c.get('user');
+  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to add to.");
+  const file = await findFile(c, book);
+  if (!file || !file.ready) return fail(c, 404, "That file isn't in this field book.");
+  if (!POINT_KINDS.includes(file.kind)) return fail(c, 400, "That kind of file doesn't hold points.");
+  const size = Number(c.req.header('content-length'));
+  // A table is smaller than the job it came from, though a short points file's can be a little larger.
+  const most = Math.min(MAX_POINTS_BYTES, Math.max(64 * 1024, file.size * 3));
+  if (!Number.isInteger(size) || size <= 0 || size > most || !c.req.raw.body) return fail(c, 413, 'That table of points is too large.');
+  const db = c.env.DB;
+  const adding = size - (file.points_size ?? 0);
+  const [used, limit] = [await usedBytes(db, user.id), await limitFor(db, user)];
+  if (used + adding > limit) return fail(c, 413, "That would go over your account's upload limit.", { quota: true });
+  if ((await siteBytes(db)) + adding > (await setting(db, 'site_cap_bytes'))) return fail(c, 507, 'OpenFieldView is out of storage space for now.', { siteFull: true });
+  // Counted with the day's uploads, so sending tables in a loop runs into the same limit.
+  if (!(await allow(db, `files:${user.id}`, MAX_FILES_PER_DAY, 86_400))) return fail(c, 429, 'Too many uploads today. Try again tomorrow.');
+  await c.env.BUCKET.put(pointsKey(file), c.req.raw.body, { httpMetadata: { contentType: 'text/tab-separated-values; charset=utf-8' } });
+  await db.prepare('UPDATE files SET points_size = ? WHERE id = ?').bind(size, file.id).run();
+  return c.json({ file: fileJson({ ...file, points_size: size }) });
+});
+
+app.get('/api/books/:book/files/:file/points', async (c) => {
+  const book = await findBook(c);
+  if (!book) return fail(c, 404, "That field book doesn't exist.");
+  if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
+  const file = await findFile(c, book);
+  const object = file?.ready && file.points_size != null ? await c.env.BUCKET.get(pointsKey(file)) : null;
+  if (!file || !object) return fail(c, 404, "That file's points haven't been made into a table yet.");
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${file.name}.points.tsv`)}`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-cache',
+    },
+  });
+});
+
+// ------------------------------------------------------------------ the connector for AI chat apps
+
+// Where worker/mcp.ts gets books and files. It is given no cookies: an
+// assistant sees what anyone with the book's address sees, and a book with a
+// view password needs the password each time (or the value that stands for
+// it, the same one a browser keeps after unlocking the book).
+function mcpBackend(c: Ctx): McpBackend {
+  const db = c.env.DB;
+  const origin = new URL(c.req.url).origin;
+  const rows = new Map<number, FileRow>();
+  return {
+    origin,
+    async open(code, password) {
+      // As on the book's own page: asking for one address after another is looking for other people's books.
+      const misses = `mcp-miss:${clientIp(c)}`;
+      if (await over(db, misses, MCP_MAX_MISSES, 600)) {
+        throw new ToolError("Too many field book addresses that don't exist were asked for from this app in the last few minutes. Wait ten minutes, then try again with the address checked.");
+      }
+      const book = await db.prepare('SELECT * FROM books WHERE id = ?').bind(code).first<BookRow>();
+      if (!book) {
+        await allow(db, misses, MCP_MAX_MISSES, 600);
+        throw new ToolError(`There is no field book at ${origin}/b/${code}. Check the address with the person: the code is the six letters and digits after /b/. The book may also have been deleted.`);
+      }
+      let access: string | undefined;
+      if (book.view_pass_hash) {
+        access = await unlockValue(db, book);
+        if (!password) throw new ToolError('This field book has a view password. Ask the person for it and pass it as `password`.');
+        if (!(await sameSecret(password, access))) {
+          // Only wrong passwords are counted, so an assistant that passes the right one every time is never held up.
+          const tries = `unlock:${book.id}:${clientIp(c)}`;
+          if (await over(db, tries, MAX_UNLOCK_TRIES, 600)) throw new ToolError('Too many wrong passwords for this field book. Wait ten minutes before trying again.');
+          if (!(await checkPassword(password, book.view_pass_hash))) {
+            await allow(db, tries, MAX_UNLOCK_TRIES, 600);
+            throw new ToolError("That isn't the view password for this field book. Ask the person to check it.");
+          }
+        }
+      }
+      const { results } = await db.prepare('SELECT * FROM files WHERE book_id = ? AND ready = 1 ORDER BY day, stamp, id').bind(book.id).all<FileRow>();
+      for (const f of results) rows.set(f.id, f);
+      const shown = bookJson(book);
+      return {
+        id: book.id,
+        name: book.name,
+        hasPassword: !!book.view_pass_hash,
+        ...(access ? { access } : {}),
+        summary: shown.summary && typeof shown.summary === 'object' ? (shown.summary as Record<string, unknown>) : null,
+        updatedAt: book.updated_at,
+        files: results.map((f): McpFile => ({ id: f.id, logicalId: f.logical_id, name: f.name, kind: f.kind, size: f.size, day: f.day, stamp: f.stamp, pointsSize: f.points_size })),
+      };
+    },
+    async points(file) {
+      const row = rows.get(file.id);
+      const object = row && row.points_size != null ? await c.env.BUCKET.get(pointsKey(row)) : null;
+      return object ? object.text() : undefined;
+    },
+    async bytes(file, offset, length) {
+      const row = rows.get(file.id);
+      const object = row ? await c.env.BUCKET.get(row.r2_key, { range: { offset, length } }) : null;
+      return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
+    },
+  };
+}
+
+app.all('/mcp', async (c) => {
+  if (c.req.method === 'POST') {
+    if (!c.env.DB || !c.env.BUCKET) {
+      return c.json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'This copy of OpenFieldView has no database, so it has no field books to read.' } }, 503);
+    }
+    await ensureSchema(c.env.DB);
+  }
+  return handleMcp(c.req.raw, mcpBackend(c));
 });
 
 // ------------------------------------------------------------------ thumbnails

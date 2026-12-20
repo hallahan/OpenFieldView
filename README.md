@@ -1,6 +1,6 @@
 # OpenFieldView
 
-A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) and Carlson SurvCE / SurvPC raw data (`.rw5`), and will grow to cover other data collector formats.
+A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file (`.csv`, PNEZD or PENZD) and AutoCAD or Civil 3D drawings (`.dwg`), and will grow to cover other data collector formats.
 
 Try it at https://openfieldview.org/.
 
@@ -9,16 +9,20 @@ There are two ways to use it:
 - **Open a file without an account** at https://openfieldview.org/viewer. The file is read in the browser and never leaves the device.
 - **Keep a job's files in a field book.** With a free account, a field book holds a job's field files, map layers and photos together, day by day, at one address the crew can open. See [Field books](#field-books).
 
-Open a `.jxl`, `.job`, `.rw5` or `.vce` file either way and you get:
+Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with COGO points in it, either way and you get:
 
-- its points on a MapLibre map (streets or satellite basemap), coloured by code
+- its points on a MapLibre map (streets, satellite or topo basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Measurements** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
-- a plan of the job as a PDF, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
+- a plan of the job as a PDF, or as a DXF drawing for CAD, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
+- links that open a point, or the job, in Google Maps, Apple Maps or Organic Maps, see below
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
+- the linework and text of an AutoCAD or Civil 3D drawing (`.dwg`) drawn under the job as a map layer, see below
+- **Draw**: lines, polygons, rectangles, circles, points and notes drawn on the map by tapping or by typing CAD-style commands, to mark a working area or leave a note for the crew, see [Drawing on the map](#drawing-on-the-map)
+- **Use with AI**: Claude, ChatGPT and other assistants can read a field book through a connector, and an assistant working in the browser can drive the map, see [Use with AI](#use-with-ai)
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
@@ -29,9 +33,12 @@ A field book is a light collection of everything for one job: data collector fil
 
 - **One address.** Each book lives at `openfieldview.org/b/<code>`, where the code is six random letters and digits. Anyone with the link can open it on a controller, a phone or a desktop, without an account. The owner can add a simple view password for the crew, and is the only one who can add or remove files.
 - **Day by day.** Every day with uploads has its own address, `…/b/<code>/2026-12-19`, which shows the book as it stood at the end of that day. The plain address is always the latest. Files added or updated on the day you're looking at are marked **New** and **Updated**.
+- **What changed.** From a book's second day on, **Show what changed since** marks the day's work on the map: a ring round each point that's new (green), moved (orange, with a line back to where it was) or re-coded (blue), and a red cross where a point that's gone used to be. A list under it says how far each point moved and what its code was, and a tap goes to the point, zooming in until the move can be seen. The comparison is with the day before unless you pick an earlier one, and it's part of the address (`…/b/<code>?since=2026-12-14`), so the link you send shows the same thing. Points are matched by name within a file and its versions, never across files; a point with the same name and a different position has moved.
 - **Versions.** A file you upload again becomes a new version of the one before instead of a second file. It's matched by name, and for job files by content: a job saved under a new name that shares most of its points with one in the book is taken as the same job. A file that's byte for byte the same as one already there is skipped. Earlier versions stay in the book and can be downloaded. A wrong guess is put right under the file's versions: split the newest one off as its own file, or say which file it's a newer version of.
-- **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files are drawn as grey points around it, and a tap opens them.
+- **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files and points files are drawn as grey points around it, and a tap opens them. A job file is opened ahead of a points file.
 - **Photos.** Photos are listed in the book and shown with the point whose attributes name them. To save space they're shrunk to 2000 pixels on the long side before upload, keeping the EXIF and XMP data (time, GPS position, camera). **Keep original photos** on the Account page turns that off.
+- **A sketch.** What the owner draws on the map with **Draw** is saved into the book as `Sketch.sketch.json`, a file like any other: everyone who opens the book sees it, each save is a new version, and an earlier day's address shows the sketch as it stood then. See [Drawing on the map](#drawing-on-the-map).
+- **An AI assistant can read it.** Give an assistant the book's address and it can list the days and files, look through the points, measure and say what changed. See [Use with AI](#use-with-ai).
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
 
 Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
@@ -44,7 +51,7 @@ Accounts, field books and the list of files are in a Cloudflare D1 database. The
 <email>/<book code>-<book name>/<upload time, UTC>/<file>
 ```
 
-Uploading a file again adds a new folder with a later time; nothing is overwritten. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
+Uploading a file again adds a new folder with a later time; nothing is overwritten. Beside each survey file is its table of points, `<file>.points.tsv` (see [Use with AI](#use-with-ai)), which counts toward the account's limit. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
 
 ### Running your own
 
@@ -77,6 +84,35 @@ An RW5 doesn't say which coordinate system it's in, so pick one under the point 
 - grid coordinates in that zone are placed on the map, like a JXL's grid-only points
 - when GPS points carry both lat/long and a local grid, the rest of the job's local grid is fitted to them (a 2D similarity transformation), so total station work on a localized, assumed grid lands in the right place
 - otherwise, assumed coordinates such as N 5000, E 5000 don't fall in the zone, so they're left off the map rather than drawn hundreds of miles away
+
+## Points files (CSV)
+
+A list of points in a text file opens like a job: one point to a line, as point, northing, easting, elevation, description (**PNEZD**) or point, easting, northing, elevation, description (**PENZD**). Commas, tabs, semicolons or spaces can separate the columns, a description in quotes can hold commas, and the elevation and description can be left out. A header row and lines starting with `#` are fine. Any `.csv` is read this way, and so is a `.txt`, `.pts` or `.asc` whose lines look like points. In a field book it's the `.csv` files that are drawn; one that isn't a list of points (a report, a spreadsheet) is kept with the book and left off the map. A points file uploaded again under the same name is a new version of it; unlike a job, it's never matched by its contents, since a list of a job's points is a file of its own. The description is the point's code, so linework, the surface and the PDF plan work as for a job.
+
+Such a file says nothing about itself, so three things are settled under the point list:
+
+- **Coordinate system.** Pick one from the list (the six California zones of NAD83(2011) and UTM zones 10 and 11) or type an EPSG code or a proj4 string. It starts as California zone 3, or as the one used last on the device.
+- **Distance units.** US survey feet unless you choose international feet or metres.
+- **Columns.** A header row that names northing and easting (or Y and X) settles the order. Without one, the order is the one that puts the points inside the coordinate system: in a state plane zone or UTM, a northing read as an easting lands far outside it. Assumed coordinates fit neither way, so PNEZD is taken, and the choice is there to change.
+
+The units and column order chosen last are remembered on the device. In a field book, the owner's choices are kept with the book's coordinate system, so everyone who opens the book sees the points in the same place. Points in assumed coordinates open in their own coordinates and can be placed by hand, like any other [job in assumed coordinates](#jobs-in-assumed-coordinates). A file of latitudes and longitudes isn't read yet.
+
+## AutoCAD and Civil 3D drawings (DWG)
+
+A `.dwg` is read in the browser, with no AutoCAD or Civil 3D and nothing sent anywhere. It is two things at once:
+
+- **Its COGO points are a list of points.** A Civil 3D drawing's COGO points open like a points file: number, northing, easting, elevation and raw description, with the description as the point's code, so linework from codes, the surface and the plans work as for a job. A point's panel adds what the drawing says about it: its full description and description format, layer, point and label style, and rotations. As with a points file the coordinate system and units are chosen under the point list (the reader doesn't take them from the drawing), and points in assumed coordinates open on a plain grid and can be placed by hand.
+- **Its model space is a map layer.** Lines, arcs, circles, ellipses, polylines, splines, solid fills, hatches (as a light fill inside their boundary), text, AutoCAD points and blocks are drawn under the job in the drawing's colours, darkened where they'd vanish on the street map. Text is its true size on the ground: it reads when you zoom in, and is a faint stroke where it would be too small to read. Each drawing is listed under **Map layers** with a switch, zoom and remove, and a **Layers** list that switches its CAD layers on and off. Tap anything to see what it is and which layer it's on. Layers that are off, frozen or set not to plot in the drawing aren't shown.
+
+Open one from the page's **Open** box, **Add a KML, KMZ or DWG**, or by dropping it on the page; in a field book, add it like any other file. A drawing with no COGO points is a map layer only.
+
+**Where it goes on the map.** A drawing is in grid coordinates, so it sits where the open job's grid does: through the job's coordinate system, in the job's own coordinates on the plain grid, or wherever a job in assumed coordinates was placed by hand. It's taken to be in the job's units. With no job open it uses the field book's coordinate system, or the one chosen last on the device; if its coordinates fall outside that system (assumed coordinates do), it is shown on the plain grid instead. A drawing that can't be put where the open job is says so in its row.
+
+**Civil 3D objects** (surfaces, alignments, parcels, pipe networks, their labels) are drawn from the picture of each that Civil 3D keeps in the drawing. A drawing saved with `PROXYGRAPHICS` set to 0 keeps no such pictures: the row then says how many objects couldn't be drawn. Set `PROXYGRAPHICS` to 1 in Civil 3D, save, and add the drawing again. COGO points don't need it: they are read from the drawing's point database, and the app draws them itself in place of the drawing's own markers and labels.
+
+Read: drawings saved in the AutoCAD 2004, 2010, 2013 and 2018 formats (2018 is what AutoCAD and Civil 3D 2018 and later save). A drawing in the 2007 format, or 2000 and older, says so and asks for a **Save As** in the 2018 format. Not drawn yet: images, wipeouts (which only hide what's under them), 3D solids, dimensions, hatch patterns and linetype patterns (a line with a linetype is dashed), paper space layouts, and external references. DXF files aren't read yet. An arc is drawn as short chords that stay within a hundredth of a drawing unit of it.
+
+In a field book a drawing uploaded again under the same name is a new version of it. The reader is in `src/dwg/` and has its own [README](src/dwg/README.md).
 
 ## Linework from feature codes
 
@@ -116,7 +152,7 @@ Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20
 
 ## Plans (PDF)
 
-**Plan (PDF)** under the map saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
+**Save as PDF** in the **Plan (PDF or DXF)** box under the map saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
 
 - **Coordinates.** The plan is drawn in the job's own grid coordinates and units, not from the map: a point sits exactly where its stored northing and easting put it, whether those are state plane, UTM or assumed. Grid ticks are labelled with their northings and eastings. A point that has only a latitude and longitude is placed on the grid from the points that have both, and the page says how many were.
 - **Sheets.** Letter, 11 × 17 inches, and the California record of survey sheet: 18 × 26 inches with a one inch margin.
@@ -127,6 +163,82 @@ Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20
 - **Layers.** Grid, linework, points, labels and the border are separate layers that a PDF reader can switch off.
 
 One sheet per file for now: a job too large for the scale you pick is cut off at the border, and the title strip says so.
+
+## Drawings (DXF)
+
+**Save as DXF** in the same box saves the job as a drawing for AutoCAD, Civil 3D, BricsCAD, QGIS or anything else that reads DXF, with the sheet, scale, area and labels chosen for the PDF. Like the PDF it is made in the browser.
+
+- **Model space** is the job in its own grid coordinates and units, one drawing unit to a foot or a metre, never moved or turned: each point at its stored northing, easting and elevation, the linework as polylines, and each point's name, elevation and code as text beside it. The whole job is there, whatever area the sheet shows.
+- **Layers.** Points and lines go on the layer the feature library gives their code. A code the library doesn't list, or a job with no library, gets a layer named after the code without its string number (`EP1` and `EP2` share `EP`); points with no code are on `POINTS`. Names, elevations and codes are on `PT_NAME`, `PT_ELEV` and `PT_DESC`. All three are always in the drawing: the ones you didn't tick are on layers that are switched off. Layers and lines take the library's colours, and white or black in a library becomes colour 7, which CAD shows as whichever suits its background. Untick **Colour** and everything is colour 7.
+- **Sized for the plot.** Text is 0.08 inch high on paper at the plot scale (2 mm on a metric job), a dashed line's dashes are the library's lengths at that scale, and a library symbol is a block (`SYM_` and its name) drawn once and placed on each point at its plotted size.
+- **The sheet** is a layout named `Letter`, `11x17` or `18x26`, in inches for a job in feet and millimetres for one in metres. It has the PDF plan's border, title strip, scale bar, north arrow and grid ticks, and a locked viewport onto the model at the plot scale. Where the PDF turns the plan to fit, the drawing turns the viewport's view and leaves the model alone, so coordinates stay true; text and symbols are turned to read level on the sheet. The viewport's outline is on `VIEWPORT`, a layer that doesn't plot.
+- **Format.** AutoCAD 2004 DXF, in text, which current CAD programs read. Labels aren't thinned or moved clear of each other as they are on the PDF: they are text to move as you draft.
+
+Not in the drawing yet: a library's fills and the marks along a line such as a fence's, true arcs (a curve is short chords through the shots), 3D polylines and the surface.
+
+## Drawing on the map
+
+**Draw**, beside the basemap buttons, opens a bar of tools for marking up the map: the limits of the working area, a route in, where to park, a note for the crew that works there tomorrow. It isn't survey data. Nothing drawn is added to the job's points or linework.
+
+- **Tools.** Point, line, polygon, rectangle, circle and note. Tap the map for each point, then **Done** (or **Close shape**, which joins a line back to its start as a polygon). A rectangle is two opposite corners and is square to grid north; a circle is its centre and a point on its rim, or a typed radius. The bar says what the tool wants next, and once a thing is drawn it shows its length, or its area and the distance round it, in the job's units.
+- **Snapping.** A tap on or beside one of the job's points takes that point's exact coordinates, not the spot the finger landed on.
+- **Typed commands.** The command box under the tools takes the commands a CAD or TBC user would type, with or without a tool running. `LINE` (`L`), `POLYGON` (`POL`), `RECTANGLE` (`REC`), `CIRCLE` (`C`), `POINT` (`PO`) and `TEXT` (`T`) start a tool; `REVERSE` (`REV`), `ERASE` (`E`), `UNDO` (`U`), `REDO` and `ZOOM` (`Z`) act on what's drawn; `?` lists them. A whole shape can go on one line: `L 101 102 103` draws through three of the job's points, `REC 5000,5000 @100,50` a rectangle 100 north by 50 east from a corner, `C 101 25` a circle of radius 25 about point 101, `T 101 Stay off the fresh concrete` a note. A `C` at the end of a line closes it.
+- **Where a point is wanted**, type `northing,easting` in the job's units, the name of one of the job's points, `@north,east` for a step from the last point, or `@distance<azimuth` for a distance and direction from it. The azimuth is from grid north, as decimal degrees (`45.5`), degrees-minutes-seconds (`45-30-00`) or a bearing (`N45-30E`). On a bare map with no job open, coordinates are `latitude,longitude`.
+- **Changing it.** With **Select**, tap something to pick it. Drag a round handle to move a corner, a small handle between two corners to add one, or the shape itself to move all of it; tap a corner and **Remove corner** takes it out. A picked thing can be given a name or a note, which is written beside it, and one of seven colours. **Delete** removes it. **Undo** and **Redo** (Ctrl+Z, Ctrl+Y) step through every change.
+- **Reverse direction.** A picked line or shape shows arrows along it and a filled handle at its start. **Reverse direction** (or `REV`) turns a line end for end, and sends a polygon or rectangle the other way round its corners, keeping its first corner. A circle, a point and a note have no direction.
+- **Where it sits.** With a job open, a sketch is in the job's grid coordinates, so it follows the job: under its coordinate system, where a job in assumed coordinates has been placed by hand, and onto its plans. With no job open it's in latitude and longitude.
+- **Where it's kept.** In the viewer a sketch stays on the device, one for each job file by name, and **Download** saves it as a `.sketch.json` file that **Add a map layer** or a field book reads back. In a field book the owner presses **Save to the field book**; until then the change is only on the owner's device, and **Discard changes** goes back to what the book holds. A visitor to a book can draw too, for their own eyes: it stays on their device. An earlier day's address shows the sketch as it stood then and doesn't offer **Draw**.
+- **On plans.** Lines, polygons, rectangles and circles drawn on a job are on its PDF and DXF plans in their colours, on a layer named `SKETCH` in the DXF, and the whole-job sheet is sized to hold them, so a working area drawn round the job plots with it.
+
+On a phone the tools sit under the map while you draw, in place of the panel, so the map stays clear.
+
+Not built yet: names and notes on the plans (only the lines are plotted), snapping to the corners of other drawn things, true arcs (a circle is a ring of short chords), rectangles turned off grid north, line styles and widths, and drawing by several people on one book at once (the last save wins, and earlier versions stay in the book).
+
+## Use with AI
+
+OpenFieldView has two sets of tools for an AI assistant: a connector that a chat app such as Claude or ChatGPT talks to, and tools on the map page for an assistant that works in the browser. The **Use with AI** page (`/ai`) has the setup steps for people; [`/llms.txt`](public/llms.txt) is the summary for assistants.
+
+### The connector
+
+`https://openfieldview.org/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/) server. Add it to an assistant as a custom connector (in Claude: Customize, Connectors, Add custom connector; in ChatGPT: Developer mode, then a new plugin with no authentication), then paste a field book's address into a chat.
+
+- **What it does.** `get_field_book` lists a book's days and files, `describe_points` sums a survey file up (how many points, the unit and coordinate system, the extent, how many carry each code), `list_points` finds points by name, code, how they were measured, distance from a point or bounds, `measure` gives grid distances, azimuths and an area along points, `what_changed` lists the points added, removed, moved and re-coded between two days of a file, and `read_file` returns a text file (CSV, JobXML, RW5, KML, a sketch) a part at a time.
+- **It only reads**, and it sees what anyone with the book's address sees. It takes no sign-in and reads no cookies, so being signed in to OpenFieldView gives an assistant nothing. For a book with a view password the assistant has to pass the password; the answer carries an `access` value that stands for it afterwards, until the password changes.
+- **Tables of points.** The server can't read a job format, so the owner's page does: when the owner opens a book signed in, the page stores each survey file's points beside the file as tab-separated text (name, northing, easting, elevation, code, latitude, longitude, how it was measured, in the job's unit), for every version, a dozen files a visit. The connector answers from those. Until a file has one, the connector says so and asks for the owner to open the book. A table is thrown away with its file, and all of a book's tables when its coordinate system is changed, to be made again. Anyone who can open the book can download one from `/api/books/<code>/files/<id>/points`.
+- **Limits.** The connector reads tables of up to 1 MB, about 12,000 points, and compares two versions whose tables together are within that: on Cloudflare's free plan a request gets 10 ms of processor time. After sixty addresses that don't exist from one network in ten minutes it stops looking books up for that network, and after twenty wrong passwords for one book it stops checking passwords for that book, until the ten minutes are up.
+- **Protocol.** Streamable HTTP with one JSON answer per request, no sessions and no streams. It speaks revision 2026-07-28 (every request names its version; `server/discover`) and answers `initialize` for 2025-03-26 to 2025-11-25.
+
+### On the map page
+
+On a field book's page and in the viewer, `window.openfieldview` has `help()`, `tools()` and `call(name, input)`, for an assistant that drives the browser for a person (Claude in Chrome, the browser in the Claude desktop app). Where the browser has WebMCP (`document.modelContext`, which Chrome is trying out), the same tools are registered with it.
+
+- **Looking.** `describe` (what is open, the unit, the coordinate system, the book's days and files), `list_points`, `get_point` (everything about one point, with its photos and map links), `measure` (grid, ground and slope distances, as a line's properties give them), `list_lines`, `read_file`, `what_changed`.
+- **Working the map.** `set_view`, `select_point`, `set_basemap`, `set_layer` (linework, shot lines, baselines, contours, elevation colours, hill shading, 3D, the changes, a book's files).
+- **Drawing and plans.** `draw` runs the typed commands of [Drawing on the map](#drawing-on-the-map), `list_drawn` and `remove_drawn` manage what was drawn, and `save_plan` saves the PDF or DXF plan as **Save as PDF** and **Save as DXF** do.
+- **What it can't do.** The tools do what the person at the screen could do with the page open. They don't upload, delete or change anything in a field book, and what an assistant draws stays on the device until the person saves it.
+- **A link to a point.** `…/b/<code>?point=101` opens a book on that point.
+
+Point names, codes, notes and file contents are what people typed in the field. Both sets of tools hand them over marked as data, and tell the assistant not to take them as instructions.
+
+Both also tell the assistant that OpenFieldView is open source and where this repository is: in the connector's instructions and in what `get_field_book` answers, in the page's `help()` and in what `describe` answers, and in `/llms.txt`, which says where to start reading. Asked how a distance is worked out or how a format is read, an assistant can read the code instead of guessing.
+
+Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, linework and photos through the connector, and making a table again when the geoid model a `.job` needs turns up later (a table made without it says its GNSS points have no elevations).
+
+## Basemaps
+
+**Streets**, **Satellite** and **Topo** at the top of the map choose what the job is drawn over, and the choice is remembered on the device.
+
+- **Streets** is OpenStreetMap, from [OpenFreeMap](https://openfreemap.org/).
+- **Satellite** is Esri World Imagery. Imagery is often a metre or more out: see [Lining up with the basemap](#lining-up-with-the-basemap).
+- **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet for a job in feet and in metres for one in metres. Once a site fills the screen they are every 10 ft with every 50 ft heavier and labelled (5 m and 25 m), and wider apart further out.
+
+The topo elevations are public data, the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open data set: about a 10 m grid in the United States, from the USGS. They show the lie of the land around a site. They are not the survey, and no substitute for one: the job's own [surface](#surface-dtm) and its contours are drawn over them, darker. The hill shading and the contour lines are worked out in the browser from the elevation tiles (`topo.ts`, `terrain.ts`, with [maplibre-contour](https://github.com/onthegomap/maplibre-contour)).
+
+## Open in a maps app
+
+A point's panel has **Open in** with links to Google Maps, Apple Maps and Organic Maps, for driving to a control point or finding a shot again. The Metadata tab has the same links for the job as a whole, at the middle of what was measured. On a phone or a controller a link opens the app if it is installed, and the app's web page if it isn't.
+
+The links carry the position the point is drawn at on the map (WGS84 at today's date, after the shift below) and the point's name, and nothing else. A job still in assumed coordinates has no links until it is placed on the map.
 
 ## Positions
 
@@ -177,7 +289,7 @@ npm run preview  # the built site and the API together, as deployed
 
 For a local admin account, put `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.dev.vars` file (it's git-ignored) and sign in with them.
 
-The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers.
+The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono) and the connector for AI apps (`worker/mcp.ts`), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers.
 
 ## License
 

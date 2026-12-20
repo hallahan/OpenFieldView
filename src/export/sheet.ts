@@ -4,7 +4,7 @@
 
 import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
 import type { Unit } from '../properties';
-import { Pdf, textWidth, type Font, type Rgb } from './pdf';
+import { Pdf, textWidth, type Font, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
 
 export type SheetName = 'ros' | 'tabloid' | 'letter';
@@ -76,6 +76,8 @@ export interface SheetOptions {
   library?: FeatureLibrary;
   /** The points to frame, by their index in the job. Left out: all of them. */
   focus?: Set<number>;
+  /** More places the sheet must hold, whatever the focus: what was drawn round the job by hand. */
+  hold?: XY[];
   now?: Date;
 }
 
@@ -139,6 +141,7 @@ export function layoutSheet(plan: Plan, options: SheetOptions): SheetLayout {
   // Lines belong to the frame only when it is the whole plan: a line can run
   // well outside the points that were asked for.
   if (!options.focus) for (const l of plan.lines) for (const q of l.pts) framed.push(q);
+  for (const q of options.hold ?? []) framed.push(q);
   if (!framed.length) for (const p of plan.points) framed.push([p.x, p.y]);
   if (!framed.length) framed.push([0, 0]);
   const outline = hull(framed);
@@ -259,6 +262,20 @@ class Taken {
   }
 }
 
+/**
+ * What the sheet's ticks, border and title strip are drawn with: a PDF page,
+ * or the paper space of a CAD drawing. Millimetres from the sheet's bottom left.
+ */
+export interface Canvas {
+  stroke(color: Rgb, width: number, dash?: number[]): void;
+  fill(color: Rgb): void;
+  line(pts: readonly (readonly [number, number])[], close?: boolean): void;
+  path(pts: readonly (readonly [number, number])[], close?: boolean): { paint(how: 'stroke' | 'fill' | 'both'): void };
+  rect(x: number, y: number, w: number, h: number): { paint(how: 'stroke' | 'fill' | 'both'): void };
+  text(x: number, y: number, text: string, o: TextOptions): void;
+  placed(x: number, y: number, angle: number, scale: number, draw: () => void): void;
+}
+
 export interface SheetResult {
   pdf: Pdf;
   layout: SheetLayout;
@@ -329,7 +346,12 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
 const LABEL = 2.1;
 const GRID_LABEL = 1.9;
 
-function drawGrid(pdf: Pdf, plan: Plan, layout: SheetLayout, taken: Taken) {
+/** The grid ticks and the names of the grid lines, for a drawing that has no labels to keep them clear of. */
+export function drawTicks(canvas: Canvas, plan: Plan, layout: SheetLayout) {
+  drawGrid(canvas, plan, layout, new Taken());
+}
+
+function drawGrid(pdf: Canvas, plan: Plan, layout: SheetLayout, taken: Taken) {
   const { area, grid, toSheet, toPlan, rotation } = layout;
   const corners = [toPlan(area.x, area.y), toPlan(area.x + area.w, area.y), toPlan(area.x, area.y + area.h), toPlan(area.x + area.w, area.y + area.h)];
   const range = (i: 0 | 1) => {
@@ -558,7 +580,7 @@ function labelPoint(pdf: Pdf, at: XY, reach: number, lines: { text: string; font
 }
 
 /** The border, the title strip, the scale bar and the north arrow. */
-function drawFrame(pdf: Pdf, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }) {
+export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }) {
   const { sheet, area, scale, rotation } = layout;
   const [x0, y0, w] = [sheet.margin, sheet.margin, area.w];
   const strip = sheet.strip;
@@ -623,7 +645,7 @@ function drawFrame(pdf: Pdf, plan: Plan, layout: SheetLayout, options: SheetOpti
   more.slice(0, room).forEach((s, i) => pdf.text(x0 + pad, titleAt - t * 0.35 - (i + 1) * lead, fitText(s, 'Helvetica', t * 0.95), { size: t * 0.95 }));
 }
 
-function drawNorth(pdf: Pdf, cx: number, cy: number, half: number, rotation: number) {
+function drawNorth(pdf: Canvas, cx: number, cy: number, half: number, rotation: number) {
   pdf.placed(cx, cy, rotation, 1, () => {
     pdf.stroke(BLACK, 0.3);
     pdf.line([
@@ -647,7 +669,7 @@ function drawNorth(pdf: Pdf, cx: number, cy: number, half: number, rotation: num
 }
 
 /** A bar of round divisions, as long as fits in `room` millimetres. */
-function drawScaleBar(pdf: Pdf, x: number, y: number, room: number, scale: PlotScale, unit: string, t: number) {
+function drawScaleBar(pdf: Canvas, x: number, y: number, room: number, scale: PlotScale, unit: string, t: number) {
   const total = roundDown(room / scale.mmPerUnit);
   // 100 is halved, 200 is quartered and 500 is cut in five.
   const lead = Math.round(total / 10 ** Math.floor(Math.log10(total) + 1e-9));

@@ -38,7 +38,7 @@ function Welcome({ offline }: { offline: string }) {
         <article>
           <h2>Your field data, on a map</h2>
           <p>
-            Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5) and KML or KMZ layers. Mixed total station and
+            Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points in a CSV (PNEZD or PENZD), AutoCAD and Civil 3D drawings (.dwg) and KML or KMZ layers. Mixed total station and
             GNSS shots, site calibrations, linework from your feature codes, contours and a surface.
           </p>
         </article>
@@ -52,6 +52,13 @@ function Welcome({ offline }: { offline: string }) {
         <article>
           <h2>One link for the crew</h2>
           <p>Anyone with the link can open a field book on a controller, a phone or a desktop. Add a simple password when a job calls for it.</p>
+        </article>
+        <article>
+          <h2>Works with your AI assistant</h2>
+          <p>
+            Give Claude, ChatGPT or another assistant a field book and ask what was shot, how far apart two points are or what moved since yesterday. In your
+            browser it can work the map for you. <Link to="/ai">Use with AI</Link>
+          </p>
         </article>
         <article>
           <h2>Free and open source</h2>

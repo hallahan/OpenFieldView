@@ -62,17 +62,24 @@ export const SAME_JOB = 0.6;
 /** Too few points to tell two jobs apart by their contents. */
 const MIN_POINTS = 3;
 
+/**
+ * A list of points (.csv) is matched by name alone. It can hold the very
+ * points of a job in the book, or the control that a longer list starts with,
+ * and still be a file of its own.
+ */
+const pointsList = (name: string) => /\.csv$/i.test(name);
+
 export function decide(existing: Existing[], file: Incoming): Decision {
   const same = existing.find((e) => e.sha256 === file.sha256);
   if (same) return { action: 'duplicate', logicalId: same.logicalId, of: same.name };
   const named = existing.find((e) => e.name.toLowerCase() === file.name.toLowerCase());
   if (named) return { action: 'version', logicalId: named.logicalId, reason: 'name', of: named.name };
   const sig = file.signature;
-  if (kindOf(file.name) === 'survey' && sig && sig.length >= MIN_POINTS) {
+  if (kindOf(file.name) === 'survey' && !pointsList(file.name) && sig && sig.length >= MIN_POINTS) {
     let best: Existing | undefined;
     let bestShare = 0;
     for (const e of existing) {
-      if (e.kind !== 'survey' || !e.signature || e.signature.length < MIN_POINTS) continue;
+      if (e.kind !== 'survey' || pointsList(e.name) || !e.signature || e.signature.length < MIN_POINTS) continue;
       const share = overlap(e.signature, sig);
       if (share > bestShare) [best, bestShare] = [e, share];
     }

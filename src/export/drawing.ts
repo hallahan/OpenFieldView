@@ -1,0 +1,333 @@
+// A plan as a CAD drawing (DXF). Model space holds the job in its own
+// coordinates and units, the way it would be drafted: points with their
+// elevations, their names, elevations and codes as text, the linework, and
+// the library's symbols as blocks. The sheet is a paper space layout: a
+// viewport onto the model at the plot scale, turned as the PDF plan is
+// turned, inside the same border and title strip.
+
+import type { FeatureLibrary, Stroke } from '../fxl';
+import { Dxf, type Look, type Rgb255, type Space } from './dxf';
+import type { Font, Rgb, TextOptions } from './pdf';
+import type { Plan } from './plan';
+import { drawFrame, drawTicks, layoutSheet, type Canvas, type SheetLayout, type SheetOptions } from './sheet';
+
+/** Layers of the drawing that aren't named after a code. */
+export const LAYERS = {
+  names: 'PT_NAME',
+  elevations: 'PT_ELEV',
+  codes: 'PT_DESC',
+  sheet: 'SHEET',
+  ticks: 'SHEET_GRID',
+  viewport: 'VIEWPORT',
+} as const;
+
+/** Height of the capitals of a point's text on paper, in millimetres: 0.08 inch, or 2 mm on a metric sheet. */
+const capHeight = (feet: boolean) => (feet ? 0.08 * 25.4 : 2);
+/** Half the size of a library symbol on paper, in millimetres, as on the PDF. */
+const SYMBOL = 1.5;
+/** The capitals of Helvetica and Arial are this much of the type size. */
+const CAPS = 0.716;
+
+export interface DrawingResult {
+  /** The .dxf file. */
+  bytes: Uint8Array;
+  layout: SheetLayout;
+  /** Name of the layout that holds the sheet. */
+  sheet: string;
+  layers: string[];
+}
+
+function rgb255(css: string | undefined): Rgb255 {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(css?.trim() ?? '');
+  if (!m) return [0, 0, 0];
+  const hex = m[1].length === 3 ? [...m[1]].map((ch) => ch + ch).join('') : m[1];
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb255;
+}
+
+const same = (a: Rgb255, b: Rgb255) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
+/** Draw a plan as a DXF drawing, with the sheet the options ask for as its layout. */
+export function planDxf(plan: Plan, options: SheetOptions): DrawingResult {
+  const layout = layoutSheet(plan, options);
+  const dxf = new Dxf();
+  const feet = plan.unit.label !== 'm';
+  const color = options.color !== false;
+  // Drawing units to a millimetre of paper at the plot scale.
+  const k = 1 / layout.scale.mmPerUnit;
+  // Text and symbols are turned back, to stand upright on the turned sheet.
+  const level = -layout.rotation;
+  const r = (level * Math.PI) / 180;
+  const along = (dx: number, dy: number): [number, number] => [dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)];
+
+  dxf.style('Bold', 'arialbd.ttf');
+  dxf.style('Italic', 'ariali.ttf');
+
+  // A layer takes the colour of the first thing drawn on it; anything of
+  // another colour on the same layer carries its own.
+  const layerColors = new Map<string, Rgb255>();
+  const look = (layer: string, css: string): Look => {
+    const rgb: Rgb255 = color ? rgb255(css) : [0, 0, 0];
+    const name = dxf.layer(layer, { rgb });
+    const of = layerColors.get(name) ?? (layerColors.set(name, rgb), rgb);
+    return same(of, rgb) ? { layer: name } : { layer: name, rgb };
+  };
+
+  // ---- linework, under the points
+  for (const line of plan.lines) {
+    const closed = line.polygon && line.pts.length > 2;
+    const pts = closed ? line.pts.slice(0, -1) : line.pts;
+    const style = line.style;
+    const base = style?.base ?? 'solid';
+    if (base === 'none') continue;
+    const l = look(line.layer, line.color);
+    if (Array.isArray(base) && base.length >= 2) {
+      // The pattern is millimetres on paper: here it is lengths in the model
+      // at the plot's scale, alternately dash and gap.
+      l.linetype = dxf.linetype(
+        style!.name,
+        `${style!.name}, drawn for ${layout.scale.text}`,
+        base.map((v, i) => (i % 2 ? -1 : 1) * v * k),
+      );
+      l.ltscale = line.styleScale || 1;
+    }
+    dxf.model.polyline(pts, closed, l);
+  }
+
+  // ---- points, their symbols and their text
+  const want = options.labels ?? { name: true };
+  const labelLayers = [
+    [LAYERS.names, want.name],
+    [LAYERS.elevations, want.elevation],
+    [LAYERS.codes, want.code],
+  ] as const;
+  // Every point's text is in the drawing. The kinds not asked for are on
+  // layers that are switched off, so they are one click away.
+  for (const [name, on] of labelLayers) dxf.layer(name, { off: !on });
+  const h = capHeight(feet) * k;
+  const decimals = feet ? 2 : 3;
+  for (const p of plan.points) {
+    const l = look(p.layer, p.color);
+    dxf.model.point(p.x, p.y, p.z ?? 0, l);
+    let reach = 0.5;
+    if (p.symbol && options.library) {
+      const block = symbolBlock(dxf, p.symbol, options.library);
+      if (block) {
+        dxf.model.insert(block.name, p.x, p.y, (SYMBOL * k) / block.reach, level, l);
+        reach = SYMBOL;
+      }
+    }
+    // To the right of the point: its name above, its elevation beside it and
+    // its code below. Each number is where that text's baseline sits, in text heights.
+    const dx = reach * k + h * 0.6;
+    const rows: [string, string, number][] = [
+      [LAYERS.names, p.name, 0.9],
+      [LAYERS.elevations, p.z === undefined ? '' : p.z.toFixed(decimals), -0.5],
+      [LAYERS.codes, p.code, -1.9],
+    ];
+    for (const [layer, text, row] of rows) {
+      if (!text) continue;
+      const [ox, oy] = along(dx, row * h);
+      dxf.model.text(p.x + ox, p.y + oy, text, { height: h, angle: level }, { layer });
+    }
+  }
+
+  // ---- the sheet
+  const paperUnit = feet ? 'in' : 'mm';
+  const mm = feet ? 25.4 : 1;
+  const { sheet, area } = layout;
+  dxf.layer(LAYERS.sheet);
+  dxf.layer(LAYERS.ticks, { rgb: [115, 115, 115] });
+  dxf.layer(LAYERS.viewport, { rgb: [0, 160, 200], plot: false });
+  const canvas = new PaperCanvas(dxf.paper, mm);
+  canvas.layer = LAYERS.ticks;
+  drawTicks(canvas, plan, layout);
+  canvas.layer = LAYERS.sheet;
+  const count = plan.points.length;
+  drawFrame(canvas, plan, layout, options, { shown: count, wanted: count });
+  dxf.viewport({
+    x: (area.x + area.w / 2) / mm,
+    y: (area.y + area.h / 2) / mm,
+    width: area.w / mm,
+    height: area.h / mm,
+    center: layout.toPlan(area.x + area.w / 2, area.y + area.h / 2),
+    viewHeight: area.h * k,
+    twist: layout.rotation,
+    layer: LAYERS.viewport,
+  });
+
+  const xs = [...plan.points.map((p) => p.x), ...plan.lines.flatMap((l) => l.pts.map((q) => q[0]))];
+  const ys = [...plan.points.map((p) => p.y), ...plan.lines.flatMap((l) => l.pts.map((q) => q[1]))];
+  const extent = (v: number[]): [number, number] => (v.length ? [v.reduce((a, b) => Math.min(a, b)), v.reduce((a, b) => Math.max(a, b))] : [0, 1]);
+  const [[x0, x1], [y0, y1]] = [extent(xs), extent(ys)];
+  const name = sheet.name === 'ros' ? '18x26' : sheet.name === 'tabloid' ? '11x17' : 'Letter';
+  const media =
+    sheet.name === 'tabloid'
+      ? 'ANSI_full_bleed_B_(17.00_x_11.00_Inches)'
+      : sheet.name === 'letter'
+        ? 'ANSI_full_bleed_A_(11.00_x_8.50_Inches)'
+        : 'Record_of_survey_(26.00_x_18.00_Inches)';
+  const bytes = dxf.bytes({
+    unit: plan.unit.label,
+    extents: [x0, y0, x1, y1],
+    // A point is a small cross, a twentieth of an inch on paper at the plot's scale.
+    pointMode: 2,
+    pointSize: 1.3 * k,
+    layout: { name, width: sheet.width / mm, height: sheet.height / mm, paperUnit, media },
+  });
+  return { bytes, layout, sheet: name, layers: [...layerColors.keys()] };
+}
+
+/**
+ * A library symbol as a block, in the symbol's own units, with the symbols
+ * it is made of as blocks inside it. `reach` is how far it extends from its
+ * insertion point.
+ */
+function symbolBlock(dxf: Dxf, name: string, library: FeatureLibrary, depth = 0): { name: string; reach: number } | undefined {
+  const symbol = library.symbols.get(name);
+  if (!symbol?.strokes.length || depth > 2) return undefined;
+  const blockName = dxf.blockName(`SYM_${name}`);
+  const reach = Math.max(...symbol.strokes.map((s) => reachOf(s, library)));
+  if (!(reach > 0)) return undefined;
+  const { space, made } = dxf.block(blockName);
+  if (!made) return { name: blockName, reach };
+  // Everything in a block is on layer 0, so it takes on the layer it is inserted on.
+  const l: Look = { layer: '0' };
+  for (const s of symbol.strokes) drawStroke(dxf, space, s, l, reach, library, depth);
+  return { name: blockName, reach };
+}
+
+function drawStroke(dxf: Dxf, space: Space, s: Stroke, l: Look, size: number, library: FeatureLibrary, depth: number) {
+  switch (s.kind) {
+    case 'line': {
+      const [a, b] = [s.points[0], s.points[s.points.length - 1]];
+      // A line of no length is a dot.
+      if (s.points.length === 2 && Math.hypot(b[0] - a[0], b[1] - a[1]) < size * 0.01) space.circle(a[0], a[1], size * 0.03, l);
+      else space.polyline(s.points, false, l);
+      break;
+    }
+    case 'arc':
+      if (Math.abs(s.delta) >= 360) space.circle(s.x, s.y, s.radius, l);
+      else if (s.delta >= 0) space.arc(s.x, s.y, s.radius, s.start, s.start + s.delta, l);
+      else space.arc(s.x, s.y, s.radius, s.start + s.delta, s.start, l);
+      break;
+    case 'text':
+      space.text(s.x, s.y, s.text, { height: s.height, angle: s.angle }, l);
+      break;
+    case 'symbol': {
+      const inner = s.scale ? symbolBlock(dxf, s.name, library, depth + 1) : undefined;
+      if (inner) space.insert(inner.name, s.x, s.y, s.scale, s.angle, l);
+      break;
+    }
+  }
+}
+
+/** How far a stroke reaches from its origin. */
+function reachOf(s: Stroke, library: FeatureLibrary, depth = 0): number {
+  switch (s.kind) {
+    case 'line':
+      return Math.max(0, ...s.points.map(([x, y]) => Math.hypot(x, y)));
+    case 'arc':
+      return Math.hypot(s.x, s.y) + s.radius;
+    case 'text':
+      return Math.hypot(s.x, s.y) + s.height * Math.max(1, s.text.length * 0.7);
+    case 'symbol': {
+      const symbol = library.symbols.get(s.name);
+      if (!symbol || depth > 2) return Math.hypot(s.x, s.y);
+      return Math.hypot(s.x, s.y) + s.scale * Math.max(0, ...symbol.strokes.map((c) => reachOf(c, library, depth + 1)));
+    }
+  }
+}
+
+const STYLES: Record<Font, string> = { Helvetica: 'Standard', 'Helvetica-Bold': 'Bold', 'Helvetica-Oblique': 'Italic' };
+
+/**
+ * The sheet's ticks, border and title strip, drawn into paper space with the
+ * calls that draw them on a PDF page. Sheet millimetres become paper units.
+ */
+class PaperCanvas implements Canvas {
+  layer: string = LAYERS.sheet;
+  /** x' = a·x + c·y + e, y' = b·x + d·y + f */
+  private m: [number, number, number, number, number, number];
+  private strokeLook: { rgb?: Rgb255; weight: number } = { weight: 0.25 };
+  private fillRgb: Rgb255 = [0, 0, 0];
+  private pending?: { pts: [number, number][]; closed: boolean };
+
+  constructor(
+    private space: Space,
+    mmPerUnit: number,
+  ) {
+    this.m = [1 / mmPerUnit, 0, 0, 1 / mmPerUnit, 0, 0];
+  }
+
+  private at = ([x, y]: readonly [number, number]): [number, number] => [this.m[0] * x + this.m[2] * y + this.m[4], this.m[1] * x + this.m[3] * y + this.m[5]];
+  private get scale() {
+    return Math.hypot(this.m[0], this.m[1]);
+  }
+  private get angle() {
+    return (Math.atan2(this.m[1], this.m[0]) * 180) / Math.PI;
+  }
+  private rgb(c: Rgb): Rgb255 | undefined {
+    const rgb = c.map((v) => Math.round(v * 255)) as Rgb255;
+    // Black is the layer's own colour.
+    return Math.max(...rgb) < 40 ? undefined : rgb;
+  }
+  private get outline(): Look {
+    return { layer: this.layer, rgb: this.strokeLook.rgb, weight: this.strokeLook.weight };
+  }
+
+  stroke(color: Rgb, width: number) {
+    this.strokeLook = { rgb: this.rgb(color), weight: width };
+  }
+  fill(color: Rgb) {
+    this.fillRgb = color.map((v) => Math.round(v * 255)) as Rgb255;
+  }
+  line(pts: readonly (readonly [number, number])[], close = false) {
+    this.space.polyline(pts.map(this.at), close, this.outline);
+  }
+  path(pts: readonly (readonly [number, number])[], close = false) {
+    this.pending = { pts: pts.map(this.at), closed: close };
+    return this;
+  }
+  rect(x: number, y: number, w: number, h: number) {
+    return this.path(
+      [
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+      ],
+      true,
+    );
+  }
+  paint(how: 'stroke' | 'fill' | 'both') {
+    const path = this.pending;
+    this.pending = undefined;
+    if (!path) return;
+    // White fill is the paper showing through.
+    if (how !== 'stroke' && Math.min(...this.fillRgb) < 250) {
+      const look: Look = { layer: this.layer, rgb: Math.max(...this.fillRgb) < 40 ? undefined : this.fillRgb };
+      // A fan of triangles from the first corner fills the shapes a title strip has.
+      for (let i = 1; i + 1 < path.pts.length; i++) this.space.solid([path.pts[0], path.pts[i], path.pts[i + 1]], look);
+    }
+    if (how !== 'fill') this.space.polyline(path.pts, path.closed, this.outline);
+  }
+  text(x: number, y: number, text: string, o: TextOptions) {
+    const [px, py] = this.at([x, y]);
+    this.space.text(
+      px,
+      py,
+      text,
+      { height: o.size * CAPS * this.scale, angle: (o.angle ?? 0) + this.angle, style: STYLES[o.font ?? 'Helvetica'], align: o.align },
+      { layer: this.layer, rgb: o.color ? this.rgb(o.color) : undefined },
+    );
+  }
+  placed(x: number, y: number, angle: number, scale: number, draw: () => void) {
+    const saved = this.m;
+    const r = (angle * Math.PI) / 180;
+    const [c, s] = [Math.cos(r) * scale, Math.sin(r) * scale];
+    const [a, b, cc, d, e, f] = saved;
+    this.m = [a * c + cc * s, b * c + d * s, -a * s + cc * c, -b * s + d * c, a * x + cc * y + e, b * x + d * y + f];
+    draw();
+    this.m = saved;
+  }
+}
