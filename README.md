@@ -15,6 +15,7 @@ Open a `.jxl`, `.job`, `.rw5` or `.vce` file either way and you get:
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Measurements** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
+- a plan of the job as a PDF, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
@@ -112,6 +113,20 @@ Every job gets a surface as soon as it opens, rebuilt whenever its linework is (
 - Shots within 5 mm of each other are one point. Long triangles round the outside are trimmed (edges over four times the median, and at least 10 m), so the surface doesn't bridge gaps the crew never shot.
 
 Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20 lines, every fifth one heavier and labelled), **Elevation colors** (blue low to red high, with a legend) and **Hillshade**. The choice is remembered on the device. **3D** on the map draws the surface as terrain to tilt and turn (right-drag or two fingers), with the heights drawn 1 to 10 times over (3 by default) so the shape of flat sites shows; **2D** goes back to looking straight down. The surface is made in the browser (`surface.ts`, `dtm.ts`, `dtmmap.ts`); nothing is uploaded.
+
+## Plans (PDF)
+
+**Plan (PDF)** under the map saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
+
+- **Coordinates.** The plan is drawn in the job's own grid coordinates and units, not from the map: a point sits exactly where its stored northing and easting put it, whether those are state plane, UTM or assumed. Grid ticks are labelled with their northings and eastings. A point that has only a latitude and longitude is placed on the grid from the points that have both, and the page says how many were.
+- **Sheets.** Letter, 11 × 17 inches, and the California record of survey sheet: 18 × 26 inches with a one inch margin.
+- **Scale.** The largest standard scale the job fits at, or one you pick: engineer's scales for a job in feet (1 in = 20 ft, 30, 40, 50…) and round ratios for one in metres (1:200, 1:250, 1:500…). The scale and a scale bar are in the title strip.
+- **Turned to fit.** A long job that runs at an angle is turned on the sheet when that lets it plot at a larger scale, and the north arrow turns with it. Untick **Turn to fit the sheet** to keep north up.
+- **Area.** The whole job (framed on what was measured, since keyed-in control can be miles away), or what the map shows: zoom to one part of the job and that part is plotted at the largest scale it fits.
+- **What's drawn.** Linework with the feature library's colours, dash patterns, fills and the marks along a line such as a fence's; points with the library's symbols; and labels with each point's name, and its elevation and code if you tick them. Labels are kept clear of each other and of the points, and of the linework where there is room. A label with no room is left off and the title strip says how many were, so plot a smaller area or a larger sheet to get them all. Untick **Colour** for black ink.
+- **Layers.** Grid, linework, points, labels and the border are separate layers that a PDF reader can switch off.
+
+One sheet per file for now: a job too large for the scale you pick is cut off at the border, and the title strip says so.
 
 ## Positions
 

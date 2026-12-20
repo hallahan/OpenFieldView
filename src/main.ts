@@ -10,6 +10,7 @@ import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './library
 import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
 import { initLineMap, LINE_LAYERS } from './linemap';
 import { initObservationLines, observationFeatures, OBSERVATION_LAYERS } from './observations';
+import { initExport } from './export/ui';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
 import type { BookSummary, SharedLibrary } from './api';
 import { initFieldBook } from './fieldbook';
@@ -152,6 +153,14 @@ const lineMap = initLineMap(map);
 const observationLines = initObservationLines(map);
 observationLines.setVisible('shot', showShots);
 observationLines.setVisible('baseline', showBaselines);
+// The open job as a PDF plan, drawn in its own coordinates.
+const exportBox = initExport({
+  job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem } : undefined),
+  inView: (p) => p.coords.mapLat !== undefined && map.getBounds().contains([p.coords.mapLon!, p.coords.mapLat]),
+  colorOf: () => codeColorFn(true),
+  readPref,
+  writePref,
+});
 // KML and KMZ context layers, kept under the job's linework, points and pins.
 const overlays = initOverlays({
   map,
@@ -428,7 +437,7 @@ function colorFn(): (p: JxlPoint) => string {
  * Colour for a feature code: the library's colour if it has one, otherwise
  * one of the palette colours, the most common codes getting distinct ones.
  */
-function codeColorFn(): (code: string) => string {
+function codeColorFn(forPaper = false): (code: string) => string {
   // Count every feature code on each point, so "PCC" and "PCC EC" match.
   const counts = new Map<string, number>();
   for (const p of doc?.points ?? []) {
@@ -439,7 +448,8 @@ function codeColorFn(): (code: string) => string {
   const byCode = new Map(ranked.map((code, i) => [code, PALETTE[Math.min(i, PALETTE.length - 1)]]));
   return (code) => {
     const fromLibrary = lookupFeature(library, code)?.style.color;
-    return fromLibrary ? lineMap.visibleColor(fromLibrary) : (byCode.get(code) ?? PALETTE[PALETTE.length - 1]);
+    // The map shifts library colours to show on its basemap; paper takes them as they are.
+    return fromLibrary ? (forPaper ? fromLibrary : lineMap.visibleColor(fromLibrary)) : (byCode.get(code) ?? PALETTE[PALETTE.length - 1]);
   };
 }
 
@@ -677,7 +687,9 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // The geoid only matters to GNSS points: a total station job needs no reminder.
   const geoidNote = doc.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
   statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote };
+  planSystem = assumedJob || gridAssumed ? 'Assumed coordinates' : (projectionLabel ?? '');
   renderLoadStatus();
+  exportBox.refresh();
   $('#align-row').hidden = !doc.crs.nad83;
   alignPoints();
   setImageryOffset(readOffset(), false);
@@ -715,6 +727,7 @@ function closeDoc() {
   showingDetail = false;
   assumedJob = false;
   localView = false;
+  exportBox.refresh();
   localGrid.set(undefined, 1);
   applyStyle();
   document.body.classList.remove('loaded');
@@ -792,6 +805,8 @@ function renderProjection() {
 
 /** The open file and how its points got on the map, for the status line. */
 let statusNote = { name: '', projected: '', geoid: '' };
+/** What the open job's coordinates are, for the title strip of a plan. */
+let planSystem = '';
 
 function renderLoadStatus() {
   if (!doc) return;
