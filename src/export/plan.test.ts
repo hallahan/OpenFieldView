@@ -121,5 +121,6 @@ describe('naming the file', () => {
     expect(fileBase('Guardrail topo.job')).toBe('Guardrail topo');
     expect(fileBase('12-345 A/B: day 2?.jxl')).toBe('12-345 A B day 2');
     expect(fileBase('.jxl')).toBe('plan');
+    expect(fileBase('Control 12-19.CSV')).toBe('Control 12-19');
   });
 });

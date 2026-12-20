@@ -25,7 +25,7 @@ import {
 } from './api';
 import { PRESETS } from './crs';
 import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
-import { contextFeatures, readSurvey, signatureOf, SURVEY_FILE } from './open';
+import { contextFeatures, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
 import { resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
@@ -57,6 +57,8 @@ interface Entry {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+/** 1 for a list of points (.csv), 0 for a job file: for sorting jobs first. */
+const pointsOnly = (e: Entry) => (/\.csv$/i.test(e.shown.name) ? 1 : 0);
 const KIND_LABEL: Record<string, string> = {
   survey: 'Job file',
   overlay: 'Map layer',
@@ -99,10 +101,12 @@ export function initFieldBook(host: FieldBookHost) {
   let entries: Entry[] = [];
   let off = new Set<string>();
   let openId: string | undefined;
-  /** Coordinate system for files that don't give their own. */
-  let projection: { input: string; proj4: string } | undefined;
+  /** Coordinate system for files that don't give their own, with the units and column order of points files. */
+  let projection: FileProjection | undefined;
   let context: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
   const downloads = new Map<number, Promise<File>>();
+  /** Why a .csv isn't drawn, by file id; empty when it reads as points. Not every CSV is a list of points. */
+  const csvProblems = new Map<number, string>();
   const overlaysShown = new Map<string, string>();
   const supported = new Set<number>();
   let opened: number | undefined;
@@ -145,9 +149,12 @@ export function initFieldBook(host: FieldBookHost) {
     const surveys = entries.filter((e) => SURVEY_FILE.test(e.shown.name));
     const remembered = pref(`book.${book.id}.open`);
     // The job file opened last time, or the one from the latest day: the biggest, if there are several.
+    // A job says more than a list of points, so a points file is opened only when there is no job.
     openId =
       surveys.find((e) => e.logicalId === remembered && !off.has(e.logicalId))?.logicalId ??
-      surveys.filter((e) => !off.has(e.logicalId)).sort((a, b) => b.shown.day.localeCompare(a.shown.day) || b.shown.size - a.shown.size)[0]?.logicalId;
+      surveys
+        .filter((e) => !off.has(e.logicalId))
+        .sort((a, b) => pointsOnly(a) - pointsOnly(b) || b.shown.day.localeCompare(a.shown.day) || b.shown.size - a.shown.size)[0]?.logicalId;
     const flash = sessionStorage.getItem(FLASH);
     sessionStorage.removeItem(FLASH);
     if (flash) $('#book-flash').innerHTML = flash;
@@ -187,6 +194,22 @@ export function initFieldBook(host: FieldBookHost) {
 
   // ---------------------------------------------------------------- what's drawn
 
+  /** Reads a .csv once to see whether it's a list of points, and says why if it isn't. */
+  async function csvProblem(f: BookFile): Promise<string> {
+    let problem = csvProblems.get(f.id);
+    if (problem === undefined) {
+      try {
+        const file = await download(f);
+        await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection });
+        problem = '';
+      } catch (err) {
+        problem = (err as Error).message;
+      }
+      csvProblems.set(f.id, problem);
+    }
+    return problem;
+  }
+
   /** Bring the map in line with the ticks in the file list. One run at a time. */
   function apply(): Promise<void> {
     applying = applying.then(applyNow).catch((e) => note((e as Error).message, true));
@@ -212,8 +235,14 @@ export function initFieldBook(host: FieldBookHost) {
         overlaysShown.delete(e.logicalId);
       }
     }
-    const surveys = entries.filter((e) => SURVEY_FILE.test(e.shown.name) && on(e));
-    if (!surveys.some((e) => e.logicalId === openId)) openId = surveys[0]?.logicalId;
+    const surveys: Entry[] = [];
+    for (const e of entries) {
+      if (!SURVEY_FILE.test(e.shown.name) || !on(e)) continue;
+      // A .csv can be a report or a spreadsheet: one that isn't points is kept, and that's all.
+      if (pointsOnly(e) && (await csvProblem(e.shown))) continue;
+      surveys.push(e);
+    }
+    if (!surveys.some((e) => e.logicalId === openId)) openId = (surveys.find((e) => !pointsOnly(e)) ?? surveys[0])?.logicalId;
     const open = surveys.find((e) => e.logicalId === openId);
     if (!open && opened !== undefined) {
       host.close();
@@ -390,13 +419,14 @@ export function initFieldBook(host: FieldBookHost) {
 
   function fileHtml(e: Entry): string {
     const f = e.shown;
-    const drawable = SURVEY_FILE.test(f.name);
+    const unread = csvProblems.get(f.id);
+    const drawable = SURVEY_FILE.test(f.name) && !unread;
     const toggles = drawable || f.kind === 'overlay';
     const isOpen = drawable && e.logicalId === openId && !off.has(e.logicalId);
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
     const meta = [
-      KIND_LABEL[f.kind] ?? 'File',
+      unread ? 'File' : /\.csv$/i.test(f.name) ? 'Points file' : (KIND_LABEL[f.kind] ?? 'File'),
       e.versions.length > 1 ? `version ${n} of ${e.versions.length}` : '',
       formatBytes(f.size),
       `uploaded ${shortDay(f.day)}`,
@@ -407,9 +437,11 @@ export function initFieldBook(host: FieldBookHost) {
       f.kind === 'library' || f.kind === 'geoid'
         ? 'Used for the job files in this field book.'
         : !toggles
-          ? f.kind === 'drawing' || /\.csv$/i.test(f.name)
+          ? f.kind === 'drawing'
             ? "Kept with the field book. Drawing it on the map isn't built yet."
-            : 'Kept with the field book.'
+            : unread
+              ? `Kept with the field book. Not on the map: ${esc(unread)}`
+              : 'Kept with the field book.'
           : '';
     const others = entries.filter((o) => o !== e && o.shown.kind === f.kind && o.shown.kind !== 'photo');
     return `<li class="book-file${isOpen ? ' open' : ''}" data-id="${e.logicalId}">
@@ -580,7 +612,8 @@ export function initFieldBook(host: FieldBookHost) {
           continue;
         }
         hashes.add(c.sha256);
-        if (SURVEY_FILE.test(c.file.name)) {
+        // A points file is matched by its name alone, so it needs no fingerprint.
+        if (SURVEY_FILE.test(c.file.name) && !/\.csv$/i.test(c.file.name)) {
           try {
             c.signature = signatureOf(await readSurvey(new Uint8Array(bytes), c.file.name, { projection }));
           } catch {
@@ -878,7 +911,7 @@ export function initFieldBook(host: FieldBookHost) {
       e.preventDefault();
       const input = $<HTMLInputElement>('#book-crs').value.trim();
       try {
-        const crs = input ? JSON.stringify({ input, proj4: await resolveProjection(input) }) : null;
+        const crs = input ? JSON.stringify({ ...projection, input, proj4: await resolveProjection(input) }) : null;
         await change(() => api.updateBook(view!.book.id, { crs }), input ? 'Coordinate system set for this field book.' : 'Coordinate system cleared: each file uses its own.');
       } catch (err) {
         note(`Couldn't use that coordinate system: ${(err as Error).message}`, true);
@@ -907,12 +940,18 @@ export function initFieldBook(host: FieldBookHost) {
     addFiles: (files: PickedFile[], folder?: string) => addFiles(files, folder ? { folder } : undefined),
     /** The book's coordinate system, for a file that doesn't give its own. */
     projection: () => projection,
-    /** The owner applied a coordinate system to a file: the book keeps it for the rest. */
-    projectionChosen(input: string, proj4: string) {
+    /**
+     * The owner applied a coordinate system to a file, or chose the units or
+     * column order of a points file: the book keeps it for the rest, and for
+     * everyone the book is shared with.
+     */
+    projectionChosen(input: string, proj4: string, points: Pick<FileProjection, 'units' | 'order'> = {}) {
       if (!view || !owner()) return;
-      projection = { input, proj4 };
+      projection = { ...projection, ...points, input, proj4 };
       $<HTMLInputElement>('#book-crs').value = input;
       void api.updateBook(view.book.id, { crs: JSON.stringify(projection) }).catch(() => {});
+      // The other files drawn behind the open one are read with it too.
+      void apply();
     },
     /** The basemap style was swapped: draw the other files' points again. */
     styleLoaded: drawContext,

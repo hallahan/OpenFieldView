@@ -14,7 +14,7 @@
         <button id="sheet-handle" aria-label="Expand or collapse panel"><span></span></button>
         <header>
           <h1><a href="/" title="Your field books"><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</a></h1>
-          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce) and Carlson raw (.rw5) files in the browser. Files you open here stay on your device.</p>
+          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce), Carlson raw (.rw5) and points (.csv) files in the browser. Files you open here stay on your device.</p>
         </header>
 
         <!-- A field book, when the address is one (/b/k7m2xq). Filled in by src/fieldbook.ts. -->
@@ -44,7 +44,7 @@
             </form>
             <form id="book-crs-form">
               <label for="book-crs">Coordinate system</label>
-              <p class="muted">For files that don't say their own, such as Carlson RW5. Job files that carry a coordinate system keep using theirs.</p>
+              <p class="muted">For files that don't say their own, such as Carlson RW5 and points CSVs. Job files that carry a coordinate system keep using theirs.</p>
               <div class="row"><input id="book-crs" list="book-crs-presets" placeholder="EPSG:6419 or a proj4 string" autocomplete="off" spellcheck="false" /><button>Apply</button></div>
               <datalist id="book-crs-presets"></datalist>
             </form>
@@ -77,12 +77,13 @@
           <label id="dropzone" for="file-input">
             <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
             <input id="file-input" type="file" hidden />
-            <strong>Open a .job, .jxl, .vce or .rw5 file</strong>
+            <strong>Open a .job, .jxl, .vce, .rw5 or .csv file</strong>
             <span class="drop-hint">or drop it anywhere on the page</span>
           </label>
           <div class="samples">
             <button id="sample-btn" class="link">Try a sample file</button>
             <button id="sample-rw5-btn" class="link">Try an RW5 sample</button>
+            <button id="sample-csv-btn" class="link">Try a points CSV</button>
             <button id="sample-local-btn" class="link">Try assumed coordinates</button>
           </div>
 
@@ -185,6 +186,14 @@
                 <option value="m">Metres</option>
               </select>
             </label>
+            <label id="order-row" hidden>
+              <span>Columns</span>
+              <select id="order-select">
+                <option value="PNEZD">Point, northing, easting (PNEZD)</option>
+                <option value="PENZD">Point, easting, northing (PENZD)</option>
+              </select>
+              <small id="order-note" class="muted"></small>
+            </label>
             <form id="proj-form">
               <input id="proj-input" list="proj-presets" placeholder="EPSG:6419 or +proj=… string" autocomplete="off" />
               <datalist id="proj-presets"></datalist>
@@ -277,7 +286,7 @@
             <a href="/">OpenFieldView</a>
           </form>
         </div>
-        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
+        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .csv of points, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

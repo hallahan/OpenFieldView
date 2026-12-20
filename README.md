@@ -1,6 +1,6 @@
 # OpenFieldView
 
-A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) and Carlson SurvCE / SurvPC raw data (`.rw5`), and will grow to cover other data collector formats.
+A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) Carlson SurvCE / SurvPC raw data (`.rw5`) and points in a text file (`.csv`, PNEZD or PENZD), and will grow to cover other data collector formats.
 
 Try it at https://openfieldview.org/.
 
@@ -9,7 +9,7 @@ There are two ways to use it:
 - **Open a file without an account** at https://openfieldview.org/viewer. The file is read in the browser and never leaves the device.
 - **Keep a job's files in a field book.** With a free account, a field book holds a job's field files, map layers and photos together, day by day, at one address the crew can open. See [Field books](#field-books).
 
-Open a `.jxl`, `.job`, `.rw5` or `.vce` file either way and you get:
+Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file either way and you get:
 
 - its points on a MapLibre map (streets or satellite basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
@@ -30,7 +30,7 @@ A field book is a light collection of everything for one job: data collector fil
 - **One address.** Each book lives at `openfieldview.org/b/<code>`, where the code is six random letters and digits. Anyone with the link can open it on a controller, a phone or a desktop, without an account. The owner can add a simple view password for the crew, and is the only one who can add or remove files.
 - **Day by day.** Every day with uploads has its own address, `…/b/<code>/2026-12-19`, which shows the book as it stood at the end of that day. The plain address is always the latest. Files added or updated on the day you're looking at are marked **New** and **Updated**.
 - **Versions.** A file you upload again becomes a new version of the one before instead of a second file. It's matched by name, and for job files by content: a job saved under a new name that shares most of its points with one in the book is taken as the same job. A file that's byte for byte the same as one already there is skipped. Earlier versions stay in the book and can be downloaded. A wrong guess is put right under the file's versions: split the newest one off as its own file, or say which file it's a newer version of.
-- **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files are drawn as grey points around it, and a tap opens them.
+- **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files and points files are drawn as grey points around it, and a tap opens them. A job file is opened ahead of a points file.
 - **Photos.** Photos are listed in the book and shown with the point whose attributes name them. To save space they're shrunk to 2000 pixels on the long side before upload, keeping the EXIF and XMP data (time, GPS position, camera). **Keep original photos** on the Account page turns that off.
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
 
@@ -77,6 +77,18 @@ An RW5 doesn't say which coordinate system it's in, so pick one under the point 
 - grid coordinates in that zone are placed on the map, like a JXL's grid-only points
 - when GPS points carry both lat/long and a local grid, the rest of the job's local grid is fitted to them (a 2D similarity transformation), so total station work on a localized, assumed grid lands in the right place
 - otherwise, assumed coordinates such as N 5000, E 5000 don't fall in the zone, so they're left off the map rather than drawn hundreds of miles away
+
+## Points files (CSV)
+
+A list of points in a text file opens like a job: one point to a line, as point, northing, easting, elevation, description (**PNEZD**) or point, easting, northing, elevation, description (**PENZD**). Commas, tabs, semicolons or spaces can separate the columns, a description in quotes can hold commas, and the elevation and description can be left out. A header row and lines starting with `#` are fine. Any `.csv` is read this way, and so is a `.txt`, `.pts` or `.asc` whose lines look like points. In a field book it's the `.csv` files that are drawn; one that isn't a list of points (a report, a spreadsheet) is kept with the book and left off the map. A points file uploaded again under the same name is a new version of it; unlike a job, it's never matched by its contents, since a list of a job's points is a file of its own. The description is the point's code, so linework, the surface and the PDF plan work as for a job.
+
+Such a file says nothing about itself, so three things are settled under the point list:
+
+- **Coordinate system.** Pick one from the list (the six California zones of NAD83(2011) and UTM zones 10 and 11) or type an EPSG code or a proj4 string. It starts as California zone 3, or as the one used last on the device.
+- **Distance units.** US survey feet unless you choose international feet or metres.
+- **Columns.** A header row that names northing and easting (or Y and X) settles the order. Without one, the order is the one that puts the points inside the coordinate system: in a state plane zone or UTM, a northing read as an easting lands far outside it. Assumed coordinates fit neither way, so PNEZD is taken, and the choice is there to change.
+
+The units and column order chosen last are remembered on the device. In a field book, the owner's choices are kept with the book's coordinate system, so everyone who opens the book sees the points in the same place. Points in assumed coordinates open in their own coordinates and can be placed by hand, like any other [job in assumed coordinates](#jobs-in-assumed-coordinates). A file of latitudes and longitudes isn't read yet.
 
 ## Linework from feature codes
 

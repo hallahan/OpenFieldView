@@ -38,7 +38,7 @@ function Welcome({ offline }: { offline: string }) {
         <article>
           <h2>Your field data, on a map</h2>
           <p>
-            Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5) and KML or KMZ layers. Mixed total station and
+            Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points in a CSV (PNEZD or PENZD) and KML or KMZ layers. Mixed total station and
             GNSS shots, site calibrations, linework from your feature codes, contours and a surface.
           </p>
         </article>

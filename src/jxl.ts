@@ -12,6 +12,7 @@ import { attrEntries, child, children, flatten, num, text_, type Attrs } from '.
 import { reduceTotalStation, type Grid, type TsContext } from './totalstation';
 import { humanize, observationProperties, RecordIndex, type PropGroup } from './properties';
 import type { Placement } from './placement';
+import type { CsvInfo } from './csv';
 import { jobObservations, type Observation } from './observations';
 
 export type { Attrs } from './xml';
@@ -78,7 +79,9 @@ export interface JxlDocument {
   /** Attributes of the <JOBFile> root: jobName, TimeStamp, controllerSerialNumber, ... */
   job: Attrs;
   /** Which kind of file this came from. Missing means JobXML. */
-  format?: 'jxl' | 'rw5' | 'job';
+  format?: 'jxl' | 'rw5' | 'job' | 'csv';
+  /** For a points file: its column order and how that was settled. */
+  csv?: CsvInfo;
   /** Where a job in assumed coordinates was placed on the map by hand. */
   placement?: Placement;
   /** Site calibration, checkshots and RTK base connections, when the job has any. */

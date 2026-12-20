@@ -9,6 +9,7 @@ import { decide, overlap, SAME_JOB } from '../worker/versions';
 const bytes = (path: string) => new Uint8Array(readFileSync(resolve(__dirname, path)));
 const jxl = bytes('../public/sample.jxl');
 const rw5 = bytes('../public/sample.rw5');
+const csv = bytes('../public/sample.csv');
 
 /** The sample job a day later: every point it had, and three more shots. */
 function nextDay(): Uint8Array {
@@ -41,9 +42,38 @@ describe('reading a field book file on its own', () => {
     expect(doc.points.length).toBeGreaterThan(10);
   });
 
+  it('places a points file where the job it came from is', async () => {
+    const doc = await readSurvey(csv, 'sample.csv', { align: true, epoch: 2026.9 });
+    expect(doc.format).toBe('csv');
+    const job = await readSurvey(jxl, 'sample.jxl', { align: true, epoch: 2026.9 });
+    const features = contextFeatures(doc, 'file-2').features;
+    expect(features).toHaveLength(29);
+    for (const p of doc.points) {
+      const same = job.points.find((q) => q.name === p.name)!;
+      // A thousandth of a foot of rounding is a few millionths of a second of arc.
+      expect(Math.abs(p.coords.mapLat! - same.coords.mapLat!)).toBeLessThan(1e-8);
+      expect(Math.abs(p.coords.mapLon! - same.coords.mapLon!)).toBeLessThan(1e-8);
+    }
+  });
+
+  it("reads a points file in the field book's units and column order", async () => {
+    const text = new TextEncoder().encode('1,5000,6000,100,CP\n2,5100,6200,101,EP');
+    const book = { input: 'EPSG:6419', proj4: '+proj=lcc +lat_0=36.5 +lon_0=-120.5 +lat_1=38.4333333333333 +lat_2=37.0666666666667 +x_0=2000000 +y_0=500000 +ellps=GRS80 +units=m +no_defs' };
+    const plain = await readSurvey(text, 'control.csv', { projection: book });
+    expect(plain.points[0].coords.north).toBeCloseTo((5000 * 1200) / 3937, 9);
+    const metres = await readSurvey(text, 'control.csv', { projection: { ...book, units: 'm', order: 'PENZD' } });
+    expect(metres.points[0].coords).toMatchObject({ east: 5000, north: 6000, elevation: 100 });
+    // Assumed coordinates: read, but not put on the map.
+    expect(contextFeatures(metres, 'f').features).toHaveLength(0);
+  });
+
+  it('says so when a .csv is not a list of points', async () => {
+    await expect(readSurvey(new TextEncoder().encode('Date,Crew,Hours\n2026-12-19,Two,8'), 'hours.csv')).rejects.toThrow(/No points found/);
+  });
+
   it('knows which files it can draw', () => {
-    for (const name of ['a.jxl', 'A.JOB', 'b.rw5', 'c.vce']) expect(SURVEY_FILE.test(name)).toBe(true);
-    for (const name of ['a.csv', 'a.kml', 'a.jpg', 'jxl']) expect(SURVEY_FILE.test(name)).toBe(false);
+    for (const name of ['a.jxl', 'A.JOB', 'b.rw5', 'c.vce', 'a.csv']) expect(SURVEY_FILE.test(name)).toBe(true);
+    for (const name of ['a.txt', 'a.kml', 'a.jpg', 'jxl']) expect(SURVEY_FILE.test(name)).toBe(false);
   });
 });
 

@@ -36,6 +36,16 @@ describe('what an uploaded file is', () => {
     expect(decide([job], { name: 'Main St.kml', sha256: 'c'.repeat(64), signature: job.signature })).toEqual({ action: 'new' });
   });
 
+  it('matches a list of points by its name alone', () => {
+    // The job's own points exported as a CSV are a file of their own, not the job saved again.
+    expect(decide([job, layer], { name: 'Main St.csv', sha256: 'c'.repeat(64), signature: job.signature })).toEqual({ action: 'new' });
+    // And a job is never a new version of a list of its points.
+    const list = { ...job, logicalId: 'list', name: 'control.csv', sha256: 'd'.repeat(64) };
+    expect(decide([list], { name: 'Main St.jxl', sha256: 'c'.repeat(64), signature: job.signature })).toEqual({ action: 'new' });
+    expect(decide([list], { name: 'all points.csv', sha256: 'c'.repeat(64), signature: [...job.signature!, 11, 12] })).toEqual({ action: 'new' });
+    expect(decide([list], { name: 'Control.CSV', sha256: 'c'.repeat(64) })).toEqual({ action: 'version', logicalId: 'list', reason: 'name', of: 'control.csv' });
+  });
+
   it('measures shared points against the smaller file', () => {
     expect(overlap([1, 2, 3, 4], [3, 4])).toBe(1);
     expect(overlap([1, 2, 3, 4], [4, 5, 6, 7])).toBe(0.25);

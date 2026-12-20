@@ -25,6 +25,7 @@ import { geoidKey, getGeoid, saveGeoid } from './geoidstore';
 import { isJob, jobGeoidFile, jobToJxl } from './job';
 import { isVce, readVce, vceToJxl } from './vce';
 import { isRw5, parseRw5, UNIT_LABELS, type Rw5Units } from './rw5';
+import { isPointCsv, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
 import { groundDelta, IMAGERY_TILES, initImagery, isZero, type ImageryOffset } from './imagery';
@@ -585,16 +586,24 @@ async function addGeoid(bytes: Uint8Array, fileName: string) {
 
 function isLibraryFile(name: string, text: string) {
   if (/\.fxl$/i.test(name)) return true;
-  if (/\.(jxl|rw5)$/i.test(name)) return false;
-  // Unknown extension: anything that isn't a JobXML job or RW5 is tried as a library.
-  return !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text);
+  if (/\.(jxl|rw5|csv)$/i.test(name)) return false;
+  // Unknown extension: anything that isn't a JobXML job, RW5 or a list of points is tried as a library.
+  return !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
 }
 
 let loaded: { text: string; name: string; size: number } | undefined;
-/** Distance unit chosen for the open RW5, when it differs from what its MO record says. */
+/** Distance unit chosen for the open RW5 or points file, when it differs from what the file or the field book says. */
 let rw5Units: Rw5Units | undefined;
+/** Column order chosen for the open points file. */
+let csvOrder: CsvOrder | undefined;
+/** The coordinate system applied by hand to the open file, as against the field book's or the usual one. */
+let appliedProjection: { input: string; proj4: string } | undefined;
 
-/** The coordinate system last used for an RW5 on this device, or CA zone 3. */
+const oneOf = <T extends string>(value: string | null | undefined, all: readonly T[]): T | undefined => all.find((v) => v === value);
+const UNITS = ['usft', 'ift', 'm'] as const;
+const ORDERS = ['PNEZD', 'PENZD'] as const;
+
+/** The coordinate system last used on this device for a file that doesn't record one (RW5, points file), or CA zone 3. */
 function rw5Projection(): { input: string; proj4: string } {
   try {
     const saved = JSON.parse(readPref('rw5.projection') || 'null');
@@ -611,15 +620,34 @@ function rw5Projection(): { input: string; proj4: string } {
  */
 function load(text: string, name: string, size: number, gridDef?: { input: string; proj4: string }) {
   const rw5 = isRw5(text);
+  // Any .csv is read as points, so one that isn't says why; another text file only when it looks like points.
+  const csv = !rw5 && (/\.csv$/i.test(name) || isPointCsv(name, text));
+  if (!loaded || loaded.text !== text) {
+    rw5Units = undefined;
+    csvOrder = undefined;
+    appliedProjection = undefined;
+  }
+  // Applied by hand just now, as against the field book's or the usual one.
+  const applied = !!gridDef;
+  if (gridDef) appliedProjection = gridDef;
   // A field book's coordinate system stands in for one the file doesn't give.
-  const fromBook = !gridDef ? fieldBook.projection() : undefined;
-  if (rw5 && fromBook) gridDef = fromBook;
-  if (!loaded || loaded.text !== text) rw5Units = undefined;
+  const book = fieldBook.projection();
+  const fromBook = !gridDef ? book : undefined;
+  if ((rw5 || csv) && fromBook) gridDef = fromBook;
   try {
-    if (rw5) {
+    if (rw5 || csv) {
       const chosen = gridDef ?? rw5Projection();
       const preset = PRESETS.find((p) => p.id === chosen.input);
-      doc = parseRw5(text, { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: rw5Units });
+      const projection = { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id };
+      doc = rw5
+        ? parseRw5(text, { projection, units: rw5Units })
+        : parseCsv(text, {
+            projection,
+            // Nothing in the file says: the field book's, else what was last chosen on this device.
+            units: rw5Units ?? book?.units ?? oneOf(readPref('csv.units'), UNITS),
+            order: csvOrder,
+            usual: book?.order ?? oneOf(readPref('csv.order'), ORDERS),
+          });
     } else {
       doc = parseJxl(text, { proj4: gridDef?.proj4 });
       if (fromBook && !doc.crs.projection && doc.gridOnlyCount) {
@@ -651,7 +679,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // A job in assumed coordinates goes where it was placed by hand, unless a
   // coordinate system has just been chosen for it.
   setPlacing(false);
-  const placeable = !gridDef && canPlace(doc.points);
+  const placeable = !applied && canPlace(doc.points);
   placement = placeable ? readPlacement() : undefined;
   if (placement) {
     doc.placement = placement;
@@ -731,7 +759,7 @@ function closeDoc() {
   localGrid.set(undefined, 1);
   applyStyle();
   document.body.classList.remove('loaded');
-  $('#dropzone strong').textContent = 'Open a .job, .jxl, .vce or .rw5 file';
+  $('#dropzone strong').textContent = 'Open a .job, .jxl, .vce, .rw5 or .csv file';
   setStatus('');
   for (const id of ['#tabs', '#tab-points', '#tab-metadata', '#tab-calibration', '#projection', '#align-row']) $(id).hidden = true;
   refreshMap(false);
@@ -766,9 +794,15 @@ function renderProjection() {
   if (!doc) return;
   const remaining = doc.points.filter((p) => p.coords.north !== undefined && (p.coords.lat === undefined || p.coords.source === 'Local')).length;
   const rw5 = doc.format === 'rw5';
-  $('#projection').hidden = !rw5 && remaining === 0 && !assumedJob;
-  $('#units-row').hidden = !rw5;
+  const csv = doc.format === 'csv';
+  $('#projection').hidden = !rw5 && !csv && remaining === 0 && !assumedJob;
+  $('#units-row').hidden = !rw5 && !csv;
   $<HTMLSelectElement>('#units-select').value = Object.entries(UNIT_LABELS).find(([, v]) => v === doc?.crs.distanceUnits)?.[0] ?? 'usft';
+  $('#order-row').hidden = !csv;
+  if (doc.csv) {
+    $<HTMLSelectElement>('#order-select').value = doc.csv.order;
+    $('#order-note').textContent = `${ORDER_HOW[doc.csv.source].replace(/^./, (c) => c.toUpperCase())}.`;
+  }
   const n = `${remaining} point${remaining === 1 ? '' : 's'}`;
   let text: string;
   if (localView) {
@@ -781,6 +815,10 @@ function renderProjection() {
     text = remaining
       ? `RW5 files don't record their coordinate system. ${n} couldn't be placed with this one.`
       : `RW5 files don't record their coordinate system, so check this is the one the crew used.`;
+  } else if (csv) {
+    text = remaining
+      ? `A points file doesn't record its coordinate system. ${n} couldn't be placed with this one.`
+      : `A points file doesn't record its coordinate system, units or column order, so check these are the ones it was written in.`;
   } else {
     text = `${n} only have grid coordinates. Choose their coordinate system to place them on the map.`;
   }
@@ -846,11 +884,33 @@ $('#sample-rw5-btn').addEventListener('click', async () => {
   load(text, 'sample.rw5', text.length);
 });
 
+$('#sample-csv-btn').addEventListener('click', async () => {
+  const res = await fetch(`${import.meta.env.BASE_URL}sample.csv`);
+  const text = await res.text();
+  load(text, 'sample.csv', text.length);
+});
+
+/** Read the open file again after a change of units or column order, in the coordinate system it has now. */
+function reloadPointsFile(change: { units?: Rw5Units; order?: CsvOrder }) {
+  if (!loaded || !doc) return;
+  const inUse = doc.crs.projection;
+  const csv = doc.format === 'csv';
+  // A points file's units and order are nowhere in the file, so the choice is
+  // kept: on this device, and in the field book when its owner makes it.
+  if (csv && change.units) writePref('csv.units', change.units);
+  if (csv && change.order) writePref('csv.order', change.order);
+  load(loaded.text, loaded.name, loaded.size, appliedProjection);
+  if (csv && inUse) fieldBook.projectionChosen($<HTMLInputElement>('#proj-input').value || inUse.id || inUse.label, inUse.proj4, change);
+}
+
 $<HTMLSelectElement>('#units-select').addEventListener('change', (e) => {
-  if (!loaded) return;
   rw5Units = (e.target as HTMLSelectElement).value as Rw5Units;
-  const projection = doc?.crs.projection;
-  load(loaded.text, loaded.name, loaded.size, projection && { input: $<HTMLInputElement>('#proj-input').value || projection.label, proj4: projection.proj4 });
+  reloadPointsFile({ units: rw5Units });
+});
+
+$<HTMLSelectElement>('#order-select').addEventListener('change', (e) => {
+  csvOrder = (e.target as HTMLSelectElement).value as CsvOrder;
+  reloadPointsFile({ order: csvOrder });
 });
 
 $('#sample-btn').addEventListener('click', async () => {
@@ -1034,7 +1094,7 @@ $('#proj-form').addEventListener('submit', async (e) => {
   if (!input) return;
   try {
     const def = await resolveProjection(input);
-    if (isRw5(loaded.text)) writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
+    if (doc?.format === 'rw5' || doc?.format === 'csv') writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
     // Re-parse so total station shots from GNSS setups can be reduced too.
     load(loaded.text, loaded.name, loaded.size, { input, proj4: def });
     // The owner's choice becomes the field book's coordinate system.
@@ -1370,7 +1430,7 @@ function pointGroup(p: JxlPoint): PropGroup {
   if (p.surveyMethod) props.push({ label: 'Survey method', value: p.surveyMethod });
   if (p.classification && p.classification !== 'Normal') props.push({ label: 'Classification', value: p.classification });
   if (p.stored) props.push({ label: 'Stored', value: p.stored.replace('T', ' ') });
-  if (doc?.format === 'rw5') props.push({ label: 'Line in file', value: p.id });
+  if (doc?.format === 'rw5' || doc?.format === 'csv') props.push({ label: 'Line in file', value: p.id });
   else props.push({ label: 'Record ID', value: `${p.id} (${p.origin})` });
   return { title: 'Point', props };
 }
@@ -1486,7 +1546,7 @@ const pointers = new Set<number>();
 
 /** The job's own name, so every version of it opened from a repo shares its settings. */
 function jobKey() {
-  return doc?.job.jobName || (loaded?.name ?? '').replace(/(_[0-9a-f]{7})?\.(jxl|rw5|job)$/i, '');
+  return doc?.job.jobName || (loaded?.name ?? '').replace(/(_[0-9a-f]{7})?\.(jxl|rw5|job|csv|txt)$/i, '');
 }
 
 function offsetKey() {

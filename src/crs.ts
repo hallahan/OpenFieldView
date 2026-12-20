@@ -22,6 +22,36 @@ export const PRESETS: CrsPreset[] = [
     // "California Zone 3 0403", "California Epoch 2017.50 Zone 3", "CA III", "Zone 0403"...
     match: /\b(california|calif|ca)\b[^,;]*?\b(zone\s*)?(3|iii|0403|403)\b(?!\.)|\bzone\s*0?403\b/i,
   },
+  // The other California zones (CCS83: two-parallel Lambert, false origin
+  // 2,000,000 m east and 500,000 m north) and the two UTM zones California
+  // falls in. A job in one of these gives its own parameters; these are for
+  // files that give none, and for naming the system.
+  ...(
+    [
+      [1, 'i', 6415, 39.3333333333333, -122, 41.6666666666667, 40],
+      [2, 'ii', 6417, 37.6666666666667, -122, 39.8333333333333, 38.3333333333333],
+      [4, 'iv', 6421, 35.3333333333333, -119, 37.25, 36],
+      [5, 'v', 6423, 33.5, -118, 35.4666666666667, 34.0333333333333],
+      [6, 'vi', 6425, 32.1666666666667, -116.25, 33.8833333333333, 32.7833333333333],
+    ] as const
+  ).map(
+    ([zone, roman, epsg, lat0, lon0, lat1, lat2]): CrsPreset => ({
+      id: `EPSG:${epsg}`,
+      label: `NAD83(2011) / California zone ${zone} (EPSG:${epsg}, ftUS: ${epsg + 1})`,
+      proj4: `+proj=lcc +lat_0=${lat0} +lon_0=${lon0} +lat_1=${lat1} +lat_2=${lat2} +x_0=2000000 +y_0=500000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`,
+      // Stricter than zone 3's: the zone has to be called a zone.
+      match: new RegExp(`\\b(california|calif|ca)\\b[^,;]*?\\bzone\\s*(${zone}|${roman}|0?40${zone})\\b(?!\\.)|\\bzone\\s*0?40${zone}\\b`, 'i'),
+    }),
+  ),
+  ...([10, 11] as const).map(
+    (zone): CrsPreset => ({
+      id: `EPSG:${6329 + zone}`,
+      label: `NAD83(2011) / UTM zone ${zone}N (EPSG:${6329 + zone})`,
+      proj4: `+proj=utm +zone=${zone} +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`,
+      // Only a name that says NAD83: a WGS84 UTM job mustn't be called this.
+      match: new RegExp(`\\bnad\\s*(19)?83\\b[^,;]*?\\butm\\b[^,;]*?\\b(zone\\s*)?${zone}\\s*(n|north)?\\b`, 'i'),
+    }),
+  ),
 ];
 
 export interface CrsInfo {

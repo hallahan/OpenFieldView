@@ -34,7 +34,7 @@ const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>
 /** A file name made from a job's name: no folders, no characters a file system refuses. */
 export function fileBase(name: string): string {
   const base = name
-    .replace(/\.(jxl|job|rw5|vce|xml)$/i, '')
+    .replace(/\.(jxl|job|rw5|vce|xml|csv|txt)$/i, '')
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

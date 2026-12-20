@@ -8,21 +8,38 @@ import { nad83ToWgs84 } from './datum';
 import { isJob, jobToJxl } from './job';
 import { parseJxl, type JxlDocument } from './jxl';
 import { gridFitsProjection, projectGrid } from './projection';
-import { isRw5, parseRw5 } from './rw5';
+import { isRw5, parseRw5, type Rw5Units } from './rw5';
+import { isPointCsv, parseCsv, type CsvOrder } from './csv';
 import { isVce, readVce, vceToJxl } from './vce';
 
 export interface ReadOptions {
-  /** Coordinate system for a file that doesn't say its own. */
-  projection?: { input: string; proj4: string };
+  /**
+   * Coordinate system for a file that doesn't say its own and, for a points
+   * file, the units and column order it doesn't say either.
+   */
+  projection?: FileProjection;
   /** Shift NAD83 positions to WGS84 at `epoch` so they sit on the imagery. */
   align?: boolean;
   epoch?: number;
 }
 
-/** Extensions of the survey files the map can draw. */
-export const SURVEY_FILE = /\.(jxl|job|rw5|vce)$/i;
+/** What a field book holds for the files that don't describe themselves. */
+export interface FileProjection {
+  input: string;
+  proj4: string;
+  /** Units of a points file's coordinates. */
+  units?: Rw5Units;
+  /** Column order of a points file that gives no sign of its own. */
+  order?: CsvOrder;
+}
 
-/** Read a .job, .jxl, .vce or .rw5 and work out where its points go on the map. */
+/** Extensions of the survey files the map can draw. */
+export const SURVEY_FILE = /\.(jxl|job|rw5|vce|csv)$/i;
+
+/** True for a file that is read as a list of points: any .csv, and a text file that looks like one. */
+export const isPointsFile = (name: string, text: string) => /\.csv$/i.test(name) || isPointCsv(name, text);
+
+/** Read a .job, .jxl, .vce, .rw5 or points .csv and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
   let doc: JxlDocument;
   if (isJob(bytes)) doc = parseJxl(jobToJxl(bytes), {});
@@ -33,6 +50,14 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
       const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
       const preset = PRESETS.find((p) => p.id === chosen.input);
       doc = parseRw5(text, { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id } });
+    } else if (isPointsFile(name, text)) {
+      const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
+      const preset = PRESETS.find((p) => p.id === chosen.input);
+      doc = parseCsv(text, {
+        projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id },
+        units: o.projection?.units,
+        usual: o.projection?.order,
+      });
     } else {
       doc = parseJxl(text, {});
       // A job with grid coordinates only and no coordinate system of its own.

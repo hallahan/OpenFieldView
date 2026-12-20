@@ -52,9 +52,14 @@ button.link { background: none; border: none; color: var(--link); padding: 0; al
 .local-view #local-badge { display: flex; }
 .local-view #basemap-toggle, .local-view #align-imagery, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
 #proj-form { display: flex; gap: 6px; }
-#units-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-#units-row[hidden] { display: none; }
-#units-row select { flex: 1; min-width: 0; }
+#units-row, #order-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+#units-row[hidden], #order-row[hidden] { display: none; }
+#units-row select, #order-row select { flex: 1; min-width: 0; }
+/* Room for the whole of "Point, northing, easting (PNEZD)". */
+#order-row select { max-width: none; }
+/* How the order was settled, on a line of its own under the choice. */
+#order-row { flex-wrap: wrap; }
+#order-note { flex-basis: 100%; }
 input[type=search], #proj-input {
   flex: 1; width: 100%; padding: 6px 8px; font: inherit; color: var(--fg);
   background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
