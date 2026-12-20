@@ -27,6 +27,8 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
 
+**On a phone** the map is on top and the menu (everything else on the page) is under it, with a bar between them. The button on the bar steps between three ways to share the screen: all map with the menu put away, the two together, and all menu. Its arrow and word say what the next tap gives more of, **Map** or **Menu**; with the menu away it waits in the map's lower left corner. Drag the bar to give the map or the menu more of the screen, and the split is remembered on the device. Let go near the foot of the screen and the menu is put away; near the top, it takes the screen. Picking a point on the map brings the menu back beside the map to show the point's properties.
+
 ## Field books
 
 A field book is a light collection of everything for one job: data collector files, KML and KMZ layers, photos, feature libraries and geoid models. It isn't a project to set up; make one, name it, and drop files in.
@@ -192,7 +194,7 @@ Not in the drawing yet: a library's fills and the marks along a line such as a f
 - **Where it's kept.** In the viewer a sketch stays on the device, one for each job file by name, and **Download** saves it as a `.sketch.json` file that **Add a map layer** or a field book reads back. In a field book the owner presses **Save to the field book**; until then the change is only on the owner's device, and **Discard changes** goes back to what the book holds. A visitor to a book can draw too, for their own eyes: it stays on their device. An earlier day's address shows the sketch as it stood then and doesn't offer **Draw**.
 - **On plans.** Lines, polygons, rectangles and circles drawn on a job are on its PDF and DXF plans in their colours, on a layer named `SKETCH` in the DXF, and the whole-job sheet is sized to hold them, so a working area drawn round the job plots with it.
 
-On a phone the tools sit under the map while you draw, in place of the panel, so the map stays clear.
+On a phone the tools sit under the map while you draw, in place of the menu and at the height it had, so the map stays clear and doesn't jump.
 
 Not built yet: names and notes on the plans (only the lines are plotted), snapping to the corners of other drawn things, true arcs (a circle is a ring of short chords), rectangles turned off grid north, line styles and widths, and drawing by several people on one book at once (the last save wins, and earlier versions stay in the book).
 

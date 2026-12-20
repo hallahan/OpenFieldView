@@ -10,8 +10,12 @@
   </head>
   <body>
     <div id="app">
+      <!-- Phones: the bar between the map and the menu. Drag it to share the screen between them; the button steps between all map, both, and all menu. -->
+      <div id="sheet-bar">
+        <span class="grab" aria-hidden="true"></span>
+        <button id="sheet-toggle" type="button"></button>
+      </div>
       <aside id="sidebar">
-        <button id="sheet-handle" aria-label="Expand or collapse panel"><span></span></button>
         <header>
           <h1><a href="/" title="Your field books"><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</a></h1>
           <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce), Carlson raw (.rw5) and points (.csv) files, and AutoCAD or Civil 3D drawings (.dwg), in the browser. Files you open here stay on your device.</p>
