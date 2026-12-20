@@ -187,6 +187,21 @@ describe('field books', () => {
     expect((await client().patch(`/books/${book}/files/${second[1].fileId}`, { versionOf: 'none' })).status).toBe(404);
   });
 
+  it('keeps two files of one name that land in the same upload folder', async () => {
+    // A big upload is planned in several calls that share a folder, and two uploads can fall in the same second.
+    const [one, two] = [bytesOf('the photo from the first subfolder'), bytesOf('another photo, same name, from the second')];
+    const first = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [describeFile('IMG_0001.jpg', one)] });
+    const second = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [describeFile('IMG_0001.jpg', two)], stamp: first.data.stamp });
+    expect(second.data.stamp).toBe(first.data.stamp);
+    const [a, b] = [first.data.files[0].fileId, second.data.files[0].fileId];
+    expect((await owner.send(`/books/${book}/files/${a}`, one)).status).toBe(200);
+    expect((await owner.send(`/books/${book}/files/${b}`, two)).status).toBe(200);
+    // Each version still downloads as what was sent for it.
+    expect(new TextDecoder().decode((await owner.get(`/books/${book}/files/${a}`)).data)).toBe('the photo from the first subfolder');
+    expect(new TextDecoder().decode((await owner.get(`/books/${book}/files/${b}`)).data)).toBe('another photo, same name, from the second');
+    expect((await owner.del(`/books/${book}/files/${a}?versions=all`)).data.deleted).toBe(2);
+  });
+
   it('refuses bytes that are not what was planned', async () => {
     const real = bytesOf('what the app said it would send');
     const plan = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [describeFile('notes.txt', real)] });

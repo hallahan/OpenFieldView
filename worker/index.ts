@@ -921,6 +921,11 @@ app.post('/api/books/:book/uploads', async (c) => {
   const prefix = `${bookPrefix(user.email, book)}${stamp}/`;
   const plan: { file: PlannedFile; action: string; of?: string; reason?: string; logicalId: string; key?: string }[] = [];
   const names = new Set<string>();
+  // The folder can hold files already: from an earlier call of the same upload, or from
+  // another upload in the same second. A name taken there is taken here too, or the
+  // second file's bytes would land on the first's.
+  const there = await db.prepare('SELECT r2_key FROM files WHERE book_id = ? AND stamp = ?').bind(book.id, stamp).all<{ r2_key: string }>();
+  for (const f of there.results) if (f.r2_key.startsWith(prefix)) names.add(f.r2_key.slice(prefix.length).toLowerCase());
   for (const file of files as PlannedFile[]) {
     const d = decide(existing, file);
     if (d.action === 'duplicate') {
