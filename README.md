@@ -11,7 +11,7 @@ There are two ways to use it:
 
 Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with COGO points in it, either way and you get:
 
-- its points on a MapLibre map (streets, satellite or topo basemap), colored by code
+- its points on a MapLibre map (streets, satellite, topo or USGS basemap), colored by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Measurements** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colors or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
@@ -274,13 +274,14 @@ No account is needed. Someone who isn't signed in gets a robot check, and one ne
 
 ## Basemaps
 
-**Streets**, **Satellite** and **Topo** at the top of the map choose what the job is drawn over, and the choice is remembered on the device.
+**Streets**, **Satellite**, **Topo** and **USGS** at the top of the map choose what the job is drawn over, and the choice is remembered on the device.
 
 - **Streets** is OpenStreetMap, from [OpenFreeMap](https://openfreemap.org/).
 - **Satellite** is Esri World Imagery. Imagery is often a meter or more out: see [Lining up with the basemap](#lining-up-with-the-basemap). While it is the basemap, an **Imagery** slider beside the buttons turns it down, from all of it to a tenth, fading it toward white so the points and linework stand out; under half, the job is drawn in the darker colors it has on the street map. The setting is remembered on the device. The same imagery can go [under a plan](#plans-pdf).
 - **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet or in meters, whichever lengths are [shown in](#units). Once a site fills the screen they are every 10 ft with every 50 ft heavier and labeled (5 m and 25 m), and wider apart further out.
+- **USGS** is the USGS topographic map from [The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map) (its USGS Topo base map service): contours, names, roads, water and land cover in the symbols of a USGS quad, with shaded relief further out. It is public domain and needs no key. It covers the United States only, and its tiles stop at about 1:9,000, so closer in they are enlarged. Its contours are the USGS's own, not the ones **Topo** draws.
 
-Whose each map is doesn't take room on the map. The credits its sources ask for (OpenFreeMap, OpenMapTiles and OpenStreetMap for the street and topo maps, Esri and its imagery providers for the satellite, the terrain's sources for the topo) are in small print for the basemap on show, as the last lines of the menu, on every screen. The other pages name them in their footer, and a plan with imagery carries its credit on the sheet.
+Whose each map is doesn't take room on the map. The credits its sources ask for (OpenFreeMap, OpenMapTiles and OpenStreetMap for the street and topo maps, Esri and its imagery providers for the satellite, the terrain's sources for the topo, USGS The National Map for the USGS map) are in small print for the basemap on show, as the last lines of the menu, on every screen. The other pages name them in their footer, and a plan with imagery carries its credit on the sheet.
 
 The topo elevations are public data, the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open data set: about a 10 m grid in the United States, from the USGS. They show the lie of the land around a site. They are not the survey, and no substitute for one: the job's own [surface](#surface-dtm) and its contours are drawn over them, darker. The hill shading and the contour lines are worked out in the browser from the elevation tiles (`topo.ts`, `terrain.ts`, with [maplibre-contour](https://github.com/onthegomap/maplibre-contour)).
 

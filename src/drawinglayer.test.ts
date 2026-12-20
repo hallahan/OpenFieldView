@@ -233,7 +233,7 @@ describe('the part of a drawing worth framing', () => {
 
 describe("a drawing's map layers", () => {
   it('are layers MapLibre accepts, on streets and on imagery, shown and hidden', () => {
-    for (const basemap of ['streets', 'satellite', 'topo']) {
+    for (const basemap of ['streets', 'satellite', 'topo', 'usgs']) {
       for (const visible of [true, false]) {
         const layers = drawingStyleLayers('dwg-1', basemap, visible);
         const empty: StyleSpecification['sources'][string] = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };

@@ -69,6 +69,32 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 const STREETS = 'https://tiles.openfreemap.org/styles/liberty';
 /**
+ * The USGS topographic base map from The National Map: public domain, no key
+ * or account. Cached to level 16 (about 1:9,000); closer in, its tiles are
+ * enlarged. Outside the United States it is mostly blank.
+ */
+const USGS_TOPO_TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}';
+function usgsStyle(): StyleSpecification {
+  return {
+    version: 8,
+    glyphs: GLYPHS,
+    sources: {
+      usgs: {
+        type: 'raster',
+        tiles: [USGS_TOPO_TILES],
+        tileSize: 256,
+        maxzoom: 16,
+        attribution: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>',
+      },
+    },
+    layers: [
+      { id: 'paper', type: 'background', paint: { 'background-color': '#fbfaf6' } },
+      { id: 'usgs', type: 'raster', source: 'usgs' },
+    ],
+  };
+}
+
+/**
  * The satellite imagery, over white. Turned down it fades toward the white,
  * as it does on a printed plan, and the job stands out from it.
  */
@@ -137,7 +163,7 @@ let showShots = readPref('showShots') === 'true';
 let showBaselines = readPref('showBaselines') === 'true';
 // The basemap chosen last on this device.
 const savedBasemap = readPref('basemap');
-let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' ? savedBasemap : 'streets';
+let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' || savedBasemap === 'usgs' ? savedBasemap : 'streets';
 // How strongly the satellite imagery shows, from a tenth to all of it. Kept on the device.
 const savedOpacity = Number(readPref('imageryOpacity'));
 let imageryOpacity = savedOpacity >= 0.1 && savedOpacity <= 1 ? savedOpacity : 1;
@@ -193,6 +219,29 @@ map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAc
 const scaleBar = new maplibregl.ScaleControl({ unit: units === 'm' ? 'metric' : 'imperial' });
 // Bottom left: on a phone the button that brings the menu back waits at the bottom right.
 map.addControl(scaleBar, 'bottom-left');
+
+// The map's picture must fill its box. MapLibre follows the box with a
+// ResizeObserver, but it ignores the observer's first report, so a box that
+// changes between the map's start and that report (as it can while a phone's
+// browser settles its toolbars) leaves the picture short of the menu until
+// the box changes again. Seen on an iPhone in Brave. So look again whenever
+// the box or the page may have changed size, and catch the map up if it lags.
+function fitMap() {
+  const box = map.getContainer();
+  const canvas = map.getCanvas();
+  if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight) map.resize();
+}
+let fitFrame = 0;
+const fitSoon = () => {
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(fitMap);
+};
+new ResizeObserver(fitSoon).observe(map.getContainer());
+addEventListener('resize', fitSoon);
+visualViewport?.addEventListener('resize', fitSoon);
+addEventListener('pageshow', fitSoon);
+document.addEventListener('visibilitychange', fitSoon);
+map.once('load', fitSoon);
 
 let creditsShown = '';
 /**
@@ -2179,7 +2228,10 @@ function contourUnit(): ContourUnit {
 }
 
 function basemapStyle(): string | StyleSpecification {
-  return basemap === 'topo' ? topoStyle(GLYPHS, contourUnit(), terrainUrls()) : basemap === 'satellite' ? satelliteStyle(imageryOpacity) : STREETS;
+  if (basemap === 'topo') return topoStyle(GLYPHS, contourUnit(), terrainUrls());
+  if (basemap === 'satellite') return satelliteStyle(imageryOpacity);
+  if (basemap === 'usgs') return usgsStyle();
+  return STREETS;
 }
 
 /**

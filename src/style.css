@@ -246,6 +246,9 @@ a { color: var(--accent); }
   #points-table td { padding: 11px 6px; }
   table.kv th, table.kv td { padding: 7px 6px; }
   #basemap-toggle button, #view-3d button { padding: 10px 14px; }
+  /* Four basemaps share one row with the zoom buttons on the narrowest phones. */
+  @media (max-width: 380px) { #basemap-toggle button { padding: 10px 9px; } }
+  @media (max-width: 340px) { #basemap-toggle button { padding: 10px 7px; font-size: 14.5px; } }
   #align-imagery, #place-job, #draw-toggle, #local-badge { padding: 10px 14px; }
   #imagery-opacity { padding: 8px 12px; font-size: 15px; }
   #imagery-opacity input { width: 120px; height: 24px; }
