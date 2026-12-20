@@ -532,6 +532,7 @@ export function initAgent(host: AgentHost) {
       tick('#export-elevations', args.elevations);
       tick('#export-codes', args.codes);
       if (args.north_up !== undefined) tick('#export-turn', !args.north_up);
+      tick('#export-imagery', args.imagery);
       button.click();
       for (let i = 0; i < 1200 && button.disabled; i++) await sleep(50);
       if (button.disabled) throw new ToolError('The plan is taking a long time to draw. The file will download when it is done.');

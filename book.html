@@ -163,6 +163,14 @@
               <label class="check"><input id="export-turn" type="checkbox" checked /><span>Turn to fit the sheet</span></label>
               <label class="check"><input id="export-color" type="checkbox" checked /><span>Colour</span></label>
             </div>
+            <div class="dtm-toggles">
+              <label class="check" title="The satellite imagery under the plan, as the map lines it up with the job. On the PDF only."
+                ><input id="export-imagery" type="checkbox" /><span>Satellite imagery (PDF)</span></label
+              >
+              <label id="export-strength-row" class="strength" hidden
+                ><span>Strength</span><input id="export-strength" type="range" min="10" max="100" step="5" value="50" /><output id="export-strength-value">50%</output></label
+              >
+            </div>
             <div class="export-buttons">
               <button id="export-pdf" class="primary">Save as PDF</button>
               <button id="export-dxf">Save as DXF</button>
@@ -259,6 +267,9 @@
             <button data-basemap="satellite">Satellite</button>
             <button data-basemap="topo">Topo</button>
           </div>
+          <label id="imagery-opacity" title="How strongly the satellite imagery shows. Turned down, the job stands out from it." hidden
+            ><span>Imagery</span><input id="imagery-opacity-range" type="range" min="10" max="100" step="5" value="100" /><output id="imagery-opacity-value">100%</output></label
+          >
           <div id="view-3d" hidden>
             <button data-v="2d" class="active" title="Flat, looking straight down">2D</button>
             <button data-v="3d" title="Tilt and turn the surface">3D</button>

@@ -4,7 +4,7 @@
 
 import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
 import type { Unit } from '../properties';
-import { Pdf, textWidth, type Font, type Rgb, type TextOptions } from './pdf';
+import { Pdf, textWidth, type Font, type PdfImage, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
 
 export type SheetName = 'ros' | 'tabloid' | 'letter';
@@ -126,6 +126,12 @@ export interface SheetOptions {
   focus?: Set<number>;
   /** More places the sheet must hold, whatever the focus: what was drawn round the job by hand. */
   hold?: XY[];
+  /**
+   * A picture of the ground for under the plan, made to fill the drawing
+   * area of this plan on this sheet (export/backdrop.ts), with whose it is.
+   * A PDF only: a CAD drawing holds no pictures.
+   */
+  imagery?: { image: PdfImage; credit: string };
   now?: Date;
 }
 
@@ -343,6 +349,16 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
   const linework = new Taken();
   const inArea = (x: number, y: number, pad = 0) => x >= area.x + pad && x <= area.x + area.w - pad && y >= area.y + pad && y <= area.y + area.h - pad;
 
+  const imagery = options.imagery;
+  if (imagery) {
+    pdf.layer('Imagery', () => pdf.image(area.x, area.y, area.w, area.h, imagery.image));
+    // Whose the imagery is goes in the corner, and labels keep off it.
+    const w = textWidth(imagery.credit, 'Helvetica', CREDIT);
+    taken.add({ x0: area.x + area.w - w - 2.4, y0: area.y, x1: area.x + area.w, y1: area.y + CREDIT + 2 });
+    // Over a picture, text is outlined in white so it can be read.
+    pdf.textHalo = 0.5;
+  }
+
   pdf.layer('Grid', () => pdf.clipped(area.x, area.y, area.w, area.h, () => drawGrid(pdf, plan, layout, taken)));
 
   pdf.layer('Linework', () =>
@@ -386,6 +402,10 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
     });
   }
 
+  if (imagery) {
+    pdf.layer('Imagery', () => pdf.text(area.x + area.w - 1.2, area.y + 1.2, imagery.credit, { size: CREDIT, align: 'right', color: [0.25, 0.25, 0.25] }));
+    pdf.textHalo = 0;
+  }
   pdf.layer('Border and title', () => drawFrame(pdf, plan, layout, options, labels));
   return { pdf, layout, labels };
 }
@@ -393,6 +413,8 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
 /** Text height of point labels and grid values, in millimetres (the size of the type, not of its capitals). */
 const LABEL = 2.1;
 const GRID_LABEL = 1.9;
+/** Text height of the line that says whose the imagery is. */
+const CREDIT = 1.6;
 
 /** The grid ticks and the names of the grid lines, for a drawing that has no labels to keep them clear of. */
 export function drawTicks(canvas: Canvas, plan: Plan, layout: SheetLayout) {

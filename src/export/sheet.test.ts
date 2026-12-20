@@ -244,6 +244,29 @@ describe('drawing a sheet', () => {
     for (const m of page.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:rg|RG)/g)) expect(m[1] === m[2] && m[2] === m[3]).toBe(true);
   });
 
+  it('lays imagery under the plan, says whose it is, and outlines the labels over it', async () => {
+    const image = { jpeg: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), width: 400, height: 250 };
+    const pts: [number, number][] = [[0, 0], [300, 0], [300, 200], [0, 200]];
+    const { pdf, layout } = drawSheet(planOf(pts), { sheet: 'letter', title: 'Over imagery', imagery: { image, credit: 'Imagery © Somebody' }, now });
+    const bytes = await pdf.bytes();
+    const page = content(bytes);
+    const { area } = layout;
+    // The picture fills the drawing area, on a layer of its own, before anything else is drawn.
+    const trim = (v: number) => String(Number(v.toFixed(3)));
+    const placed = `q ${trim(area.w)} 0 0 ${trim(area.h)} ${trim(area.x)} ${trim(area.y)} cm /Im0 Do Q`;
+    expect(page).toContain(placed);
+    expect(page.indexOf(placed)).toBeLessThan(page.indexOf('(100) Tj'));
+    expect(Buffer.from(bytes).toString('latin1')).toMatch(/\/Type \/OCG \/Name \(Imagery\)/);
+    expect(page).toContain('(Imagery \xa9 Somebody) Tj');
+    // Point names are outlined; the title strip, on white paper, is not.
+    expect(page).toMatch(/1 Tr [^\n]*\(100\) Tj/);
+    expect(page).not.toMatch(/1 Tr [^\n]*\(Over imagery\) Tj/);
+    // Without imagery nothing is outlined and there is no picture.
+    const bare = content(await drawSheet(planOf(pts), { sheet: 'letter', title: 'Bare', now }).pdf.bytes());
+    expect(bare).not.toContain('1 Tr');
+    expect(bare).not.toContain('Do Q');
+  });
+
   it('draws coded linework: dashes, a fence, a filled building, a curve and symbols', async () => {
     const doc = codedJob();
     const library = parseFxl(readFileSync('src/fixtures/library.fxl', 'utf8'), 'library.fxl');

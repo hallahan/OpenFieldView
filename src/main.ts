@@ -38,7 +38,7 @@ import { isPointCsv, METRES, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
 import { mapLinksHtml } from './maplinks';
-import { groundDelta, IMAGERY_TILES, initImagery, isZero, type ImageryOffset } from './imagery';
+import { groundDelta, IMAGERY_TILES, initImagery, isZero, mercatorShift, type ImageryOffset } from './imagery';
 import {
   applyPlacement,
   bearingFromPin,
@@ -63,9 +63,13 @@ import type { ReportKind } from './reportfacts';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
-const BASEMAPS: Record<string, string | StyleSpecification> = {
-  streets: 'https://tiles.openfreemap.org/styles/liberty',
-  satellite: {
+const STREETS = 'https://tiles.openfreemap.org/styles/liberty';
+/**
+ * The satellite imagery, over white. Turned down it fades toward the white,
+ * as it does on a printed plan, and the job stands out from it.
+ */
+function satelliteStyle(opacity: number): StyleSpecification {
+  return {
     version: 8,
     glyphs: GLYPHS,
     sources: {
@@ -77,9 +81,12 @@ const BASEMAPS: Record<string, string | StyleSpecification> = {
         attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
       },
     },
-    layers: [{ id: 'imagery', type: 'raster', source: 'imagery' }],
-  },
-};
+    layers: [
+      { id: 'paper', type: 'background', paint: { 'background-color': '#fbfaf6' } },
+      { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': opacity } },
+    ],
+  };
+}
 
 const PALETTE = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#c2255c', '#5c940d', '#6741d9', '#868e96'];
 
@@ -123,6 +130,11 @@ let showBaselines = readPref('showBaselines') === 'true';
 // The basemap chosen last on this device.
 const savedBasemap = readPref('basemap');
 let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' ? savedBasemap : 'streets';
+// How strongly the satellite imagery shows, from a tenth to all of it. Kept on the device.
+const savedOpacity = Number(readPref('imageryOpacity'));
+let imageryOpacity = savedOpacity >= 0.1 && savedOpacity <= 1 ? savedOpacity : 1;
+/** Under this the imagery is pale enough that the job is drawn as it is on the light street map. */
+const PALE = 0.5;
 /** The open job is in assumed coordinates: off the map until placed by hand. */
 let assumedJob = false;
 /** Showing it in its own coordinates on a plain background rather than on the map. */
@@ -136,6 +148,11 @@ let localView = false;
 let drawingFrame: Placement | undefined;
 /** Whether the map is the plain background with a grid, not streets or imagery. */
 const plainView = () => localView || (!doc && !!drawingFrame);
+/**
+ * What the job's colours are tuned for: the basemap, but imagery turned well
+ * down counts as a light map, where pale linework and white text would be lost.
+ */
+const tone = () => (plainView() || (basemap === 'satellite' && imageryOpacity < PALE) ? 'streets' : basemap);
 let library: FeatureLibrary | undefined;
 /** Resolves once the stored libraries have been listed and the last one opened. */
 let libraryReady: Promise<void> = Promise.resolve();
@@ -176,7 +193,7 @@ const surfaceView = initSurfaceView({
 });
 
 const lineMap = initLineMap(map);
-lineMap.setBasemap(basemap);
+lineMap.setBasemap(tone());
 // Total station shots and GNSS baselines, under the linework and the points.
 const observationLines = initObservationLines(map);
 observationLines.setVisible('shot', showShots);
@@ -186,6 +203,7 @@ const exportBox = initExport({
   job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem, sketch: sketch.drawn() } : undefined),
   inView: (p) => p.coords.mapLat !== undefined && map.getBounds().contains([p.coords.mapLon!, p.coords.mapLat]),
   colorOf: () => codeColorFn(true),
+  imageryShift: () => (imageryOffset ? mercatorShift(imageryOffset) : undefined),
   readPref,
   writePref,
 });
@@ -205,7 +223,7 @@ const overlays = initOverlays({
 const drawings = initDrawingLayers({
   map,
   placing: () => drawingPlacing(),
-  basemap: () => (plainView() ? 'streets' : basemap),
+  basemap: () => tone(),
   removed: () => settleDrawingView(),
   above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
 });
@@ -335,7 +353,7 @@ map.on('error', (e) => {
 function addPointLayers() {
   if (map.getSource('points')) return;
   const layout = { visibility: 'visible' } as const;
-  observationLines.addLayers(localView ? 'streets' : basemap);
+  observationLines.addLayers(tone());
   lineMap.addLayers(showLines);
   // Tile the points at full precision: the default (z18) quantises them to
   // about 2 cm, which smears shots that are a few hundredths apart.
@@ -1865,19 +1883,38 @@ function contourUnit(): ContourUnit {
 }
 
 function basemapStyle(): string | StyleSpecification {
-  return basemap === 'topo' ? topoStyle(GLYPHS, contourUnit(), terrainUrls()) : BASEMAPS[basemap];
+  return basemap === 'topo' ? topoStyle(GLYPHS, contourUnit(), terrainUrls()) : basemap === 'satellite' ? satelliteStyle(imageryOpacity) : STREETS;
 }
 
-/** Names a basemap style, so that it's only swapped when it would change. */
-const basemapKey = () => (basemap === 'topo' ? `topo-${contourUnit()}` : basemap);
+/**
+ * Names a basemap style, so that it's only swapped when it would change.
+ * Pale imagery is a style of its own: the job over it is drawn in other colours.
+ */
+const basemapKey = () => (basemap === 'topo' ? `topo-${contourUnit()}` : basemap === 'satellite' && imageryOpacity < PALE ? 'satellite-pale' : basemap);
 
 function renderBasemapToggle() {
   document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((b) => {
     b.classList.toggle('active', b.dataset.basemap === basemap);
     if (b.dataset.basemap === 'topo') b.title = `Hill shading and contours (at a site, every ${contourNote(contourUnit())}) from public elevation data, not from the survey`;
   });
+  // The imagery's strength is offered while the imagery is what's shown.
+  $('#imagery-opacity').hidden = basemap !== 'satellite' || plainView();
+  $<HTMLInputElement>('#imagery-opacity-range').value = String(Math.round(imageryOpacity * 100));
+  $('#imagery-opacity-value').textContent = `${Math.round(imageryOpacity * 100)}%`;
 }
 renderBasemapToggle();
+
+// Sliding fades the imagery as it goes. The job's colours follow once the
+// slider is let go, since that redraws the map.
+$<HTMLInputElement>('#imagery-opacity-range').addEventListener('input', (e) => {
+  imageryOpacity = Math.min(1, Math.max(0.1, Number((e.target as HTMLInputElement).value) / 100));
+  $('#imagery-opacity-value').textContent = `${Math.round(imageryOpacity * 100)}%`;
+  if (map.getLayer('imagery')) map.setPaintProperty('imagery', 'raster-opacity', imageryOpacity);
+});
+$<HTMLInputElement>('#imagery-opacity-range').addEventListener('change', () => {
+  writePref('imageryOpacity', String(imageryOpacity));
+  applyStyle();
+});
 
 document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((b) =>
   b.addEventListener('click', () => {
@@ -1904,7 +1941,7 @@ function applyStyle() {
   drawings.styleGone();
   sketch.styleGone();
   // Linework colours are tuned for a light background or for imagery.
-  lineMap.setBasemap(local ? 'streets' : basemap);
+  lineMap.setBasemap(tone());
   map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
 }
 

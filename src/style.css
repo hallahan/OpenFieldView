@@ -50,7 +50,7 @@ button.link { background: none; border: none; color: var(--link); padding: 0; al
 /* A job in its own coordinates: no basemaps to switch between, nowhere to locate. */
 #local-badge { display: none; align-items: center; padding: 6px 12px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); background: #404d45; color: #fff; font: 600 14px var(--font-sans); white-space: nowrap; }
 .local-view #local-badge { display: flex; }
-.local-view #basemap-toggle, .local-view #align-imagery, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
+.local-view #basemap-toggle, .local-view #align-imagery, .local-view #imagery-opacity, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
 #proj-form { display: flex; gap: 6px; }
 #units-row, #order-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #units-row[hidden], #order-row[hidden] { display: none; }
@@ -146,6 +146,18 @@ summary { cursor: pointer; color: var(--muted); }
   background: #fffbf0; color: #1e1b4b;
 }
 #align-imagery.active, #place-job.active, #draw-toggle.active { background: var(--accent); color: #fff; }
+/* How strongly the satellite imagery shows: beside the basemap buttons while it is the basemap. */
+#imagery-opacity {
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  background: #fffbf0; color: #1e1b4b; font-size: 13px;
+}
+#imagery-opacity[hidden] { display: none; }
+#imagery-opacity input { width: 96px; margin: 0; accent-color: #404d45; }
+#imagery-opacity output, .strength output { min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
+/* The same for the imagery under a plan. */
+.strength { display: flex; align-items: center; gap: 8px; }
+.strength[hidden] { display: none; }
+.strength input { width: 120px; margin: 0; accent-color: var(--accent); }
 /* A dot when this job's imagery has been moved, or something is drawn on the map. */
 #align-imagery.moved::after, #place-job.moved::after, #draw-toggle.has::after {
   content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
@@ -235,6 +247,9 @@ a { color: var(--accent); }
   table.kv th, table.kv td { padding: 7px 6px; }
   #basemap-toggle button, #view-3d button { padding: 10px 14px; }
   #align-imagery, #place-job, #draw-toggle, #local-badge { padding: 10px 14px; }
+  #imagery-opacity { padding: 8px 12px; font-size: 15px; }
+  #imagery-opacity input { width: 120px; height: 24px; }
+  .strength input { width: 150px; height: 24px; }
   #place-offer button { padding: 11px 16px; }
   #align-bar, #place-bar { top: 62px; }
   #place-rotation { font-size: 16px; padding: 9px 10px; }
