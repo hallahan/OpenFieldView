@@ -630,6 +630,12 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 #book-photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
 #book-photo-grid figcaption { display: flex; flex-direction: column; align-items: flex-start; font: 12px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; margin-top: 2px; }
 #book-add { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+/* All of a field book as one zip: a quiet button under its files. */
+#book-zip-row { display: flex; flex-direction: column; gap: 4px; }
+#book-zip-row[hidden] { display: none; }
+#book-zip { align-self: flex-start; }
+#book-zip-note { margin: 0; font-size: 13.5px; }
+#book-zip-note:empty { display: none; }
 .book-add-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .book-add-buttons > * { flex: 1 1 120px; }
 .book-add-buttons #book-add-again { flex-basis: 100%; }

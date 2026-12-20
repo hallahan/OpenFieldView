@@ -50,6 +50,8 @@ import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, ty
 import { shrinkPhoto } from './photo';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
+import { planBookZip, STORED } from './bookzip';
+import { writeZip, type ZipFile } from './zip';
 import { kindOf, packSignature } from '../worker/versions';
 
 export interface FieldBookHost {
@@ -118,6 +120,8 @@ const KIND_LABEL: Record<string, string> = {
 const FLASH = 'openfieldview.flash';
 const byAge = (a: BookFile, b: BookFile) => a.day.localeCompare(b.day) || a.stamp.localeCompare(b.stamp) || a.id - b.id;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** The most a browser is asked to put in one zip. */
+const ZIP_MOST = 2 * 1024 ** 3;
 const shortDay = (day: string) => formatDay(day, { month: 'short', day: 'numeric' });
 const weekDay = (day: string) => formatDay(day, { weekday: 'short', month: 'short', day: 'numeric' });
 /** Survey files given a table of points on one visit: reading a large job takes a moment. */
@@ -261,6 +265,81 @@ export function initFieldBook(host: FieldBookHost) {
     }
     const order = ['survey', 'overlay', 'drawing', 'other', 'library', 'geoid', 'photo'];
     return out.sort((a, b) => order.indexOf(a.shown.kind) - order.indexOf(b.shown.kind) || a.shown.name.localeCompare(b.shown.name, undefined, { numeric: true }));
+  }
+
+  // ---------------------------------------------------------------- all of it, as one zip
+
+  /** The files the page stands for: all of them, or on an earlier day's page those the book had by then. */
+  const filesShown = () => (view?.files ?? []).filter((f) => showingLatest() || f.day <= day);
+
+  function renderZip() {
+    const files = filesShown();
+    $('#book-zip-row').hidden = !files.length;
+    if (zipping) return;
+    const bytes = files.reduce((sum, f) => sum + f.size, 0);
+    $('#book-zip').textContent = `Download all as a zip (${plural(files.length, 'file')}, ${formatBytes(bytes)})`;
+  }
+
+  let zipping = false;
+  /** Fetch every file of the book and hand them over as one zip, made here in the browser. */
+  async function downloadAll() {
+    if (!view || zipping) return;
+    const button = $<HTMLButtonElement>('#book-zip');
+    const note = $('#book-zip-note');
+    const say = (text: string, error = false) => {
+      note.textContent = text;
+      note.classList.toggle('error-text', error);
+    };
+    const plan = planBookZip(view.book, filesShown(), {
+      url: `${location.origin}/b/${view.book.id}`,
+      today: localDay(),
+      upTo: showingLatest() ? undefined : day,
+      system: view.book.summary?.crs,
+      kindOf: (f) => (/\.csv$/i.test(f.name) ? 'Points file' : isSketchFile(f.name) ? 'Sketch' : (KIND_LABEL[f.kind] ?? 'File')),
+    });
+    if (!plan.entries.length) return;
+    // A browser holds the whole zip before it can save it.
+    if (plan.bytes > ZIP_MOST) return say(`This field book is ${formatBytes(plan.bytes)}, more than a browser can put in one zip. Download its files one at a time.`, true);
+    zipping = true;
+    button.disabled = true;
+    // Files fetched only for the zip aren't kept afterwards: a book can hold hundreds of photos.
+    const had = new Set(downloads.keys());
+    try {
+      const got: ZipFile[] = new Array(plan.entries.length);
+      let done = 0;
+      let next = 0;
+      say(`Fetching ${plural(plan.entries.length, 'file')}…`);
+      // A few at a time: a book can hold hundreds of photos.
+      await Promise.all(
+        Array.from({ length: 4 }, async () => {
+          while (next < plan.entries.length) {
+            const i = next++;
+            const { file, path } = plan.entries[i];
+            // One more try for a file that didn't arrive.
+            const blob = await download(file).catch(() => download(file));
+            got[i] = { name: path, data: blob, modified: new Date(file.createdAt) };
+            say(`Fetched ${++done} of ${plan.entries.length}…`);
+          }
+        }),
+      );
+      say('Making the zip…');
+      const zip = await writeZip([{ name: plan.about.path, data: new Blob([plan.about.text], { type: 'text/plain' }) }, ...got], { compress: (name) => !STORED.test(name) });
+      const url = URL.createObjectURL(zip);
+      const a = Object.assign(document.createElement('a'), { href: url, download: plan.name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      // Give the browser a moment to start the download before the link goes.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      say(`Saved ${plan.name}: ${plural(plan.entries.length, 'file')}, ${formatBytes(zip.size)}.`);
+    } catch (e) {
+      say(`The zip couldn't be made: ${(e as Error).message}`, true);
+    } finally {
+      for (const id of [...downloads.keys()]) if (!had.has(id)) downloads.delete(id);
+      zipping = false;
+      button.disabled = false;
+      renderZip();
+    }
   }
 
   function download(f: BookFile): Promise<File> {
@@ -692,6 +771,7 @@ export function initFieldBook(host: FieldBookHost) {
     // Offered at once; what changed is filled in when the files have been read.
     renderChanges();
     renderFiles();
+    renderZip();
     renderAdd();
     renderSettings();
   }
@@ -1290,6 +1370,7 @@ export function initFieldBook(host: FieldBookHost) {
       if (!el.hidden) host.setSheet(true);
     };
     $('#book-share').addEventListener('click', () => toggle('#book-share-panel', '#book-share'));
+    $('#book-zip').addEventListener('click', () => void downloadAll());
     $('#book-settings-btn').addEventListener('click', () => toggle('#book-settings', '#book-settings-btn'));
     $('#book-copy').addEventListener('click', async () => {
       const input = $<HTMLInputElement>('#book-link');

@@ -42,6 +42,7 @@ A field book is a light collection of everything for one job: data collector fil
 - **A sketch.** What the owner draws on the map with **Draw** is saved into the book as `Sketch.sketch.json`, a file like any other: everyone who opens the book sees it, each save is a new version, and an earlier day's address shows the sketch as it stood then. See [Drawing on the map](#drawing-on-the-map).
 - **An AI assistant can read it.** Give an assistant the book's address and it can list the days and files, look through the points, measure and say what changed. See [Use with AI](#use-with-ai).
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
+- **All of it as one zip.** **Download all as a zip**, under the list of files, saves every file in the book, earlier versions included, in a folder for each day (`<book name>/2026-12-19/<file>`), with a page that lists what each file is. Anyone who can open the book can take it, and an earlier day's address gives the book as it stood at the end of that day. The zip is put together in the browser from the same downloads the page offers one by one, so a book over 2 GB has to be taken file by file.
 
 Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
 
