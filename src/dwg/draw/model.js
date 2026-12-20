@@ -1,6 +1,6 @@
 // Model space as a flat list of lines, fills, text and points in the drawing's own coordinates, for
 // drawing on a map. Every entity is taken through block nesting, layer visibility and ByLayer/ByBlock
-// colours. This is the model-space part of dwg-plot's build.mjs (which lays a sheet out for plotting),
+// colors. This is the model-space part of dwg-plot's build.mjs (which lays a sheet out for plotting),
 // without the viewport: nothing is turned, scaled or re-oriented for a view.
 //
 // Civil 3D objects (surfaces, alignments, parcels, labels) are drawn from their display cache: what
@@ -11,7 +11,7 @@ import { openDwg } from '../dwg.js';
 import * as D from './decode.js';
 import { proxyPrims } from './proxy.js';
 
-/** Lineweights by their stored index, in hundredths of a millimetre. */
+/** Lineweights by their stored index, in hundredths of a millimeter. */
 const LW = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
 const DEFAULT_LW = 25;
 
@@ -145,7 +145,7 @@ function hatchLoops(e) {
   return loops;
 }
 
-// AutoCAD's colour index as RGB.
+// AutoCAD's color index as RGB.
 const BASE = { 1: [255, 0, 0], 2: [255, 255, 0], 3: [0, 255, 0], 4: [0, 255, 255], 5: [0, 0, 255], 6: [255, 0, 255], 7: [0, 0, 0], 8: [128, 128, 128], 9: [192, 192, 192] };
 export function aci(i) {
   if (BASE[i]) return BASE[i];
@@ -157,7 +157,7 @@ export function aci(i) {
   return [5, 3, 1].map((n) => Math.round(f(n) * 255));
 }
 const hex2 = (n) => n.toString(16).padStart(2, '0');
-/** A resolved colour as { color: '#rrggbb', fg }: fg marks colour 7, which is black on paper and white on a dark screen. */
+/** A resolved color as { color: '#rrggbb', fg }: fg marks color 7, which is black on paper and white on a dark screen. */
 function paint(c) {
   if (!c) return { color: '#000000', fg: true };
   if (c.rgb != null) return { color: '#' + c.rgb.toString(16).padStart(6, '0'), fg: false };
@@ -190,9 +190,9 @@ export function plainText(s) {
  *              | { k: 'text', at: [x, y], height, rotation, text, h, v }
  *              | { k: 'point', at: [x, y] }],
  *     stats:  { drawn: { TYPE: n }, skipped: { TYPE: n }, hiddenLayer: n } }
- * Every prim also has color ('#rrggbb'), fg (true for colour 7), layer (a name) and src (the entity type).
- * lw is in hundredths of a millimetre. A text's h and v say where its `at` sits on it: 'left', 'center'
- * or 'right', and 'bottom', 'middle' or 'top'; rotation is in radians, anticlockwise from east.
+ * Every prim also has color ('#rrggbb'), fg (true for color 7), layer (a name) and src (the entity type).
+ * lw is in hundredths of a millimeter. A text's h and v say where its `at` sits on it: 'left', 'center'
+ * or 'right', and 'bottom', 'middle' or 'top'; rotation is in radians, counterclockwise from east.
  * `drawing` is the bytes of a file, an opened drawing, or what loadDrawing() returned.
  */
 export function modelSpace(drawing, opts = {}) {

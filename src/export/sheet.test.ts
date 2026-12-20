@@ -6,7 +6,7 @@ import { parseFxl } from '../fxl';
 import { codedJob, FOOT } from '../fixtures/coded-job';
 import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
-import { METRES, US_SURVEY_FEET, type Unit } from '../properties';
+import { METERS, US_SURVEY_FEET, type Unit } from '../properties';
 import { buildPlan, type Plan } from './plan';
 import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn } from './sheet';
 
@@ -35,15 +35,15 @@ const save = (name: string, bytes: Uint8Array) => {
 };
 
 describe('plot scales', () => {
-  it("are engineer's scales in feet and round ratios in metres", () => {
+  it("are engineer's scales in feet and round ratios in meters", () => {
     const feet = standardScales(US_SURVEY_FEET).map((s) => s.text);
     expect(feet.slice(0, 9)).toEqual(['1 in = 1 ft', '1 in = 2 ft', '1 in = 3 ft', '1 in = 4 ft', '1 in = 5 ft', '1 in = 6 ft', '1 in = 8 ft', '1 in = 10 ft', '1 in = 20 ft']);
     expect(feet).toContain('1 in = 40 ft');
-    const metres = standardScales(METRES).map((s) => s.text);
-    expect(metres.slice(0, 5)).toEqual(['1:10', '1:20', '1:25', '1:50', '1:100']);
-    // 40 feet to the inch: a foot is 25.4 / 40 mm of paper. At 1:500 a metre is 2 mm.
+    const meters = standardScales(METERS).map((s) => s.text);
+    expect(meters.slice(0, 5)).toEqual(['1:10', '1:20', '1:25', '1:50', '1:100']);
+    // 40 feet to the inch: a foot is 25.4 / 40 mm of paper. At 1:500 a meter is 2 mm.
     expect(plotScale(US_SURVEY_FEET, 40).mmPerUnit).toBeCloseTo(0.635, 9);
-    expect(plotScale(METRES, 500).mmPerUnit).toBeCloseTo(2, 9);
+    expect(plotScale(METERS, 500).mmPerUnit).toBeCloseTo(2, 9);
   });
 });
 
@@ -80,7 +80,7 @@ describe('laying a plan out on a sheet', () => {
     expect(layoutSheet(planOf(box), { sheet: 'tabloid', title: 'Box' }).scale.text).toBe('1 in = 30 ft');
     const ros = layoutSheet(planOf(box), { sheet: 'ros', title: 'Box' });
     expect(ros.scale.text).toBe('1 in = 20 ft');
-    // 18 by 26 inches with an inch of margin all round.
+    // 18 by 26 inches with an inch of margin all around.
     expect(ros.area.w).toBeCloseTo(24 * 25.4, 6);
     expect(SHEETS.ros.height).toBeCloseTo(18 * 25.4, 6);
   });
@@ -128,7 +128,7 @@ describe('laying a plan out on a sheet', () => {
     expect(layoutSheet(far, { sheet: 'letter', title: 'Far', focus: new Set([0, 1, 2, 3]) }).scale.text).toBe('1 in = 40 ft');
   });
 
-  it('makes room for what it is told to hold, such as a working area drawn round the job', () => {
+  it('makes room for what it is told to hold, such as a working area drawn around the job', () => {
     const far = planOf([...box, [6050000, 2050000]]);
     const focus = new Set([0, 1, 2, 3]);
     const tight = layoutSheet(far, { sheet: 'letter', title: 'Far', focus });
@@ -138,20 +138,20 @@ describe('laying a plan out on a sheet', () => {
     expect(wide.scale.value).toBeLessThan(layoutSheet(far, { sheet: 'letter', title: 'Far' }).scale.value);
   });
 
-  it('works in metres', () => {
-    const layout = layoutSheet(planOf([[500000, 4000000], [500100, 4000060]], METRES), { sheet: 'tabloid', title: 'Metric' });
+  it('works in meters', () => {
+    const layout = layoutSheet(planOf([[500000, 4000000], [500100, 4000060]], METERS), { sheet: 'tabloid', title: 'Metric' });
     expect(layout.scale.text).toBe('1:500');
     expect(layout.grid).toBe(50);
   });
 });
 
 describe('ink', () => {
-  it('darkens colours too pale for white paper and reads short and long hex', () => {
+  it('darkens colors too pale for white paper and reads short and long hex', () => {
     expect(ink('#000')).toEqual([0, 0, 0]);
     expect(ink('#c2410c')[0]).toBeCloseTo(0xc2 / 255, 6);
     const yellow = ink('#ffff00');
     expect(0.2126 * yellow[0] + 0.7152 * yellow[1] + 0.0722 * yellow[2]).toBeCloseTo(0.6, 6);
-    expect(ink('not a colour')).toEqual([0, 0, 0]);
+    expect(ink('not a color')).toEqual([0, 0, 0]);
   });
 });
 

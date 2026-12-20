@@ -41,7 +41,7 @@ export interface TsContext {
 }
 
 const RAD = Math.PI / 180;
-/** Mean radius of the earth, in metres, for the curvature of a line of sight. */
+/** Mean radius of the earth, in meters, for the curvature of a line of sight. */
 const EARTH_RADIUS = 6_371_000;
 
 /**
@@ -82,7 +82,7 @@ export function reduceTotalStation(record: Element, ctx: TsContext): Partial<Gri
   // The EDM distance doesn't include the prism constant.
   const target = ctx.records.get('TargetRecord', text_(record, 'TargetID'));
   const slope = (edm + ((target && num(target, 'PrismConstant')) ?? 0)) * (1 + ppm * 1e-6);
-  // Refraction bends the line of sight down towards the earth, so the target
+  // Refraction bends the line of sight down toward the earth, so the target
   // is seen a little higher than it is.
   zenith += (refraction * slope * Math.sin(zenith)) / (2 * EARTH_RADIUS);
   /** Horizontal distance, level with the prism. */
@@ -114,7 +114,7 @@ function backsightReadings(bb: Element): { face1?: number; face2?: number; mean?
   const face2 = num(bb, 'Face2HorizontalCircle');
   if (face1 === undefined) return { face2, mean: face2 === undefined ? undefined : wrap(face2 - 180) };
   if (face2 === undefined) return { face1, mean: face1 };
-  // Half the way from the face 1 reading to the face 2 one, the short way round.
+  // Half the way from the face 1 reading to the face 2 one, the short way around.
   return { face1, face2, mean: wrap(face1 + (((face2 - 180 - face1 + 540) % 360) - 180) / 2) };
 }
 

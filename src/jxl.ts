@@ -1,6 +1,6 @@
 // Parser for Trimble JobXML (.jxl) files.
 //
-// JobXML stores all distances in metres and all angles/geodetic coordinates in
+// JobXML stores all distances in meters and all angles/geodetic coordinates in
 // decimal degrees, regardless of the units shown in the field software.
 
 import proj4 from 'proj4';
@@ -113,7 +113,7 @@ export class JxlParseError extends Error {}
 
 export interface ParseOptions {
   /**
-   * proj4 definition (metres) of the job's grid. Used to put GNSS-measured
+   * proj4 definition (meters) of the job's grid. Used to put GNSS-measured
    * total station setups on the grid. Defaults to the detected coordinate system.
    */
   proj4?: string;
@@ -419,7 +419,7 @@ export function observationType(r: Element): ObservationType {
   return 'Other';
 }
 
-/** Convert WGS84 ECEF (metres) to geodetic lat/lon (degrees) and ellipsoidal height. */
+/** Convert WGS84 ECEF (meters) to geodetic lat/lon (degrees) and ellipsoidal height. */
 export function ecefToGeodetic(x: number, y: number, z: number): { lat: number; lon: number; height: number } {
   const a = 6378137.0;
   const f = 1 / 298.257223563;

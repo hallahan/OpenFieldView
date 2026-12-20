@@ -27,7 +27,7 @@ describe('parseFxl', () => {
     expect(tree.style.symbol).toBe('Circle');
   });
 
-  it('takes "by layer" colours and line styles from the layer', () => {
+  it('takes "by layer" colors and line styles from the layer', () => {
     const egl = lib.features.get('EGL')!;
     expect(egl.style.color).toBe('#00ff00');
     expect(egl.style.lineStyle).toBe('Solid');
@@ -106,7 +106,7 @@ describe('line styles', () => {
 });
 
 describe('helpers', () => {
-  it('parses Trimble colours', () => {
+  it('parses Trimble colors', () => {
     expect(parseColor('FF00FF00')).toBe('#00ff00');
     expect(parseColor('FE000000')).toBeUndefined();
     expect(parseColor('Empty')).toBeUndefined();

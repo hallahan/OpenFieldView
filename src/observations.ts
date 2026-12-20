@@ -93,7 +93,7 @@ export function observationFeatures(observations: Observation[] | undefined, poi
 /** Every layer this module adds, bottom first. */
 export const OBSERVATION_LAYERS = ['observations-baselines', 'observations-shots', 'observations-backsights'];
 
-/** Line colours that read on the street map, and on imagery. */
+/** Line colors that read on the street map, and on imagery. */
 const COLORS = {
   shot: { streets: '#0b7285', satellite: '#66d9e8' },
   baseline: { streets: '#9c36b5', satellite: '#eebefa' },

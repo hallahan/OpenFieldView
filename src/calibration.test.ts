@@ -189,7 +189,7 @@ describe('calibrationHtml', () => {
     expect(html).toContain('NET_CMRx');
   });
 
-  it('shows calibration lengths in metres and US survey feet', () => {
+  it('shows calibration lengths in meters and US survey feet', () => {
     expect(html).toContain('<span class="unit-main">-0.017 m</span><span class="unit-alt">-0.057 sft</span>');
     expect(html).toContain('<th>Plane origin east</th><td><span class="unit-main">2000.000 m</span><span class="unit-alt">6561.667 sft</span>');
   });

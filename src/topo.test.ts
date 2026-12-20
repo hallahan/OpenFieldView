@@ -18,7 +18,7 @@ function terrain() {
 }
 
 describe('the topo basemap', () => {
-  it('is a style MapLibre accepts, in feet and in metres', () => {
+  it('is a style MapLibre accepts, in feet and in meters', () => {
     for (const unit of ['ft', 'm'] as const) {
       const errors = validateStyleMin(topoStyle(GLYPHS, unit, terrain().urls));
       expect(errors.map((e) => e.message)).toEqual([]);
@@ -49,10 +49,10 @@ describe('the topo basemap', () => {
     expect(feet.asked[0].overzoom).toBe(1);
     // The finest contour tile is made from the finest elevation tile.
     expect(CONTOUR_MAXZOOM - feet.asked[0].overzoom).toBe(TERRAIN_MAXZOOM);
-    const metres = terrain();
-    const style = topoStyle(GLYPHS, 'm', metres.urls);
-    expect(metres.asked[0].multiplier).toBe(1);
-    expect(metres.asked[0].thresholds[CONTOUR_MAXZOOM]).toEqual([5, 25]);
+    const meters = terrain();
+    const style = topoStyle(GLYPHS, 'm', meters.urls);
+    expect(meters.asked[0].multiplier).toBe(1);
+    expect(meters.asked[0].thresholds[CONTOUR_MAXZOOM]).toEqual([5, 25]);
     const source = style.sources.contours as { type: string; tiles: string[]; maxzoom: number };
     expect(source).toEqual({ type: 'vector', tiles: ['dem-contour://{z}/{x}/{y}?made-for-the-test'], maxzoom: CONTOUR_MAXZOOM });
   });

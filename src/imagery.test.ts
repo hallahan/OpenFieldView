@@ -3,18 +3,18 @@ import maplibregl from 'maplibre-gl';
 import { groundDelta, imageryTiles, IMAGERY_TILES, mercatorShift, tilePieces } from './imagery';
 
 describe('imagery offset', () => {
-  it('converts metres to a Mercator shift and back', () => {
+  it('converts meters to a Mercator shift and back', () => {
     const lat = 38.5;
     const [sx, sy] = mercatorShift({ east: 2, north: -1.5, lat });
     // At z19 a Mercator pixel is about 0.234 m on the ground at 38.5°N.
     const world = 256 * 2 ** 19;
-    const metresPerPixel = (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / world;
-    expect(sx * world * metresPerPixel).toBeCloseTo(2, 3);
+    const metersPerPixel = (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / world;
+    expect(sx * world * metersPerPixel).toBeCloseTo(2, 3);
     // y grows southwards.
-    expect(sy * world * metresPerPixel).toBeCloseTo(1.5, 3);
+    expect(sy * world * metersPerPixel).toBeCloseTo(1.5, 3);
   });
 
-  it('measures a drag in metres', () => {
+  it('measures a drag in meters', () => {
     const lat = 38.5;
     const from = new maplibregl.LngLat(-121.5, lat);
     const [east, north] = groundDelta(from, new maplibregl.LngLat(-121.5 + 1e-5, lat + 1e-5), lat);
@@ -38,7 +38,7 @@ describe('imagery offset', () => {
     ]);
   });
 
-  it('needs one tile for a whole-tile shift and wraps round the antimeridian', () => {
+  it('needs one tile for a whole-tile shift and wraps around the antimeridian', () => {
     expect(tilePieces(2, 0, 1, 256, 0)).toEqual([{ x: 3, y: 1, dx: 0, dy: 0 }]);
     // Nothing above the top of the world.
     expect(tilePieces(2, 1, 0, 0, 3).every((p) => p.y === 0)).toBe(true);

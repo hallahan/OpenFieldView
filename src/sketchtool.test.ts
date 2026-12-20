@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { METRES, US_SURVEY_FEET } from './properties';
+import { METERS, US_SURVEY_FEET } from './properties';
 import { areaOf, distance, lengthOf, type Pos, type SketchFeature } from './sketch';
 import { COMMAND_HELP, describeFeature, parseAzimuth, parseCommand, parsePosition, runInline, Tool, type ToolContext } from './sketchtool';
 
-const FT = US_SURVEY_FEET.metres;
-// A job in US survey feet with three points; positions are [east, north] in metres.
+const FT = US_SURVEY_FEET.meters;
+// A job in US survey feet with three points; positions are [east, north] in meters.
 const POINTS: Record<string, Pos> = { '101': [6000 * FT, 5000 * FT], '102': [6100 * FT, 5000 * FT], CP1: [6100 * FT, 5200 * FT] };
 const grid: ToolContext = { frame: 'grid', unit: US_SURVEY_FEET, pointNamed: (n) => POINTS[n] ?? POINTS[n.toUpperCase()], color: '#1c7ed6' };
-const bare: ToolContext = { frame: 'map', unit: METRES, pointNamed: () => undefined };
+const bare: ToolContext = { frame: 'map', unit: METERS, pointNamed: () => undefined };
 const feet = ([e, n]: Pos) => [Math.round((n / FT) * 1000) / 1000, Math.round((e / FT) * 1000) / 1000];
 const pos = (text: string, ctx = grid, last?: Pos) => {
   const p = parsePosition(text, ctx, last);
@@ -59,7 +59,7 @@ describe('typing a position', () => {
     expect(feet(pos('@50<180-00-00', grid, last))).toEqual([4950, 6000]);
   });
 
-  it('on a map with no job, reads latitude,longitude and steps in metres', () => {
+  it('on a map with no job, reads latitude,longitude and steps in meters', () => {
     expect(pos('37.9021,-122.0611', bare)).toEqual([-122.0611, 37.9021]);
     const next = pos('@300<90', bare, [-122.06, 37.9]);
     expect(distance('map', [-122.06, 37.9], next)).toBeCloseTo(300, 3);
@@ -142,7 +142,7 @@ describe('the drawing tools', () => {
     expect(areaOf(r.made[0]) / FT ** 2).toBeCloseTo(5000, 6);
   });
 
-  it('a circle is a centre and a radius, typed or picked', () => {
+  it('a circle is a center and a radius, typed or picked', () => {
     const typed = new Tool('circle', grid);
     typed.typed('101');
     expect(typed.step()).toMatchObject({ expects: 'radius' });
@@ -268,10 +268,10 @@ describe('saying what a feature is', () => {
   const f = (kind: SketchFeature['kind'], coords: Pos[], radius?: number): SketchFeature => ({ id: 'x', kind, frame: 'grid', coords, radius });
   it('gives lengths and areas in the job\'s unit', () => {
     expect(describeFeature(f('line', [[0, 0], [100 * FT, 0]]), US_SURVEY_FEET)).toBe('Line · 100.000 sft · azimuth 90.0000°');
-    expect(describeFeature(f('line', [[0, 0], [3, 0], [3, 4]]), METRES)).toBe('Line · 7.000 m · 3 points');
+    expect(describeFeature(f('line', [[0, 0], [3, 0], [3, 4]]), METERS)).toBe('Line · 7.000 m · 3 points');
     expect(describeFeature(f('polygon', [[0, 0], [100 * FT, 0], [100 * FT, 50 * FT], [0, 50 * FT]]), US_SURVEY_FEET)).toBe('Polygon · 4 corners · 5,000.00 sq ft · 300.000 sft round');
-    expect(describeFeature(f('circle', [[0, 0]], 10), METRES)).toBe('Circle · radius 10.000 m · 314.16 m²');
-    expect(describeFeature(f('point', [[0, 0]]), METRES)).toBe('Point');
-    expect(describeFeature(f('text', [[0, 0]]), METRES)).toBe('Note');
+    expect(describeFeature(f('circle', [[0, 0]], 10), METERS)).toBe('Circle · radius 10.000 m · 314.16 m²');
+    expect(describeFeature(f('point', [[0, 0]]), METERS)).toBe('Point');
+    expect(describeFeature(f('text', [[0, 0]]), METERS)).toBe('Note');
   });
 });

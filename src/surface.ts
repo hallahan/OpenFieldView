@@ -1,10 +1,10 @@
 // A surface (DTM) from survey points and breaklines: a constrained Delaunay
 // triangulation (TIN), the breakline crossings that stop one being built
-// cleanly, contours, a raster grid of it, hillshade and an elevation colour
+// cleanly, contours, a raster grid of it, hillshade and an elevation color
 // ramp. Pure geometry: nothing here touches the DOM or the map.
 //
-// Coordinates are a local plane in metres (x east, y north) and z is in
-// metres. `localPlane` makes one from longitudes and latitudes.
+// Coordinates are a local plane in meters (x east, y north) and z is in
+// meters. `localPlane` makes one from longitudes and latitudes.
 
 import Delaunator from 'delaunator';
 import Constrainautor from '@kninnug/constrainautor';
@@ -35,25 +35,25 @@ export interface SegmentRef {
   code: string;
   from: string;
   to: string;
-  /** Elevation of this segment at the crossing, metres. */
+  /** Elevation of this segment at the crossing, meters. */
   z: number;
 }
 
-/** Two breaklines that cross: a TIN can honour only one of them. */
+/** Two breaklines that cross: a TIN can honor only one of them. */
 export interface Crossing {
   x: number;
   y: number;
   a: SegmentRef;
   b: SegmentRef;
-  /** b.z − a.z, metres. Zero when the lines meet at the same elevation. */
+  /** b.z − a.z, meters. Zero when the lines meet at the same elevation. */
   dz: number;
 }
 
-/** Two shots at the same spot (within a few millimetres): only the first is in the TIN. */
+/** Two shots at the same spot (within a few millimeters): only the first is in the TIN. */
 export interface Duplicate {
   keep: string;
   drop: string;
-  /** Elevation of the dropped shot less the kept one, metres. */
+  /** Elevation of the dropped shot less the kept one, meters. */
   dz: number;
 }
 
@@ -69,18 +69,18 @@ export interface Surface {
   duplicates: Duplicate[];
   /** Breakline segments left out of the TIN, and why. */
   skipped: { line: number; code: string; from: string; to: string; reason: string }[];
-  /** Longest outside edge kept, metres: longer ones were trimmed off the hull. */
+  /** Longest outside edge kept, meters: longer ones were trimmed off the hull. */
   maxEdge: number;
 }
 
 export interface SurfaceOptions {
   /**
    * Trim triangles off the outside of the TIN while their outside edge is
-   * longer than this, in metres, so the surface doesn't bridge across gaps the
+   * longer than this, in meters, so the surface doesn't bridge across gaps the
    * crew never shot. Default: four times the median edge, at least 10 m.
    */
   maxEdge?: number;
-  /** Shots closer together than this are one point, metres. Default 0.005. */
+  /** Shots closer together than this are one point, meters. Default 0.005. */
   tolerance?: number;
 }
 
@@ -301,7 +301,7 @@ class GridIndex {
   }
 }
 
-/** The surface's elevation range, metres. */
+/** The surface's elevation range, meters. */
 export function zRange(s: Surface): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
@@ -312,7 +312,7 @@ export function zRange(s: Surface): [number, number] {
   return [lo, hi];
 }
 
-/** Area of the TIN in square metres. */
+/** Area of the TIN in square meters. */
 export function surfaceArea(s: Surface): number {
   let a = 0;
   const t = s.triangles;
@@ -350,7 +350,7 @@ export interface Contour {
 }
 
 /**
- * Contours of the TIN every `interval`, in the unit `unit` metres long (0.3048006 for US survey feet).
+ * Contours of the TIN every `interval`, in the unit `unit` meters long (0.3048006 for US survey feet).
  * Every `indexEvery`th level is an index contour.
  */
 export function contours(s: Surface, interval: number, unit = 1, indexEvery = 5): Contour[] {
@@ -420,18 +420,18 @@ export function contourInterval(range: number): number {
   return 200;
 }
 
-/** A raster of the surface: z in metres, row 0 at the top (largest y), NaN off the TIN. */
+/** A raster of the surface: z in meters, row 0 at the top (largest y), NaN off the TIN. */
 export interface Grid {
   cols: number;
   rows: number;
-  /** x of the left edge and y of the top edge of the grid, metres. */
+  /** x of the left edge and y of the top edge of the grid, meters. */
   x0: number;
   y0: number;
   cell: number;
   z: Float32Array;
 }
 
-/** Rasterize the TIN at `cell` metres, with `pad` cells of margin all round. */
+/** Rasterize the TIN at `cell` meters, with `pad` cells of margin all around. */
 export function rasterize(s: Surface, cell: number, pad = 0): Grid {
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const i of s.triangles) {
@@ -540,7 +540,7 @@ export function hillshade(g: Grid, azimuth = 315, altitude = 45, exaggeration = 
   return out;
 }
 
-/** Elevation colours, low to high: blue, green, yellow, orange, red. */
+/** Elevation colors, low to high: blue, green, yellow, orange, red. */
 export const RAMP: [number, string][] = [
   [0, '#2b83ba'],
   [0.25, '#80bfab'],
@@ -553,7 +553,7 @@ export const RAMP: [number, string][] = [
 const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 const RAMP_RGB = RAMP.map(([t, c]) => [t, ...hex(c)] as [number, number, number, number]);
 
-/** The ramp's colour at t (0 = lowest, 1 = highest), as r, g, b. */
+/** The ramp's color at t (0 = lowest, 1 = highest), as r, g, b. */
 export function rampColor(t: number): [number, number, number] {
   const u = Math.min(1, Math.max(0, t));
   for (let i = 1; i < RAMP_RGB.length; i++) {
@@ -581,7 +581,7 @@ export function colorPixels(g: Grid, range: [number, number], opacity = 1, shade
   return px;
 }
 
-/** RGBA pixels of a hillshade: grey, transparent off the surface. */
+/** RGBA pixels of a hillshade: gray, transparent off the surface. */
 export function shadePixels(shade: Float32Array, opacity = 0.9): Uint8ClampedArray {
   const px = new Uint8ClampedArray(shade.length * 4);
   for (let i = 0; i < shade.length; i++) {
@@ -593,7 +593,7 @@ export function shadePixels(shade: Float32Array, opacity = 0.9): Uint8ClampedArr
   return px;
 }
 
-/** A flat local plane around a longitude and latitude, in metres. Good to a centimetre or so over a kilometre. */
+/** A flat local plane around a longitude and latitude, in meters. Good to a centimeter or so over a kilometer. */
 export interface Plane {
   toXY(lon: number, lat: number): [number, number];
   toLonLat(x: number, y: number): [number, number];

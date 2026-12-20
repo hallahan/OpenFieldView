@@ -48,7 +48,7 @@ export function fill(config, block) {
 /** One short line out of whatever a failed command printed, safe to show on a public page. */
 export function shortReason(text) {
   const lines = String(text)
-    // Colour codes, then the box characters wrangler draws around its output.
+    // Color codes, then the box characters wrangler draws around its output.
     .replace(/\u001b\[[0-9;]*m/g, '')
     .split('\n')
     .map((l) => l.replace(/[✘▲⛅─│╭╮╰╯]/g, '').trim())

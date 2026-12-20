@@ -37,6 +37,9 @@ button, input, select, .btn, nav, .badge, .meter-text, label > span, small { fon
 .foot { padding: 16px; text-align: center; color: var(--muted); font: 13.5px var(--font-sans); border-top: 1px solid var(--border); }
 /* The form's own sheet (src/report.css) arrives with the form, after this is pressed. */
 .foot .report-link { margin-left: 6px; padding: 0; border: none; background: none; cursor: pointer; font: inherit; color: var(--link); text-decoration: underline; }
+/* Whose the maps are, in small print. */
+.foot .credits { display: block; margin-top: 8px; font-size: 11.5px; line-height: 1.35; }
+.foot .credits a { color: inherit; }
 
 /* ---------------------------------------------------------------- pieces */
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
@@ -163,6 +166,7 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 label.tick { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 8px; }
 label.tick input { width: 20px; height: 20px; flex-shrink: 0; padding: 0; }
 label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--fg); }
+.choices { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 
 /* ---------------------------------------------------------------- admin */
 .site-settings .pause { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 0; margin: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }

@@ -20,7 +20,7 @@ export async function resolveProjection(input: string): Promise<string> {
   return def;
 }
 
-/** Metres per unit of a proj4 definition. */
+/** Meters per unit of a proj4 definition. */
 export function toMeterOf(def: string): number {
   const toMeterParam = def.match(/\+to_meter=([\d.eE+-]+)/);
   if (toMeterParam) return Number(toMeterParam[1]);
@@ -63,7 +63,7 @@ export function gridFitsProjection(points: JxlPoint[], def: string): boolean {
 
 /**
  * Compute lat/lon for points that only have grid coordinates. JobXML grid
- * values are always metres, so convert to the projection's unit first. When
+ * values are always meters, so convert to the projection's unit first. When
  * the job has a site calibration, its grid is the calibrated one, so the
  * calibration is removed before un-projecting.
  * Returns the number of points placed.
@@ -89,25 +89,48 @@ export function projectGrid(points: JxlPoint[], def: string, adjustment?: PlaneA
   return n;
 }
 
+/** A projection's scale at a grid position, and what the elevation factor there needs. */
+export interface GridScale {
+  /** Grid distance over distance on the ellipsoid: the projection's point scale. */
+  k: number;
+  lat: number;
+  lon: number;
+  /** The ellipsoid's mean radius of curvature there, meters: R in the elevation factor R / (R + h). */
+  radius: number;
+}
+
 /**
- * Grid distance over ground distance at a grid position (metres): the
+ * The scale of a projection at a grid position (meters), worked out from the
+ * projection itself: a short line along the meridian through the place, as
+ * long on the grid as the projection draws it, over its length on the
+ * ellipsoid. State Plane and UTM are conformal, so the scale is the same in
+ * every direction. The ellipsoid is the definition's own. A site calibration
+ * is taken off first, since the projection knows nothing of it; its scale is
+ * not in `k`.
+ */
+export function gridScaleAt(def: string, adjustment: PlaneAdjustment | undefined, north: number, east: number): GridScale {
+  const toMeter = toMeterOf(def);
+  const [n, e] = adjustment ? removePlaneAdjustment(adjustment, north, east) : [north, east];
+  const p = proj4('EPSG:4326', def);
+  const [lon, lat] = p.inverse([e / toMeter, n / toMeter]);
+  const shape = new proj4.Proj(def) as unknown as { a?: number; es?: number };
+  const a = shape.a ?? 6378137;
+  const es = shape.es ?? 0.00669438002290;
+  const d = 1e-4;
+  const [south, northEnd] = [p.forward([lon, lat - d]), p.forward([lon, lat + d])];
+  const s2 = Math.sin((lat * Math.PI) / 180) ** 2;
+  const m = (a * (1 - es)) / (1 - es * s2) ** 1.5;
+  const k = (Math.hypot(northEnd[0] - south[0], northEnd[1] - south[1]) * toMeter) / ((m * 2 * d * Math.PI) / 180);
+  return { k, lat, lon, radius: Math.sqrt(m * (a / Math.sqrt(1 - es * s2))) };
+}
+
+/**
+ * Grid distance over ground distance at a grid position (meters): the
  * projection's point scale times the elevation factor, and the scale of a
  * plane adjustment if there is one. The elevation stands in for the ellipsoid
  * height, which needs a geoid model; the difference is a few parts per million.
  */
 export function combinedScaleAt(def: string, adjustment: PlaneAdjustment | undefined, north: number, east: number, elevation = 0): number {
-  const toMeter = toMeterOf(def);
-  const [n, e] = adjustment ? removePlaneAdjustment(adjustment, north, east) : [north, east];
-  const p = proj4('EPSG:4326', def);
-  const [lon, lat] = p.inverse([e / toMeter, n / toMeter]);
-  // Point scale from a short north-south line, against the GRS80 meridian.
-  const d = 1e-4;
-  const [a, b] = [p.forward([lon, lat - d]), p.forward([lon, lat + d])];
-  const A = 6378137;
-  const E2 = 0.00669438002290;
-  const s2 = Math.sin((lat * Math.PI) / 180) ** 2;
-  const m = (A * (1 - E2)) / (1 - E2 * s2) ** 1.5;
-  const k = (Math.hypot(b[0] - a[0], b[1] - a[1]) * toMeter) / ((m * 2 * d * Math.PI) / 180);
-  const r = Math.sqrt(m * (A / Math.sqrt(1 - E2 * s2)));
-  return (k * r) / (r + elevation) * (adjustment?.scale ?? 1);
+  const { k, radius } = gridScaleAt(def, adjustment, north, east);
+  return ((k * radius) / (radius + elevation)) * (adjustment?.scale ?? 1);
 }

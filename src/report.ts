@@ -2,7 +2,7 @@
 // look after OpenFieldView. The Worker keeps the report and files it as an
 // issue on the project's GitHub repository (worker/report.ts), which is
 // public, so the form shows exactly what goes there, sends no names, and
-// sends a file only when the person ticks the box, to a place only the
+// sends a file only when the person checks the box, to a place only the
 // site's admin can read.
 //
 // It is plain DOM, so the map page and the app shell both use it.

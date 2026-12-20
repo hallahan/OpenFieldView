@@ -56,7 +56,7 @@ export interface AgentHost {
   doc(): JxlDocument | undefined;
   /** The open job's file name. */
   jobName(): string;
-  /** The unit lengths are given in: the job's, or the one a points file would be read in. */
+  /** The unit lengths are given and taken in: the one the page shows them in. */
   unit(): Unit;
   /** What the page calls the coordinate system, if it knows. */
   system(): string | undefined;
@@ -65,7 +65,7 @@ export interface AgentHost {
   linework(): Linework | undefined;
   /** Open a point's panel and go to it. */
   select(index: number): void;
-  /** Where a grid position in metres is on the map, as [longitude, latitude]. */
+  /** Where a grid position in meters is on the map, as [longitude, latitude]. */
   toMap(north: number, east: number): [number, number] | undefined;
   /** The file open in the viewer, when it is still at hand as text. */
   openText(): { name: string; text: string } | undefined;
@@ -92,7 +92,7 @@ export interface AgentHost {
 type Args = Record<string, unknown>;
 type Handler = (args: Args) => Json | Promise<Json>;
 
-const UNIT_NAMES: Record<string, string> = { sft: 'US survey feet', ift: 'international feet', m: 'metres' };
+const UNIT_NAMES: Record<string, string> = { sft: 'US survey feet', ift: 'international feet', m: 'meters' };
 const TEXT_FILE = /\.(csv|txt|jxl|xml|rw5|kml|json|geojson|dxf|fxl|prj)$/i;
 const READ_DEFAULT = 20000;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -150,7 +150,7 @@ export function initAgent(host: AgentHost) {
     row.points = f.coords.map(([x, y]) => (grid ? [inUnit(y, unit), inUnit(x, unit)] : [Math.round(y * 1e8) / 1e8, Math.round(x * 1e8) / 1e8]));
     if (f.kind === 'circle') row.radius = inUnit(f.radius ?? 0, unit);
     if (f.kind === 'line' || isClosed(f)) row.length = inUnit(lengthOf(f), unit);
-    if (isClosed(f)) row.area = Math.round((areaOf(f) / unit.metres ** 2) * 100) / 100;
+    if (isClosed(f)) row.area = Math.round((areaOf(f) / unit.meters ** 2) * 100) / 100;
     return row;
   }
 
@@ -211,7 +211,7 @@ export function initAgent(host: AgentHost) {
       const c = map.getCenter();
       out.map = {
         basemap: basemap(),
-        centre: { lat: Math.round(c.lat * 1e7) / 1e7, lon: Math.round(c.lng * 1e7) / 1e7 },
+        center: { lat: Math.round(c.lat * 1e7) / 1e7, lon: Math.round(c.lng * 1e7) / 1e7 },
         zoom: Math.round(map.getZoom() * 100) / 100,
         bearing: Math.round(map.getBearing() * 10) / 10,
         pitch: Math.round(map.getPitch()),
@@ -287,7 +287,7 @@ export function initAgent(host: AgentHost) {
             points: base.nodes.map((n) => n.name),
             length: inUnit(m.length, unit),
             ...(m.ground ? { ground_length: inUnit(m.length * m.ground.factor, unit) } : {}),
-            ...(m.area !== undefined ? { area: Math.round((m.area / unit.metres ** 2) * 100) / 100 } : {}),
+            ...(m.area !== undefined ? { area: Math.round((m.area / unit.meters ** 2) * 100) / 100 } : {}),
           };
         }),
       };
@@ -352,7 +352,7 @@ export function initAgent(host: AgentHost) {
               return {
                 point: p.name,
                 kind: c.kind,
-                what: describeChange(c),
+                what: describeChange(c, unit),
                 ...(c.kind === 'moved' ? { moved: inUnit(c.horizontal, unit), ...(c.vertical !== undefined ? { up: inUnit(c.vertical, unit) } : {}) } : {}),
               };
             }),
@@ -365,7 +365,7 @@ export function initAgent(host: AgentHost) {
 
     set_view(args) {
       const unit = host.unit();
-      let centre: [number, number] | undefined;
+      let center: [number, number] | undefined;
       let near = 17;
       if (args.fit === 'drawn') {
         if (!host.sketch.drawn().length) throw new ToolError('Nothing is drawn on the map.');
@@ -385,20 +385,20 @@ export function initAgent(host: AgentHost) {
       } else if (args.point !== undefined) {
         const p = point(job(), args.point);
         if (p.coords.mapLat === undefined || p.coords.mapLon === undefined) throw new ToolError(`Point "${p.name}" has no place on the map.`);
-        centre = [p.coords.mapLon, p.coords.mapLat];
+        center = [p.coords.mapLon, p.coords.mapLat];
         near = 19;
       } else if (args.north !== undefined || args.east !== undefined) {
         if (args.north === undefined || args.east === undefined) throw new ToolError('Give both north and east.');
-        centre = host.toMap((args.north as number) * unit.metres, (args.east as number) * unit.metres);
-        if (!centre) throw new ToolError("Grid coordinates can't be put on this map: no job with a coordinate system is open. Use lat and lon.");
+        center = host.toMap((args.north as number) * unit.meters, (args.east as number) * unit.meters);
+        if (!center) throw new ToolError("Grid coordinates can't be put on this map: no job with a coordinate system is open. Use lat and lon.");
         near = 19;
       } else if (args.lat !== undefined || args.lon !== undefined) {
         if (args.lat === undefined || args.lon === undefined) throw new ToolError('Give both lat and lon.');
         if (Math.abs(args.lat as number) > 90 || Math.abs(args.lon as number) > 180) throw new ToolError('That latitude or longitude is off the globe.');
-        centre = [args.lon as number, args.lat as number];
+        center = [args.lon as number, args.lat as number];
       }
       const turn = { ...(args.bearing !== undefined ? { bearing: args.bearing as number } : {}), ...(args.pitch !== undefined ? { pitch: args.pitch as number } : {}) };
-      if (centre) map.easeTo({ center: centre, zoom: (args.zoom as number | undefined) ?? Math.max(map.getZoom(), near), ...turn, duration: 500 });
+      if (center) map.easeTo({ center: center, zoom: (args.zoom as number | undefined) ?? Math.max(map.getZoom(), near), ...turn, duration: 500 });
       else if (args.fit === undefined && (args.zoom !== undefined || Object.keys(turn).length)) map.easeTo({ ...(args.zoom !== undefined ? { zoom: args.zoom as number } : {}), ...turn, duration: 500 });
       else if (args.fit === undefined) throw new ToolError('Say where: a point, north and east, lat and lon, fit, or a zoom, bearing or pitch.');
       return settled();
@@ -475,7 +475,7 @@ export function initAgent(host: AgentHost) {
           ...(waiting ? { error: `That isn't a whole shape, so nothing was drawn for it. Give all of it on one line. It was waiting for: ${waiting}` } : {}),
         });
       }
-      // A note's words are its own: only its colour is set.
+      // A note's words are its own: only its color is set.
       const color = args.color !== undefined ? { color: String(args.color) } : {};
       const notes = made.filter((f) => f.kind === 'text').map((f) => f.id);
       const shapes = made.filter((f) => f.kind !== 'text').map((f) => f.id);
@@ -546,7 +546,7 @@ export function initAgent(host: AgentHost) {
     await sleep(700);
     const c = map.getCenter();
     return {
-      centre: { lat: Math.round(c.lat * 1e7) / 1e7, lon: Math.round(c.lng * 1e7) / 1e7 },
+      center: { lat: Math.round(c.lat * 1e7) / 1e7, lon: Math.round(c.lng * 1e7) / 1e7 },
       zoom: Math.round(map.getZoom() * 100) / 100,
       bearing: Math.round(map.getBearing() * 10) / 10,
       pitch: Math.round(map.getPitch()),

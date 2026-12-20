@@ -74,7 +74,7 @@
               <button id="book-add-folder">Add a folder</button>
               <label for="book-file-input" class="button">Add files</label>
             </div>
-            <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
+            <!-- No accept filter: Android pickers gray out unknown extensions like .job, .jxl and .rw5. -->
             <input id="book-file-input" type="file" multiple hidden />
             <input id="book-folder-input" type="file" webkitdirectory multiple hidden />
             <p class="muted book-add-hint">Job files, map layers, drawings and photos. Add the job's folder again each day: only what's new is sent.</p>
@@ -85,7 +85,7 @@
 
         <div id="view-viewer" class="view">
           <label id="dropzone" for="file-input">
-            <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
+            <!-- No accept filter: Android pickers gray out unknown extensions like .job, .jxl and .rw5. -->
             <input id="file-input" type="file" hidden />
             <strong>Open a .job, .jxl, .vce, .rw5, .csv or .dwg file</strong>
             <span class="drop-hint">or drop it anywhere on the page</span>
@@ -169,7 +169,7 @@
             </div>
             <div class="dtm-toggles">
               <label class="check"><input id="export-turn" type="checkbox" checked /><span>Turn to fit the sheet</span></label>
-              <label class="check"><input id="export-color" type="checkbox" checked /><span>Colour</span></label>
+              <label class="check"><input id="export-color" type="checkbox" checked /><span>Color</span></label>
             </div>
             <div class="dtm-toggles">
               <label class="check" title="The satellite imagery under the plan, as the map lines it up with the job. On the PDF only."
@@ -187,7 +187,7 @@
           </section>
 
           <section id="overlay-row">
-            <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
+            <!-- No accept filter, as for jobs: Android pickers gray out .kml and .kmz. -->
             <input id="overlay-input" type="file" multiple hidden />
             <div class="fxl-head"><span class="section-label">Map layers</span></div>
             <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center, or the linework of an AutoCAD or Civil 3D drawing.</p>
@@ -205,7 +205,7 @@
               <select id="units-select">
                 <option value="usft">US survey feet</option>
                 <option value="ift">International feet</option>
-                <option value="m">Metres</option>
+                <option value="m">Meters</option>
               </select>
             </label>
             <label id="order-row" hidden>
@@ -240,7 +240,7 @@
             <div id="point-list" class="tab">
               <div class="points-tools">
                 <input id="search" type="search" placeholder="Filter by name or code" />
-                <div id="color-by" class="segmented" title="Colour points by">
+                <div id="color-by" class="segmented" title="Color points by">
                   <button data-color-by="code" class="active">Code</button>
                   <button data-color-by="type">Type</button>
                 </div>
@@ -259,6 +259,15 @@
           <section id="tab-metadata" class="tab" hidden></section>
         </div>
 
+        <!-- Each person's own choice, kept on the device and on their account (src/unitpref.ts). -->
+        <div id="show-units-row">
+          <span id="show-units-label">Show lengths in</span>
+          <div id="show-units" class="segmented" role="group" aria-labelledby="show-units-label">
+            <button type="button" data-units="sft" title="US survey feet. A job recorded in international feet keeps its own foot.">US survey feet</button>
+            <button type="button" data-units="m">Meters</button>
+          </div>
+        </div>
+
         <!-- For people, and for an assistant reading the page: where its tools are (src/agent.ts). -->
         <p id="ai-foot">
           An AI assistant can read and work this page.
@@ -266,6 +275,8 @@
           <br />Something not working?
           <button type="button" id="report-open" class="report-link">Report a problem</button>
         </p>
+        <!-- Whose the map is: said here, in small print, and not over the map (renderCredits in src/main.ts). -->
+        <p id="map-credits"></p>
       </aside>
       <main>
         <div id="map"></div>
@@ -287,6 +298,7 @@
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
           <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
           <button id="draw-toggle" class="map-tool" title="Draw on the map: lines, shapes and notes for the crew" aria-pressed="false" hidden>Draw</button>
+          <button id="measure-toggle" class="map-tool" title="Measure between points or any places on the map: bearing, grid and ground distance" aria-pressed="false">Measure</button>
         </div>
         <div id="align-bar" role="status" hidden>
           <p><strong>Drag the imagery</strong> to line it up with your points and linework. <span id="align-offset" class="muted"></span></p>
@@ -310,6 +322,7 @@
           </div>
         </div>
         <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
+        <div id="measure-bar" role="region" aria-label="Measuring" hidden></div>
         <div id="book-lock" hidden>
           <form class="lock-card">
             <img src="/field-book.svg" alt="" />

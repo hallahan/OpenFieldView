@@ -12,7 +12,7 @@ export type SheetName = 'ros' | 'tabloid' | 'letter';
 export interface Sheet {
   name: SheetName;
   label: string;
-  /** Millimetres, landscape. */
+  /** Millimeters, landscape. */
   width: number;
   height: number;
   /** Blank margin outside the border. */
@@ -80,13 +80,13 @@ export function surveyedOn(points: { stored: string; type: string }[], locale?: 
 export interface PlotScale {
   /** What the scale is called by: feet to an inch, or the N of 1:N. */
   value: number;
-  /** Millimetres of paper for one of the plan's units. */
+  /** Millimeters of paper for one of the plan's units. */
   mmPerUnit: number;
   text: string;
 }
 
 const isFeet = (unit: Unit) => unit.label !== 'm';
-const unitName = (unit: Unit) => (unit.label === 'm' ? 'metres' : unit.label === 'sft' ? 'US survey feet' : 'feet');
+const unitName = (unit: Unit) => (unit.label === 'm' ? 'meters' : unit.label === 'sft' ? 'US survey feet' : 'feet');
 const unitShort = (unit: Unit) => (unit.label === 'm' ? 'm' : 'ft');
 
 export function plotScale(unit: Unit, value: number): PlotScale {
@@ -95,7 +95,7 @@ export function plotScale(unit: Unit, value: number): PlotScale {
     : { value, mmPerUnit: 1000 / value, text: `1:${trim(value)}` };
 }
 
-/** The scales plans are drawn at, largest first: engineer's scales in feet, round ratios in metres. */
+/** The scales plans are drawn at, largest first: engineer's scales in feet, round ratios in meters. */
 export function standardScales(unit: Unit): PlotScale[] {
   const out: PlotScale[] = [];
   const mantissas = isFeet(unit) ? [1, 2, 3, 4, 5, 6, 8] : [1, 2, 2.5, 5];
@@ -124,7 +124,7 @@ export interface SheetOptions {
   library?: FeatureLibrary;
   /** The points to frame, by their index in the job. Left out: all of them. */
   focus?: Set<number>;
-  /** More places the sheet must hold, whatever the focus: what was drawn round the job by hand. */
+  /** More places the sheet must hold, whatever the focus: what was drawn around the job by hand. */
   hold?: XY[];
   /**
    * A picture of the ground for under the plan, made to fill the drawing
@@ -137,10 +137,10 @@ export interface SheetOptions {
 
 export interface SheetLayout {
   sheet: Sheet;
-  /** Where the plan is drawn, in millimetres from the sheet's bottom left. */
+  /** Where the plan is drawn, in millimeters from the sheet's bottom left. */
   area: { x: number; y: number; w: number; h: number };
   scale: PlotScale;
-  /** Degrees the plan is turned anticlockwise: north points this far left of up. */
+  /** Degrees the plan is turned counterclockwise: north points this far left of up. */
   rotation: number;
   /** Whether everything framed is inside the drawing area at this scale. */
   fits: boolean;
@@ -155,7 +155,7 @@ const PAD = 9;
 
 type XY = [number, number];
 
-/** The outline of a set of points, anticlockwise. */
+/** The outline of a set of points, counterclockwise. */
 function hull(pts: XY[]): XY[] {
   const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (p.length < 3) return p;
@@ -209,7 +209,7 @@ export function layoutSheet(plan: Plan, options: SheetOptions): SheetLayout {
   let box = turned(outline, 0);
   let scale = largest(box.w, box.h);
   if ((options.rotation ?? 'fit') === 'fit' && outline.length >= 2) {
-    // The tightest box round an outline lies along one of its edges, so
+    // The tightest box around an outline lies along one of its edges, so
     // those are the turns worth trying, with the edge level or upright.
     for (let i = 0; i < outline.length; i++) {
       const [a, b] = [outline[i], outline[(i + 1) % outline.length]];
@@ -261,10 +261,10 @@ function roundDown(v: number): number {
 // ---------------------------------------------------------------- drawing
 
 const BLACK: Rgb = [0, 0, 0];
-const GREY: Rgb = [0.45, 0.45, 0.45];
+const GRAY: Rgb = [0.45, 0.45, 0.45];
 const LINE = 0.3;
 
-/** A CSS colour as ink: dark enough to read on white paper. */
+/** A CSS color as ink: dark enough to read on white paper. */
 export function ink(css: string | undefined): Rgb {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(css?.trim() ?? '');
   if (!m) return BLACK;
@@ -318,7 +318,7 @@ class Taken {
 
 /**
  * What the sheet's ticks, border and title strip are drawn with: a PDF page,
- * or the paper space of a CAD drawing. Millimetres from the sheet's bottom left.
+ * or the paper space of a CAD drawing. Millimeters from the sheet's bottom left.
  */
 export interface Canvas {
   stroke(color: Rgb, width: number, dash?: number[]): void;
@@ -410,7 +410,7 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
   return { pdf, layout, labels };
 }
 
-/** Text height of point labels and grid values, in millimetres (the size of the type, not of its capitals). */
+/** Text height of point labels and grid values, in millimeters (the size of the type, not of its capitals). */
 const LABEL = 2.1;
 const GRID_LABEL = 1.9;
 /** Text height of the line that says whose the imagery is. */
@@ -444,7 +444,7 @@ function drawGrid(pdf: Canvas, plan: Plan, layout: SheetLayout, taken: Taken) {
     if (!span) return;
     const [t0, t1] = span;
     const at = (t: number): XY => [through[0] + d[0] * t, through[1] + d[1] * t];
-    pdf.stroke(GREY, 0.13);
+    pdf.stroke(GRAY, 0.13);
     pdf.line([at(t0), at(Math.min(t1, t0 + 3))]);
     pdf.line([at(Math.max(t0, t1 - 3)), at(t1)]);
     const w = textWidth(text, 'Helvetica', GRID_LABEL);
@@ -456,13 +456,13 @@ function drawGrid(pdf: Canvas, plan: Plan, layout: SheetLayout, taken: Taken) {
     const box = { x0: Math.min(anchor[0], far[0]) - 0.5, y0: Math.min(anchor[1], far[1]) - 0.5, x1: Math.max(anchor[0], far[0]) + 0.5, y1: Math.max(anchor[1], far[1]) + 0.5 };
     if (box.x0 < area.x || box.x1 > area.x + area.w || box.y0 < area.y || box.y1 > area.y + area.h || taken.hit(box)) return;
     taken.add(box);
-    pdf.text(anchor[0], anchor[1], text, { size: GRID_LABEL, angle: (Math.atan2(d[1], d[0]) * 180) / Math.PI, color: GREY });
+    pdf.text(anchor[0], anchor[1], text, { size: GRID_LABEL, angle: (Math.atan2(d[1], d[0]) * 180) / Math.PI, color: GRAY });
   };
   const letters = plan.frame === 'grid' ? ['N', 'E'] : ['Y', 'X'];
   for (let j = n0; j <= n1; j++) edge(toSheet(e0 * grid, j * grid), east, `${letters[0]} ${grouped(j * grid, decimals)}`);
   for (let i = e0; i <= e1; i++) edge(toSheet(i * grid, n0 * grid), north, `${letters[1]} ${grouped(i * grid, decimals)}`);
 
-  pdf.stroke(GREY, 0.13);
+  pdf.stroke(GRAY, 0.13);
   const arm = 1.6;
   for (let i = e0; i <= e1; i++) {
     for (let j = n0; j <= n1; j++) {
@@ -504,7 +504,7 @@ function drawLine(pdf: Pdf, line: PlanLine, pts: XY[], color: boolean, library: 
   const stroke = color ? ink(line.color) : BLACK;
   if (line.polygon && line.fill) {
     pdf.save();
-    pdf.fill(color ? ink(line.fill) : GREY);
+    pdf.fill(color ? ink(line.fill) : GRAY);
     pdf.fillOpacity(Math.round(50 * (line.fillOpacity ?? 1) * (color ? 1 : 0.4)) / 100);
     pdf.path(pts, true).paint('fill');
     pdf.restore();
@@ -593,7 +593,7 @@ function reachOf(s: Stroke, library: FeatureLibrary | undefined, depth = 0): num
   }
 }
 
-/** Half the size of a library symbol on paper, in millimetres. */
+/** Half the size of a library symbol on paper, in millimeters. */
 const SYMBOL = 1.5;
 
 /** Draw a point and say how far its mark reaches. */
@@ -623,7 +623,7 @@ function labelPoint(pdf: Pdf, at: XY, reach: number, lines: { text: string; font
   // Clear of the point's own mark.
   const d = reach + 0.4;
   const [x, y] = at;
-  // Above right first, as a drafter would, then round the point.
+  // Above right first, as a drafter would, then around the point.
   const spots: [number, number, boolean][] = [
     [x + d, y + d, false],
     [x + d, y - d - h, false],
@@ -684,7 +684,7 @@ export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options:
   const rightTop = strip - pad - t * 0.9;
   // Three lines sit as they always have; a fourth draws them closer, down to just above the border.
   const rightStep = Math.min(t * 1.75, (rightTop - t * 0.95) / Math.max(1, rightText.length - 1));
-  rightText.forEach((s, i) => pdf.text(rightX, y0 + rightTop - i * rightStep, s, { size: t * 1.1, align: 'right', color: s === 'OpenFieldView' ? GREY : BLACK }));
+  rightText.forEach((s, i) => pdf.text(rightX, y0 + rightTop - i * rightStep, s, { size: t * 1.1, align: 'right', color: s === 'OpenFieldView' ? GRAY : BLACK }));
   const midX = rightX - rightW - barRoom;
   pdf.line([
     [midX - pad, y0],
@@ -742,7 +742,7 @@ function drawNorth(pdf: Canvas, cx: number, cy: number, half: number, rotation: 
   });
 }
 
-/** A bar of round divisions, as long as fits in `room` millimetres. */
+/** A bar of round divisions, as long as fits in `room` millimeters. */
 function drawScaleBar(pdf: Canvas, x: number, y: number, room: number, scale: PlotScale, unit: string, t: number) {
   const total = roundDown(room / scale.mmPerUnit);
   // 100 is halved, 200 is quartered and 500 is cut in five.

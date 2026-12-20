@@ -4,7 +4,7 @@
 // A sketch is a short list of features. Each keeps its positions in one of
 // two frames:
 //
-//   grid  [east, north] in metres on the job's grid. Drawn with a job open,
+//   grid  [east, north] in meters on the job's grid. Drawn with a job open,
 //         it goes wherever the job's points go: a coordinate system, the
 //         job's own assumed coordinates, or a placement made by hand.
 //   map   [longitude, latitude]. Drawn on the bare map, before there is a
@@ -15,7 +15,7 @@
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
 
 export type Frame = 'grid' | 'map';
-/** grid: [east, north] in metres. map: [longitude, latitude]. */
+/** grid: [east, north] in meters. map: [longitude, latitude]. */
 export type Pos = [number, number];
 export type SketchKind = 'point' | 'line' | 'polygon' | 'circle' | 'text';
 
@@ -23,9 +23,9 @@ export interface SketchFeature {
   id: string;
   kind: SketchKind;
   frame: Frame;
-  /** point, text and circle: one position (a circle's centre). line: two or more. polygon: three or more, not closed. */
+  /** point, text and circle: one position (a circle's center). line: two or more. polygon: three or more, not closed. */
   coords: Pos[];
-  /** A circle's radius in metres. */
+  /** A circle's radius in meters. */
   radius?: number;
   /** A name or note drawn beside it. For text it is the whole feature. */
   label?: string;
@@ -36,7 +36,7 @@ export interface Sketch {
   features: SketchFeature[];
 }
 
-/** Colours that stand out on streets and on imagery, and from the job's own linework. */
+/** Colors that stand out on streets and on imagery, and from the job's own linework. */
 export const SKETCH_COLORS = ['#d6336c', '#e8590c', '#f08c00', '#2f9e44', '#1c7ed6', '#7048e8', '#212529'] as const;
 export const DEFAULT_COLOR: string = SKETCH_COLORS[0];
 export const KIND_NAMES: Record<SketchKind, string> = { point: 'Point', line: 'Line', polygon: 'Polygon', circle: 'Circle', text: 'Note' };
@@ -51,24 +51,24 @@ const RAD = Math.PI / 180;
 const A = 6378137;
 const E2 = 0.00669437999014;
 
-/** Metres in a degree of longitude and of latitude at a latitude, on WGS84. */
-export function metresPerDegree(lat: number): [number, number] {
+/** Meters in a degree of longitude and of latitude at a latitude, on WGS84. */
+export function metersPerDegree(lat: number): [number, number] {
   const s = Math.sin(lat * RAD);
   const w = 1 - E2 * s * s;
   return [(A / Math.sqrt(w)) * Math.cos(lat * RAD) * RAD, ((A * (1 - E2)) / w ** 1.5) * RAD];
 }
 
-/** Metres [east, north] from one position to another. */
+/** Meters [east, north] from one position to another. */
 export function delta(frame: Frame, from: Pos, to: Pos): [number, number] {
   if (frame === 'grid') return [to[0] - from[0], to[1] - from[1]];
-  const [me, mn] = metresPerDegree((from[1] + to[1]) / 2);
+  const [me, mn] = metersPerDegree((from[1] + to[1]) / 2);
   return [(to[0] - from[0]) * me, (to[1] - from[1]) * mn];
 }
 
-/** The position this many metres east and north of another. */
+/** The position this many meters east and north of another. */
 export function offset(frame: Frame, from: Pos, east: number, north: number): Pos {
   if (frame === 'grid') return [from[0] + east, from[1] + north];
-  const [me, mn] = metresPerDegree(from[1]);
+  const [me, mn] = metersPerDegree(from[1]);
   return [from[0] + east / me, from[1] + north / mn];
 }
 
@@ -84,11 +84,11 @@ export function azimuth(frame: Frame, from: Pos, to: Pos): number {
 }
 
 /** A circle as a ring of positions, first one due north, going clockwise; not closed. */
-export function circleRing(frame: Frame, centre: Pos, radius: number, segments = 96): Pos[] {
+export function circleRing(frame: Frame, center: Pos, radius: number, segments = 96): Pos[] {
   const ring: Pos[] = [];
   for (let i = 0; i < segments; i++) {
     const a = (i / segments) * 2 * Math.PI;
-    ring.push(offset(frame, centre, radius * Math.sin(a), radius * Math.cos(a)));
+    ring.push(offset(frame, center, radius * Math.sin(a), radius * Math.cos(a)));
   }
   return ring;
 }
@@ -110,7 +110,7 @@ export function outline(f: SketchFeature): Pos[] {
 
 export const isClosed = (f: SketchFeature) => f.kind === 'polygon' || f.kind === 'circle';
 
-/** Metres along a line, or round a polygon or circle. */
+/** Meters along a line, or around a polygon or circle. */
 export function lengthOf(f: SketchFeature): number {
   if (f.kind === 'circle') return 2 * Math.PI * (f.radius ?? 0);
   if (f.kind !== 'line' && f.kind !== 'polygon') return 0;
@@ -120,11 +120,11 @@ export function lengthOf(f: SketchFeature): number {
   return sum;
 }
 
-/** Square metres inside a polygon or circle. */
+/** Square meters inside a polygon or circle. */
 export function areaOf(f: SketchFeature): number {
   if (f.kind === 'circle') return Math.PI * (f.radius ?? 0) ** 2;
   if (f.kind !== 'polygon' || f.coords.length < 3) return 0;
-  // Metres from the first corner, so a polygon in latitude and longitude is measured on the ground.
+  // Meters from the first corner, so a polygon in latitude and longitude is measured on the ground.
   const flat = f.coords.map((c) => delta(f.frame, f.coords[0], c));
   let twice = 0;
   for (let i = 0; i < flat.length; i++) {
@@ -147,9 +147,9 @@ export function labelPos(f: SketchFeature): Pos {
   return f.coords[0];
 }
 
-/** The position this many metres along a line from its start. */
-export function alongLine(f: SketchFeature, metres: number): Pos {
-  let left = metres;
+/** The position this many meters along a line from its start. */
+export function alongLine(f: SketchFeature, meters: number): Pos {
+  let left = meters;
   for (let i = 1; i < f.coords.length; i++) {
     const d = distance(f.frame, f.coords[i - 1], f.coords[i]);
     if (left <= d && d > 0) {
@@ -185,8 +185,8 @@ export function replaceFeature(s: Sketch, f: SketchFeature): Sketch {
 export const canReverse = (f: SketchFeature) => f.kind === 'line' || f.kind === 'polygon';
 
 /**
- * The same line the other way round. A polygon keeps its first corner and
- * goes round the other way, so its start doesn't jump.
+ * The same line the other way around. A polygon keeps its first corner and
+ * goes around the other way, so its start doesn't jump.
  */
 export function reverse(f: SketchFeature): SketchFeature {
   if (f.kind === 'line') return { ...f, coords: [...f.coords].reverse() };
@@ -272,7 +272,7 @@ export function serializeSketch(s: Sketch, meta: SketchMeta = {}): string {
       {
         openfieldview: 'sketch',
         version: 1,
-        about: 'Drawn on the map in OpenFieldView. grid positions are [east, north] in metres on the job grid; map positions are [longitude, latitude].',
+        about: 'Drawn on the map in OpenFieldView. grid positions are [east, north] in meters on the job grid; map positions are [longitude, latitude].',
         ...(meta.system ? { system: meta.system } : {}),
         ...(meta.saved ? { saved: meta.saved } : {}),
         features: s.features.map((f) => ({

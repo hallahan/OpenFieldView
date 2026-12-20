@@ -18,17 +18,17 @@ import { esc } from './util';
  */
 const MEASURE_DETAIL = 50;
 
-/** More runs of values than this along a line are summarised as counts. */
+/** More runs of values than this along a line are summarized as counts. */
 const MAX_RUNS = 4;
 
 export interface Measures {
-  /** Horizontal length along the figure, curves included; its perimeter when closed. Metres. */
+  /** Horizontal length along the figure, curves included; its perimeter when closed. Meters. */
   length: number;
   /** Ground distance ÷ length, and whether it came from the points or the job's scale factor. */
   ground?: { factor: number; from: 'points' | 'job' };
   /** Length along the slope through the points' elevations, when every point of an open figure has one. */
   slopeLength?: number;
-  /** Area of a closed figure or polygon, in square metres. */
+  /** Area of a closed figure or polygon, in square meters. */
   area?: number;
   radius?: number;
   /** A rectangle's first side, then the one at right angles to it. */
@@ -49,7 +49,7 @@ export function measureFigure(fig: LineFigure, figures: LineFigure[], points: Jx
   const coords = base.nodes.map((n) => points[n.index]?.coords);
   // On the grid, as TBC measures, when every point has grid coordinates.
   // Relative to the first point, as grid coordinates run to millions of
-  // metres: too large to fit circles through accurately.
+  // meters: too large to fit circles through accurately.
   const grid = coords.every((c) => c?.north !== undefined && c.east !== undefined);
   // Otherwise on the ellipsoid, between the map positions: flattened about the
   // first point to draw the shape, but each piece measured on the ellipsoid.
@@ -92,7 +92,7 @@ function radii(lat: number): { m: number; n: number } {
   return { m: (A * (1 - E2)) / w ** 1.5, n: A / Math.sqrt(w) };
 }
 
-/** Distance on the GRS80 ellipsoid, good to a part in 10⁸ up to a few kilometres. */
+/** Distance on the GRS80 ellipsoid, good to a part in 10⁸ up to a few kilometers. */
 function ellipsoidDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const lat = (lat1 + lat2) / 2;
   const { m, n } = radii(lat);
@@ -224,7 +224,7 @@ function shapeGroup(fig: LineFigure, base: LineFigure, m: Measures, unit: Unit, 
   if (m.elevations) {
     const [low, high] = m.elevations;
     // The unit once, so the range fits on a line.
-    props.push({ label: 'Elevation', value: low === high ? formatLength(low, unit) : `${(low / unit.metres).toFixed(3)} to ${formatLength(high, unit)}` });
+    props.push({ label: 'Elevation', value: low === high ? formatLength(low, unit) : `${(low / unit.meters).toFixed(3)} to ${formatLength(high, unit)}` });
   }
   return { title: shapeName(fig), props, note: distanceNote(m, scaleName) };
 }
@@ -270,7 +270,7 @@ function describeShape(fig: LineFigure, base: LineFigure, unit: Unit): string {
     case 'circleEdge':
       return 'Circle through 3 points';
     case 'circleCenter':
-      return base.value !== undefined ? `Circle from its centre, radius ${formatLength(base.value, unit)}` : 'Circle from its centre and a point on it';
+      return base.value !== undefined ? `Circle from its center, radius ${formatLength(base.value, unit)}` : 'Circle from its center and a point on it';
     default: {
       const curves = base.nodes.filter((node) => node.curveStart).length;
       const through = `${base.polygon ? 'Polygon' : base.closed ? 'Closed line' : 'Line'} through ${n} points`;

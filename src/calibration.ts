@@ -21,9 +21,9 @@ export interface VerticalAdjustment {
   geoid: string;
   originNorth?: number;
   originEast?: number;
-  /** Metres. */
+  /** Meters. */
   constant: number;
-  /** Metres per metre (multiply by 1e6 for ppm). */
+  /** Meters per meter (multiply by 1e6 for ppm). */
   slopeNorth: number;
   slopeEast: number;
 }
@@ -316,8 +316,8 @@ export function parseVrsNote(note: string): { vrs: NonNullable<RtkBase['vrs']>; 
   const lon = parseDms(m[3]);
   if (lat === undefined || lon === undefined) return undefined;
   const unit = (m[5] ?? 'm').toLowerCase();
-  const toMetres = unit === 'sft' ? 1200 / 3937 : unit === 'ift' || unit === 'ft' ? 0.3048 : 1;
-  return { vrs: { id: m[1], lat, lon, height: Number(m[4]) * toMetres }, prsId: m[6] };
+  const toMeters = unit === 'sft' ? 1200 / 3937 : unit === 'ift' || unit === 'ft' ? 0.3048 : 1;
+  return { vrs: { id: m[1], lat, lon, height: Number(m[4]) * toMeters }, prsId: m[6] };
 }
 
 /** 37°05'16.60741" or -121°36'07.95778"W → decimal degrees. */

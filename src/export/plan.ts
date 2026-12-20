@@ -33,7 +33,7 @@ export interface PlanLine {
   polygon: boolean;
   fill?: string;
   fillOpacity?: number;
-  /** The library's line style, with its pattern in millimetres on paper. */
+  /** The library's line style, with its pattern in millimeters on paper. */
   style?: LineStyle;
   styleScale: number;
   /** The layer a CAD drawing puts it on. */
@@ -61,7 +61,7 @@ export interface Plan {
 
 export interface PlanColors {
   point: (p: JxlPoint) => string;
-  /** The colour for a line, from its code and the library's colour for it if any. */
+  /** The color for a line, from its code and the library's color for it if any. */
   line: (code: string, libraryColor?: string) => string;
 }
 
@@ -123,7 +123,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
     }
   }
 
-  /** Where a point goes on the plan, in metres. */
+  /** Where a point goes on the plan, in meters. */
   const place = (p: JxlPoint): [number, number] | undefined => {
     if (p.deleted) return undefined;
     if (frame === 'grid' && hasGrid(p)) return [p.coords.east!, p.coords.north!];
@@ -137,7 +137,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
     const xy = plane(...linePlane.toLonLat(at[0], at[1]));
     return frame === 'plane' ? xy : toGrid?.(xy[0], xy[1]);
   };
-  const scaled = ([x, y]: [number, number]): [number, number] => [x / unit.metres, y / unit.metres];
+  const scaled = ([x, y]: [number, number]): [number, number] => [x / unit.meters, y / unit.meters];
 
   const onLines = linework?.onLines ?? new Set<number>();
   const points: PlanPoint[] = [];
@@ -155,7 +155,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
       code: p.code,
       x,
       y,
-      z: p.coords.elevation === undefined ? undefined : p.coords.elevation / unit.metres,
+      z: p.coords.elevation === undefined ? undefined : p.coords.elevation / unit.meters,
       color: colors.point(p),
       symbol: symbol && library?.symbols.get(symbol)?.strokes.length ? symbol : undefined,
       layer: layerOf(first, library, 'POINTS'),
@@ -184,7 +184,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
     });
   }
 
-  return { unit, frame, points, lines, fitted: { count: fittedCount, worst: fittedCount ? worst / unit.metres : 0 } };
+  return { unit, frame, points, lines, fitted: { count: fittedCount, worst: fittedCount ? worst / unit.meters : 0 } };
 }
 
 /** The layer a CAD drawing puts what was drawn on the map by hand on. */
@@ -200,7 +200,7 @@ export function sketchLines(features: SketchFeature[], plan: Pick<Plan, 'unit' |
   const lines: PlanLine[] = [];
   for (const f of features) {
     if (f.frame !== 'grid' || (f.kind !== 'line' && !isClosed(f))) continue;
-    const pts = sketchOutline(f).map(([e, n]): [number, number] => [e / plan.unit.metres, n / plan.unit.metres]);
+    const pts = sketchOutline(f).map(([e, n]): [number, number] => [e / plan.unit.meters, n / plan.unit.meters]);
     if (pts.length < 2) continue;
     if (isClosed(f)) pts.push(pts[0]);
     lines.push({ code: '', description: f.label ?? KIND_NAMES[f.kind], color: f.color ?? DEFAULT_COLOR, polygon: isClosed(f), styleScale: 1, layer: SKETCH_LAYER, pts });
@@ -208,7 +208,7 @@ export function sketchLines(features: SketchFeature[], plan: Pick<Plan, 'unit' |
   return lines;
 }
 
-/** Metres east and north of the middle of some points, on the GRS80 ellipsoid. */
+/** Meters east and north of the middle of some points, on the GRS80 ellipsoid. */
 function groundPlane(points: JxlPoint[]): (lon: number, lat: number) => [number, number] {
   const n = points.length || 1;
   const lat0 = points.reduce((s, p) => s + p.coords.mapLat!, 0) / n;
@@ -235,7 +235,7 @@ function nearest(points: JxlPoint[], at: (p: JxlPoint) => [number, number]): Jxl
     .map(({ p }) => p);
 }
 
-/** A figure's outline through its points as the plan places them, in metres. */
+/** A figure's outline through its points as the plan places them, in meters. */
 function outline(
   f: LineFigure,
   place: (index: number) => [number, number] | undefined,

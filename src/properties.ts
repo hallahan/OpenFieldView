@@ -1,6 +1,6 @@
 // How a point was measured, grouped like the Properties pane in Trimble
 // Business Center: GNSS quality, antenna, tilt, total station observation,
-// computed-point inputs and notes. Values stay in JobXML units (metres and
+// computed-point inputs and notes. Values stay in JobXML units (meters and
 // decimal degrees); formatProp converts them for display.
 
 import { child, children, num, text_ } from './xml';
@@ -8,7 +8,7 @@ import { child, children, num, text_ } from './xml';
 export interface Prop {
   label: string;
   value: string | number;
-  /** length: metres, shown in the job's units. angle: degrees, shown as DMS. html: markup built by the app. */
+  /** length: meters, shown in the job's units. angle: degrees, shown as DMS. html: markup built by the app. */
   kind?: 'length' | 'angle' | 'html';
   /** What the field means, such as the FXL attribute description. */
   hint?: string;
@@ -239,32 +239,41 @@ function notes(r: Element): PropGroup {
   return { title: 'Notes', props: lines.map((n, i) => ({ label: `Note ${i + 1}`, value: n })) };
 }
 
-function length(props: Prop[], label: string, metres: number | undefined) {
-  if (metres !== undefined) props.push({ label, value: metres, kind: 'length' });
+function length(props: Prop[], label: string, meters: number | undefined) {
+  if (meters !== undefined) props.push({ label, value: meters, kind: 'length' });
 }
 
 export interface Unit {
   label: string;
-  metres: number;
+  meters: number;
 }
 
-export const METRES: Unit = { label: 'm', metres: 1 };
-export const US_SURVEY_FEET: Unit = { label: 'sft', metres: 1200 / 3937 };
+export const METERS: Unit = { label: 'm', meters: 1 };
+export const US_SURVEY_FEET: Unit = { label: 'sft', meters: 1200 / 3937 };
 
 /** The unit a job's distance units name, such as USSurveyFeet. */
 export function unitOf(distanceUnits: string | undefined): Unit {
   const u = (distanceUnits ?? '').toLowerCase();
   if (u.includes('survey')) return US_SURVEY_FEET;
-  if (u.includes('feet') || u.includes('foot')) return { label: 'ift', metres: 0.3048 };
-  return METRES;
+  if (u.includes('feet') || u.includes('foot')) return { label: 'ift', meters: 0.3048 };
+  return METERS;
+}
+
+/** A job's distance units in plain words: JobXML writes them as Metres, USSurveyFeet and InternationalFeet. */
+export function unitWords(distanceUnits: string): string {
+  const u = distanceUnits.toLowerCase();
+  if (u === 'metres' || u === 'meters') return 'Meters';
+  if (u === 'ussurveyfeet') return 'US survey feet';
+  if (u === 'internationalfeet') return 'International feet';
+  return distanceUnits;
 }
 
 /**
- * The unit to show beside the job's own: metres for a job in feet, and US
- * survey feet for a job in metres (California's State Plane foot for NAD83).
+ * The unit to show beside the job's own: meters for a job in feet, and US
+ * survey feet for a job in meters (California's State Plane foot for NAD83).
  */
 export function otherUnit(unit: Unit): Unit {
-  return unit.metres === 1 ? US_SURVEY_FEET : METRES;
+  return unit.meters === 1 ? US_SURVEY_FEET : METERS;
 }
 
 export function formatProp(p: Prop, unit: Unit): string {
@@ -274,13 +283,13 @@ export function formatProp(p: Prop, unit: Unit): string {
   return String(p.value);
 }
 
-export function formatLength(metres: number, unit: Unit): string {
-  return `${(metres / unit.metres).toFixed(3)} ${unit.label}`;
+export function formatLength(meters: number, unit: Unit): string {
+  return `${(meters / unit.meters).toFixed(3)} ${unit.label}`;
 }
 
-/** Square metres in the job's units: m² or square feet. */
+/** Square meters in the job's units: m² or square feet. */
 export function formatArea(m2: number, unit: Unit): string {
-  const value = (m2 / unit.metres ** 2).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const value = (m2 / unit.meters ** 2).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${value} ${unit.label === 'm' ? 'm²' : 'sq ft'}`;
 }
 

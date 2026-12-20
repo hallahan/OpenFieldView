@@ -1,9 +1,9 @@
-// The surface (DTM) on a MapLibre map: contours, an elevation colour ramp and
+// The surface (DTM) on a MapLibre map: contours, an elevation color ramp and
 // a hillshade, drawn flat or as 3D terrain you can tilt and turn. Breakline
 // crossings are marked.
 //
 // Everything is made in the browser from the TIN: contours as lines, the
-// colour ramp and hillshade as images laid over the TIN's extent, and the
+// color ramp and hillshade as images laid over the TIN's extent, and the
 // terrain from height tiles cut from a grid of the TIN on demand (a custom
 // "dtm://" protocol). Outside the TIN the terrain carries on at the height of
 // its nearest edge, so there's no cliff where the survey stops.
@@ -19,7 +19,7 @@ export interface DtmLayers {
 }
 
 export interface DtmOptions {
-  /** Metres in one display unit: 0.3048006096 for US survey feet, 1 for metres. */
+  /** Meters in one display unit: 0.3048006096 for US survey feet, 1 for meters. */
   unit: number;
   unitLabel: string;
   /** Glyph font stack for contour labels, from the map style. */
@@ -33,7 +33,7 @@ export interface DtmInfo {
   range: [number, number];
   interval: number;
   indexInterval: number;
-  /** Grid cell of the images, metres. */
+  /** Grid cell of the images, meters. */
   cell: number;
 }
 
@@ -135,7 +135,7 @@ export function initDtm(map: maplibregl.Map, options: DtmOptions) {
     const shade = hillshade(grid, 315, 45, exaggeration);
     const [lo, hi] = info.range.map((v) => v * options.unit) as [number, number];
     const old = [colorUrl, shadeUrl];
-    // The colour ramp is shaded too when the hillshade is on underneath it.
+    // The color ramp is shaded too when the hillshade is on underneath it.
     [shadeUrl, colorUrl] = await Promise.all([image(shadePixels(shade, 0.92), grid), image(colorPixels(grid, [lo, hi], 0.85, layers.hillshade ? shade : undefined), grid)]);
     old.forEach((u) => u && URL.revokeObjectURL(u));
   }

@@ -3,19 +3,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseJxl } from './jxl';
-import { dms, formatProp, humanize, latLonDms, type PropGroup } from './properties';
+import { dms, formatProp, humanize, latLonDms, unitWords, type PropGroup } from './properties';
 
 const sample = readFileSync(resolve(__dirname, '../public/sample.jxl'), 'utf8');
 const access2026 = readFileSync(resolve(__dirname, 'fixtures/access-2026.jxl'), 'utf8');
-const metres = { label: 'm', metres: 1 };
+const meters = { label: 'm', meters: 1 };
 
 function group(groups: PropGroup[], title: string): Record<string, string> {
   const g = groups.find((x) => x.title === title);
-  return Object.fromEntries((g?.props ?? []).map((p) => [p.label, formatProp(p, metres)]));
+  return Object.fromEntries((g?.props ?? []).map((p) => [p.label, formatProp(p, meters)]));
 }
 
 describe('point properties', () => {
-  it('summarises GNSS quality, antenna, tilt and notes', () => {
+  it('summarizes GNSS quality, antenna, tilt and notes', () => {
     const p = parseJxl(access2026).points.find((x) => x.name === '1000')!;
     expect(p.method).toBe('GNSS observation');
     expect(p.surveyMethod).toBe('Network RTK');
@@ -55,6 +55,14 @@ describe('point properties', () => {
     expect(latLonDms(-121.9408146, 'E', 'W')).toBe(`121°56'26.93256"W`);
     expect(humanize('NetworkRTK')).toBe('Network RTK');
     expect(humanize('AINSAlignment')).toBe('AINS alignment');
-    expect(formatProp({ label: 'h', value: 1, kind: 'length' }, { label: 'sft', metres: 1200 / 3937 })).toBe('3.281 sft');
+    expect(formatProp({ label: 'h', value: 1, kind: 'length' }, { label: 'sft', meters: 1200 / 3937 })).toBe('3.281 sft');
+  });
+
+  it("names a job's distance units in plain words, whatever the file calls them", () => {
+    // JobXML's own spelling for the unit.
+    expect(unitWords('Metres')).toBe('Meters');
+    expect(unitWords('USSurveyFeet')).toBe('US survey feet');
+    expect(unitWords('InternationalFeet')).toBe('International feet');
+    expect(unitWords('US survey feet')).toBe('US survey feet');
   });
 });

@@ -62,7 +62,7 @@ function Welcome({ offline }: { offline: string }) {
         </article>
         <article>
           <h2>Free and open source</h2>
-          <p>No subscription. Files you open without an account never leave your device. The code is on GitHub under the Apache 2.0 licence.</p>
+          <p>No subscription. Files you open without an account never leave your device. The code is on GitHub under the Apache 2.0 license.</p>
         </article>
       </section>
     </>

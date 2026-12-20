@@ -89,7 +89,7 @@ describe('dtmInput', () => {
     expect(input.pointOf.map((i) => pts[i].name)).toEqual(['1', '2', '3', '4', '5', '6']);
     expect(input.lines).toHaveLength(1);
     expect(input.lines[0].nodes).toEqual([0, 1, 2, 3, 4]);
-    // Positions are metres on a local plane (on the ellipsoid; this test's spherical metres differ by 0.25%).
+    // Positions are meters on a local plane (on the ellipsoid; this test's spherical meters differ by 0.25%).
     const [x, y] = [input.vertices[4].x - input.vertices[0].x, input.vertices[4].y - input.vertices[0].y];
     expect(x).toBeCloseTo(40, 0);
     expect(y).toBeCloseTo(0, 2);

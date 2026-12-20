@@ -103,7 +103,7 @@ describe('parseKml', () => {
 });
 
 describe('KML values', () => {
-  it('reads aabbggrr colours', () => {
+  it('reads aabbggrr colors', () => {
     expect(parseKmlColor('ff0000ff')).toEqual({ color: '#ff0000', opacity: 1 });
     expect(parseKmlColor('00ffffff')).toEqual({ color: '#ffffff', opacity: 0 });
     expect(parseKmlColor('nonsense')).toBeUndefined();
@@ -116,9 +116,9 @@ describe('KML values', () => {
     ]);
   });
 
-  it('turns a LatLonBox about its centre', () => {
+  it('turns a LatLonBox about its center', () => {
     const c = boxCorners(1, -1, 1, -1, 90);
-    // Turned a quarter anticlockwise, the top-left corner ends at the bottom-left.
+    // Turned a quarter counterclockwise, the top-left corner ends at the bottom-left.
     expect(c[0][0]).toBeCloseTo(-1, 6);
     expect(c[0][1]).toBeCloseTo(-1, 6);
   });
@@ -200,7 +200,7 @@ describe('KMZ', () => {
     expect(assetKey(assets, base, 'files/flag.png')).toBe('job/files/flag.png');
   });
 
-  it('recognises plain KML by its content', () => {
+  it('recognizes plain KML by its content', () => {
     expect(isOverlayFile('export', new TextEncoder().encode(text))).toBe(true);
     expect(isOverlayFile('job.jxl', new TextEncoder().encode('<JOBFile/>'))).toBe(false);
   });

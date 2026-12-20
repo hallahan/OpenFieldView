@@ -20,7 +20,7 @@
 //   96   4   i32 rows (south to north)
 //   100  4   i32 columns (west to east)
 //   104 42   flags, not understood; copied as they are when cropping
-//   146  …   f32 geoid height in metres, row by row from the south-west corner
+//   146  …   f32 geoid height in meters, row by row from the south-west corner
 
 const MAGIC = 'TNL GRID FILE';
 const HEADER = 146;
@@ -66,7 +66,7 @@ export function readGgf(bytes: Uint8Array): GeoidGrid {
 }
 
 /**
- * Geoid height (metres above the ellipsoid) at a latitude and longitude in
+ * Geoid height (meters above the ellipsoid) at a latitude and longitude in
  * degrees, or undefined outside the grid. Interpolated with a quadratic
  * through the nearest three rows and columns, which is what reproduces
  * Trimble Access's elevations (to about 0.04 mm on the samples; bilinear is

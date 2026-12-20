@@ -46,6 +46,8 @@ interface UserRow {
   disabled: number;
   limit_bytes: number | null;
   keep_originals: number;
+  /** The unit lengths are shown in, 'sft' or 'm'; null until they choose. */
+  units: string | null;
   created_at: string;
   last_login_at: string | null;
 }
@@ -160,7 +162,7 @@ const MAX_FILES_PER_UPLOAD = 50;
  * keeps a script that uploads and deletes in a loop inside R2's free writes.
  */
 const MAX_FILES_PER_DAY = 3000;
-/** Point hashes kept per file to recognise a new version of it. */
+/** Point hashes kept per file to recognize a new version of it. */
 const MAX_SIGNATURE = 4000;
 /** Addresses with no book behind them that one network may ask for in ten minutes. */
 const MAX_MISSES = 30;
@@ -288,6 +290,7 @@ async function publicUser(db: D1Database, u: UserRow) {
     email: u.email,
     isAdmin: !!u.is_admin,
     keepOriginals: !!u.keep_originals,
+    units: u.units === 'sft' || u.units === 'm' ? u.units : null,
     usedBytes: await usedBytes(db, u.id),
     limitBytes: await limitFor(db, u),
   };
@@ -578,13 +581,19 @@ app.post('/api/account/password', async (c) => {
 });
 
 // Photos are shrunk in the app before they upload unless the account says to keep them as they are.
+// Lengths are shown in US survey feet unless the account says meters (src/unitpref.ts).
 app.post('/api/account/settings', async (c) => {
   const user = c.get('user');
   if (!user) return fail(c, 401, 'Sign in first.');
   const b = await body(c);
+  if (b.units !== undefined && b.units !== 'sft' && b.units !== 'm') return fail(c, 400, 'Units are sft (US survey feet) or m (meters).');
   if (typeof b.keepOriginals === 'boolean') {
     await c.env.DB.prepare('UPDATE users SET keep_originals = ? WHERE id = ?').bind(b.keepOriginals ? 1 : 0, user.id).run();
     user.keep_originals = b.keepOriginals ? 1 : 0;
+  }
+  if (b.units === 'sft' || b.units === 'm') {
+    await c.env.DB.prepare('UPDATE users SET units = ? WHERE id = ?').bind(b.units, user.id).run();
+    user.units = b.units;
   }
   return c.json({ user: await publicUser(c.env.DB, user) });
 });

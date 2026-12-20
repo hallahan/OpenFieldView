@@ -141,7 +141,7 @@ function sampleJob(more?: (add: (r: Uint8Array) => void) => void, version?: numb
   add(record(NEW, 0, 45, 12, equipment('', 'Antenna Phase Center', 0)));
   add(record(NEW, 0, 46, 13, new Bytes().u8(0).f64(0.5).u8(3, 0).u32(12).u32(0).f64(null).bytes));
   add(record(NEW, 0, 70, 14, new Bytes().u8(0).str('BASE').u32(13).chars('KI').bytes));
-  // Rover: 2 m pole to the bottom of the quick release, 0.18106 m to the phase centre.
+  // Rover: 2 m pole to the bottom of the quick release, 0.18106 m to the phase center.
   add(record(NEW, 0, 45, 15, equipment('R980', 'Bottom of quick release', 0.18106)));
   add(record(NEW, 0, 46, 16, new Bytes().u8(0).f64(2).u8(3, 0).u32(15).u32(0).f64(null).bytes));
   // A tilted GNSS shot with a feature code, its attributes edited later.
@@ -185,7 +185,7 @@ describe('decodePoint', () => {
 });
 
 describe('readJob', () => {
-  it('recognises a job file and splits it into records', () => {
+  it('recognizes a job file and splits it into records', () => {
     const bytes = sampleJob();
     expect(isJob(bytes)).toBe(true);
     expect(isJob(new TextEncoder().encode('<?xml version="1.0"?><JOBFile/>'))).toBe(false);
@@ -412,7 +412,7 @@ function roundsJob(): Uint8Array {
       shot(160, '302', 'F2', 39, 4, observation(270.002, 270, 40, first));
       shot(130, 'CP2', 'MA', 54, 5, mean(0, 90, null, [1, 1, 0], first), 23);
       shot(132, '300', 'MA', 54, 5, mean(45.001, 88, 60.001, [1, 1, 2], first), 23);
-      // The target height of that mean was corrected afterwards.
+      // The target height of that mean was corrected afterward.
       add(record(NEW, 0, 135, RAISED, target(1.7)));
       add(record(CHILD, 132, 1001, 134, new Bytes().u8(0).u32(RAISED).bytes));
       // A second setup, on CP2 looking back at CP1, measures both points again.
@@ -499,7 +499,7 @@ describe('rounds in a job from Trimble Access 2024.10', () => {
   });
 });
 
-// Small helpers for the hand reduction, in radians and metres.
+// Small helpers for the hand reduction, in radians and meters.
 const A = 6378137;
 const E2 = (1 / 298.257223563) * (2 - 1 / 298.257223563);
 function toEcef(lat: number, lon: number, h: number) {

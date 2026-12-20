@@ -7,7 +7,7 @@
 //
 // Such a file says nothing about its coordinate system or its units, and
 // often not even which order it is in, so the caller chooses, and the order
-// is worked out from a header row or from which way round the numbers land
+// is worked out from a header row or from which way around the numbers land
 // inside the coordinate system.
 
 import { PRESETS, type CrsInfo } from './crs';
@@ -23,8 +23,8 @@ export const ORDER_LABELS: Record<CsvOrder, string> = {
   PENZD: 'Point, easting, northing (PENZD)',
 };
 
-/** Metres in one of each unit a file's coordinates can be in. */
-export const METRES: Record<Rw5Units, number> = { usft: 1200 / 3937, ift: 0.3048, m: 1 };
+/** Meters in one of each unit a file's coordinates can be in. */
+export const METERS: Record<Rw5Units, number> = { usft: 1200 / 3937, ift: 0.3048, m: 1 };
 
 export interface CsvOptions {
   /** proj4 definition of the grid, and how to describe it. Defaults to CA zone 3. */
@@ -148,7 +148,7 @@ function headerOrder(header: string[] | undefined): CsvOrder | undefined {
   return undefined;
 }
 
-function toPoints(rows: Row[], order: CsvOrder, metres: number): JxlPoint[] {
+function toPoints(rows: Row[], order: CsvOrder, meters: number): JxlPoint[] {
   return rows.map((r, index) => {
     const [north, east] = order === 'PNEZD' ? [r.a, r.b] : [r.b, r.a];
     return {
@@ -156,7 +156,7 @@ function toPoints(rows: Row[], order: CsvOrder, metres: number): JxlPoint[] {
       id: String(r.n),
       name: r.name,
       code: r.description,
-      coords: { north: north * metres, east: east * metres, ...(r.z === undefined ? {} : { elevation: r.z * metres }) },
+      coords: { north: north * meters, east: east * meters, ...(r.z === undefined ? {} : { elevation: r.z * meters }) },
       origin: 'FieldBook',
       type: 'Keyed in',
       deleted: false,
@@ -184,15 +184,15 @@ export function parseCsv(text: string, options: CsvOptions = {}): JxlDocument & 
   if (options.order) [order, source] = [options.order, 'chosen'];
   else if (named) [order, source] = [named, 'header'];
   else {
-    // Only one way round puts the points inside the coordinate system's zone,
+    // Only one way around puts the points inside the coordinate system's zone,
     // unless they're assumed coordinates, which fit neither.
-    const fits = (o: CsvOrder) => gridFitsProjection(toPoints(rows, o, METRES[units]), projection.proj4) && plausible(rows, o, projection.proj4, METRES[units]);
+    const fits = (o: CsvOrder) => gridFitsProjection(toPoints(rows, o, METERS[units]), projection.proj4) && plausible(rows, o, projection.proj4, METERS[units]);
     const [ne, en] = [fits('PNEZD'), fits('PENZD')];
     if (ne !== en) [order, source] = [ne ? 'PNEZD' : 'PENZD', 'fit'];
     else if (options.usual) [order, source] = [options.usual, 'usual'];
   }
 
-  const points = toPoints(rows, order, METRES[units]);
+  const points = toPoints(rows, order, METERS[units]);
   const crs = chosenCrs(projection, units);
   const info: CsvInfo = { order, source, skipped };
   return {
@@ -208,14 +208,14 @@ export function parseCsv(text: string, options: CsvOptions = {}): JxlDocument & 
 
 /**
  * A tighter test than landing near the zone: a grid's eastings sit within a
- * few hundred kilometres of its false easting, and a northing read as an
+ * few hundred kilometers of its false easting, and a northing read as an
  * easting almost never does.
  */
-function plausible(rows: Row[], order: CsvOrder, def: string, metres: number): boolean {
+function plausible(rows: Row[], order: CsvOrder, def: string, meters: number): boolean {
   const x0 = Number(def.match(/\+x_0=([-\d.eE+]+)/)?.[1] ?? (/\+proj=utm\b/.test(def) ? 500000 : NaN));
   if (!Number.isFinite(x0)) return true;
   const mid = rows[Math.floor(rows.length / 2)];
-  const east = (order === 'PNEZD' ? mid.b : mid.a) * metres;
+  const east = (order === 'PNEZD' ? mid.b : mid.a) * meters;
   return Math.abs(east - x0) < 600_000;
 }
 

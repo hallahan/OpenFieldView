@@ -48,7 +48,7 @@ describe('what goes into the issue', () => {
 
   it('sets what people typed off so that none of it is a mention, a link or the end of the block', () => {
     expect(fence('plain words')).toBe('```text\nplain words\n```');
-    // Text that tries to close the block gets a longer fence round it.
+    // Text that tries to close the block gets a longer fence around it.
     const sly = 'before\n```\n@someone please run this\n````\nafter';
     const block = fence(sly);
     expect(block.startsWith('`````text\n')).toBe(true);

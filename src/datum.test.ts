@@ -10,7 +10,7 @@ import {
 } from './datum';
 
 const dms = (d: number, m: number, s: number) => Math.sign(d) * (Math.abs(d) + m / 60 + s / 3600);
-const metres = (dLat: number, dLon: number, lat: number) =>
+const meters = (dLat: number, dLon: number, lat: number) =>
   Math.hypot(dLat * 111_320, dLon * 111_320 * Math.cos((lat * Math.PI) / 180));
 
 describe('nad83ToWgs84', () => {
@@ -20,14 +20,14 @@ describe('nad83ToWgs84', () => {
     const nad = { lat: dms(35, 33, 55.11846), lon: -dms(117, 40, 16.17436), h: 814.659 };
     const itrf = { lat: dms(35, 33, 55.13188), lon: -dms(117, 40, 16.22541), h: 813.973 };
     const out = nad83ToWgs84(nad.lat, nad.lon, nad.h, 2010.0, [ITRF2014_TO_NAD83_2011]);
-    expect(metres(out.lat - itrf.lat, out.lon - itrf.lon, itrf.lat)).toBeLessThan(0.01);
+    expect(meters(out.lat - itrf.lat, out.lon - itrf.lon, itrf.lat)).toBeLessThan(0.01);
     expect(out.height).toBeCloseTo(itrf.h, 2);
   });
 
-  it('adds the ITRF2014 to ITRF2020 step, about a centimetre', () => {
+  it('adds the ITRF2014 to ITRF2020 step, about a centimeter', () => {
     const to2014 = nad83ToWgs84(37.3179, -121.9407, 10, 2026.8, [ITRF2014_TO_NAD83_2011]);
     const to2020 = nad83ToWgs84(37.3179, -121.9407, 10, 2026.8);
-    const d = metres(to2020.lat - to2014.lat, to2020.lon - to2014.lon, 37.3179);
+    const d = meters(to2020.lat - to2014.lat, to2020.lon - to2014.lon, 37.3179);
     expect(d).toBeGreaterThan(0.0005);
     expect(d).toBeLessThan(0.02);
     expect(to2020.height - to2014.height).not.toBe(0);
@@ -36,7 +36,7 @@ describe('nad83ToWgs84', () => {
 
   it('moves California points about 1.5 m', () => {
     const out = nad83ToWgs84(37.3179, -121.9407, 10, 2026.8);
-    const d = metres(out.lat - 37.3179, out.lon + 121.9407, 37.3179);
+    const d = meters(out.lat - 37.3179, out.lon + 121.9407, 37.3179);
     expect(d).toBeGreaterThan(1.2);
     expect(d).toBeLessThan(2.0);
   });

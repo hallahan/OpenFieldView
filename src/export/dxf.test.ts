@@ -60,7 +60,7 @@ describe('the pieces of a DXF file', () => {
     // The code page's own dash and quotes, one byte each.
     expect(dxfText('a – b')).toBe('a \u0096 b');
     expect(dxfText('“x”…')).toBe('\u0093x\u0094\u0085');
-    // Anything else is spelt out the way AutoCAD reads it back.
+    // Anything else is spelled out the way AutoCAD reads it back.
     expect(dxfText('Ω 5')).toBe('\\U+03A9 5');
     expect(dxfText('line\none\ttwo')).toBe('line one two');
     expect(dxfText('x^2')).toBe('x^ 2');
@@ -74,12 +74,12 @@ describe('the pieces of a DXF file', () => {
     expect(tableName('x'.repeat(300), '0')).toHaveLength(120);
   });
 
-  it('finds the indexed colour nearest a colour', () => {
+  it('finds the indexed color nearest a color', () => {
     expect(colorIndex([255, 0, 0])).toBe(1);
     expect(colorIndex([0, 255, 0])).toBe(3);
     expect(colorIndex([0, 0, 255])).toBe(5);
     expect(colorIndex([128, 128, 128])).toBe(8);
-    // Black and white are both the colour that shows on any background.
+    // Black and white are both the color that shows on any background.
     expect(colorIndex([0, 0, 0])).toBe(7);
     expect(colorIndex([255, 255, 255])).toBe(7);
     expect(colorIndex([255, 128, 0])).toBe(30);
@@ -123,7 +123,7 @@ describe('a DXF drawing', () => {
     expect(tables.filter((r) => r.type === 'BLOCK_RECORD').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'SYM_Tree']);
   });
 
-  it('writes layers with their colour, and off or unplotted when asked', () => {
+  it('writes layers with their color, and off or unplotted when asked', () => {
     const layers = new Map(file.section('TABLES').filter((r) => r.type === 'LAYER').map((r) => [r.get(2), r]));
     expect([...layers.keys()]).toEqual(['0', 'EP', 'Hidden', 'Frame']);
     expect(layers.get('EP')!.num(62)).toBe(colorIndex([200, 30, 30]));
@@ -160,7 +160,7 @@ describe('a DXF drawing', () => {
     expect(point.get(8)).toBe('EP');
     const pl = e.find((r) => r.type === 'LWPOLYLINE')!;
     expect(pl.num(90)).toBe(3);
-    // Closed, and its dashes run on round the corners.
+    // Closed, and its dashes run on around the corners.
     expect(pl.num(70)).toBe(129);
     expect(pl.get(6)).toBe('Dashed 3-1');
     expect(pl.num(48)).toBe(2);
@@ -203,7 +203,7 @@ describe('a DXF drawing', () => {
     const layouts = objects.filter((r) => r.type === 'LAYOUT');
     expect(layouts.map((l) => l.all(1)[1])).toEqual(['Model', '11x17']);
     const sheet = layouts[1];
-    // Paper is in millimetres whatever the layout is measured in; this layout is in inches.
+    // Paper is in millimeters whatever the layout is measured in; this layout is in inches.
     expect([sheet.num(44), sheet.num(45), sheet.num(72)]).toEqual([431.8, 279.4, 0]);
     expect(sheet.get(4)).toBe('ANSI_full_bleed_B_(17.00_x_11.00_Inches)');
     const records = file.section('TABLES').filter((r) => r.type === 'BLOCK_RECORD');

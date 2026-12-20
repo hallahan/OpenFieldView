@@ -3,7 +3,7 @@ import type { Dwg } from '../index.js';
 interface Painted {
   /** `#rrggbb`. */
   color: string;
-  /** AutoCAD's colour 7: black on paper, white on a dark screen. */
+  /** AutoCAD's color 7: black on paper, white on a dark screen. */
   fg: boolean;
   /** The layer's name. */
   layer: string;
@@ -13,14 +13,14 @@ interface Painted {
 
 export type Prim = Painted &
   (
-    | { k: 'line'; d: [number, number][][]; closed: boolean; dashed: boolean; /** Hundredths of a millimetre. */ lw: number }
+    | { k: 'line'; d: [number, number][][]; closed: boolean; dashed: boolean; /** Hundredths of a millimeter. */ lw: number }
     | { k: 'fill'; d: [number, number][][]; /** A patterned hatch, as against a solid one. */ pattern: boolean }
     | {
         k: 'text';
         at: [number, number];
         /** Height of a capital letter, in drawing units. */
         height: number;
-        /** Radians, anticlockwise from east. */
+        /** Radians, counterclockwise from east. */
         rotation: number;
         text: string;
         h: 'left' | 'center' | 'right';
@@ -41,5 +41,5 @@ export function loadDrawing(source: Dwg | Uint8Array | ArrayBuffer): { dwg: Dwg 
 export function modelSpace(drawing: Dwg | Uint8Array | ArrayBuffer | { dwg: Dwg }, options?: { cogoLabels?: boolean }): Model;
 /** MTEXT with its formatting codes taken out. */
 export function plainText(text: string): string;
-/** AutoCAD's colour index as red, green, blue. */
+/** AutoCAD's color index as red, green, blue. */
 export function aci(index: number): [number, number, number];

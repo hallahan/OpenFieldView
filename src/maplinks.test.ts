@@ -4,7 +4,7 @@ import { appleMapsUrl, googleMapsUrl, mapLinks, mapLinksHtml, organicCode, organ
 describe('links that open a position in a maps app', () => {
   it('pins a position in Google Maps', () => {
     expect(googleMapsUrl(37.9063, -122.0651)).toBe('https://www.google.com/maps/search/?api=1&query=37.9063000%2C-122.0651000');
-    // To about a centimetre.
+    // To about a centimeter.
     expect(googleMapsUrl(37.90630004, -122.06510006)).toContain('query=37.9063000%2C-122.0651001');
   });
 

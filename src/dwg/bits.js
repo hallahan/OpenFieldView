@@ -61,7 +61,7 @@ export class BitReader {
   }
   T() { const n = this.BS(); if (n <= 0) return ''; return String.fromCharCode(...this.bytes(n)).replace(/\0+$/, ''); }
   TV() { return this.version >= 21 ? (this.str || this).TU() : this.T(); }
-  /** CMC colour (R2004+): BS index, BL rgb word, RC flags, optional names. */
+  /** CMC color (R2004+): BS index, BL rgb word, RC flags, optional names. */
   CMC() {
     const index = this.BS(), rgb = this.BL() >>> 0, flags = this.RC();
     const c = { index, rgb };

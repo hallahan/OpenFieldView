@@ -12,7 +12,7 @@ import {
   isSketchFile,
   labelPos,
   lengthOf,
-  metresPerDegree,
+  metersPerDegree,
   moveFeature,
   moveVertex,
   offset,
@@ -34,7 +34,7 @@ const line = (coords: Pos[], extra: Partial<SketchFeature> = {}): SketchFeature 
 const polygon = (coords: Pos[], extra: Partial<SketchFeature> = {}): SketchFeature => ({ id: 'p1', kind: 'polygon', frame: 'grid', coords, ...extra });
 
 describe('measuring a sketch', () => {
-  it('measures on the grid in metres', () => {
+  it('measures on the grid in meters', () => {
     expect(distance('grid', [100, 200], [103, 204])).toBeCloseTo(5, 12);
     expect(azimuth('grid', [0, 0], [10, 10])).toBeCloseTo(45, 10);
     expect(azimuth('grid', [0, 0], [-10, 0])).toBeCloseTo(270, 10);
@@ -42,12 +42,12 @@ describe('measuring a sketch', () => {
     const square = polygon(rectangle([10, 10], [110, 60]));
     expect(lengthOf(square)).toBeCloseTo(300, 12);
     expect(areaOf(square)).toBeCloseTo(5000, 9);
-    // The same square the other way round is the same size.
+    // The same square the other way around is the same size.
     expect(areaOf(reverse(square))).toBeCloseTo(5000, 9);
   });
 
-  it('measures on the bare map in metres on the ground', () => {
-    const [east, north] = metresPerDegree(38);
+  it('measures on the bare map in meters on the ground', () => {
+    const [east, north] = metersPerDegree(38);
     // A degree of latitude is about 111 km anywhere; a degree of longitude shrinks with latitude.
     expect(north).toBeGreaterThan(110900);
     expect(north).toBeLessThan(111100);
@@ -162,7 +162,7 @@ describe('the sketch file', () => {
     expect(JSON.parse(text)).toMatchObject({ openfieldview: 'sketch', version: 1, system: 'NAD83(2011) / California zone 3' });
     const back = parseSketch(text);
     expect(back.features.map((f) => [f.id, f.kind, f.frame])).toEqual(sketch.features.map((f) => [f.id, f.kind, f.frame]));
-    // Grid positions keep a tenth of a millimetre, map positions about that on the ground.
+    // Grid positions keep a tenth of a millimeter, map positions about that on the ground.
     expect(back.features[0].coords[0][0]).toBeCloseTo(1830000.1235, 4);
     expect(back.features[0]).toMatchObject({ label: 'Limit of work', color: '#1c7ed6' });
     expect(back.features[2].radius).toBe(2.5);
@@ -212,7 +212,7 @@ describe('the sketch file', () => {
 });
 
 describe('a sketch on the map', () => {
-  // Grid metres to a made-up map: a hundred-thousandth of a degree a metre.
+  // Grid meters to a made-up map: a hundred-thousandth of a degree a meter.
   const place = (frame: 'grid' | 'map', [x, y]: Pos): [number, number] | undefined => (frame === 'map' ? [x, y] : x < 0 ? undefined : [x / 1e5, y / 1e5]);
 
   it('draws lines, shapes, dots and labels', () => {

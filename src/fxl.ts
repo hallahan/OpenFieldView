@@ -4,11 +4,11 @@
 //   <FeatureCodingDefinitions xmlns="http://trimble.com/schema/fxl">
 //     <LineStyleDefinitions>  dash patterns and decorations, in paper mm
 //     <SymbolDefinitions>     point symbols drawn from lines and arcs
-//     <LayerDefinitions>      colour and line style that features can inherit
+//     <LayerDefinitions>      color and line style that features can inherit
 //     <ControlCodeDefinitions Type="Start|End|StartCurve|..." Code="BL"/>
 //     <FeatureDefinitions>    Point/Line/PolygonFeatureDefinition, with Attributes
 //
-// Colours are AARRGGBB hex. An alpha of FE means "by layer".
+// Colors are AARRGGBB hex. An alpha of FE means "by layer".
 
 export type FeatureKind = 'point' | 'line' | 'polygon';
 
@@ -68,7 +68,7 @@ export interface AttributeDef {
 }
 
 export interface FeatureStyle {
-  /** CSS colour, after resolving "by layer". */
+  /** CSS color, after resolving "by layer". */
   color?: string;
   /** Name of a line style in the library. */
   lineStyle?: string;
@@ -76,7 +76,7 @@ export interface FeatureStyle {
   lineStyleScale: number;
   /** Line style shown in the field (Trimble Access): Solid or Dashed. */
   fieldLineStyle?: string;
-  /** Polygons: fill colour and opacity 0–1. */
+  /** Polygons: fill color and opacity 0–1. */
   fill?: string;
   fillOpacity?: number;
   /** Points: symbol name in the library. */
@@ -86,7 +86,7 @@ export interface FeatureStyle {
 /** Extra lines drawn parallel to a line feature, such as a curb's back. */
 export interface OffsetLine {
   name: string;
-  /** Metres, positive to the right of the direction of travel. */
+  /** Meters, positive to the right of the direction of travel. */
   offset: number;
   color?: string;
   lineStyle?: string;
@@ -339,7 +339,7 @@ function styleName(s: string | null | undefined): string | undefined {
 
 /**
  * AARRGGBB hex (also #RRGGBB). Alpha FE marks "by layer" and Empty means "use
- * the feature's colour"; both return undefined.
+ * the feature's color"; both return undefined.
  */
 export function parseColor(s: string): string | undefined {
   const t = s.trim().replace(/^#/, '');
@@ -373,11 +373,11 @@ function parseAttributes(el: Element): Map<string, AttributeDef> {
 /** "Concrete_Edge", or the Caltrans "Feature" attribute's single value when there is one. */
 function describe(name: string, attributes: Map<string, AttributeDef>): string {
   const feature = attributes.get('Feature');
-  if (feature?.items?.length === 1 && feature.items[0]) return capitalise(feature.items[0]);
-  return capitalise(name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim());
+  if (feature?.items?.length === 1 && feature.items[0]) return capitalize(feature.items[0]);
+  return capitalize(name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim());
 }
 
-function capitalise(s: string) {
+function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

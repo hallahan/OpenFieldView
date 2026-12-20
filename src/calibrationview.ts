@@ -63,7 +63,7 @@ function summary(cal: Calibration, unit: Unit): string {
 
 function parameters(cal: Calibration, unit: Unit): string {
   // Each row is [label, value HTML]. Lengths show the job's unit and, beneath
-  // it, the other one: metres for a job in feet, US survey feet for one in metres.
+  // it, the other one: meters for a job in feet, US survey feet for one in meters.
   const other = otherUnit(unit);
   const rows: [string, string][] = [];
   const text = (s: string) => esc(s);
@@ -206,22 +206,22 @@ function marked(v: string, mark: Mark): string {
   return mark === 'max' ? `<strong>${v}</strong>` : v;
 }
 
-function num(metres: number, unit: Unit, mark?: Mark): string {
-  return marked(signedNumber(metres / unit.metres, 3), mark);
+function num(meters: number, unit: Unit, mark?: Mark): string {
+  return marked(signedNumber(meters / unit.meters, 3), mark);
 }
 
 /** A distance, which has no sign. */
-function length(metres: number, unit: Unit, mark?: Mark): string {
-  return marked((metres / unit.metres).toFixed(3), mark);
+function length(meters: number, unit: Unit, mark?: Mark): string {
+  return marked((meters / unit.meters).toFixed(3), mark);
 }
 
 /** A grid coordinate with its unit. */
-function coord(metres: number, unit: Unit): string {
-  return formatLength(metres, unit);
+function coord(meters: number, unit: Unit): string {
+  return formatLength(meters, unit);
 }
 
-function signed(metres: number, unit: Unit): string {
-  return `${signedNumber(metres / unit.metres, 3)} ${unit.label}`;
+function signed(meters: number, unit: Unit): string {
+  return `${signedNumber(meters / unit.meters, 3)} ${unit.label}`;
 }
 
 function signedNumber(v: number, places: number): string {

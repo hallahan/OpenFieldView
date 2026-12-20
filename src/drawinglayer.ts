@@ -1,6 +1,6 @@
 // A drawing's own linework on the map: the lines, arcs, fills, blocks and
 // text of an AutoCAD or Civil 3D drawing's model space, in the drawing's
-// colours, under the job's points. Each drawing is a map layer that can be
+// colors, under the job's points. Each drawing is a map layer that can be
 // hidden, zoomed to or removed, with its CAD layers switched on and off.
 //
 // A drawing is in grid coordinates, so it goes on the map the way the open
@@ -15,20 +15,20 @@ import type { Model, Prim } from './dwg/draw/model.js';
 import { visibleColor } from './linemap';
 import { esc } from './util';
 
-/** Where a grid position in metres lands on the map: [longitude, latitude]. */
+/** Where a grid position in meters lands on the map: [longitude, latitude]. */
 export type ToMap = (north: number, east: number) => [number, number] | undefined;
 
 /** How drawings get on the map just now, or why they can't. */
 export type Placing =
   | {
       toMap: ToMap;
-      /** Metres in one drawing unit. */
-      metres: number;
+      /** Meters in one drawing unit. */
+      meters: number;
       /** Whether a grid position plausibly belongs to the coordinate system: assumed coordinates don't. */
       fits?: (north: number, east: number) => boolean;
       /** The coordinate system's name, for saying a drawing doesn't fit it. */
       system?: string;
-      /** The other way: the grid position [north, east] in metres of a place on the map, for drawing on it. */
+      /** The other way: the grid position [north, east] in meters of a place on the map, for drawing on it. */
       toGrid?: (lon: number, lat: number) => [number, number] | undefined;
     }
   | { why: string };
@@ -36,7 +36,7 @@ export type Placing =
 export interface DrawingLayerOptions {
   map: maplibregl.Map;
   placing: () => Placing;
-  /** The basemap behind the linework: CAD colours are tuned for it. */
+  /** The basemap behind the linework: CAD colors are tuned for it. */
   basemap: () => string;
   /** Layers the drawings are kept beneath (survey lines and points). */
   above: () => string[];
@@ -81,7 +81,7 @@ export function entityName(src: string | undefined): string {
   return src.toLowerCase().replace(/_/g, ' ');
 }
 
-/** Screen width of a line from its lineweight in hundredths of a millimetre. */
+/** Screen width of a line from its lineweight in hundredths of a millimeter. */
 const widthOf = (lw: number) => Math.min(4.5, Math.max(0.9, (lw / 25) * 1.1));
 
 function ringArea(r: Position[]): number {
@@ -127,12 +127,12 @@ export function textStrokes(t: Extract<Prim, { k: 'text' }>): [number, number][]
 
 /**
  * A drawing's lines, fills, points and text as map features. `off` names the
- * CAD layers left out; `basemap` tunes the colours, as for the job's linework.
+ * CAD layers left out; `basemap` tunes the colors, as for the job's linework.
  * What `toMap` can't place is left out.
  */
-export function drawingFeatures(model: Model, placing: { toMap: ToMap; metres: number }, basemap: string, off: ReadonlySet<string> = new Set()) {
-  const { toMap, metres } = placing;
-  const at = ([x, y]: [number, number]) => toMap(y * metres, x * metres);
+export function drawingFeatures(model: Model, placing: { toMap: ToMap; meters: number }, basemap: string, off: ReadonlySet<string> = new Set()) {
+  const { toMap, meters } = placing;
+  const at = ([x, y]: [number, number]) => toMap(y * meters, x * meters);
   const path = (pts: [number, number][], close: boolean): Position[] | undefined => {
     const out: Position[] = [];
     for (const p of pts) {
@@ -148,7 +148,7 @@ export function drawingFeatures(model: Model, placing: { toMap: ToMap; metres: n
   const texts: Feature[] = [];
   model.prims.forEach((p: Prim, fid) => {
     if (off.has(p.layer)) return;
-    // Colour 7 is white on a dark screen and black on paper.
+    // Color 7 is white on a dark screen and black on paper.
     const color = visibleColor(p.fg ? '#ffffff' : p.color, basemap);
     const base = { fid, color, layer: p.layer, src: p.src ?? '' };
     if (p.k === 'line') {
@@ -172,7 +172,7 @@ export function drawingFeatures(model: Model, placing: { toMap: ToMap; metres: n
       const [x1, y1] = mercator(ahead);
       const rotate = (-Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
       // Font size in pixels at zoom 0, for a capital as tall on the ground as the drawing says.
-      const size = ((p.height * metres) / CAP_HEIGHT) * (512 / (EARTH * Math.cos((q[1] * Math.PI) / 180)));
+      const size = ((p.height * meters) / CAP_HEIGHT) * (512 / (EARTH * Math.cos((q[1] * Math.PI) / 180)));
       if (!(size > 0)) return;
       const anchor = p.v === 'middle' ? (p.h === 'center' ? 'center' : p.h) : p.h === 'center' ? p.v : `${p.v}-${p.h}`;
       const minzoom = Math.ceil(Math.log2(MIN_TEXT_PX / size));
@@ -342,7 +342,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     }
     // Assumed coordinates would un-project to somewhere far out to sea: better off the map than there.
     const ext = drawingExtent(l.model);
-    if (ext && placing.fits && !placing.fits(((ext[1] + ext[3]) / 2) * placing.metres, ((ext[0] + ext[2]) / 2) * placing.metres)) {
+    if (ext && placing.fits && !placing.fits(((ext[1] + ext[3]) / 2) * placing.meters, ((ext[0] + ext[2]) / 2) * placing.meters)) {
       l.problem = `its coordinates don't fall inside ${placing.system ?? 'the coordinate system in use'}. A drawing goes on the map through the open job's coordinate system, or the field book's`;
       return { fill: empty, line: empty, text: empty };
     }
@@ -390,7 +390,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     const b = new maplibregl.LngLatBounds();
     let any = false;
     for (const [x, y] of [[ext[0], ext[1]], [ext[2], ext[1]], [ext[2], ext[3]], [ext[0], ext[3]]]) {
-      const q = placing.toMap(y * placing.metres, x * placing.metres);
+      const q = placing.toMap(y * placing.meters, x * placing.meters);
       if (q) {
         b.extend(q);
         any = true;
@@ -509,7 +509,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
   function cadLayers(l: Layer): { name: string; count: number; color: string }[] {
     const counts = new Map<string, number>();
     for (const p of l.model.prims) counts.set(p.layer, (counts.get(p.layer) ?? 0) + 1);
-    // Colour 7 is black on paper, and the list is paper.
+    // Color 7 is black on paper, and the list is paper.
     const colors = new Map(l.model.layers.map((x) => [x.name, x.fg ? INK : x.color]));
     return [...counts].map(([name, count]) => ({ name, count, color: colors.get(name) ?? INK })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
@@ -583,7 +583,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
       if (l && !inView(l)) zoomTo(l);
     },
     /**
-     * The middle, in metres north and east, of the first drawing whose
+     * The middle, in meters north and east, of the first drawing whose
      * coordinates the coordinate system in use can't take. Undefined when all
      * of them fit, or when it's the job that keeps drawings off the map.
      */
@@ -593,8 +593,8 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
       for (const l of layers) {
         const ext = drawingExtent(l.model);
         if (!ext) continue;
-        const north = ((ext[1] + ext[3]) / 2) * placing.metres;
-        const east = ((ext[0] + ext[2]) / 2) * placing.metres;
+        const north = ((ext[1] + ext[3]) / 2) * placing.meters;
+        const east = ((ext[0] + ext[2]) / 2) * placing.meters;
         if (!placing.fits(north, east)) return { north, east };
       }
       return undefined;

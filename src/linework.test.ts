@@ -9,7 +9,7 @@ import { buildLinework, buildLineworkFromLinestrings, lineworkFor, offsetPolylin
 
 const lib = parseFxl(readFileSync(resolve(__dirname, 'fixtures/library.fxl'), 'utf8'), 'library.fxl');
 
-// Metres east/north of a spot in Sacramento, as map positions.
+// Meters east/north of a spot in Sacramento, as map positions.
 const LAT0 = 38.5;
 const LON0 = -121.5;
 const M_LAT = 1 / 111195;
@@ -31,7 +31,7 @@ function points(rows: [string, string, number, number][]): JxlPoint[] {
   ) as JxlPoint[];
 }
 
-/** Back to local metres, rounded to the millimetre. */
+/** Back to local meters, rounded to the millimeter. */
 const local = (c: Position) => [Math.round(((c[0] - LON0) / M_LON) * 1000) / 1000, Math.round(((c[1] - LAT0) / M_LAT) * 1000) / 1000];
 const coordsOf = (g: LineString | Polygon) => (g.type === 'Polygon' ? g.coordinates[0] : g.coordinates).map(local);
 
@@ -114,7 +114,7 @@ describe('buildLinework', () => {
     expect(lw.lines.features).toHaveLength(1);
   });
 
-  it('draws circles through three points and from a centre and radius', () => {
+  it('draws circles through three points and from a center and radius', () => {
     const lw = buildLinework(
       points([
         ['1', 'PCC BL C3', 2, 0],
@@ -124,9 +124,9 @@ describe('buildLinework', () => {
       ]),
       lib,
     );
-    const [three, centre] = lw.lines.features.map((f) => coordsOf(f.geometry));
+    const [three, center] = lw.lines.features.map((f) => coordsOf(f.geometry));
     for (const [x, y] of three) expect(Math.hypot(x, y)).toBeCloseTo(2, 2);
-    for (const [x, y] of centre) expect(Math.hypot(x - 10, y - 10)).toBeCloseTo(1.5, 2);
+    for (const [x, y] of center) expect(Math.hypot(x - 10, y - 10)).toBeCloseTo(1.5, 2);
   });
 
   it('draws a smooth curve through every point between BC and EC', () => {
@@ -243,7 +243,7 @@ describe('geometry', () => {
 });
 
 describe("TBC's linestrings", () => {
-  // A curb nose: straight in, round the end with smooth segments, straight out.
+  // A curb nose: straight in, around the end with smooth segments, straight out.
   const pts = points([
     ['A', 'EGL BL', 0, 0],
     ['B', 'EGL', 10, 0],

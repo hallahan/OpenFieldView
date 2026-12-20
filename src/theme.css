@@ -1,4 +1,4 @@
-/* Fonts, colours and resets shared by the map page and the app shell. */
+/* Fonts, colors and resets shared by the map page and the app shell. */
 /* Bundled OFL fonts, so the controller has them offline. */
 @import '@fontsource-variable/source-serif-4/opsz.css';
 @import '@fontsource-variable/open-sans/wght.css';
@@ -16,7 +16,7 @@
   --sage: #98b3a1;
   --active: #404d45;
   --on-sage: #1e1b4b;
-  /* Aptos when the device has it installed (Microsoft's licence doesn't allow
+  /* Aptos when the device has it installed (Microsoft's license doesn't allow
      self-hosting it), otherwise bundled OFL lookalikes. */
   --font-serif: 'Aptos Serif', 'Source Serif 4 Variable', Georgia, serif;
   --font-sans: Aptos, 'Open Sans Variable', system-ui, sans-serif;

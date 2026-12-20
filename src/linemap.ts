@@ -55,7 +55,7 @@ export function initLineMap(map: maplibregl.Map) {
         paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['*', 0.5, ['get', 'fillOpacity']] },
       },
       {
-        // Under the line itself, so its colour and style still show.
+        // Under the line itself, so its color and style still show.
         id: 'lines-selected',
         type: 'line',
         source: 'lines',
@@ -114,8 +114,8 @@ export function initLineMap(map: maplibregl.Map) {
   }
 
   /**
-   * Show linework. `colorOf` picks a colour for codes the library doesn't
-   * colour.
+   * Show linework. `colorOf` picks a color for codes the library doesn't
+   * color.
    */
   function update(lines: FeatureCollection<LineString | Polygon, LineProps>, lib: FeatureLibrary | undefined, colorOf: (code: string) => string) {
     library = lib;
@@ -184,9 +184,9 @@ export function initLineMap(map: maplibregl.Map) {
 }
 
 /**
- * Library colours come from CAD, where linework is drawn on black: white,
+ * Library colors come from CAD, where linework is drawn on black: white,
  * lime and aqua are common. On the light street map, white becomes near
- * black (as on a white CAD background) and other light colours are darkened.
+ * black (as on a white CAD background) and other light colors are darkened.
  */
 export function visibleColor(css: string, basemap: Basemap): string {
   if (basemap === 'satellite') return css;

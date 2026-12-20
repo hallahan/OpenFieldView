@@ -19,7 +19,7 @@ export type BuiltinShape =
 
 export interface BuiltinIcon {
   shape: BuiltinShape;
-  /** Base colour of the stock icon before the style's tint (pushpins and paddles come in colours). */
+  /** Base color of the stock icon before the style's tint (pushpins and paddles come in colors). */
   base: string;
   /** Text on a paddle, such as A or 1. */
   text?: string;
@@ -111,7 +111,7 @@ export function drawBuiltin(icon: BuiltinIcon, tint: string | undefined, ratio: 
   switch (icon.shape) {
     case 'pushpin':
     case 'paddle': {
-      // A map pin: round head, point at the bottom centre.
+      // A map pin: round head, point at the bottom center.
       const r = s * 0.32;
       const cx = s / 2;
       const cy = r + 1.5;
@@ -240,7 +240,7 @@ export function drawImage(img: CanvasImageSource & { width: number; height: numb
   return g.getImageData(0, 0, w, h);
 }
 
-/** Multiply two #rrggbb colours, the way Google Earth tints an icon. */
+/** Multiply two #rrggbb colors, the way Google Earth tints an icon. */
 export function multiply(base: string, tint: string | undefined): string {
   if (!tint) return base;
   const a = rgb(base);

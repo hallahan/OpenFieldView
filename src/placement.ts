@@ -6,7 +6,7 @@
 import type { JxlPoint } from './jxl';
 
 export interface Placement {
-  /** The grid position the job is pinned at, in metres like JobXML. */
+  /** The grid position the job is pinned at, in meters like JobXML. */
   north: number;
   east: number;
   /** Where the pin sits on the map (WGS84). */
@@ -22,7 +22,7 @@ const RAD = Math.PI / 180;
 const A = 6378137;
 const E2 = 0.00669437999014;
 
-/** Metres per radian north and east at a latitude, on WGS84. */
+/** Meters per radian north and east at a latitude, on WGS84. */
 function radii(lat: number): [number, number] {
   const s = Math.sin(lat * RAD);
   const w = 1 - E2 * s * s;
@@ -41,7 +41,7 @@ export function placeGrid(pl: Placement, north: number, east: number): [number, 
   return [pl.lat + n / mn / RAD, pl.lon + e / me / RAD];
 }
 
-/** Metres [east, north] from the pin to a position on the map. */
+/** Meters [east, north] from the pin to a position on the map. */
 export function fromPin(pl: Placement, lat: number, lon: number): [number, number] {
   const [mn, me] = radii(pl.lat);
   return [(lon - pl.lon) * RAD * me, (lat - pl.lat) * RAD * mn];

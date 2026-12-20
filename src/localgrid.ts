@@ -29,14 +29,14 @@ export function gridStep(span: number, target = 5): number {
 }
 
 /** A grid value in job units, with as many decimals as the spacing needs. */
-export function gridLabel(axis: 'N' | 'E', metres: number, unit: number, step: number): string {
+export function gridLabel(axis: 'N' | 'E', meters: number, unit: number, step: number): string {
   const places = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  return `${axis} ${(metres / unit).toFixed(places)}`;
+  return `${axis} ${(meters / unit).toFixed(places)}`;
 }
 
 /**
- * Grid lines across the view, in job units of `unit` metres, with northings
- * labelled along the left edge and eastings along the bottom.
+ * Grid lines across the view, in job units of `unit` meters, with northings
+ * labeled along the left edge and eastings along the bottom.
  */
 export function gridFeatures(frame: Placement, bounds: [number, number, number, number], unit: number): FeatureCollection {
   const [w, s, e, n] = bounds;
@@ -128,9 +128,9 @@ export function initLocalGrid(map: MaplibreMap) {
       update();
     },
     /** Draw the grid for this stand-in placement, or none. */
-    set(f: Placement | undefined, metresPerUnit: number) {
+    set(f: Placement | undefined, metersPerUnit: number) {
       frame = f;
-      unit = metresPerUnit;
+      unit = metersPerUnit;
       update();
     },
   };

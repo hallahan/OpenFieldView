@@ -14,8 +14,8 @@ const LAT0 = 38.5;
 const LON0 = -121.5;
 const M_LAT = 1 / 111195;
 const M_LON = M_LAT / Math.cos((LAT0 * Math.PI) / 180);
-const METRES: Unit = { label: 'm', metres: 1 };
-const FEET: Unit = { label: 'ift', metres: 0.3048 };
+const METERS: Unit = { label: 'm', meters: 1 };
+const FEET: Unit = { label: 'ift', meters: 0.3048 };
 
 interface Row {
   name: string;
@@ -30,8 +30,8 @@ interface Row {
 }
 
 /**
- * Points a few metres apart, with grid coordinates offset by millions of
- * metres like State Plane, and map positions at the same spacing.
+ * Points a few meters apart, with grid coordinates offset by millions of
+ * meters like State Plane, and map positions at the same spacing.
  */
 function points(rows: Row[]): JxlPoint[] {
   return rows.map((r, index) => ({
@@ -86,7 +86,7 @@ describe('measureFigure', () => {
     const a = 6378137;
     // GRS80's semi-minor axis, which is also its mean radius at the equator.
     const b = 6356752.31414;
-    const lon = (metres: number) => ((metres / a) * 180) / Math.PI;
+    const lon = (meters: number) => ((meters / a) * 180) / Math.PI;
     const pts = points([
       { name: '1', code: 'EGL BL', e: 0, n: 0, geo: [0, lon(0), 100] },
       { name: '2', code: 'EGL', e: 0.9996 * 60, n: 0, geo: [0, lon(60), 100] },
@@ -98,7 +98,7 @@ describe('measureFigure', () => {
     // Each piece at the average height of its ends; the job's factor isn't needed.
     expect(m.ground?.from).toBe('points');
     expect(m.length * m.ground!.factor).toBeCloseTo(60 * (1 + 100 / b) + 40 * (1 + 110 / b), 8);
-    const [g] = lineGroups(lw.figures[0], lw, pts, lib, METRES, { value: 0.9, name: 'combined scale factor' });
+    const [g] = lineGroups(lw.figures[0], lw, pts, lib, METERS, { value: 0.9, name: 'combined scale factor' });
     expect(g.note).toContain("Ground is grid\u00a0÷\u00a00.99958365, from the points' heights above the ellipsoid, the way Trimble Access works it out.");
   });
 
@@ -146,10 +146,10 @@ describe('measureFigure', () => {
 
   it('reads sizes after control codes in the job units', () => {
     const pts = points([{ name: '1', code: 'EGL C2 1.5', e: 0, n: 0 }]);
-    const lw = buildLinework(pts, lib, FEET.metres);
+    const lw = buildLinework(pts, lib, FEET.meters);
     const m = measureFigure(lw.figures[0], lw.figures, pts);
     expect(m.radius).toBeCloseTo(1.5 * 0.3048, 6);
-    expect(rows(lineGroups(lw.figures[0], lw, pts, lib, FEET)[0])['Drawn as'].value).toBe('Circle from its centre, radius 1.500 ift');
+    expect(rows(lineGroups(lw.figures[0], lw, pts, lib, FEET)[0])['Drawn as'].value).toBe('Circle from its center, radius 1.500 ift');
   });
 
   it('measures arcs along the curve, not its chords', () => {
@@ -176,7 +176,7 @@ describe('measureFigure', () => {
     const back = lw.figures[1];
     expect(back.offset).toMatchObject({ of: 0, line: { name: 'Back of Curb' } });
     expect(measureFigure(back, lw.figures, pts).length).toBeCloseTo(10, 9);
-    expect(rows(lineGroups(back, lw, pts, lib, METRES)[0])['Drawn as'].value).toBe('0.500 m left of GUT');
+    expect(rows(lineGroups(back, lw, pts, lib, METERS)[0])['Drawn as'].value).toBe('0.500 m left of GUT');
   });
 
   it('measures on the ellipsoid without grid coordinates', () => {
@@ -197,7 +197,7 @@ describe('measureFigure', () => {
     expect(m.length).toBeCloseTo(50, 3);
     // The job's factor is for grid distances, so it doesn't apply.
     expect(m.ground).toBeUndefined();
-    expect(rows(lineGroups(lw.figures[0], lw, pts, lib, METRES)[0])['Ellipsoid distance'].value).toBeCloseTo(50, 3);
+    expect(rows(lineGroups(lw.figures[0], lw, pts, lib, METERS)[0])['Ellipsoid distance'].value).toBeCloseTo(50, 3);
   });
 });
 
@@ -209,7 +209,7 @@ describe('lineGroups', () => {
     { name: '4', code: 'PCC EL', e: 30, n: 0, features: { PCC: { DTM_Type: 'Ground', Desc_1: '', Feature: 'Concrete edge', Material: 'Rock' } } },
   ]);
   const lw = buildLinework(pts, lib);
-  const [shape, feature, vertices] = lineGroups(lw.figures[0], lw, pts, lib, METRES);
+  const [shape, feature, vertices] = lineGroups(lw.figures[0], lw, pts, lib, METERS);
 
   it('describes the shape and its size', () => {
     expect(shape.title).toBe('Line');
@@ -226,8 +226,8 @@ describe('lineGroups', () => {
       { name: '2', code: 'EGL EL', e: 30, n: 40, z: 12 },
     ]);
     const lws = buildLinework(sloped, lib);
-    const [g] = lineGroups(lws.figures[0], lws, sloped, lib, METRES, { value: 0.99995, name: 'combined scale factor' });
-    expect(g.props.map((p) => [p.label, formatProp(p, METRES)])).toEqual([
+    const [g] = lineGroups(lws.figures[0], lws, sloped, lib, METERS, { value: 0.99995, name: 'combined scale factor' });
+    expect(g.props.map((p) => [p.label, formatProp(p, METERS)])).toEqual([
       ['Drawn as', 'Line through 2 points'],
       ['Grid distance', '50.000 m'],
       ['Ground distance', '50.003 m'],
@@ -247,8 +247,8 @@ describe('lineGroups', () => {
       { name: '3', code: 'EGL CL', e: 4, n: 3 },
     ]);
     const lwc = buildLinework(closed, lib);
-    const [g] = lineGroups(lwc.figures[0], lwc, closed, lib, METRES, { value: 0.5, name: 'combined scale factor' });
-    expect(g.props.map((p) => [p.label, formatProp(p, METRES)])).toEqual([
+    const [g] = lineGroups(lwc.figures[0], lwc, closed, lib, METERS, { value: 0.5, name: 'combined scale factor' });
+    expect(g.props.map((p) => [p.label, formatProp(p, METERS)])).toEqual([
       ['Drawn as', 'Closed line through 3 points'],
       ['Grid perimeter', '12.000 m'],
       ['Ground perimeter', '24.000 m'],
@@ -290,18 +290,18 @@ describe('lineGroups', () => {
       { name: '2', code: 'PCC', e: 10, n: 0, features: { PCC: { DTM_Type: 'Ground' } } },
     ]);
     const lwb = buildLinework(bare, lib);
-    const r = rows(lineGroups(lwb.figures[0], lwb, bare, lib, METRES)[1]);
+    const r = rows(lineGroups(lwb.figures[0], lwb, bare, lib, METERS)[1]);
     expect(String(r.DTM_Type.value)).toContain('Not recorded at 1 point');
     expect(r.Desc_1).toBeUndefined();
   });
 
-  it('summarises values that change often as counts', () => {
+  it('summarizes values that change often as counts', () => {
     const zigzag = points(
       ['A', 'B', 'A', 'B', 'A', 'B'].map((v, i) => ({ name: `P${i}`, code: 'EGL', e: i * 5, n: 0, features: { EGL: { Aspect: v } } })),
     );
     zigzag[0].code = 'EGL BL';
     const lwz = buildLinework(zigzag, lib);
-    const r = rows(lineGroups(lwz.figures[0], lwz, zigzag, lib, METRES)[1]);
+    const r = rows(lineGroups(lwz.figures[0], lwz, zigzag, lib, METERS)[1]);
     expect(String(r.Aspect.value)).toBe(
       '<span class="along">A<span class="sub-value">at 3 of 6 points</span></span><span class="along">B<span class="sub-value">at 3 of 6 points</span></span>',
     );
@@ -314,7 +314,7 @@ describe('lineGroups', () => {
     ]);
     const lwj = buildLinework(joined, lib);
     const join = lwj.figures.find((f) => f.shape === 'join')!;
-    const [shapeGroup, featureGroup] = lineGroups(join, lwj, joined, lib, METRES);
+    const [shapeGroup, featureGroup] = lineGroups(join, lwj, joined, lib, METERS);
     expect(rows(shapeGroup)['Drawn as'].value).toBe('From B to A');
     expect(rows(featureGroup).Aspect.value).toBe('Top');
   });
@@ -328,12 +328,12 @@ describe('linesAtPoint', () => {
       { name: '3', code: 'EGL CL', e: 10, n: 10 },
     ]);
     const lw = buildLinework(pts, lib);
-    const g = linesAtPoint(1, lw, pts, METRES);
+    const g = linesAtPoint(1, lw, pts, METERS);
     // In the order they were drawn: the closed figure ends first.
     expect(g.props.map((p) => [p.label, p.value, p.link])).toEqual([
       ['EGL', 'Closed line, 3 points, 34.142 m grid', { line: 0 }],
       ['PCC', '2 points, 10.000 m grid', { line: 1 }],
     ]);
-    expect(linesAtPoint(2, lw, pts, METRES).props).toHaveLength(1);
+    expect(linesAtPoint(2, lw, pts, METERS).props).toHaveLength(1);
   });
 });

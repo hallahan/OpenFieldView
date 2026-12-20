@@ -10,7 +10,7 @@ export interface MapLink {
   url: string;
 }
 
-/** Seven decimals of a degree is about a centimetre: more than a maps app shows. */
+/** Seven decimals of a degree is about a centimeter: more than a maps app shows. */
 const degrees = (v: number) => v.toFixed(7);
 
 /** A pin at the position. https://developers.google.com/maps/documentation/urls/get-started */

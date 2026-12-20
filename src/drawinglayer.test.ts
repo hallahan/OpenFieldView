@@ -7,9 +7,9 @@ import { drawingExtent, drawingFeatures, drawingStyleLayers, entityName, textStr
 import { madeUpDrawing } from './dwg/fixture.js';
 import type { Model, Prim } from './dwg/draw/model.js';
 
-/** A flat stand-in for a projection: a metre is a hundred-thousandth of a degree each way. */
+/** A flat stand-in for a projection: a meter is a hundred-thousandth of a degree each way. */
 const toMap: ToMap = (north, east) => [east / 1e5, north / 1e5];
-const placing = { toMap, metres: 1 };
+const placing = { toMap, meters: 1 };
 
 const paint = { color: '#ff0000', fg: false, layer: 'C-ROAD', src: 'LINE' };
 const model = (prims: Prim[]): Model => ({ layers: [], prims, stats: { drawn: {}, skipped: {}, hiddenLayer: 0 } });
@@ -28,7 +28,7 @@ const text = (more: Partial<Extract<Prim, { k: 'text' }>> = {}): Extract<Prim, {
 });
 
 describe('a drawing as map features', () => {
-  it('puts a line where its coordinates go, in its colour and weight', () => {
+  it('puts a line where its coordinates go, in its color and weight', () => {
     const { line: lines, fill, text: texts } = drawingFeatures(model([line([[1000, 2000], [1100, 2000]])]), placing, 'satellite');
     expect(fill.features).toEqual([]);
     expect(texts.features).toEqual([]);
@@ -38,9 +38,9 @@ describe('a drawing as map features', () => {
     expect(f.properties?.w).toBeGreaterThan(0.8);
   });
 
-  it("scales by the drawing's unit: feet are not metres", () => {
+  it("scales by the drawing's unit: feet are not meters", () => {
     const ft = 1200 / 3937;
-    const { line: lines } = drawingFeatures(model([line([[1000, 2000], [1100, 2000]])]), { toMap, metres: ft }, 'satellite');
+    const { line: lines } = drawingFeatures(model([line([[1000, 2000], [1100, 2000]])]), { toMap, meters: ft }, 'satellite');
     const [a, b] = (lines.features[0].geometry as MultiLineString).coordinates[0];
     expect(a[0]).toBeCloseTo((1000 * ft) / 1e5, 12);
     expect(b[0] - a[0]).toBeCloseTo((100 * ft) / 1e5, 12);
@@ -53,7 +53,7 @@ describe('a drawing as map features', () => {
     expect(ring[3]).toEqual(ring[0]);
   });
 
-  it('turns colour 7 dark on the street map and leaves it white on imagery', () => {
+  it('turns color 7 dark on the street map and leaves it white on imagery', () => {
     const white = line([[0, 0], [1, 1]], { fg: true, color: '#000000' } as Partial<Prim>);
     expect(drawingFeatures(model([white]), placing, 'streets').line.features[0].properties?.color).toBe('#2b2b2b');
     expect(drawingFeatures(model([white]), placing, 'satellite').line.features[0].properties?.color).toBe('#ffffff');
@@ -70,7 +70,7 @@ describe('a drawing as map features', () => {
   it('leaves out what the coordinate system cannot place', () => {
     const nowhere: ToMap = (north) => (north > 500 ? undefined : [0, 0]);
     const prims = [line([[0, 0], [1, 1000]]), line([[0, 0], [1, 1]]), text({ at: [0, 900] })];
-    const out = drawingFeatures(model(prims), { toMap: nowhere, metres: 1 }, 'streets');
+    const out = drawingFeatures(model(prims), { toMap: nowhere, meters: 1 }, 'streets');
     expect(out.line.features).toHaveLength(1);
     expect(out.text.features).toEqual([]);
   });
@@ -97,14 +97,14 @@ describe('a drawing as map features', () => {
     expect((label.geometry as Point).coordinates).toEqual([100 / 1e5, 200 / 1e5]);
     expect(label.properties).toMatchObject({ text: 'EP', anchor: 'bottom-left', justify: 'left' });
     // A capital 2 m tall: at zoom z the font is size * 2^z pixels, and a capital is 0.714 of that.
-    const metresPerPixelAtZoom0 = 40075016.686 / 512;
-    expect(label.properties?.size * 0.714 * metresPerPixelAtZoom0).toBeCloseTo(2, 3);
+    const metersPerPixelAtZoom0 = 40075016.686 / 512;
+    expect(label.properties?.size * 0.714 * metersPerPixelAtZoom0).toBeCloseTo(2, 3);
     const z = label.properties?.minzoom;
     expect(label.properties?.size * 2 ** z).toBeGreaterThanOrEqual(6.5);
     expect(label.properties?.size * 2 ** (z - 1)).toBeLessThan(6.5);
   });
 
-  it('turns text the way its baseline runs on the map: anticlockwise in a drawing is negative on the map', () => {
+  it('turns text the way its baseline runs on the map: counterclockwise in a drawing is negative on the map', () => {
     const turn = (rotation: number) => drawingFeatures(model([text({ rotation })]), placing, 'streets').text.features[0].properties?.rotate;
     expect(turn(0)).toBeCloseTo(0, 6);
     expect(turn(Math.PI / 2)).toBeCloseTo(-90, 3);
@@ -114,7 +114,7 @@ describe('a drawing as map features', () => {
   it('follows a placing that turns the drawing', () => {
     // North in the drawing is east on the map.
     const turned: ToMap = (north, east) => [north / 1e5, -east / 1e5];
-    const { text: texts } = drawingFeatures(model([text({ rotation: 0 })]), { toMap: turned, metres: 1 }, 'streets');
+    const { text: texts } = drawingFeatures(model([text({ rotation: 0 })]), { toMap: turned, meters: 1 }, 'streets');
     expect(texts.features[0].properties?.rotate).toBeCloseTo(90, 3);
   });
 
@@ -168,7 +168,7 @@ describe('strokes standing in for small text', () => {
     expect(b[0]).toBeLessThan(5);
   });
 
-  it('centres and right-justifies', () => {
+  it('centers and right-justifies', () => {
     const [[a, b]] = ends(text({ at: [0, 0], height: 1, text: 'ABCD', h: 'center' }));
     expect(a[0]).toBeCloseTo(-b[0], 6);
     const [[, e]] = ends(text({ at: [0, 0], height: 1, text: 'ABCD', h: 'right' }));
@@ -182,7 +182,7 @@ describe('strokes standing in for small text', () => {
     expect(b[1]).toBeGreaterThan(10);
   });
 
-  it('stacks the lines of a paragraph downwards from a top anchor and upwards from a bottom one', () => {
+  it('stacks the lines of a paragraph downward from a top anchor and upward from a bottom one', () => {
     const down = ends(text({ at: [0, 0], height: 1, text: 'ONE\nTWO\nTHREE', v: 'top' }));
     expect(down.map((s) => s[0][1])).toEqual([-0.5, -2.167, -3.833]);
     const up = ends(text({ at: [0, 0], height: 1, text: 'ONE\nTWO', v: 'bottom' }));

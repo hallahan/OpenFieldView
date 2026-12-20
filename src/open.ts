@@ -1,5 +1,5 @@
 // Reading a survey file on its own, without touching the viewer: for the
-// other files of a field book drawn alongside the open one, and to recognise
+// other files of a field book drawn alongside the open one, and to recognize
 // a new version of a file when it's uploaded.
 
 import type { FeatureCollection, Point } from 'geojson';
@@ -172,7 +172,7 @@ export function signatureOf(doc: JxlDocument): number[] {
   for (const p of doc.points) {
     if (p.deleted) continue;
     const c = p.coords;
-    // Grid values to the centimetre; a job without them, lat/long to about a centimetre.
+    // Grid values to the centimeter; a job without them, lat/long to about a centimeter.
     const where =
       c.north !== undefined && c.east !== undefined
         ? `${c.north.toFixed(2)},${c.east.toFixed(2)}`

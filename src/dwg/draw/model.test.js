@@ -11,7 +11,7 @@ const near = (a, b, digits = 6) => {
 };
 
 describe("a drawing's model space", () => {
-  it('gives a line in its own coordinates, in its layer\'s colour', () => {
+  it('gives a line in its own coordinates, in its layer\'s color', () => {
     const m = modelSpace(madeUpDrawing({ layers: [{ name: 'C-ROAD', color: 1 }], entities: [{ type: 'line', layer: 'C-ROAD', a: [6001000, 2109000], b: [6001100, 2109050.5] }] }));
     expect(m.prims).toHaveLength(1);
     const [l] = lines(m);
@@ -21,7 +21,7 @@ describe("a drawing's model space", () => {
     expect(m.layers.find((x) => x.name === 'C-ROAD')).toMatchObject({ color: '#ff0000', off: false });
   });
 
-  it('marks colour 7 as the one that is black on paper and white on a dark screen', () => {
+  it('marks color 7 as the one that is black on paper and white on a dark screen', () => {
     const m = modelSpace(madeUpDrawing({ layers: [{ name: 'NOTES', color: 7 }], entities: [{ type: 'line', layer: 'NOTES', a: [0, 0], b: [1, 1] }] }));
     expect(lines(m)[0].fg).toBe(true);
     expect(m.layers.find((x) => x.name === 'NOTES').fg).toBe(true);
@@ -53,7 +53,7 @@ describe("a drawing's model space", () => {
     expect(closed.src).toBe('LWPOLYLINE');
   });
 
-  it('follows a polyline\'s bulge round the arc', () => {
+  it('follows a polyline\'s bulge around the arc', () => {
     // A half circle from (0,0) to (10,0), bulging to the right of the direction of travel: through (5,-5).
     const m = modelSpace(madeUpDrawing({ entities: [{ type: 'polyline', points: [[0, 0], [10, 0]], bulges: [1, 0] }] }));
     const pts = lines(m)[0].d[0];
@@ -140,10 +140,10 @@ describe("a drawing's model space", () => {
     expect(m.stats.hiddenLayer).toBe(0);
   });
 
-  it('knows AutoCAD\'s colour numbers', () => {
+  it('knows AutoCAD\'s color numbers', () => {
     expect(aci(1)).toEqual([255, 0, 0]);
     expect(aci(5)).toEqual([0, 0, 255]);
-    // Colour 7 as on paper; a primitive's `fg` says it is the one that turns white on a dark screen.
+    // Color 7 as on paper; a primitive's `fg` says it is the one that turns white on a dark screen.
     expect(aci(7)).toEqual([0, 0, 0]);
   });
 });

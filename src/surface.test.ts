@@ -15,7 +15,7 @@ import {
   type SurfaceVertex,
 } from './surface';
 
-/** A grid of shots on the plane z = 10 + 0.1x + 0.05y, `step` metres apart. */
+/** A grid of shots on the plane z = 10 + 0.1x + 0.05y, `step` meters apart. */
 function plane(n: number, step = 5): SurfaceVertex[] {
   const out: SurfaceVertex[] = [];
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push({ x: i * step, y: j * step, z: 10 + 0.1 * i * step + 0.05 * j * step, id: `${i}-${j}` });
@@ -132,7 +132,7 @@ describe('rasters', () => {
     expect(filled[0]).toBeCloseTo(at(2, 2), 6);
   });
 
-  it('shades and colours it', () => {
+  it('shades and colors it', () => {
     const s = buildSurface(plane(5), []);
     const g = rasterize(s, 1);
     const shade = hillshade(g);
@@ -149,7 +149,7 @@ describe('rasters', () => {
 });
 
 describe('localPlane', () => {
-  it('goes to metres and back', () => {
+  it('goes to meters and back', () => {
     const p = localPlane(-122.27, 37.58);
     const [x, y] = p.toXY(-122.2699, 37.5801);
     expect(x).toBeCloseTo(8.83, 1);

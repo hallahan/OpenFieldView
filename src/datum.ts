@@ -2,13 +2,13 @@
 // basemap imagery, and undo a Trimble site calibration on grid coordinates.
 //
 // NAD83(2011) is fixed to the North American plate; ITRF (and WGS84, which
-// tracks it to a centimetre or so) is not. NGS defines NAD83(2011) only
+// tracks it to a centimeter or so) is not. NGS defines NAD83(2011) only
 // against ITRF2014, so reaching ITRF2020 (≈ WGS84(G2296)) chains two
 // time-dependent 14-parameter transformations, as Trimble Access does:
 // NAD83(2011) → ITRF2014 → ITRF2020. That handles the frame difference and
 // plate motion. It does not model deformation within the plate, which is what
-// HTDP adds: in coastal California that is a few centimetres a year, so expect
-// a few decimetres of residual over a decade. That is also why epoch 2017.50
+// HTDP adds: in coastal California that is a few centimeters a year, so expect
+// a few decimeters of residual over a decade. That is also why epoch 2017.50
 // and 2025.00 coordinates of the same mark get the same shift here.
 
 import { child, num, text_ } from './xml';
@@ -121,7 +121,7 @@ function reverse([x, y, z]: [number, number, number], p: Helmert, epoch: number)
   const s = (p.s + p.ds * dy) * 1e-9;
   // NGS (HTDP) and IERS convention, source → target:
   //   X' = Tx + (1+s)X - Rz·Y + Ry·Z,  Y' = Ty + Rz·X + (1+s)Y - Rx·Z,  Z' = Tz - Ry·X + Rx·Y + (1+s)Z
-  // The parameters are tiny, so negating them inverts it to well under a millimetre.
+  // The parameters are tiny, so negating them inverts it to well under a millimeter.
   return [
     -t[0] + (1 - s) * x + rz * y - ry * z,
     -t[1] - rz * x + (1 - s) * y + rx * z,

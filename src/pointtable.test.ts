@@ -32,7 +32,7 @@ describe('a table of points as a file', () => {
 });
 
 describe('finding points in a table', () => {
-  it('finds by name, by code word, round a point and in pages', () => {
+  it('finds by name, by code word, around a point and in pages', () => {
     expect(findRow(rows(), 'cp1')?.name).toBe('CP1');
     expect(hasCodeWord('EP12 BL', 'ep')).toBe(true);
     expect(hasCodeWord('EPX', 'ep')).toBe(false);

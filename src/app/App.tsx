@@ -122,12 +122,19 @@ function Footer() {
   return (
     <footer className="foot">
       <span>
-        Free and open source under the Apache 2.0 licence. <a href="https://github.com/hallahan/OpenFieldView">Source on GitHub</a>
+        Free and open source under the Apache 2.0 license. <a href="https://github.com/hallahan/OpenFieldView">Source on GitHub</a>
       </span>{' '}
       {/* Loaded when asked for: the form is not needed to show a page. */}
       <button type="button" className="report-link" onClick={() => void import('../report').then((m) => m.openReport())}>
         Report a problem
       </button>
+      {/* Whose the maps are. A map page says the same of the map it shows, at the foot of its menu. */}
+      <span className="credits">
+        Maps: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Imagery © Esri, Maxar, Earthstar Geographics,{' '}
+        <a href="https://www.esri.com/">Powered by Esri</a>. Terrain:{' '}
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>.
+      </span>
     </footer>
   );
 }
