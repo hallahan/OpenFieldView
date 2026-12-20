@@ -57,6 +57,7 @@ import {
 import { formatProp, latLonDms, unitOf, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
 import { isUnknownText, unknownFile } from './open';
+import { mergeCredits } from './credits';
 import { openReport } from './report';
 import type { ReportKind } from './reportfacts';
 
@@ -78,7 +79,7 @@ function satelliteStyle(opacity: number): StyleSpecification {
         tiles: [IMAGERY_TILES],
         tileSize: 256,
         maxzoom: 19,
-        attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+        attribution: 'Imagery: <a href="https://www.esri.com/">Powered by Esri</a> © Esri, Maxar, Earthstar Geographics',
       },
     },
     layers: [
@@ -172,7 +173,8 @@ try {
     center: [0, 20],
     zoom: 1.5,
     maxZoom: MAX_ZOOM,
-    attributionControl: { compact: true },
+    // Whose the map is goes in the menu's small print (renderCredits), not over the map.
+    attributionControl: false,
   });
 } catch (e) {
   $('#map').innerHTML = `<p class="map-error">The map can't start in this browser (WebGL is unavailable). Points and metadata still work in the panel.<br><small>${esc(String(e))}</small></p>`;
@@ -182,6 +184,48 @@ map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+let creditsShown = '';
+/**
+ * Says whose the map on show is, in the small print at the foot of the menu:
+ * the credit of each source the basemap draws from, as the source gives it.
+ */
+function renderCredits() {
+  const credits: string[] = [];
+  try {
+    const seen = new Set<string>();
+    for (const id of map.getLayersOrder()) {
+      const source = map.getLayer(id)?.source;
+      if (!source || seen.has(source)) continue;
+      seen.add(source);
+      const credit = (map.getSource(source) as { attribution?: string } | undefined)?.attribution;
+      if (credit) credits.push(credit);
+    }
+  } catch {
+    // Between two styles there is nothing to read. The next one says when it's there.
+    return;
+  }
+  const lines = mergeCredits(credits);
+  const key = JSON.stringify(lines);
+  if (key === creditsShown) return;
+  creditsShown = key;
+  const el = $('#map-credits');
+  el.replaceChildren();
+  if (!lines.length) return;
+  el.append('Map: ');
+  lines.forEach((pieces, i) => {
+    if (i) el.append(' · ');
+    for (const piece of pieces) {
+      el.append(piece.href ? Object.assign(document.createElement('a'), { href: piece.href, textContent: piece.text, target: '_blank', rel: 'noopener' }) : piece.text);
+    }
+  });
+}
+map.on('styledata', renderCredits);
+// A source learns its credit when its description arrives from the tile server.
+map.on('sourcedata', (e) => {
+  if (e.sourceDataType === 'metadata') renderCredits();
+});
+map.on('idle', renderCredits);
 
 // The job's surface (DTM), drawn under its linework and points.
 const surfaceView = initSurfaceView({
