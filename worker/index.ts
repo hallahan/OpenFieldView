@@ -18,7 +18,9 @@ export interface Env {
   ADMIN_PASSWORD?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
-  /** Only on a preview whose database and bucket couldn't be made (scripts/preview-storage.mjs). */
+  /** Set on a pull request's preview, which is a separate copy of the site (scripts/preview-storage.mjs). */
+  PREVIEW?: string;
+  /** Only on a preview whose database and bucket couldn't be made. */
   PREVIEW_STORAGE_ERROR?: string;
 }
 
@@ -448,6 +450,9 @@ async function setupHint(c: Ctx): Promise<string> {
   const missing = [!c.env.ADMIN_EMAIL?.trim() && 'ADMIN_EMAIL', !c.env.ADMIN_PASSWORD && 'ADMIN_PASSWORD'].filter(Boolean);
   if (!missing.length) return '';
   if (await c.env.DB.prepare('SELECT 1 FROM users WHERE is_admin = 1 LIMIT 1').first()) return '';
+  if (c.env.PREVIEW) {
+    return ` This is a preview: a separate copy of the site with its own accounts, and none of the live site's. To try it, create an account here. The admin signs in on the live site.`;
+  }
   return ` Setting this site up? It has no admin yet, and the Worker can't see ${missing.join(' or ')}. In Cloudflare, add ${missing.length > 1 ? 'them' : 'it'} in this Worker's Settings under "Runtime variables and secrets" (not the list under Builds), then deploy.`;
 }
 

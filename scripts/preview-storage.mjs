@@ -24,9 +24,10 @@ const EMPTY = '"previews": {}';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** The "previews" block for a preview with storage. */
+/** The "previews" block for a preview with storage. PREVIEW tells the Worker that it is one. */
 export function withStorage(databaseId) {
   return `"previews": {
+    "vars": { "PREVIEW": "1" },
     "d1_databases": [{ "binding": "DB", "database_name": "${NAME}", "database_id": "${databaseId}" }],
     "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "${NAME}" }]
   }`;
@@ -35,7 +36,7 @@ export function withStorage(databaseId) {
 /** The "previews" block for a preview without storage, carrying the reason. */
 export function withoutStorage(why) {
   return `"previews": {
-    "vars": { "PREVIEW_STORAGE_ERROR": ${JSON.stringify(why)} }
+    "vars": { "PREVIEW": "1", "PREVIEW_STORAGE_ERROR": ${JSON.stringify(why)} }
   }`;
 }
 

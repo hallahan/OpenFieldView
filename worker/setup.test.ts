@@ -38,6 +38,27 @@ describe('a site without its admin secrets', () => {
     expect(tried.data.error).toMatch(/ADMIN_EMAIL or ADMIN_PASSWORD/);
   });
 
+  it('says so instead when the site is a preview', async () => {
+    const preview = await unstable_startWorker({
+      config: resolve(__dirname, 'wrangler.setup.test.jsonc'),
+      bindings: { PREVIEW: { type: 'plain_text', value: '1' } },
+      dev: { persist: mkdtempSync(join(tmpdir(), 'openfieldview-preview-test-')), server: { port: 0 }, inspector: false, logLevel: 'none', watch: false },
+    });
+    try {
+      const res = await preview.fetch(`${ORIGIN}/api/signin`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'admin@example.com', password: 'admin-setup-1' }),
+      });
+      expect(res.status).toBe(401);
+      const { error } = (await res.json()) as { error: string };
+      expect(error).toMatch(/This is a preview/);
+      expect(error).not.toMatch(/ADMIN_/);
+    } finally {
+      await preview.dispose();
+    }
+  }, 60_000);
+
   it('still lets people sign up and sign in', async () => {
     expect((await post('/signup', { email: 'crew@example.com', password: 'surveying1' })).status).toBe(200);
     expect((await post('/signin', { email: 'crew@example.com', password: 'surveying1' })).status).toBe(200);
