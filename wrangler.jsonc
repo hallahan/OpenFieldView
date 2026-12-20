@@ -20,7 +20,8 @@
   // wrangler creates the database on the first deploy and remembers it. The
   // build's API token needs D1 Edit for that (docs/cloudflare-hosting.md, 5a).
   "d1_databases": [{ "binding": "DB", "database_name": "openfieldview" }],
-  // The uploaded files: <email>/<book>/<upload time>/<file>. Created on the
+  // The uploaded files: <email>/<book>/<upload time>/<file>, and the feature
+  // libraries the admin shares in shared/feature-libraries/. Created on the
   // first deploy if it doesn't exist.
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "openfieldview" }],
   // Secrets, set in the dashboard or with `wrangler secret put`, never here:

@@ -62,6 +62,18 @@ export const MIGRATIONS: string[][] = [
       count INTEGER NOT NULL
     )`,
   ],
+  [
+    // Feature libraries (.fxl) the admin provides to everyone. name is the
+    // file's name without ".fxl", which is what a job says it was coded with.
+    `CREATE TABLE IF NOT EXISTS libraries (
+      name TEXT PRIMARY KEY COLLATE NOCASE,
+      size INTEGER NOT NULL,
+      sha256 TEXT NOT NULL,
+      r2_key TEXT NOT NULL,
+      features INTEGER,
+      updated_at TEXT NOT NULL
+    )`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

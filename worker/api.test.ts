@@ -291,6 +291,52 @@ describe('admin', () => {
     await admin.put('/admin/settings', { signupsPaused: false });
   });
 
+  it('shares feature libraries with everyone', async () => {
+    const fxl = (note: string) => bytesOf(`<?xml version="1.0"?>\n<!--${note}-->\n<FeatureCodingDefinitions xmlns="http://trimble.com/schema/fxl"/>`);
+    const first = fxl('first');
+    const path = `/admin/libraries/${encodeURIComponent('Agency 2026.09.fxl')}`;
+    // Only the admin adds them.
+    expect((await user.send(path, first)).status).toBe(403);
+    expect((await client().send(path, first)).status).toBe(403);
+    // Only feature libraries.
+    expect((await admin.send(path, bytesOf('<JOBFile/>'))).status).toBe(400);
+    expect((await admin.send('/admin/libraries/%20', first)).status).toBe(400);
+    expect((await client().get('/libraries')).data.libraries).toEqual([]);
+
+    const before = (await admin.get('/admin/overview')).data.siteBytes;
+    const added = await admin.send(`${path}?features=12`, first);
+    expect(added.status).toBe(200);
+    expect(added.data).toMatchObject({ replaced: false, library: { name: 'Agency 2026.09', size: first.length, sha256: sha(first), features: 12 } });
+    // It counts toward what the site stores.
+    expect((await admin.get('/admin/overview')).data.siteBytes).toBe(before + first.length);
+
+    // Anyone can list and read them, signed in or not.
+    const stranger = client();
+    expect((await stranger.get('/libraries')).data.libraries).toMatchObject([{ name: 'Agency 2026.09', size: first.length, features: 12 }]);
+    const read = await stranger.get(`/libraries/${encodeURIComponent('agency 2026.09')}?v=${sha(first).slice(0, 16)}`);
+    expect(read.status).toBe(200);
+    expect(read.data).toEqual(first);
+    expect(read.headers.get('cache-control')).toContain('immutable');
+    expect(read.headers.get('content-disposition')).toContain('attachment');
+    // Without the version it was told about, a browser mustn't keep the copy.
+    expect((await stranger.get(`/libraries/${encodeURIComponent('Agency 2026.09')}`)).headers.get('cache-control')).toBe('no-store');
+
+    // The same name again replaces it, whatever its capitals.
+    const second = fxl('second, and longer');
+    const replaced = await admin.send(`/admin/libraries/${encodeURIComponent('AGENCY 2026.09')}`, second);
+    expect(replaced.data).toMatchObject({ replaced: true, library: { name: 'Agency 2026.09', sha256: sha(second), features: null } });
+    const listed = (await stranger.get('/libraries')).data.libraries;
+    expect(listed).toHaveLength(1);
+    expect((await stranger.get(`/libraries/${encodeURIComponent('Agency 2026.09')}?v=${listed[0].sha256.slice(0, 16)}`)).data).toEqual(second);
+
+    expect((await user.del(path)).status).toBe(403);
+    expect((await admin.del(path)).status).toBe(200);
+    expect((await admin.del(path)).status).toBe(404);
+    expect((await stranger.get('/libraries')).data.libraries).toEqual([]);
+    expect((await stranger.get(`/libraries/${encodeURIComponent('Agency 2026.09')}`)).status).toBe(404);
+    expect((await admin.get('/admin/overview')).data.siteBytes).toBe(before);
+  });
+
   it('sets a password, disables and deletes an account', async () => {
     await admin.patch(`/admin/users/${userId}`, { password: 'chosen-by-admin' });
     // Signed out everywhere, and the old password is gone.

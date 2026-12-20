@@ -94,11 +94,23 @@ export interface AdminUser {
   lastLoginAt: string | null;
 }
 
+/** A feature library (.fxl) the site's admin shares with everyone. */
+export interface SharedLibrary {
+  /** Its file name without ".fxl", which is what a job says it was coded with. */
+  name: string;
+  size: number;
+  sha256: string;
+  /** How many feature codes it defines, as counted when it was added. */
+  features: number | null;
+  updatedAt: string;
+}
+
 export interface AdminOverview {
   users: AdminUser[];
   settings: { signupsPaused: boolean; defaultLimitBytes: number; siteCapBytes: number };
   siteBytes: number;
   turnstile: boolean;
+  libraries: SharedLibrary[];
 }
 
 /** An answer from the API that isn't a success, with what it said. */
@@ -112,14 +124,16 @@ export class ApiError extends Error {
   }
 }
 
+/** `body` goes as JSON, or as it is when it's a file. */
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const file = typeof Blob !== 'undefined' && body instanceof Blob;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || file ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : file ? (body as Blob) : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("Couldn't reach OpenFieldView. Check your connection and try again.", 0);
@@ -163,12 +177,21 @@ export const api = {
   adminUser: (id: number, change: { disabled?: boolean; limitBytes?: number | null; password?: string; keepOriginals?: boolean }) =>
     call<{ ok: true }>('PATCH', `/admin/users/${id}`, change),
   adminDeleteUser: (id: number) => call<{ ok: true }>('DELETE', `/admin/users/${id}`),
+
+  /** The feature libraries the admin shares with everyone. No account needed. */
+  libraries: () => call<{ libraries: SharedLibrary[] }>('GET', '/libraries'),
+  /** Add a shared library, or replace the one of the same name. */
+  adminAddLibrary: (name: string, file: Blob, features: number) =>
+    call<{ library: SharedLibrary; replaced: boolean }>('PUT', `/admin/libraries/${encodeURIComponent(name)}?features=${features}`, file),
+  adminDeleteLibrary: (name: string) => call<{ ok: true }>('DELETE', `/admin/libraries/${encodeURIComponent(name)}`),
 };
 
 /** The most files the server plans in one call. */
 export const PLAN_SIZE = 50;
 
 export const fileUrl = (book: string, file: number) => `/api/books/${book}/files/${file}`;
+/** Where a shared library's file is. The address changes when the library is replaced, so a browser can keep its copy. */
+export const libraryUrl = (l: Pick<SharedLibrary, 'name' | 'sha256'>) => `/api/libraries/${encodeURIComponent(l.name)}?v=${l.sha256.slice(0, 16)}`;
 export const thumbUrl = (book: Book) => `/api/books/${book.id}/thumbnail?v=${encodeURIComponent(book.updatedAt)}`;
 
 /** Send one planned file's bytes. `progress` gets the fraction sent so far. */

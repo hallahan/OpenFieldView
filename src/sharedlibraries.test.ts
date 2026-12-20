@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SharedLibrary } from './api';
+import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
+
+const shared = (name: string, sha256 = 'ab'.repeat(32)): SharedLibrary => ({ name, size: 10, sha256, features: 3, updatedAt: '2026-12-20T00:00:00.000Z' });
+const SITE = [shared('Agency 2026.09'), shared('Global')];
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('findLibrary', () => {
+  it("prefers the person's own copy, then the site's, whatever the capitals", () => {
+    expect(findLibrary('agency 2026.09', [], SITE)).toEqual({ name: 'Agency 2026.09', shared: SITE[0] });
+    expect(findLibrary('AGENCY 2026.09', ['agency 2026.09'], SITE)).toEqual({ name: 'agency 2026.09' });
+    expect(findLibrary('Mine', ['Mine'], SITE)).toEqual({ name: 'Mine' });
+    expect(findLibrary('Nowhere', ['Mine'], SITE)).toBeUndefined();
+  });
+});
+
+describe('libraryChoices', () => {
+  it('lists each library once, A to Z, and says which are the site\'s', () => {
+    expect(libraryChoices(['Mine', 'global'], SITE)).toEqual([
+      { name: 'Agency 2026.09', shared: true },
+      { name: 'global', shared: false },
+      { name: 'Mine', shared: false },
+    ]);
+  });
+
+  it('always offers the library in use', () => {
+    expect(libraryChoices([], SITE, 'Opened once').map((c) => c.name)).toEqual(['Agency 2026.09', 'Global', 'Opened once']);
+    expect(libraryChoices([], SITE, 'global')).toHaveLength(2);
+  });
+});
+
+describe('listShared', () => {
+  const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+
+  it("lists the site's libraries", async () => {
+    vi.stubGlobal('fetch', answer(200, { libraries: SITE }));
+    expect(await listShared()).toEqual(SITE);
+  });
+
+  it('is empty when there is no site to ask', async () => {
+    vi.stubGlobal('fetch', answer(503, { error: 'This copy of OpenFieldView has no database.', noStorage: true }));
+    expect(await listShared()).toEqual([]);
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await listShared()).toEqual([]);
+    // The app shell answering in place of an API.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html>', { status: 200 })));
+    expect(await listShared()).toEqual([]);
+  });
+});
+
+describe('sharedText', () => {
+  it('asks for the version it was told about', async () => {
+    const fetched = vi.fn(async (_url: string) => new Response('<FeatureCodingDefinitions/>'));
+    vi.stubGlobal('fetch', fetched);
+    expect(await sharedText(shared('Agency 2026.09', '0123456789abcdef'.repeat(4)))).toBe('<FeatureCodingDefinitions/>');
+    expect(fetched.mock.calls[0][0]).toBe('/api/libraries/Agency%202026.09?v=0123456789abcdef');
+  });
+
+  it('says why a library could not be read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    await expect(sharedText(SITE[0])).rejects.toThrow('removed');
+  });
+});

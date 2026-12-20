@@ -7,9 +7,10 @@ import { PRESETS } from './crs';
 import { currentEpoch, nad83ToWgs84 } from './datum';
 import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type FeatureLibrary } from './fxl';
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
+import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
 import { initLineMap, LINE_LAYERS } from './linemap';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
-import type { BookSummary } from './api';
+import type { BookSummary, SharedLibrary } from './api';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
@@ -840,8 +841,10 @@ window.addEventListener('drop', (e) => {
 
 // ---------------------------------------------------------------- feature library
 
-// Libraries are kept on the device; the one in use is remembered by name.
+// Libraries are kept on the device, or shared with everyone by the site's
+// admin (sharedlibraries.ts); the one in use is remembered by name.
 let storedLibraries: string[] = [];
+let sharedLibraries: SharedLibrary[] = [];
 let libraryNote = '';
 
 /** Use a library (or none) for linework and colours. */
@@ -860,14 +863,25 @@ function useLibrary(lib: FeatureLibrary | undefined, note = '') {
   renderLibrary();
 }
 
+/** Use a library by name: the copy on this device, or else the one the site shares. */
 async function activateLibrary(name: string, note = ''): Promise<boolean> {
-  const stored = await getLibrary(name);
-  if (!stored) return false;
+  const found = findLibrary(name, storedLibraries, sharedLibraries);
+  if (!found) return false;
+  let text: string | undefined;
   try {
-    useLibrary(parseFxl(stored.text, name), note);
+    text = found.shared ? await sharedText(found.shared) : (await getLibrary(found.name))?.text;
+  } catch (e) {
+    // The site's copy didn't arrive. Leave things as they were, so it's tried again next time.
+    libraryNote = (e as Error).message;
+    renderLibrary();
+    return true;
+  }
+  if (text === undefined) return false;
+  try {
+    useLibrary(parseFxl(text, found.name), note);
     return true;
   } catch (e) {
-    useLibrary(undefined, `${name} couldn't be read: ${(e as Error).message}`);
+    useLibrary(undefined, `${found.name} couldn't be read: ${(e as Error).message}`);
     return false;
   }
 }
@@ -886,12 +900,12 @@ async function addLibrary(text: string, fileName: string) {
   useLibrary(lib, kept ? '' : "This browser won't keep it, so add it again next time.");
 }
 
-/** Switch to the library a job was coded with, if it's on the device. */
+/** Switch to the library a job was coded with, if it's on the device or shared by the site. */
 async function matchJobLibrary(jxl: string) {
   const wanted = jobLibraryName(jxl);
   if (!wanted || library?.name.toLowerCase() === wanted.toLowerCase()) return;
-  const stored = storedLibraries.find((n) => n.toLowerCase() === wanted.toLowerCase());
-  if (stored) await activateLibrary(stored, `Switched to ${stored}, the library this job was coded with.`);
+  const found = findLibrary(wanted, storedLibraries, sharedLibraries);
+  if (found) await activateLibrary(found.name, `Switched to ${found.name}, the library this job was coded with.`);
   else {
     libraryNote = `This job was coded with ${wanted}.fxl. Add it to draw the job's line styles.`;
     renderLibrary();
@@ -900,18 +914,18 @@ async function matchJobLibrary(jxl: string) {
 
 function renderLibrary() {
   const select = $<HTMLSelectElement>('#fxl-select');
-  const names = new Set(storedLibraries);
-  if (library) names.add(library.name);
+  const choices = libraryChoices(storedLibraries, sharedLibraries, library?.name);
   select.innerHTML =
     `<option value="">None (default control codes)</option>` +
-    [...names].sort().map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  select.value = library?.name ?? '';
+    choices.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}${c.shared ? ' (shared)' : ''}</option>`).join('');
+  select.value = choices.find((c) => c.name.toLowerCase() === library?.name.toLowerCase())?.name ?? '';
   const status = $('#fxl-status');
   const parts: string[] = [];
   if (library) {
     const n = (kind: string) => [...library!.features.values()].filter((f) => f.kind === kind).length;
     const counts = [`${n('line')} line`, `${n('polygon')} polygon`, `${n('point')} point`].filter((c) => !c.startsWith('0 '));
     parts.push(`${library.features.size} feature codes (${counts.join(', ')}).`);
+    if (findLibrary(library.name, storedLibraries, sharedLibraries)?.shared) parts.push('Shared by this site with everyone who opens a job here.');
   } else {
     parts.push(`Lines are joined using the Caltrans control codes ${DEFAULT_CONTROLS.map((c) => c.code).join(', ')}.`);
   }
@@ -952,10 +966,9 @@ $<HTMLInputElement>('#lines-toggle').addEventListener('change', (e) => {
 
 renderLibrary();
 libraryReady = (async () => {
-  storedLibraries = await listLibraries();
+  [storedLibraries, sharedLibraries] = await Promise.all([listLibraries(), listShared()]);
   const last = readPref('library');
-  if (last && storedLibraries.includes(last)) await activateLibrary(last);
-  else renderLibrary();
+  if (!last || !(await activateLibrary(last))) renderLibrary();
 })();
 
 $('#proj-presets').innerHTML = PRESETS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('');

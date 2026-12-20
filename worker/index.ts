@@ -4,7 +4,7 @@
 
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { checkPassword, hashPassword, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256Hex } from './crypto';
+import { checkPassword, hashPassword, hex, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256, sha256Hex } from './crypto';
 import { ensureSchema } from './schema';
 import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
 
@@ -64,6 +64,15 @@ interface FileRow {
   created_at: string;
 }
 
+interface LibraryRow {
+  name: string;
+  size: number;
+  sha256: string;
+  r2_key: string;
+  features: number | null;
+  updated_at: string;
+}
+
 type App = { Bindings: Env; Variables: { user?: UserRow } };
 type Ctx = Context<App>;
 
@@ -81,6 +90,15 @@ const DEFAULTS = {
 /** Cloudflare caps a request body at 100 MB on the free and pro plans. */
 const MAX_FILE_BYTES = 95 * MB;
 const MAX_THUMB_BYTES = 400 * 1024;
+/**
+ * Where the feature libraries the admin shares with everyone are kept in the
+ * bucket. Every account's folder is an email address, so has an @: this can
+ * never be one.
+ */
+const LIBRARY_PREFIX = 'shared/feature-libraries/';
+/** The big agency libraries are a few megabytes. */
+const MAX_LIBRARY_BYTES = 20 * MB;
+const MAX_LIBRARIES = 50;
 const MAX_BOOKS = 200;
 /**
  * Letters in a new field book's code, which is its whole address: /b/k7m2xq.
@@ -195,8 +213,12 @@ async function usedBytes(db: D1Database, userId: number): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** Everything in the bucket: every account's files and the shared feature libraries. */
 async function siteBytes(db: D1Database): Promise<number> {
-  return (await db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM files').first<{ n: number }>())?.n ?? 0;
+  const row = await db
+    .prepare('SELECT (SELECT COALESCE(SUM(size), 0) FROM files) + (SELECT COALESCE(SUM(size), 0) FROM libraries) AS n')
+    .first<{ n: number }>();
+  return row?.n ?? 0;
 }
 
 async function limitFor(db: D1Database, user: UserRow): Promise<number> {
@@ -549,6 +571,7 @@ app.get('/api/admin/overview', async (c) => {
     },
     siteBytes: await siteBytes(db),
     turnstile: !!c.env.TURNSTILE_SECRET && !!c.env.TURNSTILE_SITE_KEY,
+    libraries: (await db.prepare('SELECT * FROM libraries ORDER BY name').all<LibraryRow>()).results.map(libraryJson),
   });
 });
 
@@ -607,6 +630,98 @@ app.delete('/api/admin/users/:id', async (c) => {
   if (!target) return fail(c, 404, 'No such user.');
   if (target.id === c.get('user')!.id) return fail(c, 400, "You can't delete your own account.");
   await deleteUser(c.env, target);
+  return c.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ shared feature libraries
+
+// Feature libraries (.fxl) the admin adds for everyone. The map page offers
+// them beside the ones a person keeps on their own device, and a job that
+// names one as the library it was coded with is drawn with it. They live in
+// the bucket only, so a library that isn't ours to publish never has to be
+// in the repo.
+
+const libraryJson = (l: LibraryRow) => ({ name: l.name, size: l.size, sha256: l.sha256, features: l.features, updatedAt: l.updated_at });
+
+/** "CSAC 2024.09" from "CSAC 2024.09.fxl": what jobs and the map page call the library. */
+function libraryName(v: string | undefined): string | undefined {
+  const typed = (v ?? '').replace(/\.fxl$/i, '').trim();
+  return typed ? safeFileName(typed).slice(0, 120).trim() : undefined;
+}
+
+const findLibrary = (c: Ctx) =>
+  c.env.DB.prepare('SELECT * FROM libraries WHERE name = ?').bind(libraryName(c.req.param('name')) ?? '').first<LibraryRow>();
+
+// Anyone may list and read them: a public field book is opened by people with no account.
+app.get('/api/libraries', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT * FROM libraries ORDER BY name').all<LibraryRow>();
+  return c.json({ libraries: results.map(libraryJson) });
+});
+
+app.get('/api/libraries/:name', async (c) => {
+  const library = await findLibrary(c);
+  const object = library ? await c.env.BUCKET.get(library.r2_key) : null;
+  if (!library || !object) return fail(c, 404, "That feature library isn't here. It may have been removed.");
+  // The page asks for the version it was told about (?v= the start of its
+  // hash), so those bytes never change and a browser can keep them for good.
+  const current = !!c.req.query('v') && library.sha256.startsWith(c.req.query('v')!);
+  return new Response(object.body, {
+    headers: {
+      // Read by the page's own code, never shown as a page.
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${library.name}.fxl`)}`,
+      'Content-Length': String(object.size),
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': current ? 'public, max-age=31536000, immutable' : 'no-store',
+    },
+  });
+});
+
+// Add a library, or replace the one of the same name. The body is the file.
+app.put('/api/admin/libraries/:name', async (c) => {
+  const name = libraryName(c.req.param('name'));
+  if (!name) return fail(c, 400, 'Give the library a name.');
+  const tooBig = () => fail(c, 413, `A feature library can be up to ${MAX_LIBRARY_BYTES / MB} MB.`);
+  if (Number(c.req.header('content-length')) > MAX_LIBRARY_BYTES) return tooBig();
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.length > MAX_LIBRARY_BYTES) return tooBig();
+  // The admin page reads the whole library before sending it. This only
+  // keeps anything that plainly isn't one out of the bucket.
+  const start = new TextDecoder().decode(bytes.subarray(0, 64 * 1024));
+  if (!start.includes('<FeatureCodingDefinitions')) return fail(c, 400, "That isn't a Trimble feature library (.fxl).");
+  const db = c.env.DB;
+  const existing = await db.prepare('SELECT * FROM libraries WHERE name = ?').bind(name).first<LibraryRow>();
+  if (!existing) {
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM libraries').first<{ n: number }>();
+    if ((count?.n ?? 0) >= MAX_LIBRARIES) return fail(c, 400, `The site can share ${MAX_LIBRARIES} feature libraries. Remove one first.`);
+  }
+  const features = Number(c.req.query('features'));
+  const row: LibraryRow = {
+    // A replacement keeps the name as it was first written, capitals and all.
+    name: existing?.name ?? name,
+    size: bytes.length,
+    sha256: hex(await sha256(bytes)),
+    r2_key: existing?.r2_key ?? `${LIBRARY_PREFIX}${name}.fxl`,
+    features: Number.isInteger(features) && features >= 0 ? features : null,
+    updated_at: now(),
+  };
+  await c.env.BUCKET.put(row.r2_key, bytes, { httpMetadata: { contentType: 'application/xml' } });
+  await db
+    .prepare(
+      `INSERT INTO libraries (name, size, sha256, r2_key, features, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+       ON CONFLICT(name) DO UPDATE SET size = ?2, sha256 = ?3, r2_key = ?4, features = ?5, updated_at = ?6`,
+    )
+    .bind(row.name, row.size, row.sha256, row.r2_key, row.features, row.updated_at)
+    .run();
+  return c.json({ library: libraryJson(row), replaced: !!existing });
+});
+
+app.delete('/api/admin/libraries/:name', async (c) => {
+  const library = await findLibrary(c);
+  if (!library) return fail(c, 404, "That feature library isn't here.");
+  await c.env.BUCKET.delete(library.r2_key);
+  await c.env.DB.prepare('DELETE FROM libraries WHERE name = ?').bind(library.name).run();
   return c.json({ ok: true });
 });
 
