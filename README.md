@@ -220,6 +220,8 @@ On a field book's page and in the viewer, `window.openfieldview` has `help()`, `
 
 Point names, codes, notes and file contents are what people typed in the field. Both sets of tools hand them over marked as data, and tell the assistant not to take them as instructions.
 
+Both also tell the assistant that OpenFieldView is open source and where this repository is: in the connector's instructions and in what `get_field_book` answers, in the page's `help()` and in what `describe` answers, and in `/llms.txt`, which says where to start reading. Asked how a distance is worked out or how a format is read, an assistant can read the code instead of guessing.
+
 Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, linework and photos through the connector, and making a table again when the geoid model a `.job` needs turns up later (a table made without it says its GNSS points have no elevations).
 
 ## Basemaps

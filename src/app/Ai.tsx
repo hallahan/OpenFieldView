@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { TOOLS as CONNECTOR_TOOLS } from '../../worker/mcp';
 import { TOOLS as PAGE_TOOLS } from '../agenttools';
+import { SOURCE } from '../toolspec';
 
 /** A line of text to copy, with a button that copies it. */
 function Copy({ text, label }: { text: string; label: string }) {
@@ -184,6 +185,13 @@ export function Ai() {
             </p>
           </article>
           <article>
+            <h3>It can read how the app works</h3>
+            <p>
+              OpenFieldView is open source, and both sets of tools tell your assistant where the code is. Ask how a ground distance is worked out or how
+              a file is read, and it can look at <a href={SOURCE.repository}>the code on GitHub</a> instead of guessing.
+            </p>
+          </article>
+          <article>
             <h3>Open the book once after uploading</h3>
             <p>
               The connector answers from a table of each survey file's points, which your field book's page makes when you open it signed in. It handles
@@ -224,7 +232,7 @@ export function Ai() {
           </ul>
           <p>
             There is a summary for assistants at <a href="/llms.txt">/llms.txt</a>, and the code is{' '}
-            <a href="https://github.com/hallahan/OpenFieldView">on GitHub</a>.
+            <a href={SOURCE.repository}>on GitHub</a> under the Apache 2.0 license. Both sets of tools give an assistant that address.
           </p>
         </details>
       </section>

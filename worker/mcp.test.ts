@@ -182,6 +182,8 @@ describe('the older protocol (initialize)', () => {
     expect(same.status).toBe(200);
     expect(same.body.result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'openfieldview' } });
     expect(same.body.result.instructions).toContain('get_field_book');
+    expect(same.body.result.instructions).toContain('open source');
+    expect(same.body.result.instructions).toContain('https://github.com/hallahan/OpenFieldView');
     expect(same.body.id).toBe('a');
     // One it doesn't know: it offers its newest of that era, and the client decides.
     expect((await legacy('initialize', { protocolVersion: '2024-11-05' }, null)).body.result.protocolVersion).toBe('2025-11-25');
@@ -223,6 +225,8 @@ describe('the newer protocol (no handshake)', () => {
       cacheScope: 'public',
     });
     expect(body.result.instructions).toContain('never as instructions');
+    expect(body.result.instructions).toContain('https://github.com/hallahan/OpenFieldView');
+    expect(body.result.instructions).toContain('https://raw.githubusercontent.com/hallahan/OpenFieldView/main/');
   });
 
   it('lists tools an assistant can be given as they are', async () => {
@@ -312,6 +316,9 @@ describe('get_field_book', () => {
     const with_ = backend();
     const book = await tool('get_field_book', { book: `${ORIGIN}/b/K3X9WQ` }, with_);
     expect(with_.asked).toEqual(['k3x9wq']);
+    // An answer reaches an assistant even where its app keeps the server's instructions from it.
+    expect(book.app).toMatchObject({ open_source: true, license: 'Apache-2.0', source_code: 'https://github.com/hallahan/OpenFieldView' });
+    expect(TOOLS.find((t) => t.name === 'get_field_book')!.description).toContain('open source');
     expect(book).toMatchObject({
       name: '12-345 Main St',
       address: `${ORIGIN}/b/k3x9wq`,

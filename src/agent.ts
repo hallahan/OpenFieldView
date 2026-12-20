@@ -10,6 +10,7 @@
 
 import type maplibregl from 'maplibre-gl';
 import {
+  aboutApp,
   checkInput,
   codeCounts,
   findPoint,
@@ -218,6 +219,7 @@ export function initAgent(host: AgentHost) {
       };
       out.drawn = { things: host.sketch.drawn().length, can_draw_here: host.sketch.editable() };
       out.unit = unit.label;
+      out.app = aboutApp();
       return out;
     },
 

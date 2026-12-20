@@ -1,5 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkInput, codeCounts, findPoint, guide, hasCode, jobNumbers, measurePoints, pointRow, queryPoints, ToolError, toolNamed, TOOLS } from './agenttools';
+import { SOURCE_NOTE } from './toolspec';
+import { aboutApp, checkInput, codeCounts, findPoint, guide, hasCode, jobNumbers, measurePoints, pointRow, queryPoints, SOURCE, ToolError, toolNamed, TOOLS } from './agenttools';
 import type { JxlPoint } from './jxl';
 import { METRES, US_SURVEY_FEET } from './properties';
 
@@ -205,6 +207,27 @@ describe('the tools', () => {
     const text = guide();
     for (const t of TOOLS) expect(text).toContain(`- ${t.name}:`);
     expect(text).toContain('openfieldview.call("describe")');
+  });
+
+  it('say the app is open source and where its code is', () => {
+    expect(guide()).toContain('open source');
+    expect(guide()).toContain(SOURCE.repository);
+    expect(toolNamed('describe')!.description).toContain('open source');
+    expect(aboutApp()).toMatchObject({ open_source: true, license: SOURCE.license, source_code: SOURCE.repository });
+    // What an assistant is told has to stay what the repository says.
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { license: string };
+    expect(SOURCE.license).toBe(pkg.license);
+    expect(SOURCE_NOTE).toContain('Apache 2.0');
+    const summary = readFileSync('public/llms.txt', 'utf8');
+    expect(summary).toContain(SOURCE.repository);
+    expect(summary).toContain(SOURCE.raw);
+    // Every path the summary sends an assistant to is there to read.
+    const paths = [...summary.split('## The code')[1].split('## More')[0].matchAll(/`([\w/.]+)`/g)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(10);
+    for (const path of paths) {
+      const at = /^(README\.md|src\/|worker\/|docs\/)/.test(path) ? path : existsSync(`src/${path}`) ? `src/${path}` : `worker/${path}`;
+      expect(existsSync(at), path).toBe(true);
+    }
   });
 
   it('check what they are given and say what to change', () => {
