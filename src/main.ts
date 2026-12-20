@@ -9,7 +9,9 @@ import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type Feature
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
 import { initLineMap, LINE_LAYERS } from './linemap';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
-import { initJobs, type JobOrigin } from './jobs';
+import type { BookSummary } from './api';
+import { initFieldBook } from './fieldbook';
+import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
 import { initSurfaceView } from './surfaceview';
@@ -30,7 +32,6 @@ import {
   formatDms,
   initialPlacement,
   isPlacement,
-  newer,
   normalizeAngle,
   parseAngle,
   removePlacement,
@@ -140,31 +141,29 @@ const surfaceView = initSurfaceView({
   writePref,
 });
 
-const jobs = initJobs({
-  map,
-  open: (text, name, size, origin) => {
-    jobs.showView('viewer');
-    load(text, name, size, undefined, origin);
-  },
-  isSheet: () => isSheet(),
-  setSheet: (expanded) => setSheet(expanded),
-  showLines: () => showLines,
-  // The Jobs map always needs real streets or imagery under its pins.
-  viewChanged: () => {
-    applyStyle();
-    surfaceView.setHidden(jobs.isActive());
-  },
-});
 const lineMap = initLineMap(map);
 // KML and KMZ context layers, kept under the job's linework, points and pins.
 const overlays = initOverlays({
   map,
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
-  above: () => ['local-grid-lines', ...LINE_LAYERS, 'points-circle', 'jobs-pin'],
+  above: () => ['local-grid-lines', 'book-context', ...LINE_LAYERS, 'points-circle'],
   status: (html, error) => setStatus(html, error),
   readPref,
   writePref,
+});
+// The field book this page is showing, when its address is one.
+const fieldBook = initFieldBook({
+  map,
+  open: (file) => loadFile(file),
+  close: () => closeDoc(),
+  support: (file) => loadFile(file),
+  overlays,
+  before: () => [...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  alignToImagery: () => alignToImagery,
+  epoch: mapEpoch,
+  summary: () => bookSummary(),
+  setSheet: (expanded) => setSheet(expanded),
 });
 const localGrid = initLocalGrid(map);
 const imagery = initImagery(map, 'imagery');
@@ -179,7 +178,7 @@ map.on('style.load', () => {
   addPointLayers();
   refreshLines();
   surfaceView.refresh();
-  jobs.addLayers();
+  fieldBook.styleLoaded();
 });
 
 // If the basemap style itself can't be fetched, fall back to a plain
@@ -198,9 +197,8 @@ map.on('error', (e) => {
 
 function addPointLayers() {
   if (map.getSource('points')) return;
-  // Hidden while the Jobs view shows its pins instead.
-  const layout = { visibility: jobs.isActive() ? 'none' : 'visible' } as const;
-  lineMap.addLayers(showLines && !jobs.isActive());
+  const layout = { visibility: 'visible' } as const;
+  lineMap.addLayers(showLines);
   // Tile the points at full precision: the default (z18) quantises them to
   // about 2 cm, which smears shots that are a few hundredths apart.
   map.addSource('points', { type: 'geojson', data: toGeoJSON(), maxzoom: 24 });
@@ -321,12 +319,11 @@ const POINT_HIT = window.matchMedia('(pointer: coarse)').matches ? 10 : 7;
 map.on('click', (e) => {
   if (aligning) return;
   if (placing) return pivotAt(e.point);
-  if (jobs.handleClick(e, TAP_TOLERANCE)) return;
   const point = nearestPoint(e.point);
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
   if (line && (!point || line.d < point.d)) selectLine(line.fid, false);
   else if (point) select(point.index, false);
-  else overlays.handleClick(e.point, TAP_TOLERANCE);
+  else if (!overlays.handleClick(e.point, TAP_TOLERANCE)) fieldBook.handleClick(e.point, TAP_TOLERANCE);
 });
 // Layers the cursor shows as tappable; the highlight is under the line itself.
 const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected');
@@ -545,7 +542,7 @@ function isLibraryFile(name: string, text: string) {
   return !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text);
 }
 
-let loaded: { text: string; name: string; size: number; origin?: JobOrigin } | undefined;
+let loaded: { text: string; name: string; size: number } | undefined;
 /** Distance unit chosen for the open RW5, when it differs from what its MO record says. */
 let rw5Units: Rw5Units | undefined;
 
@@ -562,10 +559,13 @@ function rw5Projection(): { input: string; proj4: string } {
 
 /**
  * Parse and show a file. `gridDef` is a user-chosen projection for grid-only
- * points; `origin` is the repo it was opened from.
+ * points.
  */
-function load(text: string, name: string, size: number, gridDef?: { input: string; proj4: string }, origin?: JobOrigin) {
+function load(text: string, name: string, size: number, gridDef?: { input: string; proj4: string }) {
   const rw5 = isRw5(text);
+  // A field book's coordinate system stands in for one the file doesn't give.
+  const fromBook = !gridDef ? fieldBook.projection() : undefined;
+  if (rw5 && fromBook) gridDef = fromBook;
   if (!loaded || loaded.text !== text) rw5Units = undefined;
   try {
     if (rw5) {
@@ -574,6 +574,10 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
       doc = parseRw5(text, { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: rw5Units });
     } else {
       doc = parseJxl(text, { proj4: gridDef?.proj4 });
+      if (fromBook && !doc.crs.projection && doc.gridOnlyCount) {
+        gridDef = fromBook;
+        doc = parseJxl(text, { proj4: gridDef.proj4 });
+      }
     }
   } catch (e) {
     setStatus((e as Error).message, true);
@@ -581,9 +585,8 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   }
   // Reloading the same job (a new coordinate system, say) keeps what was known about it.
   const reloaded = loaded?.text === text;
-  loaded = { text, name, size, origin };
+  loaded = { text, name, size };
   openJob = nextJob?.job ?? (reloaded ? openJob : undefined);
-  jobs.setOpenFile({ doc, text, name, origin });
   selected = undefined;
   selectedLine = undefined;
   back = undefined;
@@ -595,14 +598,13 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
     entries: [
       ['Name', name],
       ['Size', formatBytes(size)],
-      ...(origin ? [['From', `${origin.repo}${origin.version ? ` at ${origin.version.slice(0, 7)}` : ''}`] as [string, string]] : []),
     ],
   });
   // A job in assumed coordinates goes where it was placed by hand, unless a
   // coordinate system has just been chosen for it.
   setPlacing(false);
   const placeable = !gridDef && canPlace(doc.points);
-  placement = placeable ? newer(origin?.placement, readPlacement()) : undefined;
+  placement = placeable ? readPlacement() : undefined;
   if (placement) {
     doc.placement = placement;
     applyPlacement(doc.points, placement);
@@ -656,6 +658,47 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   refreshLines();
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true);
+}
+
+/** Put the page back to how it is with no job open, the map layers left alone. */
+function closeDoc() {
+  setPlacing(false);
+  setAligning(false);
+  doc = undefined;
+  loaded = undefined;
+  openJob = undefined;
+  linework = undefined;
+  placement = undefined;
+  selected = undefined;
+  selectedLine = undefined;
+  back = undefined;
+  showingDetail = false;
+  assumedJob = false;
+  localView = false;
+  localGrid.set(undefined, 1);
+  applyStyle();
+  document.body.classList.remove('loaded');
+  $('#dropzone strong').textContent = 'Open a .job, .jxl, .vce or .rw5 file';
+  setStatus('');
+  for (const id of ['#tabs', '#tab-points', '#tab-metadata', '#tab-calibration', '#projection', '#align-row']) $(id).hidden = true;
+  refreshMap(false);
+  refreshLines();
+  rebuildSurface();
+  renderLibrary();
+  renderPlace();
+}
+
+/** What the open job is, for its field book's card. */
+function bookSummary(): BookSummary | undefined {
+  if (!doc) return undefined;
+  const located = doc.points.filter((p) => !p.deleted && p.coords.mapLat !== undefined);
+  let bounds: BookSummary['bounds'];
+  for (const p of located) {
+    const [x, y] = [p.coords.mapLon!, p.coords.mapLat!];
+    bounds = bounds ? [Math.min(bounds[0], x), Math.min(bounds[1], y), Math.max(bounds[2], x), Math.max(bounds[3], y)] : [x, y, x, y];
+  }
+  const crs = assumedJob ? 'Assumed coordinates' : [doc.crs.zoneName || doc.crs.systemName, doc.crs.referenceFrame].filter(Boolean).join(' · ');
+  return { points: doc.points.filter((p) => !p.deleted).length, bounds, crs: crs || undefined };
 }
 
 /** The job's grid points don't fit its coordinate system, so they look assumed. */
@@ -752,7 +795,7 @@ $<HTMLSelectElement>('#units-select').addEventListener('change', (e) => {
   if (!loaded) return;
   rw5Units = (e.target as HTMLSelectElement).value as Rw5Units;
   const projection = doc?.crs.projection;
-  load(loaded.text, loaded.name, loaded.size, projection && { input: $<HTMLInputElement>('#proj-input').value || projection.label, proj4: projection.proj4 }, loaded.origin);
+  load(loaded.text, loaded.name, loaded.size, projection && { input: $<HTMLInputElement>('#proj-input').value || projection.label, proj4: projection.proj4 });
 });
 
 $('#sample-btn').addEventListener('click', async () => {
@@ -770,6 +813,7 @@ let dragDepth = 0;
 window.addEventListener('dragenter', (e) => {
   e.preventDefault();
   dragDepth++;
+  if (fieldBook.canAdd()) $('#drop-overlay').textContent = 'Drop files or a folder to add them to this field book';
   $('#drop-overlay').hidden = false;
 });
 window.addEventListener('dragleave', () => {
@@ -780,6 +824,11 @@ window.addEventListener('drop', (e) => {
   e.preventDefault();
   dragDepth = 0;
   $('#drop-overlay').hidden = true;
+  // In a field book of your own, what's dropped is added to the book.
+  if (fieldBook.canAdd()) {
+    void droppedFiles(e.dataTransfer).then((d) => fieldBook.addFiles(d.files, d.folder));
+    return;
+  }
   // Several KML/KMZ layers can be dropped at once, with or without a job.
   const files = Array.from(e.dataTransfer?.files ?? []);
   const job = files.find((f) => !/\.(kml|kmz)$/i.test(f.name));
@@ -897,7 +946,7 @@ $<HTMLInputElement>('#lines-toggle').checked = showLines;
 $<HTMLInputElement>('#lines-toggle').addEventListener('change', (e) => {
   showLines = (e.target as HTMLInputElement).checked;
   writePref('showLines', String(showLines));
-  lineMap.setVisible(showLines && !jobs.isActive());
+  lineMap.setVisible(showLines);
   refreshMap(false);
 });
 
@@ -920,7 +969,9 @@ $('#proj-form').addEventListener('submit', async (e) => {
     const def = await resolveProjection(input);
     if (isRw5(loaded.text)) writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
     // Re-parse so total station shots from GNSS setups can be reduced too.
-    load(loaded.text, loaded.name, loaded.size, { input, proj4: def }, loaded.origin);
+    load(loaded.text, loaded.name, loaded.size, { input, proj4: def });
+    // The owner's choice becomes the field book's coordinate system.
+    fieldBook.projectionChosen(input, def);
   } catch (err) {
     setStatus(`Couldn't use that coordinate system: ${esc((err as Error).message)}`, true);
   }
@@ -968,6 +1019,7 @@ $<HTMLInputElement>('#align-toggle').addEventListener('change', (e) => {
   rebuildLinework();
   renderDetail();
   overlays.realign();
+  fieldBook.realign();
 });
 
 function readPref(key: string): string | null {
@@ -1164,9 +1216,25 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
       heading: `<span class="name">${esc(p.name || '(unnamed)')}</span>${p.code ? ` <span class="code">${esc(p.code)}</span>` : ''}`,
     })}
     ${p.deleted ? '<p class="warn">This point is marked deleted in the field book.</p>' : ''}
+    ${photosHtml(p)}
     ${groupsHtml(groups, unit)}
     <details class="group"><summary>All attributes (${Object.keys(p.attributes).length})</summary>${table('', Object.entries(p.attributes))}</details>
   `;
+}
+
+/** Photos in the field book that the point's attributes name, such as "IMG_0042.jpg". */
+function photosHtml(p: JxlPoint): string {
+  const values = [...Object.values(p.attributes), ...p.features.flatMap((f) => Object.values(f.attributes))];
+  const photos = new Map<string, string>();
+  for (const v of values) {
+    if (!/\.(jpe?g|png|webp|gif|heic)$/i.test(v.trim())) continue;
+    const photo = fieldBook.photo(v.trim());
+    if (photo) photos.set(photo.url, photo.name);
+  }
+  if (!photos.size) return '';
+  return `<div class="point-photos">${[...photos]
+    .map(([url, name]) => `<a href="${esc(url)}" target="_blank" rel="noopener" title="${esc(name)}"><img src="${esc(url)}" alt="${esc(name)}" loading="lazy" /></a>`)
+    .join('')}</div>`;
 }
 
 function renderLineDetail(el: HTMLElement, line: LineFigure) {
@@ -1329,7 +1397,7 @@ document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((
 /** The style the map shows: the chosen basemap, or plain for a job in its own coordinates. */
 let styleShown = 'streets';
 function applyStyle() {
-  const local = localView && !jobs.isActive();
+  const local = localView;
   document.body.classList.toggle('local-view', local);
   const want = local ? 'local' : basemap;
   if (want === styleShown) return;
@@ -1510,8 +1578,6 @@ function setPlacement(pl: Placement | undefined, save: boolean) {
   else removePlacement(doc.points);
   if (save) {
     writePref(placementKey(), placement ? JSON.stringify(placement) : '');
-    // Starting over shouldn't bring back the placement the job was opened with.
-    if (!placement && loaded?.origin) loaded.origin = { ...loaded.origin, placement: undefined };
     redrawPlaced();
     renderLoadStatus();
     renderProjection();
@@ -1780,3 +1846,6 @@ function setLocalView(on: boolean) {
   renderMetadata();
   renderCalibration();
 }
+
+// Everything above is in place: open the field book the address names, if it names one.
+void fieldBook.start();

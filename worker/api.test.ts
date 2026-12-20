@@ -1,0 +1,314 @@
+// The Worker's API, run for real against a throwaway D1 database and R2 bucket.
+
+import { createHash } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { unstable_startWorker } from 'wrangler';
+import { packSignature } from './versions';
+
+const ORIGIN = 'http://example.com';
+let worker: Awaited<ReturnType<typeof unstable_startWorker>>;
+
+beforeAll(async () => {
+  worker = await unstable_startWorker({
+    config: resolve(__dirname, 'wrangler.test.jsonc'),
+    dev: { persist: mkdtempSync(join(tmpdir(), 'openfieldview-test-')), server: { port: 0 }, inspector: false, logLevel: 'none', watch: false },
+  });
+}, 60_000);
+
+afterAll(async () => {
+  await worker?.dispose();
+});
+
+/** A browser, as far as the API can tell: it keeps cookies and sends the site's Origin. */
+function client() {
+  const cookies = new Map<string, string>();
+  async function call(method: string, path: string, body?: unknown, raw?: Uint8Array) {
+    const headers: Record<string, string> = { origin: ORIGIN };
+    if (cookies.size) headers.cookie = [...cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const res = await worker.fetch(`${ORIGIN}/api${path}`, { method, headers, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
+    for (const line of res.headers.getSetCookie()) {
+      const [pair] = line.split(';');
+      const [name, value] = pair.split('=');
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    const type = res.headers.get('content-type') ?? '';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data: any = type.includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, data, headers: res.headers };
+  }
+  return {
+    get: (path: string) => call('GET', path),
+    post: (path: string, body: unknown = {}) => call('POST', path, body),
+    patch: (path: string, body: unknown) => call('PATCH', path, body),
+    put: (path: string, body: unknown) => call('PUT', path, body),
+    del: (path: string) => call('DELETE', path),
+    send: (path: string, bytes: Uint8Array) => call('PUT', path, undefined, bytes),
+  };
+}
+
+const bytesOf = (text: string) => new TextEncoder().encode(text);
+const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const describeFile = (name: string, bytes: Uint8Array, extra: Record<string, unknown> = {}) => ({ name, size: bytes.length, sha256: sha(bytes), ...extra });
+
+/** Plan and send files in one go, as the app does. */
+async function upload(c: ReturnType<typeof client>, book: string, day: string, files: { name: string; bytes: Uint8Array; signature?: number[] }[]) {
+  const plan = await c.post(`/books/${book}/uploads`, {
+    day,
+    files: files.map((f) => describeFile(f.name, f.bytes, f.signature ? { signature: packSignature(f.signature) } : {})),
+  });
+  expect(plan.status).toBe(200);
+  for (const [i, p] of plan.data.files.entries()) {
+    if (p.fileId !== null) expect((await c.send(`/books/${book}/files/${p.fileId}`, files[i].bytes)).status).toBe(200);
+  }
+  return plan.data.files as { name: string; action: string; of: string | null; reason: string | null; logicalId: string; fileId: number | null }[];
+}
+
+describe('accounts', () => {
+  it('refuses changes that do not come from the site', async () => {
+    const res = await worker.fetch(`${ORIGIN}/api/signup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(403);
+    const other = await worker.fetch(`${ORIGIN}/api/signup`, { method: 'POST', headers: { origin: 'http://evil.example', 'content-type': 'application/json' }, body: '{}' });
+    expect(other.status).toBe(403);
+  });
+
+  it('signs up, signs in and out, and keeps emails unique', async () => {
+    const c = client();
+    expect((await c.post('/signup', { email: 'not-an-email', password: 'longenough' })).status).toBe(400);
+    expect((await c.post('/signup', { email: 'a@example.com', password: 'short' })).status).toBe(400);
+    const made = await c.post('/signup', { email: 'Crew@Example.com', password: 'surveying1' });
+    expect(made.status).toBe(200);
+    expect(made.data.user).toMatchObject({ email: 'crew@example.com', isAdmin: false, usedBytes: 0, limitBytes: 100 * 1024 * 1024, keepOriginals: false });
+    expect((await c.get('/session')).data.user.email).toBe('crew@example.com');
+    expect((await client().post('/signup', { email: 'crew@example.com', password: 'surveying1' })).status).toBe(409);
+
+    await c.post('/signout');
+    expect((await c.get('/session')).data.user).toBeNull();
+    expect((await c.post('/signin', { email: 'crew@example.com', password: 'wrong-password' })).status).toBe(401);
+    expect((await c.post('/signin', { email: 'crew@example.com', password: 'surveying1' })).status).toBe(200);
+
+    expect((await c.post('/account/password', { current: 'nope', next: 'surveying2' })).status).toBe(403);
+    expect((await c.post('/account/password', { current: 'surveying1', next: 'surveying2' })).status).toBe(200);
+    expect((await client().post('/signin', { email: 'crew@example.com', password: 'surveying2' })).status).toBe(200);
+
+    expect((await c.post('/account/settings', { keepOriginals: true })).data.user.keepOriginals).toBe(true);
+  });
+
+  it("makes the admin from the setup password, and never from a signup", async () => {
+    // The address is spelled with capitals in the Worker's settings.
+    expect((await client().post('/signup', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(409);
+    expect((await client().post('/signin', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(401);
+    const admin = client();
+    const signedIn = await admin.post('/signin', { email: 'admin@example.com', password: 'admin-setup-1' });
+    expect(signedIn.data.user).toMatchObject({ email: 'admin@example.com', isAdmin: true });
+    // Once the admin picks a password of their own, the setup password stops working.
+    expect((await admin.post('/account/password', { current: 'admin-setup-1', next: 'my-own-password' })).status).toBe(200);
+    expect((await client().post('/signin', { email: 'admin@example.com', password: 'admin-setup-1' })).status).toBe(401);
+    expect((await client().post('/signin', { email: 'admin@example.com', password: 'my-own-password' })).status).toBe(200);
+    expect((await admin.post('/account/delete', { password: 'my-own-password' })).status).toBe(403);
+  });
+});
+
+describe('field books', () => {
+  const owner = client();
+  let book: string;
+
+  beforeAll(async () => {
+    expect((await owner.post('/signup', { email: 'chief@example.com', password: 'surveying1' })).status).toBe(200);
+    const made = await owner.post('/books', { name: '  12-345   Main Street topo ' });
+    expect(made.data.book.name).toBe('12-345 Main Street topo');
+    book = made.data.book.id;
+  });
+
+  it('gives a book a six-character address anyone can open', async () => {
+    expect(book).toMatch(/^[a-z2-9]{6}$/);
+    expect((await client().post('/books', { name: 'x' })).status).toBe(401);
+    const seen = await client().get(`/books/${book}`);
+    expect(seen.status).toBe(200);
+    expect(seen.data.book).toMatchObject({ name: '12-345 Main Street topo', owner: false, hasPassword: false });
+    expect(seen.data.usage).toBeNull();
+    expect((await client().get('/books/zzzzzz')).status).toBe(404);
+    expect((await owner.get('/books')).data.books.map((b: { id: string }) => b.id)).toEqual([book]);
+  });
+
+  it('stores files, skips what it has and keeps new versions', async () => {
+    const day1 = bytesOf('job as it was on day one');
+    const points = Array.from({ length: 40 }, (_, i) => i * 7 + 1);
+    const first = await upload(owner, book, '2026-12-18', [
+      { name: 'Main St.job', bytes: day1, signature: points },
+      { name: 'limits.kml', bytes: bytesOf('<kml/>') },
+    ]);
+    expect(first.map((f) => f.action)).toEqual(['new', 'new']);
+
+    // The same bytes under another name are already there.
+    const again = await upload(owner, book, '2026-12-19', [{ name: 'copy of limits.kml', bytes: bytesOf('<kml/>') }]);
+    expect(again[0]).toMatchObject({ action: 'duplicate', of: 'limits.kml', fileId: null });
+
+    // The same name is a newer version; so is a renamed job with mostly the same points.
+    const day2 = bytesOf('job as it was on day two, with more shots');
+    const second = await upload(owner, book, '2026-12-19', [
+      { name: 'LIMITS.KML', bytes: bytesOf('<kml>moved</kml>') },
+      { name: 'Main St day 2.jxl', bytes: day2, signature: [...points, 1001, 1002, 1003] },
+      { name: 'Other site.jxl', bytes: bytesOf('a different job'), signature: [5000, 5001, 5002, 5003, 5004] },
+    ]);
+    expect(second[0]).toMatchObject({ action: 'version', reason: 'name', of: 'limits.kml', logicalId: first[1].logicalId });
+    expect(second[1]).toMatchObject({ action: 'version', reason: 'content', of: 'Main St.job', logicalId: first[0].logicalId });
+    expect(second[2]).toMatchObject({ action: 'new' });
+
+    const view = await owner.get(`/books/${book}`);
+    expect(view.data.book.owner).toBe(true);
+    expect(view.data.files.map((f: { name: string; day: string }) => `${f.day} ${f.name}`)).toEqual([
+      '2026-12-18 Main St.job',
+      '2026-12-18 limits.kml',
+      '2026-12-19 LIMITS.KML',
+      '2026-12-19 Main St day 2.jxl',
+      '2026-12-19 Other site.jxl',
+    ]);
+    expect(view.data.usage.usedBytes).toBe(view.data.files.reduce((n: number, f: { size: number }) => n + f.size, 0));
+
+    // Anyone can download a file of a public book, as a download rather than a page.
+    const got = await client().get(`/books/${book}/files/${first[0].fileId}`);
+    expect(new TextDecoder().decode(got.data)).toBe('job as it was on day one');
+    expect(got.headers.get('content-disposition')).toContain('attachment');
+    expect(got.headers.get('x-content-type-options')).toBe('nosniff');
+
+    // A wrong guess can be corrected: split the newest version off as its own file.
+    const split = await owner.patch(`/books/${book}/files/${second[1].fileId}`, { versionOf: 'none' });
+    expect(split.data.file.logicalId).not.toBe(first[0].logicalId);
+    const back = await owner.patch(`/books/${book}/files/${second[1].fileId}`, { versionOf: first[0].logicalId });
+    expect(back.data.file.logicalId).toBe(first[0].logicalId);
+    expect((await client().patch(`/books/${book}/files/${second[1].fileId}`, { versionOf: 'none' })).status).toBe(404);
+  });
+
+  it('refuses bytes that are not what was planned', async () => {
+    const real = bytesOf('what the app said it would send');
+    const plan = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [describeFile('notes.txt', real)] });
+    const id = plan.data.files[0].fileId;
+    expect((await owner.send(`/books/${book}/files/${id}`, bytesOf('what it sent instead, same size!'))).status).toBe(400);
+    expect((await owner.send(`/books/${book}/files/${id}`, bytesOf('short'))).status).toBe(400);
+    expect((await client().send(`/books/${book}/files/${id}`, real)).status).toBe(404);
+    // Not in the book until the right bytes arrive.
+    expect((await owner.get(`/books/${book}`)).data.files.some((f: { id: number }) => f.id === id)).toBe(false);
+    expect((await owner.send(`/books/${book}/files/${id}`, real)).status).toBe(200);
+    expect((await owner.del(`/books/${book}/files/${id}`)).status).toBe(200);
+    expect((await owner.get(`/books/${book}/files/${id}`)).status).toBe(404);
+  });
+
+  it('rejects days and files it cannot file', async () => {
+    const f = describeFile('a.txt', bytesOf('a'));
+    expect((await owner.post(`/books/${book}/uploads`, { day: '2026-02-30', files: [f] })).status).toBe(400);
+    expect((await owner.post(`/books/${book}/uploads`, { day: '2999-01-01', files: [f] })).status).toBe(400);
+    expect((await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [] })).status).toBe(400);
+    expect((await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [{ ...f, sha256: 'nope' }] })).status).toBe(400);
+    expect((await client().post(`/books/${book}/uploads`, { day: '2026-12-19', files: [f] })).status).toBe(404);
+  });
+
+  it('keeps a book with a password to those who know it', async () => {
+    expect((await owner.patch(`/books/${book}`, { viewPassword: 'crew' })).data.book.hasPassword).toBe(true);
+    const visitor = client();
+    const locked = await visitor.get(`/books/${book}`);
+    expect(locked.status).toBe(401);
+    // Not even the name leaks.
+    expect(locked.data).toEqual({ error: 'This field book needs a password.', locked: true });
+    const file = (await owner.get(`/books/${book}`)).data.files[0].id;
+    expect((await visitor.get(`/books/${book}/files/${file}`)).status).toBe(401);
+    expect((await visitor.post(`/books/${book}/unlock`, { password: 'guess' })).status).toBe(403);
+    expect((await visitor.post(`/books/${book}/unlock`, { password: 'crew' })).status).toBe(200);
+    expect((await visitor.get(`/books/${book}`)).status).toBe(200);
+    expect((await visitor.get(`/books/${book}/files/${file}`)).status).toBe(200);
+    // Changing the password locks out those who had the old one.
+    await owner.patch(`/books/${book}`, { viewPassword: 'new crew' });
+    expect((await visitor.get(`/books/${book}`)).status).toBe(401);
+    await owner.patch(`/books/${book}`, { viewPassword: null });
+    expect((await client().get(`/books/${book}`)).status).toBe(200);
+  });
+
+  it('keeps a picture and a summary for the card', async () => {
+    expect((await owner.send(`/books/${book}/thumbnail`, bytesOf('<html>'))).status).toBe(400);
+    expect((await owner.send(`/books/${book}/thumbnail`, new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]))).status).toBe(200);
+    await owner.patch(`/books/${book}`, { summary: { points: 29, crs: 'California Zone 3' }, name: '12-345 Main St' });
+    const card = (await owner.get('/books')).data.books[0];
+    expect(card).toMatchObject({ name: '12-345 Main St', hasThumb: true, summary: { points: 29 }, files: 3, days: 2, lastDay: '2026-12-19' });
+    expect((await client().get(`/books/${book}/thumbnail`)).headers.get('content-type')).toBe('image/jpeg');
+    expect((await client().patch(`/books/${book}`, { name: 'mine now' })).status).toBe(404);
+  });
+});
+
+describe('admin', () => {
+  const admin = client();
+  const user = client();
+  let userId: number;
+  let book: string;
+
+  beforeAll(async () => {
+    // The admin account exists from the accounts tests, with its own password by now.
+    expect((await admin.post('/signin', { email: 'admin@example.com', password: 'my-own-password' })).status).toBe(200);
+    userId = (await user.post('/signup', { email: 'rodman@example.com', password: 'surveying1' })).data.user.id;
+    book = (await user.post('/books', { name: 'Rodman' })).data.book.id;
+    await upload(user, book, '2026-12-19', [{ name: 'a.txt', bytes: bytesOf('x'.repeat(1000)) }]);
+  });
+
+  it('is only for the admin', async () => {
+    expect((await user.get('/admin/overview')).status).toBe(403);
+    expect((await client().get('/admin/overview')).status).toBe(403);
+    const overview = await admin.get('/admin/overview');
+    expect(overview.data.users.find((u: { id: number }) => u.id === userId)).toMatchObject({ email: 'rodman@example.com', usedBytes: 1000, books: 1, limitBytes: null, disabled: false });
+    expect(overview.data.settings).toEqual({ signupsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 8 * 1024 * 1024 * 1024 });
+    expect(overview.data.turnstile).toBe(false);
+  });
+
+  it('holds an account to its upload limit, and the site to its cap', async () => {
+    await admin.patch(`/admin/users/${userId}`, { limitBytes: 1500 });
+    const big = describeFile('b.txt', bytesOf('y'.repeat(600)));
+    const over = await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] });
+    expect(over.status).toBe(413);
+    expect(over.data).toMatchObject({ quota: true, usedBytes: 1000, limitBytes: 1500, addingBytes: 600 });
+    await admin.patch(`/admin/users/${userId}`, { limitBytes: null });
+    expect((await user.get('/session')).data.user.limitBytes).toBe(100 * 1024 * 1024);
+
+    const used = (await admin.get('/admin/overview')).data.siteBytes;
+    await admin.put('/admin/settings', { siteCapBytes: used + 100 });
+    expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(507);
+    await admin.put('/admin/settings', { siteCapBytes: 8 * 1024 * 1024 * 1024 });
+    expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(200);
+  });
+
+  it('pauses signups', async () => {
+    await admin.put('/admin/settings', { signupsPaused: true });
+    expect((await client().get('/session')).data.signupsPaused).toBe(true);
+    const refused = await client().post('/signup', { email: 'late@example.com', password: 'surveying1' });
+    expect(refused.status).toBe(403);
+    expect(refused.data.paused).toBe(true);
+    // People who already have accounts carry on.
+    expect((await client().post('/signin', { email: 'rodman@example.com', password: 'surveying1' })).status).toBe(200);
+    await admin.put('/admin/settings', { signupsPaused: false });
+  });
+
+  it('sets a password, disables and deletes an account', async () => {
+    await admin.patch(`/admin/users/${userId}`, { password: 'chosen-by-admin' });
+    // Signed out everywhere, and the old password is gone.
+    expect((await user.get('/session')).data.user).toBeNull();
+    expect((await user.post('/signin', { email: 'rodman@example.com', password: 'surveying1' })).status).toBe(401);
+    expect((await user.post('/signin', { email: 'rodman@example.com', password: 'chosen-by-admin' })).status).toBe(200);
+
+    await admin.patch(`/admin/users/${userId}`, { disabled: true });
+    expect((await user.get('/session')).data.user).toBeNull();
+    expect((await user.post('/signin', { email: 'rodman@example.com', password: 'chosen-by-admin' })).status).toBe(403);
+    await admin.patch(`/admin/users/${userId}`, { disabled: false, keepOriginals: true });
+    expect((await user.post('/signin', { email: 'rodman@example.com', password: 'chosen-by-admin' })).data.user.keepOriginals).toBe(true);
+
+    const self = (await admin.get('/session')).data.user.id;
+    expect((await admin.del(`/admin/users/${self}`)).status).toBe(400);
+    expect((await admin.patch(`/admin/users/${self}`, { disabled: true })).status).toBe(400);
+
+    const file = (await user.get(`/books/${book}`)).data.files[0].id;
+    expect((await admin.del(`/admin/users/${userId}`)).status).toBe(200);
+    expect((await client().get(`/books/${book}`)).status).toBe(404);
+    expect((await client().get(`/books/${book}/files/${file}`)).status).toBe(404);
+    expect((await user.post('/signin', { email: 'rodman@example.com', password: 'chosen-by-admin' })).status).toBe(401);
+  });
+});

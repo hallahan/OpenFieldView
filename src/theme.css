@@ -1,0 +1,43 @@
+/* Fonts, colours and resets shared by the map page and the app shell. */
+/* Bundled OFL fonts, so the controller has them offline. */
+@import '@fontsource-variable/source-serif-4/opsz.css';
+@import '@fontsource-variable/open-sans/wght.css';
+@import '@fontsource-variable/inconsolata/wght.css';
+
+:root {
+  --bg: #fffbf0;
+  --fg: #1e1b4b;
+  --muted: #5b6a60;
+  --border: #ddd5c0;
+  --panel: #f5eedb;
+  --accent: #c2410c;
+  --link: #c2410c;
+  --selected: #fde68a;
+  --sage: #98b3a1;
+  --active: #404d45;
+  --on-sage: #1e1b4b;
+  /* Aptos when the device has it installed (Microsoft's licence doesn't allow
+     self-hosting it), otherwise bundled OFL lookalikes. */
+  --font-serif: 'Aptos Serif', 'Source Serif 4 Variable', Georgia, serif;
+  --font-sans: Aptos, 'Open Sans Variable', system-ui, sans-serif;
+  --font-mono: 'Aptos Mono', 'Inconsolata Variable', ui-monospace, monospace;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fg);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b211e;
+    --fg: #ece6d6;
+    --muted: #a3b3a8;
+    --border: #3a453f;
+    --panel: #252c28;
+    --link: #f0915a;
+    --selected: #5c4813;
+    --active: #98b3a1;
+    --on-sage: #1b211e;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }

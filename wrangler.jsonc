@@ -1,16 +1,32 @@
 // Cloudflare hosting for openfieldview.org (docs/cloudflare-hosting.md).
 // Workers Builds runs `npm run build` and then `npx wrangler deploy` on every
-// push to main. There is no server code: this Worker only serves dist/.
+// push to main. The Worker in worker/ answers /api and hands everything else
+// to the built app in dist/.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "openfieldview",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    // Unknown paths get index.html, like a single page app expects.
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    // Unknown paths get index.html, the app shell, which shows its own "not found".
+    "not_found_handling": "single-page-application",
+    // The API, and the map page that field books and the local viewer share.
+    "run_worker_first": ["/api/*", "/b/*", "/viewer"]
   },
+  // Accounts, field books and the list of uploaded files. No database_id:
+  // wrangler creates the database on the first deploy and remembers it. The
+  // build's API token needs D1 Edit for that (docs/cloudflare-hosting.md, 5a).
+  "d1_databases": [{ "binding": "DB", "database_name": "openfieldview" }],
+  // The uploaded files: <email>/<book>/<upload time>/<file>. Created on the
+  // first deploy if it doesn't exist.
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "openfieldview" }],
+  // Secrets, set in the dashboard or with `wrangler secret put`, never here:
+  //   ADMIN_EMAIL, ADMIN_PASSWORD      the admin account (docs/cloudflare-hosting.md)
+  //   TURNSTILE_SITE_KEY, TURNSTILE_SECRET   the signup robot check
+  "observability": { "enabled": true },
   // Keep the free <name>.<account>.workers.dev address for checking builds.
   "workers_dev": true,
   "preview_urls": true

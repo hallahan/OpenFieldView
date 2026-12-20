@@ -1,0 +1,113 @@
+// Reading a survey file on its own, without touching the viewer: for the
+// other files of a field book drawn alongside the open one, and to recognise
+// a new version of a file when it's uploaded.
+
+import type { FeatureCollection, Point } from 'geojson';
+import { PRESETS } from './crs';
+import { nad83ToWgs84 } from './datum';
+import { isJob, jobToJxl } from './job';
+import { parseJxl, type JxlDocument } from './jxl';
+import { gridFitsProjection, projectGrid } from './projection';
+import { isRw5, parseRw5 } from './rw5';
+import { isVce, readVce, vceToJxl } from './vce';
+
+export interface ReadOptions {
+  /** Coordinate system for a file that doesn't say its own. */
+  projection?: { input: string; proj4: string };
+  /** Shift NAD83 positions to WGS84 at `epoch` so they sit on the imagery. */
+  align?: boolean;
+  epoch?: number;
+}
+
+/** Extensions of the survey files the map can draw. */
+export const SURVEY_FILE = /\.(jxl|job|rw5|vce)$/i;
+
+/** Read a .job, .jxl, .vce or .rw5 and work out where its points go on the map. */
+export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
+  let doc: JxlDocument;
+  if (isJob(bytes)) doc = parseJxl(jobToJxl(bytes), {});
+  else if (isVce(bytes)) doc = parseJxl(vceToJxl(await readVce(bytes), { jobName: name.replace(/\.vce$/i, '') }), {});
+  else {
+    const text = new TextDecoder().decode(bytes);
+    if (isRw5(text)) {
+      const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
+      const preset = PRESETS.find((p) => p.id === chosen.input);
+      doc = parseRw5(text, { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id } });
+    } else {
+      doc = parseJxl(text, {});
+      // A job with grid coordinates only and no coordinate system of its own.
+      if (!doc.crs.projection && doc.gridOnlyCount && o.projection) doc = parseJxl(text, { proj4: o.projection.proj4 });
+    }
+  }
+  const projection = doc.crs.projection?.proj4 ?? o.projection?.proj4;
+  if (doc.gridOnlyCount && projection && gridFitsProjection(doc.points, projection)) {
+    try {
+      projectGrid(doc.points, projection, doc.crs.adjustment);
+    } catch {
+      // Points it can't place stay off the map.
+    }
+  }
+  const shift = o.align && doc.crs.nad83 && o.epoch !== undefined;
+  for (const p of doc.points) {
+    const c = p.coords;
+    if (c.lat === undefined || c.lon === undefined) continue;
+    if (shift) {
+      const w = nad83ToWgs84(c.lat, c.lon, c.height ?? 0, o.epoch!, doc.crs.datumChain);
+      c.mapLat = w.lat;
+      c.mapLon = w.lon;
+    } else {
+      c.mapLat = c.lat;
+      c.mapLon = c.lon;
+    }
+  }
+  return doc;
+}
+
+/** A document's points as plain map features, for drawing it behind the open file. */
+export function contextFeatures(doc: JxlDocument, file: string): FeatureCollection<Point> {
+  return {
+    type: 'FeatureCollection',
+    features: doc.points
+      .filter((p) => !p.deleted && p.coords.mapLat !== undefined)
+      .map((p) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [p.coords.mapLon!, p.coords.mapLat!] },
+        properties: { name: p.name, code: p.code, file },
+      })),
+  };
+}
+
+/** 32-bit FNV-1a. */
+function hash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** Hashes kept per file. The smallest ones, so two files keep the same ones. */
+export const SIGNATURE_SIZE = 4000;
+
+/**
+ * A fingerprint of a survey file's points: one hash per point of its name and
+ * position. Two files that share most of them are the same job saved at
+ * different times, whatever they're called and whichever format they're in.
+ */
+export function signatureOf(doc: JxlDocument): number[] {
+  const hashes = new Set<number>();
+  for (const p of doc.points) {
+    if (p.deleted) continue;
+    const c = p.coords;
+    // Grid values to the centimetre; a job without them, lat/long to about a centimetre.
+    const where =
+      c.north !== undefined && c.east !== undefined
+        ? `${c.north.toFixed(2)},${c.east.toFixed(2)}`
+        : c.lat !== undefined && c.lon !== undefined
+          ? `${c.lat.toFixed(7)},${c.lon.toFixed(7)}`
+          : undefined;
+    if (where) hashes.add(hash(`${p.name}|${where}`));
+  }
+  return [...hashes].sort((a, b) => a - b).slice(0, SIGNATURE_SIZE);
+}

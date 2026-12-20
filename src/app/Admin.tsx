@@ -1,0 +1,253 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { api, type AdminOverview, type AdminUser } from '../api';
+import { formatBytes } from '../util';
+import { RequireUser } from './App';
+import { fromMb, Meter, shortDate, toMb } from './parts';
+
+export function Admin() {
+  return (
+    <RequireUser>
+      {(user) =>
+        user.isAdmin ? (
+          <AdminPage me={user.id} />
+        ) : (
+          <section className="narrow">
+            <h1>Admin</h1>
+            <p>This page is only for the person who runs the site.</p>
+          </section>
+        )
+      }
+    </RequireUser>
+  );
+}
+
+function AdminPage({ me }: { me: number }) {
+  const [data, setData] = useState<AdminOverview>();
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api.admin());
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  /** Run a change, then show what the server now has. */
+  const act = useCallback(
+    async (change: () => Promise<unknown>) => {
+      try {
+        await change();
+        setError('');
+      } catch (e) {
+        setError((e as Error).message);
+      }
+      await load();
+    },
+    [load],
+  );
+
+  if (!data) return error ? <p className="error">{error}</p> : <p className="loading">Loading…</p>;
+
+  const shown = data.users.filter((u) => u.email.toLowerCase().includes(filter.trim().toLowerCase()));
+
+  return (
+    <section className="admin">
+      <h1>Admin</h1>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <SiteSettings data={data} act={act} />
+      <div className="admin-users-head">
+        <h2>
+          {data.users.length} {data.users.length === 1 ? 'account' : 'accounts'}
+        </h2>
+        <input type="search" placeholder="Filter by email" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </div>
+      <ul className="users">
+        {shown.map((u) => (
+          <UserRow key={u.id} user={u} self={u.id === me} defaultLimit={data.settings.defaultLimitBytes} act={act} />
+        ))}
+      </ul>
+      {!shown.length && <p className="muted">No accounts match.</p>}
+    </section>
+  );
+}
+
+type Act = (change: () => Promise<unknown>) => Promise<void>;
+
+function SiteSettings({ data, act }: { data: AdminOverview; act: Act }) {
+  const { settings } = data;
+  const [limit, setLimit] = useState(String(toMb(settings.defaultLimitBytes)));
+  const [cap, setCap] = useState(String(toMb(settings.siteCapBytes)));
+  const changed = fromMb(Number(limit)) !== settings.defaultLimitBytes || fromMb(Number(cap)) !== settings.siteCapBytes;
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    void act(() => api.adminSettings({ defaultLimitBytes: fromMb(Number(limit)), siteCapBytes: fromMb(Number(cap)) }));
+  }
+
+  return (
+    <div className="card site-settings">
+      <h2>The whole site</h2>
+      <Meter used={data.siteBytes} limit={settings.siteCapBytes} label="Storage used by the whole site" />
+      <p className="muted small">Once the site reaches its cap, uploads are refused for everyone until space is freed or the cap is raised.</p>
+
+      <div className={`pause ${settings.signupsPaused ? 'on' : ''}`}>
+        <div>
+          <strong>{settings.signupsPaused ? 'Signups are paused' : 'Signups are open'}</strong>
+          <p className="muted small">
+            {settings.signupsPaused
+              ? 'The signup page says the app has become too popular and needs more funding. People with accounts can still sign in.'
+              : 'Anyone can create an account. Pause this if the bill or the storage gets ahead of you.'}
+          </p>
+        </div>
+        <button className={`btn ${settings.signupsPaused ? 'primary' : 'danger'}`} onClick={() => act(() => api.adminSettings({ signupsPaused: !settings.signupsPaused }))}>
+          {settings.signupsPaused ? 'Open signups' : 'Pause signups'}
+        </button>
+      </div>
+
+      <form className="limits" onSubmit={save}>
+        <label>
+          <span>Upload limit for new accounts (MB)</span>
+          <input type="number" inputMode="decimal" min={0} step="any" required value={limit} onChange={(e) => setLimit(e.target.value)} />
+        </label>
+        <label>
+          <span>Storage cap for the whole site (MB)</span>
+          <input type="number" inputMode="decimal" min={0} step="any" required value={cap} onChange={(e) => setCap(e.target.value)} />
+        </label>
+        <button className="btn" disabled={!changed}>
+          Save limits
+        </button>
+      </form>
+      {!data.turnstile && (
+        <p className="warn">
+          The robot check on the signup page is off, because the Turnstile keys aren't set on the Worker. Signups work, but nothing stops a script from making
+          accounts.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function UserRow({ user, self, defaultLimit, act }: { user: AdminUser; self: boolean; defaultLimit: number; act: Act }) {
+  const [panel, setPanel] = useState<'password' | 'limit' | 'delete'>();
+  const [password, setPassword] = useState('');
+  const [limit, setLimit] = useState(String(toMb(user.limitBytes ?? defaultLimit)));
+  const limitBytes = user.limitBytes ?? defaultLimit;
+
+  const done = () => {
+    setPanel(undefined);
+    setPassword('');
+  };
+  const toggle = (p: typeof panel) => setPanel(panel === p ? undefined : p);
+
+  return (
+    <li className={`user card ${user.disabled ? 'disabled' : ''}`}>
+      <div className="user-main">
+        <div className="user-id">
+          <strong>{user.email}</strong>
+          {user.isAdmin && <span className="badge">Admin</span>}
+          {user.disabled && <span className="badge off">Disabled</span>}
+        </div>
+        <p className="muted small">
+          Joined {shortDate(user.createdAt)} · Last sign-in {shortDate(user.lastLoginAt)} · {user.books} {user.books === 1 ? 'field book' : 'field books'}
+        </p>
+        <Meter used={user.usedBytes} limit={limitBytes} />
+        <p className="muted small">
+          {user.limitBytes === null ? 'On the default limit. ' : ''}
+          {user.keepOriginals ? 'Uploads original photos.' : 'Photos are shrunk before upload.'}
+        </p>
+      </div>
+      <div className="user-actions">
+        <button className="btn small" onClick={() => toggle('limit')} aria-expanded={panel === 'limit'}>
+          Upload limit
+        </button>
+        <button className="btn small" onClick={() => toggle('password')} aria-expanded={panel === 'password'}>
+          Set password
+        </button>
+        <button className="btn small" onClick={() => act(() => api.adminUser(user.id, { keepOriginals: !user.keepOriginals }))}>
+          {user.keepOriginals ? 'Shrink photos' : 'Keep original photos'}
+        </button>
+        {!self && (
+          <>
+            <button className="btn small" onClick={() => act(() => api.adminUser(user.id, { disabled: !user.disabled }))}>
+              {user.disabled ? 'Enable' : 'Disable'}
+            </button>
+            <button className="btn small danger" onClick={() => toggle('delete')} aria-expanded={panel === 'delete'}>
+              Delete
+            </button>
+          </>
+        )}
+      </div>
+      {panel === 'limit' && (
+        <form
+          className="user-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => api.adminUser(user.id, { limitBytes: fromMb(Number(limit)) })).then(done);
+          }}
+        >
+          <label>
+            <span>Upload limit for this account (MB)</span>
+            <input type="number" inputMode="decimal" min={0} step="any" required autoFocus value={limit} onChange={(e) => setLimit(e.target.value)} />
+          </label>
+          <div className="row">
+            <button className="btn primary small">Save</button>
+            {user.limitBytes !== null && (
+              <button type="button" className="btn small" onClick={() => act(() => api.adminUser(user.id, { limitBytes: null })).then(done)}>
+                Use the default ({formatBytes(defaultLimit)})
+              </button>
+            )}
+            <button type="button" className="btn small" onClick={done}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {panel === 'password' && (
+        <form
+          className="user-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => api.adminUser(user.id, { password })).then(done);
+          }}
+        >
+          <label>
+            <span>New password for {user.email}</span>
+            {/* Shown as typed: the admin has to read it out or send it on. */}
+            <input type="text" autoComplete="off" spellCheck={false} required minLength={8} autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+            <small className="muted">At least 8 characters. {self ? '' : 'They are signed out everywhere and sign in with this.'}</small>
+          </label>
+          <div className="row">
+            <button className="btn primary small">Set password</button>
+            <button type="button" className="btn small" onClick={done}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {panel === 'delete' && (
+        <div className="user-panel">
+          <p>
+            Delete <strong>{user.email}</strong>, their {user.books} {user.books === 1 ? 'field book' : 'field books'} and {formatBytes(user.usedBytes)} of
+            files? This can't be undone.
+          </p>
+          <div className="row">
+            <button className="btn danger small" onClick={() => act(() => api.adminDeleteUser(user.id))}>
+              Delete this account
+            </button>
+            <button className="btn small" onClick={done}>
+              Keep it
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}

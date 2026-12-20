@@ -1,0 +1,10 @@
+// Only for worker/api.test.ts: the Worker with a throwaway database and
+// bucket, and no built app behind it.
+{
+  "name": "openfieldview-test",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "test" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "test" }],
+  "vars": { "ADMIN_EMAIL": "Admin@Example.com", "ADMIN_PASSWORD": "admin-setup-1" }
+}

@@ -1,10 +1,10 @@
 # Hosting OpenFieldView on Cloudflare (openfieldview.org)
 
-The site is a Cloudflare Worker named `openfieldview` that serves the built app from `dist/` ([`wrangler.jsonc`](../wrangler.jsonc)). It has no server code. Cloudflare's **Workers Builds** watches this repo: every push to `main` (which includes every merged pull request) runs the tests, builds, and deploys to https://openfieldview.org. Other branches and pull requests get a separate preview address and never touch the live site.
+The site is one Cloudflare Worker named `openfieldview` ([`wrangler.jsonc`](../wrangler.jsonc)). It serves the built app from `dist/` and answers `/api` with the code in [`worker/`](../worker). Accounts, field books and the list of files are in a **D1** database, and the uploaded files are in an **R2** bucket, both named `openfieldview`.
 
-Cloudflare now steers new static sites to Workers rather than Pages; for a site like this one it works the same way and is free.
+Cloudflare's **Workers Builds** watches this repo: every push to `main` (which includes every merged pull request) runs the tests, builds, and deploys to https://openfieldview.org. Other branches and pull requests get a separate preview address and never replace the live site.
 
-About 20 minutes of clicking. Do the steps in order.
+Steps 1 to 4 put the site on the domain (about 20 minutes). Step 5 switches on accounts and field books (about 15 minutes). Do them in order.
 
 ## 1. Create the Worker from the GitHub repo
 
@@ -21,7 +21,7 @@ About 20 minutes of clicking. Do the steps in order.
    | Non-production branch deploy command | leave the default |
    | Path / root directory | leave empty (`/`) |
 
-5. Click **Deploy**. The first build takes 1 to 2 minutes. When it finishes, the Worker opens with an address like `https://openfieldview.<your-account>.workers.dev`. Open it and load a sample job to check it.
+5. Click **Deploy**. The first build takes a few minutes. It fails until step 5 is done, because the Worker needs its database.
 
 You can change any of these later under the Worker's **Settings → Build**. Check there that **Branch control → Production branch** is `main` and **Builds for non-production branches** is on (that gives each pull request a preview link, which Cloudflare posts as a comment on the PR; turn it off if you don't want those).
 
@@ -44,9 +44,69 @@ Once openfieldview.org works:
 
 GitHub Actions (the **Test** workflow) still runs the tests on every pull request; it no longer deploys anything.
 
+## 5. Accounts and field books
+
+### 5a. Let the build create the database
+
+The build makes the D1 database and the R2 bucket itself the first time it deploys, but the access token Cloudflare gave it can't touch D1 yet.
+
+1. In the Worker, open **Settings → Build** and note the name under **API token**.
+2. Click your profile icon (top right) → **My Profile** → **API Tokens**. Find that token → **⋯** → **Edit**.
+3. Under **Permissions**, click **Add more** and choose **Account** · **D1** · **Edit**. Then **Continue to summary** → **Update token**.
+
+If you'd rather not change the token, create the database by hand instead: **Storage & Databases → D1 SQL Database → Create**, name it `openfieldview`, then copy its **Database ID** into `wrangler.jsonc` as `"database_id"` next to `"database_name"`. The ID isn't a secret. The Worker creates its own tables the first time it runs; there's no migration step.
+
+### 5b. Switch on R2
+
+1. Left sidebar: **Storage & Databases → R2 Object Storage**. If Cloudflare asks you to add R2 to the account, do that; it needs a payment method on file but the free allowance applies.
+2. A bucket named `openfieldview` is made on the first deploy. If you already made one with that name, it's used as it is.
+
+### 5c. Make a Turnstile widget
+
+Turnstile is the check that keeps robots from signing up. Usually nobody sees it.
+
+1. Left sidebar: **Turnstile** → **Add widget**.
+2. Name it `OpenFieldView signup`. Under hostnames add `openfieldview.org`, and your `workers.dev` address (`<your-account>.workers.dev`) so preview links work too. Widget mode **Managed**. Click **Create**.
+3. Keep the page open: it shows a **Site Key** and a **Secret Key** for the next step.
+
+### 5d. Add the secrets
+
+In the Worker, open **Settings → Variables and Secrets → Add**. Add these four, each with the type **Secret** (a plain variable would be wiped by the next deploy), then **Deploy**:
+
+| Name | Value |
+| --- | --- |
+| `ADMIN_EMAIL` | the email address the admin signs in with |
+| `ADMIN_PASSWORD` | a setup password, used once in step 5e |
+| `TURNSTILE_SITE_KEY` | the Site Key from step 5c |
+| `TURNSTILE_SECRET` | the Secret Key from step 5c |
+
+Without the Turnstile pair, signup still works but has no robot check, and the Admin page says so.
+
+### 5e. Deploy and become the admin
+
+1. Start a build: merge the pull request, or in the Worker open **Deployments** and retry the last build.
+2. Open https://openfieldview.org, tap **Sign in**, and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. That makes the admin account. Nobody else can sign up with that email.
+3. Open **Account** and change the password to your real one. The setup password stops working for good once the admin account exists, so you can delete the `ADMIN_PASSWORD` secret.
+4. Open **Admin**. From there: every account and what it uses, a per-account upload limit, set a password for someone who forgot theirs (there's no email, so that's how resets work), keep original photos for an account, disable or delete an account, **Pause signups**, and the cap on what the whole site may store.
+
+## Keeping the bill at zero
+
+Everything here fits Cloudflare's free allowances, and the app has limits so it stays there:
+
+- **Storage (R2).** The first 10 GB are free; after that it's about 2 cents per GB a month. The site stops taking uploads at 8 GB in total (changeable on the Admin page), and each account has its own limit, 100 MB by default.
+- **Uploads and downloads (R2 operations).** 1 million writes and 10 million reads a month are free. An account can add at most 3,000 files a day.
+- **Database (D1) and the Worker.** On the free plan these stop for the day when the allowance runs out; they don't bill. The Worker's allowance is 100,000 requests a day, which only counts the API and field book pages, not the app's own files.
+- **Signup.** Turnstile, and ten signups an hour from one network. **Pause signups** on the Admin page closes the door if something gets through.
+
+R2 is the only part that can cost money. To hear about it straight away, set a budget alert: **Manage Account → Billing → Billable Usage → Create budget alert**, with a threshold of 1 dollar and your email. It sends an email when the month's charges pass that amount; it doesn't stop anything.
+
+Passwords are hashed with PBKDF2 at 10,000 rounds, a light setting chosen to fit the free plan's 10 ms of processor time per request. On the Workers Paid plan (5 dollars a month), raise `ITERATIONS` in [`worker/crypto.ts`](../worker/crypto.ts); each account moves to the stronger hash the next time it signs in.
+
 ## Day to day
 
-- Merge a pull request (or push to `main`): Cloudflare builds and deploys in about 2 minutes. Progress and logs: Worker → **Deployments**.
+- Merge a pull request (or push to `main`): Cloudflare builds and deploys in a few minutes. Progress and logs: Worker → **Deployments**.
 - A failed build or failed test leaves the previous version live.
-- Roll back: Worker → **Deployments** → pick an earlier version → **Deploy**… (rollback).
+- Roll back: Worker → **Deployments** → pick an earlier version → **Deploy**… (rollback). The database and the files aren't rolled back.
+- Preview links for pull requests use the same database and bucket as the live site.
+- To look at what's stored: **Storage & Databases → R2 Object Storage → openfieldview** is laid out as `<email>/<book code>-<book name>/<upload time>/<file>`.
 - From a computer, `npm run deploy` deploys by hand (needs `npx wrangler login` once).
