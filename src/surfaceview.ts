@@ -20,6 +20,8 @@ export interface SurfaceViewOptions {
   font: string[];
   /** The layer to draw the surface under (linework and points stay on top). */
   before: () => string | undefined;
+  /** Whether the job is on the earth, so the land around its surface rises in 3D too. */
+  world: () => boolean;
   readPref: (key: string) => string | null;
   writePref: (key: string, value: string) => void;
 }
@@ -40,7 +42,7 @@ const LIST_MAX = 50;
 export function initSurfaceView(o: SurfaceViewOptions) {
   const { map } = o;
   // Read by the map layers each time a surface is shown, so it follows the job's units.
-  const options = { unit: 1, unitLabel: 'm', font: o.font, before: o.before };
+  const options = { unit: 1, unitLabel: 'm', font: o.font, before: o.before, world: o.world };
   const dtm = initDtm(map, options);
   let layers = readLayers();
   let hidden = false;

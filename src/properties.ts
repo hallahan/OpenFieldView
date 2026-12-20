@@ -251,12 +251,18 @@ export interface Unit {
 export const METERS: Unit = { label: 'm', meters: 1 };
 export const US_SURVEY_FEET: Unit = { label: 'sft', meters: 1200 / 3937 };
 
-/** The unit a job's distance units name, such as USSurveyFeet. */
+/**
+ * The unit a job's distance units name, such as USSurveyFeet. A job that
+ * doesn't say (a TBC project, a unit this app doesn't know) is taken to be
+ * in US survey feet.
+ */
 export function unitOf(distanceUnits: string | undefined): Unit {
-  const u = (distanceUnits ?? '').toLowerCase();
+  const u = (distanceUnits ?? '').trim().toLowerCase();
   if (u.includes('survey')) return US_SURVEY_FEET;
   if (u.includes('feet') || u.includes('foot')) return { label: 'ift', meters: 0.3048 };
-  return METERS;
+  // JobXML writes Metres.
+  if (u === 'm' || u.includes('metre') || u.includes('meter')) return METERS;
+  return US_SURVEY_FEET;
 }
 
 /** A job's distance units in plain words: JobXML writes them as Metres, USSurveyFeet and InternationalFeet. */

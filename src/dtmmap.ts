@@ -5,12 +5,18 @@
 // Everything is made in the browser from the TIN: contours as lines, the
 // color ramp and hillshade as images laid over the TIN's extent, and the
 // terrain from height tiles cut from a grid of the TIN on demand (a custom
-// "dtm://" protocol). Outside the TIN the terrain carries on at the height of
-// its nearest edge, so there's no cliff where the survey stops.
+// "dtm://" protocol). Outside the TIN the land is raised from the open
+// terrain tiles the topo basemap uses, lifted or lowered as a whole to meet
+// the survey's heights, and blended into the TIN's edge over a short
+// distance, so there's no cliff where the survey stops and the hills around
+// it aren't flat. A job drawn in its own coordinates isn't anywhere on the
+// earth: there the terrain carries on at the height of the TIN's nearest edge.
 
 import maplibregl from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import { contourInterval, contours, colorPixels, fillNearest, hillshade, rasterize, shadePixels, zRange, type Grid, type Plane, type Surface } from './surface';
+import { contourInterval, contours, colorPixels, hillshade, nearestFill, rasterize, shadePixels, zRange, type Grid, type Plane, type Surface } from './surface';
+import { TERRAIN_MAXZOOM } from './topo';
+import { median, putTerrarium, sampleTile, TILE, worldHeights, worldTile } from './worldheight';
 
 export interface DtmLayers {
   contours: boolean;
@@ -26,6 +32,11 @@ export interface DtmOptions {
   font: string[];
   /** The layer to put the DTM under, if any (points and linework stay on top). */
   before?: () => string | undefined;
+  /**
+   * Whether the surface sits on the earth, so the land around it in 3D comes
+   * from the open terrain tiles. Not for a job drawn in its own coordinates.
+   */
+  world?: () => boolean;
 }
 
 export interface DtmInfo {
@@ -41,8 +52,24 @@ export interface DtmInfo {
 export const DTM_LAYERS = ['dtm-shade', 'dtm-color', 'dtm-contour-minor', 'dtm-contour-index', 'dtm-contour-label', 'dtm-crossings'];
 export const DTM_CROSSINGS = 'dtm-crossings';
 
-const grids = new Map<string, { g: Grid; z: Float32Array; plane: Plane }>();
+interface GridEntry {
+  g: Grid;
+  /** Heights with the margin filled from the nearest cell, and how many cells away that is. */
+  z: Float32Array;
+  dist: Float32Array;
+  plane: Plane;
+  /** Some of the TIN's vertices as [longitude, latitude, height]: where the survey's heights and the terrain tiles' are compared. */
+  marks: [number, number, number][];
+  /** What to add to the terrain tiles' heights to meet the survey's, once worked out. */
+  offset?: Promise<number | undefined>;
+}
+
+const grids = new Map<string, GridEntry>();
 let protocolAdded = false;
+/** Meters outside the TIN over which its heights give way to the terrain tiles'. */
+const BLEND = 20;
+/** Most vertices compared with the terrain tiles. */
+const MARKS = 300;
 
 function addProtocol() {
   if (protocolAdded) return;
@@ -52,16 +79,46 @@ function addProtocol() {
     const entry = m && grids.get(m[1]);
     if (!m || !entry) throw new Error(`No DTM for ${params.url}`);
     const [z, x, y] = [Number(m[2]), Number(m[3]), Number(m[4])];
-    return { data: await terrainTile(entry, z, x, y) };
+    return { data: await terrainTile(entry, z, x, y, /[?&]w=1\b/.test(params.url)) };
   });
 }
 
-/** A 256 px Terrarium-encoded height tile of the grid, as PNG bytes. */
-async function terrainTile(entry: { g: Grid; z: Float32Array; plane: Plane }, z: number, tx: number, ty: number): Promise<ArrayBuffer> {
-  const size = 256;
-  const { g, z: heights, plane } = entry;
+/**
+ * The survey's heights less the terrain tiles' at the same places (the
+ * median), or undefined when the tiles can't be had. Tried again on a later
+ * tile after a failure.
+ */
+async function worldOffset(entry: GridEntry): Promise<number | undefined> {
+  const promise = (entry.offset ??= worldHeights(entry.marks.map(([lon, lat]) => [lon, lat])).then((w) =>
+    median(entry.marks.map((m, i) => m[2] - w[i]).filter(Number.isFinite)),
+  ));
+  const offset = await promise;
+  if (offset === undefined && entry.offset === promise) entry.offset = undefined;
+  return offset;
+}
+
+/**
+ * A 256 px Terrarium-encoded height tile of the grid, as PNG bytes. With
+ * `world`, the land outside the TIN comes from the terrain tile there (its
+ * parent past the finest zoom there is).
+ */
+async function terrainTile(entry: GridEntry, z: number, tx: number, ty: number, world: boolean): Promise<ArrayBuffer> {
+  const size = TILE;
+  const { g, z: heights, dist, plane } = entry;
   const px = new Uint8ClampedArray(size * size * 4);
   const n = 2 ** z;
+  let ground: Float32Array | undefined;
+  let offset = 0;
+  const up = Math.max(0, z - TERRAIN_MAXZOOM);
+  const [ax, ay] = [tx >> up, ty >> up];
+  if (world) {
+    const o = await worldOffset(entry);
+    if (o !== undefined) {
+      ground = await worldTile(z - up, ax, ay);
+      offset = o;
+    }
+  }
+  const blend = Math.max(BLEND, 4 * g.cell);
   const sample = (col: number, row: number) => {
     const c = Math.min(g.cols - 1, Math.max(0, col));
     const r = Math.min(g.rows - 1, Math.max(0, row));
@@ -79,12 +136,22 @@ async function terrainTile(entry: { g: Grid; z: Float32Array; plane: Plane }, z:
     for (let pxx = 0; pxx < size; pxx++) {
       const lon = ((tx + (pxx + 0.5) / size) / n) * 360 - 180;
       const [x, y] = plane.toXY(lon, lat);
-      const h = sample((x - g.x0) / g.cell - 0.5, (g.y0 - y) / g.cell - 0.5) + 32768;
-      const i = (py * size + pxx) * 4;
-      px[i] = Math.floor(h / 256);
-      px[i + 1] = Math.floor(h % 256);
-      px[i + 2] = Math.floor((h - Math.floor(h)) * 256);
-      px[i + 3] = 255;
+      const col = (x - g.x0) / g.cell - 0.5;
+      const row = (g.y0 - y) / g.cell - 0.5;
+      let h = sample(col, row);
+      if (ground) {
+        // How far outside the TIN, in meters: from the nearest grid cell, plus the way to the grid from beyond it.
+        const cf = Math.min(g.cols - 1, Math.max(0, col));
+        const rf = Math.min(g.rows - 1, Math.max(0, row));
+        const cells = dist[Math.round(rf) * g.cols + Math.round(cf)] + Math.hypot(col - cf, row - rf);
+        const t = Math.min(1, (cells * g.cell) / blend);
+        if (t > 0) {
+          const w = t * t * (3 - 2 * t);
+          const land = sampleTile(ground, ((tx + (pxx + 0.5) / size) / 2 ** up - ax) * size - 0.5, ((ty + (py + 0.5) / size) / 2 ** up - ay) * size - 0.5) + offset;
+          h = h * (1 - w) + land * w;
+        }
+      }
+      putTerrarium(px, py * size + pxx, h);
     }
   }
   const blob = await toPng(px, size, size);
@@ -163,7 +230,10 @@ export function initDtm(map: maplibregl.Map, options: DtmOptions) {
       const cell = Math.max(0.05, Math.max(x1 - x0, y1 - y0) / 2000);
       grid = rasterize(surface, cell, 2);
       info = { range, interval, indexInterval: interval * indexEvery, cell };
-      grids.set(key, { g: grid, z: fillNearest(grid), plane });
+      const filled = nearestFill(grid);
+      const every = Math.max(1, Math.ceil(surface.vertices.length / MARKS));
+      const marks = surface.vertices.filter((_, i) => i % every === 0).map((v): [number, number, number] => [...plane!.toLonLat(v.x, v.y), v.z]);
+      grids.set(key, { g: grid, z: filled.z, dist: filled.dist, plane, marks });
       const ll = (x: number, y: number) => plane!.toLonLat(x, y);
       const right = grid.x0 + grid.cols * cell;
       const bottom = grid.y0 - grid.rows * cell;
@@ -203,7 +273,8 @@ export function initDtm(map: maplibregl.Map, options: DtmOptions) {
     if (!grid || !corners || !info) return;
     const before = options.before?.();
     const vis = (on: boolean) => ({ visibility: on ? 'visible' : 'none' }) as const;
-    map.addSource('dtm-dem', { type: 'raster-dem', tiles: [`dtm://${key}/{z}/{x}/{y}?v=${version}`], tileSize: 256, encoding: 'terrarium', maxzoom: 18 });
+    const world = options.world?.() ? 1 : 0;
+    map.addSource('dtm-dem', { type: 'raster-dem', tiles: [`dtm://${key}/{z}/{x}/{y}?v=${version}&w=${world}`], tileSize: 256, encoding: 'terrarium', maxzoom: 18 });
     if (shadeUrl) {
       map.addSource('dtm-shade', { type: 'image', url: shadeUrl, coordinates: corners });
       map.addLayer({ id: 'dtm-shade', type: 'raster', source: 'dtm-shade', layout: vis(layers.hillshade), paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, before);

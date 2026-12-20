@@ -189,8 +189,10 @@ try {
 }
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right');
-map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
-map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+// One scale bar, in the unit lengths are shown in (setUnits keeps it so).
+const scaleBar = new maplibregl.ScaleControl({ unit: units === 'm' ? 'metric' : 'imperial' });
+// Bottom left: on a phone the button that brings the menu back waits at the bottom right.
+map.addControl(scaleBar, 'bottom-left');
 
 let creditsShown = '';
 /**
@@ -239,6 +241,8 @@ const surfaceView = initSurfaceView({
   map,
   font: ['Noto Sans Regular'],
   before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  // A job drawn in its own coordinates sits at 0°, 0° and has no land around it.
+  world: () => !plainView(),
   readPref,
   writePref,
 });
@@ -1592,40 +1596,49 @@ function writePref(key: string, value: string) {
 // ---------------------------------------------------------------- sidebar
 
 // On narrow screens the sidebar is a menu under the map, with a bar between
-// the two. The screen is all map (the menu hidden), shared between them, or
-// all menu. The button on the bar steps from one to the next, and dragging
-// the bar sets how the screen is shared.
+// the two that carries the app's name. The screen is all map (the menu
+// hidden), shared between them, or all menu. The bar's up arrow gives the
+// menu more of the screen and its down arrow the map, a step at a time, and
+// dragging the bar sets how the screen is shared. With all map, the up arrow
+// waits alone at the map's bottom right.
 const sheet = $('#sidebar');
 const sheetBar = $('#sheet-bar');
-const sheetToggle = $<HTMLButtonElement>('#sheet-toggle');
+const sheetUpButton = $<HTMLButtonElement>('#sheet-up');
+const sheetDownButton = $<HTMLButtonElement>('#sheet-down');
 const isSheet = () => window.matchMedia('(max-width: 760px)').matches;
 type SheetState = 'hidden' | 'partial' | 'full';
 let sheetState: SheetState = 'partial';
-/** Which way the button steps from the shared screen: on to all menu, or back to all map. */
-let sheetUp = false;
 /** The least of the screen, in pixels, that the map or the menu keeps while they share it. */
 const SHEET_LEAST = 96;
+/** The bar's height in pixels (style.css: #sheet-bar). */
+const SHEET_BAR = 44;
 
 const CHEVRON = (up: boolean) =>
   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M3.5 10.5 8 6l4.5 4.5' : 'M3.5 6 8 10.5 12.5 6'}"/></svg>`;
 
+sheetUpButton.innerHTML = CHEVRON(true);
+sheetDownButton.innerHTML = CHEVRON(false);
+
 function setSheetState(next: SheetState) {
-  // Coming from all map the button goes on up; coming from all menu, on down.
-  if (sheetState === 'hidden' && next === 'partial') sheetUp = true;
-  if (sheetState === 'full' && next === 'partial') sheetUp = false;
   sheetState = next;
   document.body.classList.toggle('sheet-hidden', next === 'hidden');
   document.body.classList.toggle('sheet-full', next === 'full');
-  // The button says what a tap gives more of.
-  const up = next === 'hidden' || (next === 'partial' && sheetUp);
-  sheetToggle.innerHTML = `${CHEVRON(up)}<span>${up ? 'Menu' : 'Map'}</span>`;
-  sheetToggle.setAttribute('aria-label', next === 'hidden' ? 'Show the menu' : next === 'full' ? 'Show the map' : sheetUp ? 'Make the menu fill the screen' : 'Hide the menu, for all of the map');
+  // Only the arrows that have somewhere to go.
+  sheetUpButton.hidden = next === 'full';
+  sheetDownButton.hidden = next === 'hidden';
+  const up = next === 'hidden' ? 'Show the menu' : 'Make the menu fill the screen';
+  const down = next === 'full' ? 'Show the map' : 'Hide the menu, for all of the map';
+  sheetUpButton.setAttribute('aria-label', up);
+  sheetUpButton.title = up;
+  sheetDownButton.setAttribute('aria-label', down);
+  sheetDownButton.title = down;
   sheetBar.title = next === 'partial' ? 'Drag to give the map or the menu more of the screen' : '';
 }
 
-/** One step: all map, shared, all menu, and back again. */
-function stepSheet() {
-  setSheetState(sheetState === 'partial' ? (sheetUp ? 'full' : 'hidden') : 'partial');
+/** One step: up gives the menu more of the screen (all map, shared, all menu), down the map. */
+function stepSheet(up: boolean) {
+  if (up) setSheetState(sheetState === 'hidden' ? 'partial' : 'full');
+  else setSheetState(sheetState === 'full' ? 'partial' : 'hidden');
 }
 
 /**
@@ -1647,19 +1660,21 @@ const savedShare = Number(readPref('sheetShare'));
 if (savedShare > 0.1 && savedShare < 0.9) setSheetShare(savedShare);
 setSheetState('partial');
 
-// A drag moves the bar; the bar holds the pointer meanwhile, so a drag begun
-// on the button works too. A tap steps, but on its click and not when the
-// finger lifts: a phone sends the click afterward to whatever is under the
-// finger by then, which would be the map where the bar had been.
+// A drag moves the bar, wherever on it it starts, arrows and name included;
+// once it is a drag the bar holds the pointer. A tap on an arrow steps, but
+// on its click and not when the finger lifts: a phone sends the click
+// afterward to whatever is under the finger by then, which would be the map
+// where the bar had been. The pointer is only taken once the finger moves,
+// so a tap's click still reaches the arrow or the name it was on.
 let sheetDrag: { id: number; from: number; grip: number; moved: boolean } | undefined;
 /** When a drag of the bar last ended, so the click a mouse sends after it isn't taken for a tap. */
 let sheetDragged = 0;
+const justDragged = () => performance.now() - sheetDragged < 400;
 sheetBar.addEventListener('pointerdown', (e) => {
   if (!isSheet() || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const box = sheetBar.getBoundingClientRect();
   // From the finger to the top of the menu, which is the bottom of the bar.
   sheetDrag = { id: e.pointerId, from: e.clientY, grip: box.bottom - e.clientY, moved: false };
-  sheetBar.setPointerCapture(e.pointerId);
   // With a mouse, a press that starts selecting text or dragging a selection would take the pointer away.
   e.preventDefault();
 });
@@ -1669,14 +1684,15 @@ sheetBar.addEventListener('pointermove', (e) => {
   if (!sheetDrag.moved && Math.abs(e.clientY - sheetDrag.from) < 6) return;
   if (!sheetDrag.moved) {
     sheetDrag.moved = true;
+    sheetBar.setPointerCapture(e.pointerId);
     // The button in the map's corner stands in for a bar at the foot of the screen.
     if (sheetState === 'hidden') sheetDrag.grip = sheetBar.offsetHeight / 2;
     if (sheetState !== 'partial') setSheetState('partial');
     document.body.classList.add('sheet-dragging');
   }
   const screen = window.innerHeight;
-  const menu = Math.min(screen - 40, Math.max(0, screen - e.clientY - sheetDrag.grip));
-  document.documentElement.style.setProperty('--sheet-height', `${menu + 40}px`);
+  const menu = Math.min(screen - SHEET_BAR, Math.max(0, screen - e.clientY - sheetDrag.grip));
+  document.documentElement.style.setProperty('--sheet-height', `${menu + SHEET_BAR}px`);
 });
 const sheetLetGo = (e: PointerEvent) => {
   if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
@@ -1688,7 +1704,7 @@ const sheetLetGo = (e: PointerEvent) => {
   if (e.type === 'pointercancel') return setSheetShare(savedShareNow());
   // Let go near the foot of the screen puts the menu away; near the top, it takes the screen.
   const screen = window.innerHeight;
-  const taken = sheet.getBoundingClientRect().height + 40;
+  const taken = sheet.getBoundingClientRect().height + SHEET_BAR;
   if (taken < SHEET_LEAST) {
     setSheetShare(savedShareNow());
     setSheetState('hidden');
@@ -1707,9 +1723,16 @@ function savedShareNow(): number | undefined {
   const v = Number(readPref('sheetShare'));
   return v > 0.1 && v < 0.9 ? v : undefined;
 }
-// A tap anywhere on the bar, or the button pressed from the keyboard.
-sheetBar.addEventListener('click', () => {
-  if (isSheet() && performance.now() - sheetDragged > 400) stepSheet();
+// A tap on an arrow, or one pressed from the keyboard.
+sheetUpButton.addEventListener('click', () => {
+  if (isSheet() && !justDragged()) stepSheet(true);
+});
+sheetDownButton.addEventListener('click', () => {
+  if (isSheet() && !justDragged()) stepSheet(false);
+});
+// The name goes to the field books, unless the finger was dragging the bar.
+$('#sheet-title').addEventListener('click', (e) => {
+  if (justDragged()) e.preventDefault();
 });
 
 document.querySelectorAll<HTMLButtonElement>('#tabs button').forEach((b) =>
@@ -2038,6 +2061,7 @@ function setUnits(next: UnitChoice, keep: boolean) {
   if (next === units) return renderUnits();
   units = next;
   renderUnits();
+  scaleBar.setUnit(units === 'm' ? 'metric' : 'imperial');
   renderShift();
   rebuildSurface();
   renderDetail();
