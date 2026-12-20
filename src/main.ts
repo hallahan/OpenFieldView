@@ -189,8 +189,9 @@ try {
 }
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right');
-map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
-map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+// One scale bar, in the unit lengths are shown in (setUnits keeps it so).
+const scaleBar = new maplibregl.ScaleControl({ unit: units === 'm' ? 'metric' : 'imperial' });
+map.addControl(scaleBar, 'bottom-right');
 
 let creditsShown = '';
 /**
@@ -2038,6 +2039,7 @@ function setUnits(next: UnitChoice, keep: boolean) {
   if (next === units) return renderUnits();
   units = next;
   renderUnits();
+  scaleBar.setUnit(units === 'm' ? 'metric' : 'imperial');
   renderShift();
   rebuildSurface();
   renderDetail();

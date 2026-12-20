@@ -226,6 +226,8 @@ Lengths are shown in **US survey feet** unless you choose **Meters**: coordinate
 
 - A job recorded in **international feet** keeps its own foot when feet are chosen. The two feet differ by two parts in a million, which is four feet in a State Plane northing of two million.
 - What you type follows it too: coordinates and distances typed into **Draw**, and the numbers the AI tools take and give.
+- The map's **scale bar** is in it as well: one bar, in feet or in meters, not both.
+- A job that **doesn't say its unit** (a TBC project, for one) is taken to be in US survey feet, so its plans and drawings are in feet too.
 - **Plans and drawings** saved from a job (PDF, DXF) stay in the job's own unit, as do the offsets a feature library's line codes carry, the points tables kept for the AI connector, and how a file is read (the **Distance units** of a points file say what unit the file is in, not what the page shows).
 
 ## Use with AI

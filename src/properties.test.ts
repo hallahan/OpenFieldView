@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseJxl } from './jxl';
-import { dms, formatProp, humanize, latLonDms, unitWords, type PropGroup } from './properties';
+import { dms, formatProp, humanize, latLonDms, METERS, unitOf, unitWords, US_SURVEY_FEET, type PropGroup } from './properties';
 
 const sample = readFileSync(resolve(__dirname, '../public/sample.jxl'), 'utf8');
 const access2026 = readFileSync(resolve(__dirname, 'fixtures/access-2026.jxl'), 'utf8');
@@ -56,6 +56,19 @@ describe('point properties', () => {
     expect(humanize('NetworkRTK')).toBe('Network RTK');
     expect(humanize('AINSAlignment')).toBe('AINS alignment');
     expect(formatProp({ label: 'h', value: 1, kind: 'length' }, { label: 'sft', meters: 1200 / 3937 })).toBe('3.281 sft');
+  });
+
+  it('reads the unit a job names, and takes US survey feet when it names none', () => {
+    expect(unitOf('USSurveyFeet')).toBe(US_SURVEY_FEET);
+    expect(unitOf('US survey feet')).toBe(US_SURVEY_FEET);
+    expect(unitOf('InternationalFeet')).toEqual({ label: 'ift', meters: 0.3048 });
+    // JobXML's own spelling, and the app's.
+    expect(unitOf('Metres')).toBe(METERS);
+    expect(unitOf('Meters')).toBe(METERS);
+    // A TBC project doesn't say, and neither does a unit this app has no name for.
+    expect(unitOf(undefined)).toBe(US_SURVEY_FEET);
+    expect(unitOf('')).toBe(US_SURVEY_FEET);
+    expect(unitOf('Unknown12')).toBe(US_SURVEY_FEET);
   });
 
   it("names a job's distance units in plain words, whatever the file calls them", () => {
