@@ -10,10 +10,14 @@
   </head>
   <body>
     <div id="app">
-      <!-- Phones: the bar between the map and the menu. Drag it to share the screen between them; the button steps between all map, both, and all menu. -->
+      <!-- Phones: the bar between the map and the menu, with the app's name. Drag it to share the screen between them; the arrows step between all map, both, and all menu. -->
       <div id="sheet-bar">
+        <a id="sheet-title" href="/" title="Your field books" draggable="false"><img class="logo" src="/binoculars.svg" alt="" draggable="false" />OpenFieldView</a>
         <span class="grab" aria-hidden="true"></span>
-        <button id="sheet-toggle" type="button"></button>
+        <span id="sheet-arrows">
+          <button id="sheet-up" type="button"></button>
+          <button id="sheet-down" type="button"></button>
+        </span>
       </div>
       <aside id="sidebar">
         <header>

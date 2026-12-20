@@ -469,6 +469,14 @@ export function rasterize(s: Surface, cell: number, pad = 0): Grid {
 
 /** A copy of the grid with every NaN cell given the value of the nearest cell on the surface. */
 export function fillNearest(g: Grid): Float32Array {
+  return nearestFill(g).z;
+}
+
+/**
+ * The grid with every empty cell given the height of the nearest cell that
+ * has one, and how far that is, in cells (0 on the TIN).
+ */
+export function nearestFill(g: Grid): { z: Float32Array; dist: Float32Array } {
   const { cols, rows } = g;
   const src = new Int32Array(cols * rows).fill(-1);
   const d = new Float32Array(cols * rows).fill(Infinity);
@@ -506,8 +514,12 @@ export function fillNearest(g: Grid): Float32Array {
       }
     }
   const out = new Float32Array(cols * rows);
-  for (let i = 0; i < out.length; i++) out[i] = src[i] >= 0 ? g.z[src[i]] : 0;
-  return out;
+  const dist = new Float32Array(cols * rows);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = src[i] >= 0 ? g.z[src[i]] : 0;
+    dist[i] = Math.sqrt(d[i]);
+  }
+  return { z: out, dist };
 }
 
 /**
