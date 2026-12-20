@@ -21,6 +21,12 @@ export interface BookSummary {
   points?: number;
   /** [west, south, east, north] in degrees. */
   bounds?: [number, number, number, number];
+  /**
+   * What the map shows when the book is opened, [west, south, east, north] in
+   * degrees: the points measured on the job, without keyed-in control miles
+   * away. The page goes there at once, before the files have arrived.
+   */
+  frame?: [number, number, number, number];
   /** Short description of the coordinate system the data is in. */
   crs?: string;
 }

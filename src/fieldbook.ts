@@ -84,6 +84,8 @@ export interface FieldBookHost {
   geoid(name: string): Promise<GeoidGrid | undefined>;
   /** What the open file is, for the book's card. */
   summary(): BookSummary | undefined;
+  /** Show this part of the world, [west, south, east, north], at once. */
+  startAt(frame: [number, number, number, number]): void;
   setSheet(expanded: boolean): void;
   /**
    * Where a grid position in metres goes on the map when the open job is
@@ -212,6 +214,9 @@ export function initFieldBook(host: FieldBookHost) {
     const { book } = view;
     document.title = `${book.name} · OpenFieldView`;
     document.body.classList.toggle('book-owner', book.owner);
+    // Straight to where the data is, as the book's summary has it: the files take a while to arrive.
+    const known = book.summary?.crs === 'Assumed coordinates' ? undefined : (book.summary?.frame ?? book.summary?.bounds);
+    if (Array.isArray(known) && known.length === 4) host.startAt(known);
     try {
       projection = book.crs ? JSON.parse(book.crs) : undefined;
     } catch {
@@ -1110,7 +1115,9 @@ export function initFieldBook(host: FieldBookHost) {
     const book = view.book;
     // Only when the files have changed since the last picture.
     const state = entries.map((e) => e.shown.id).join(',');
-    if (!state || pref(`book.${book.id}.card`) === state) return;
+    // A summary from before the book kept where its map starts is made again once.
+    const current = pref(`book.${book.id}.card`) === state && (!!book.summary?.frame || book.summary?.crs === 'Assumed coordinates');
+    if (!state || current) return;
     await new Promise<void>((resolve) => (map.loaded() ? resolve() : map.once('idle', () => resolve())));
     // Let the fit to the job finish.
     await new Promise((r) => setTimeout(r, 1500));

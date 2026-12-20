@@ -263,6 +263,7 @@ const fieldBook = initFieldBook({
   setSheet: (expanded) => setSheet(expanded),
 });
 // What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
+  startAt,
 initAgent({
   map,
   doc: () => doc,
@@ -584,11 +585,33 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
 function refreshMap(fit: boolean) {
   (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
   refreshObservations();
-  if (!fit || !doc) return;
-  const located = doc.points.filter((p) => p.coords.mapLat !== undefined);
-  // Frame what was measured on this job: keyed-in control can be kilometres away.
+/** The points the map frames when a job opens: what was measured on it. Keyed-in control can be kilometres away. */
+function framedPoints(): JxlPoint[] {
+  const located = (doc?.points ?? []).filter((p) => p.coords.mapLat !== undefined);
   const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
-  const framed = measured.length ? measured : located;
+  return measured.length ? measured : located;
+}
+
+/**
+ * Go straight to where a field book's data is, as its summary has it, while
+ * its files are still on their way. Without this the map sat on the whole
+ * world until the job had downloaded and been read.
+ */
+function startAt(frame: [number, number, number, number]) {
+  const [west, south, east, north] = frame;
+  if (![west, south, east, north].every(Number.isFinite) || west > east || south > north || south < -90 || north > 90) return;
+  const pad = isSheet() ? 30 : 60;
+  map.fitBounds(
+    [
+      [west, south],
+      [east, north],
+    ],
+    { padding: pad, maxZoom: 18, duration: 0 },
+  );
+}
+
+  if (!fit || !doc) return;
+  const framed = framedPoints();
   if (!framed.length) return;
   const bounds = new maplibregl.LngLatBounds();
   for (const p of framed) bounds.extend([p.coords.mapLon!, p.coords.mapLat!]);
@@ -1005,7 +1028,15 @@ function bookSummary(): BookSummary | undefined {
     bounds = bounds ? [Math.min(bounds[0], x), Math.min(bounds[1], y), Math.max(bounds[2], x), Math.max(bounds[3], y)] : [x, y, x, y];
   }
   const crs = assumedJob ? 'Assumed coordinates' : [doc.crs.zoneName || doc.crs.systemName, doc.crs.referenceFrame].filter(Boolean).join(' · ');
-  return { points: doc.points.filter((p) => !p.deleted).length, bounds, crs: crs || undefined };
+  // Where the map goes when the book is next opened. Not for a job on a plain background: its places aren't on the map.
+  let frame: BookSummary['frame'];
+  if (!plainView()) {
+    for (const p of framedPoints()) {
+      const [x, y] = [p.coords.mapLon!, p.coords.mapLat!];
+      frame = frame ? [Math.min(frame[0], x), Math.min(frame[1], y), Math.max(frame[2], x), Math.max(frame[3], y)] : [x, y, x, y];
+    }
+  }
+  return { points: doc.points.filter((p) => !p.deleted).length, frame, bounds, crs: crs || undefined };
 }
 
 /** The job's grid points don't fit its coordinate system, so they look assumed. */
