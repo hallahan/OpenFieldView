@@ -133,7 +133,8 @@ function Footer() {
         Maps: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Imagery © Esri, Maxar, Earthstar Geographics,{' '}
         <a href="https://www.esri.com/">Powered by Esri</a>. Terrain:{' '}
-        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>.
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>. USGS topo:{' '}
+        <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>.
       </span>
     </footer>
   );
