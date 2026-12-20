@@ -101,7 +101,10 @@ describe('accounts', () => {
   it("makes the admin from the setup password, and never from a signup", async () => {
     // The address is spelled with capitals in the Worker's settings.
     expect((await client().post('/signup', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(409);
-    expect((await client().post('/signin', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(401);
+    const wrong = await client().post('/signin', { email: 'admin@example.com', password: 'someone-else' });
+    expect(wrong.status).toBe(401);
+    // The secrets are there, so the answer says nothing about setting the site up.
+    expect(wrong.data.error).not.toMatch(/ADMIN_/);
     const admin = client();
     const signedIn = await admin.post('/signin', { email: 'admin@example.com', password: 'admin-setup-1' });
     expect(signedIn.data.user).toMatchObject({ email: 'admin@example.com', isAdmin: true });
