@@ -517,7 +517,15 @@ export function initSketch(host: SketchHost) {
       return false;
     }
     toolFrame = f;
-    tool = new Tool(name, { frame: f, unit: host.unit(), pointNamed: (n) => named(n, f), color });
+    // The color is read when the shape is made, so one picked while drawing it counts.
+    tool = new Tool(name, {
+      frame: f,
+      unit: host.unit(),
+      pointNamed: (n) => named(n, f),
+      get color() {
+        return color;
+      },
+    });
     selected = undefined;
     vertex = undefined;
     hover = undefined;
@@ -694,7 +702,7 @@ export function initSketch(host: SketchHost) {
       dirty = false;
       ownHidden = false;
       persist();
-      say('Saved in the field book.');
+      say('');
     } catch (e) {
       say(`It wasn't saved: ${(e as Error).message} It is still kept on this device.`, true);
     } finally {
@@ -758,6 +766,8 @@ export function initSketch(host: SketchHost) {
   function renderContext() {
     const el = $('#draw-context');
     const step = tool?.step();
+    const picked = !step ? current() : undefined;
+    $('#draw-swatches').innerHTML = swatches(picked ? (picked.color ?? DEFAULT_COLOR) : color);
     if (tool && step) {
       el.innerHTML = `<p class="draw-prompt">${esc(step.prompt)}</p>
         <div class="draw-actions">
@@ -774,7 +784,6 @@ export function initSketch(host: SketchHost) {
       el.innerHTML = `<p class="draw-what" id="draw-measure">${esc(describeFeature(f, host.unit()))}</p>
         <div class="draw-edit">
           <input id="draw-label" type="text" maxlength="500" autocomplete="off" placeholder="${f.kind === 'text' ? 'The note' : 'Name or note'}" aria-label="${f.kind === 'text' ? 'The note' : 'Name or note'}" value="${esc(f.label ?? '')}" />
-          ${swatches(f.color ?? DEFAULT_COLOR)}
         </div>
         <div class="draw-actions">
           ${canReverse(f) ? '<button type="button" data-act="reverse" title="Run the line the other way (REVERSE)">Reverse direction</button>' : ''}
@@ -784,8 +793,7 @@ export function initSketch(host: SketchHost) {
         ${canReverse(f) ? `<p class="draw-hint muted">Arrows show its direction${isClosed(f) ? '' : ', from the filled handle'}. Drag a handle to move a corner, a small one to add one.</p>` : ''}`;
       return;
     }
-    el.innerHTML = `<p class="draw-prompt muted">${own.features.length ? 'Pick a tool, or tap something you drew to change it.' : 'Pick a tool and tap the map. A tap on a survey point uses its exact position.'}</p>
-      <div class="draw-edit"><span class="muted">Color</span>${swatches(color)}</div>`;
+    el.innerHTML = `<p class="draw-prompt muted">${own.features.length ? 'Pick a tool, or tap something you drew to change it.' : 'Pick a tool and tap the map. A tap on a survey point uses its exact position.'}</p>`;
   }
 
   function renderKeep() {
@@ -798,7 +806,6 @@ export function initSketch(host: SketchHost) {
         parts.push(
           `<p><span class="draw-unsaved">Not saved yet.</span> <button type="button" data-act="save" class="primary" ${saving ? 'disabled' : ''}>${saving ? 'Saving…' : 'Save to the field book'}</button>${base ? ' <button type="button" data-act="discard" class="link">Discard changes</button>' : ''}</p>`,
         );
-      else if (own.features.length) parts.push('<p class="muted">Saved in the field book. <button type="button" data-act="download" class="link">Download</button></p>');
     } else if (own.features.length) parts.push('<p class="muted">Kept on this device only. <button type="button" data-act="download" class="link">Download</button></p>');
     el.innerHTML = parts.join('');
   }
@@ -807,6 +814,9 @@ export function initSketch(host: SketchHost) {
     bar.innerHTML = `
       <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
         ${TOOLS.map((t) => `<button type="button" data-tool="${t.name}" title="${esc(t.title)}"><svg viewBox="0 0 18 18" width="18" height="18" fill="currentColor" aria-hidden="true">${t.icon}</svg><span>${t.label}</span></button>`).join('')}
+      </div>
+      <div class="draw-row">
+        <span id="draw-swatches"></span>
         <span class="draw-gap"></span>
         <button type="button" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
         <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
@@ -1007,10 +1017,25 @@ export function initSketch(host: SketchHost) {
 
   // ------------------------------------------------------------ on and off
 
+  // On a phone the bar sits under the map and is only as tall as what it holds,
+  // so the map's height changes with it: what is at the top of the map stays
+  // where it is, and only its bottom edge comes and goes.
+  const phone = matchMedia('(max-width: 760px)');
+  let mapHeight = map.getContainer().clientHeight;
+  let steadyUntil = 0;
+  map.on('resize', () => {
+    const height = map.getContainer().clientHeight;
+    const grew = height - mapHeight;
+    mapHeight = height;
+    if (grew && phone.matches && (active || performance.now() < steadyUntil)) map.panBy([0, grew / 2], { animate: false });
+  });
+
   function setActive(on: boolean) {
     if (on === active) return;
     if (on && (!keeping.editable || host.busy())) return;
     active = on;
+    // Going in or out of drawing changes the map's height too.
+    steadyUntil = performance.now() + 1000;
     toggle.classList.toggle('active', on);
     toggle.setAttribute('aria-pressed', String(on));
     bar.hidden = !on;

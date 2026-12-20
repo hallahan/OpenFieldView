@@ -1610,8 +1610,8 @@ type SheetState = 'hidden' | 'partial' | 'full';
 let sheetState: SheetState = 'partial';
 /** The least of the screen, in pixels, that the map or the menu keeps while they share it. */
 const SHEET_LEAST = 96;
-/** The bar's height in pixels (style.css: #sheet-bar). */
-const SHEET_BAR = 44;
+/** The bar's height in pixels (style.css: --sheet-bar). */
+const SHEET_BAR = 38;
 
 const CHEVRON = (up: boolean) =>
   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M3.5 10.5 8 6l4.5 4.5' : 'M3.5 6 8 10.5 12.5 6'}"/></svg>`;
