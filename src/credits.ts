@@ -1,5 +1,5 @@
 // Whose the map is. Each source of the basemap says who has to be credited
-// for it. The app says so in the small print of its menu, beside the map,
+// for it. The app says so in the small print at the end of its menu,
 // instead of over the map, where the line took room from the job.
 
 export interface CreditPiece {

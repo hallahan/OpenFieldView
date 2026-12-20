@@ -538,18 +538,11 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 /* Where the page says an AI assistant can use it. Pushed to the foot of the panel. */
 #ai-foot { margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--border); font: 13px var(--font-sans); color: var(--muted); }
 #ai-foot a, .ai-note a { color: var(--link); white-space: nowrap; }
-/* Whose the map is, in small print. On a phone the menu is small, and the
-   credits are its last lines. */
-#map-credits { margin: 0; font: 11.5px/1.35 var(--font-sans); color: var(--muted); }
+/* Whose the map is, in small print: the menu's last lines, out of the way
+   on every screen. Not held in sight, and never on the map. */
+#map-credits { margin: -4px 0 0; font: 11.5px/1.35 var(--font-sans); color: var(--muted); }
 #map-credits:empty { display: none; }
 #map-credits a { color: inherit; }
-/* Beside the map they stay in sight at the foot of the panel, whatever the panel is scrolled to. */
-@media (min-width: 761px) {
-  #map-credits {
-    position: sticky; bottom: -16px; z-index: 3; margin: -4px -16px -16px; padding: 5px 16px 6px;
-    border-top: 1px solid var(--border); background: var(--bg);
-  }
-}
 .ai-note { margin: 8px 0 0; font: 13.5px var(--font-sans); color: var(--muted); }
 .book-mode #dropzone, .book-mode .samples, .book-mode header .sub, .book-mode #book-hint { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
