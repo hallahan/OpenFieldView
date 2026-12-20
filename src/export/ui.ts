@@ -9,7 +9,7 @@ import { unitOf } from '../properties';
 import { planDxf } from './drawing';
 import type { SketchFeature } from '../sketch';
 import { buildPlan, sketchLines } from './plan';
-import { drawSheet, SHEETS, standardScales, type SheetName, type SheetOptions } from './sheet';
+import { drawSheet, SHEETS, standardScales, surveyedOn, type SheetName, type SheetOptions } from './sheet';
 
 export interface ExportJob {
   doc: JxlDocument;
@@ -135,6 +135,7 @@ export function initExport(host: ExportHost) {
         title: job.doc.job.jobName || fileBase(job.name),
         system: job.system,
         date: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+        surveyed: surveyedOn(job.doc.points.filter((p) => focus.has(p.index))),
         library: job.library,
         focus,
         // A working area drawn round the job belongs on the sheet with it.

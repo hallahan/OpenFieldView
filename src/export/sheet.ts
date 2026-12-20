@@ -31,6 +31,51 @@ export const SHEETS: Record<SheetName, Sheet> = {
   letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16 },
 };
 
+/**
+ * The days some points were measured on, oldest first, as YYYY-MM-DD: the day
+ * the data collector stored each, by the collector's own clock, so no time
+ * zone is applied. A points file or a drawing holds no times and gives none.
+ */
+export function fieldDays(points: { stored: string }[]): string[] {
+  const days = new Set<string>();
+  for (const p of points) {
+    // JobXML, .job and TBC write the year first; Carlson writes month-day-year.
+    const iso = p.stored.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const us = iso ? null : p.stored.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    const [y, m, d] = iso ? [+iso[1], +iso[2], +iso[3]] : us ? [+us[3], +us[1], +us[2]] : [0, 0, 0];
+    // A clock that was never set reads 1980, the start of GPS time.
+    if (y < 1990 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) continue;
+    days.add(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  }
+  return [...days].sort();
+}
+
+/**
+ * Days of field work in words: one day, or the first to the last, with how
+ * many days there were when they don't run on. Empty when there are none.
+ */
+export function daySpan(days: string[], locale?: string): string {
+  if (!days.length) return '';
+  const at = (day: string) => new Date(`${day}T00:00:00Z`);
+  const format = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const [first, last] = [days[0], days[days.length - 1]];
+  if (first === last) return format.format(at(first));
+  // The spaces a range is written with are ones the plan's fonts don't have.
+  const range = format.formatRange(at(first), at(last)).replace(/[\u2009\u202f\u00a0]/g, ' ');
+  const whole = Math.round((at(last).getTime() - at(first).getTime()) / 86_400_000) + 1;
+  return days.length < whole ? `${range} (${days.length} days)` : range;
+}
+
+/**
+ * When the points on a plan were measured, for its title strip. A point keyed
+ * in carries the day it was typed, which is not field work, so those count
+ * only when nothing else on the plan has a date.
+ */
+export function surveyedOn(points: { stored: string; type: string }[], locale?: string): string {
+  const measured = fieldDays(points.filter((p) => p.type !== 'Keyed in'));
+  return daySpan(measured.length ? measured : fieldDays(points), locale) || 'not dated in the file';
+}
+
 /** A scale a plan is plotted at. */
 export interface PlotScale {
   /** What the scale is called by: feet to an inch, or the N of 1:N. */
@@ -72,7 +117,10 @@ export interface SheetOptions {
   system?: string;
   /** More lines for the title strip. */
   notes?: string[];
+  /** When the plan was made, as it is to read in the title strip. */
   date?: string;
+  /** When the field data on the plan was measured (`daySpan`), as it is to read in the title strip. */
+  surveyed?: string;
   library?: FeatureLibrary;
   /** The points to frame, by their index in the job. Left out: all of them. */
   focus?: Set<number>;
@@ -595,7 +643,7 @@ export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options:
   const t = strip / 8;
   const pad = strip * 0.16;
 
-  // Right: the north arrow in a box of its own, then the date and the sheet.
+  // Right: the north arrow in a box of its own, then the dates and the sheet.
   const arrowBox = strip;
   const ax = x0 + w - arrowBox / 2;
   const ay = y0 + strip / 2;
@@ -607,10 +655,14 @@ export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options:
 
   // Middle: the scale and its bar.
   const barRoom = Math.min(70, w * 0.26);
-  const rightText = [options.date ?? '', sheet.label, 'OpenFieldView'].filter(Boolean);
+  // Two dates, and which is which: when the data was measured, and when this sheet was made from it.
+  const rightText = [options.surveyed ? `Field data: ${options.surveyed}` : '', options.date ? `Prepared: ${options.date}` : '', sheet.label, 'OpenFieldView'].filter(Boolean);
   const rightW = Math.max(...rightText.map((s) => textWidth(s, 'Helvetica', t * 1.1))) + pad;
   const rightX = x0 + w - arrowBox - pad;
-  rightText.forEach((s, i) => pdf.text(rightX, y0 + strip - pad - t * 0.9 - i * t * 1.75, s, { size: t * 1.1, align: 'right', color: i === 2 ? GREY : BLACK }));
+  const rightTop = strip - pad - t * 0.9;
+  // Three lines sit as they always have; a fourth draws them closer, down to just above the border.
+  const rightStep = Math.min(t * 1.75, (rightTop - t * 0.95) / Math.max(1, rightText.length - 1));
+  rightText.forEach((s, i) => pdf.text(rightX, y0 + rightTop - i * rightStep, s, { size: t * 1.1, align: 'right', color: s === 'OpenFieldView' ? GREY : BLACK }));
   const midX = rightX - rightW - barRoom;
   pdf.line([
     [midX - pad, y0],

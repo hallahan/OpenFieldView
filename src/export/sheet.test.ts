@@ -8,7 +8,7 @@ import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
 import { METRES, US_SURVEY_FEET, type Unit } from '../properties';
 import { buildPlan, type Plan } from './plan';
-import { drawSheet, ink, layoutSheet, plotScale, SHEETS, standardScales } from './sheet';
+import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn } from './sheet';
 
 /** A plan of bare points, for laying out. */
 function planOf(pts: [number, number][], unit: Unit = US_SURVEY_FEET): Plan {
@@ -155,6 +155,38 @@ describe('ink', () => {
   });
 });
 
+describe('the dates of the field data', () => {
+  const at = (stored: string, type = 'GNSS') => ({ stored, type });
+
+  it('are the days the data collector stored the points on, by its own clock', () => {
+    // JobXML and .job times, a Carlson date, a time late in the evening, and what holds no date.
+    expect(fieldDays([at('2026-03-16T08:01:10'), at('2026-03-14T23:59:59'), at('03-15-2026'), at('2026-03-14T07:00:00'), at(''), at('soon')])).toEqual(['2026-03-14', '2026-03-15', '2026-03-16']);
+    // A clock that was never set.
+    expect(fieldDays([at('1980-01-06T00:00:00')])).toEqual([]);
+    expect(fieldDays([])).toEqual([]);
+  });
+
+  it('read as one day, or the first to the last', () => {
+    expect(daySpan([], 'en-US')).toBe('');
+    expect(daySpan(['2026-03-14'], 'en-US')).toBe('March 14, 2026');
+    expect(daySpan(['2026-03-14', '2026-03-15', '2026-03-16'], 'en-US')).toBe('March 14 – 16, 2026');
+    expect(daySpan(['2026-03-30', '2026-03-31', '2026-04-01'], 'en-US')).toBe('March 30 – April 1, 2026');
+    expect(daySpan(['2025-12-31', '2026-01-01'], 'en-US')).toBe('December 31, 2025 – January 1, 2026');
+    // Days that don't run on say how many there were.
+    expect(daySpan(['2026-03-14', '2026-03-18', '2026-04-02'], 'en-US')).toBe('March 14 – April 2, 2026 (3 days)');
+    expect(daySpan(['2026-03-14', '2026-03-16'], 'en-GB')).toBe('14 – 16 March 2026 (2 days)');
+    // Nothing the plan's fonts can't draw.
+    expect(daySpan(['2025-12-31', '2026-01-01'], 'en-US')).toMatch(/^[\x20-\x7e–]+$/);
+  });
+
+  it('leave out the day control was keyed in, unless that is all there is', () => {
+    const keyed = at('2026-03-02T16:20:00', 'Keyed in');
+    expect(surveyedOn([keyed, at('2026-03-14T09:00:00'), at('2026-03-15T09:00:00', 'Total station')], 'en-US')).toBe('March 14 – 15, 2026');
+    expect(surveyedOn([keyed], 'en-US')).toBe('March 2, 2026');
+    expect(surveyedOn([at(''), at('', 'Keyed in')], 'en-US')).toBe('not dated in the file');
+  });
+});
+
 describe('drawing a sheet', () => {
   const now = new Date('2026-12-20T06:00:00Z');
 
@@ -164,6 +196,7 @@ describe('drawing a sheet', () => {
       title: 'Guardrail topo',
       system: 'NAD83(2011) / California zone 3',
       date: '19 December 2026',
+      surveyed: '14 – 16 December 2026',
       labels: { name: true, elevation: true },
       now,
     });
@@ -176,7 +209,9 @@ describe('drawing a sheet', () => {
     expect(page).toContain('(Scale 1 in = 40 ft)');
     expect(page).toContain('(Guardrail topo)');
     expect(page).toContain('(NAD83\\(2011\\) / California zone 3. Grid coordinates in US survey feet.)');
-    expect(page).toContain('(19 December 2026)');
+    // Both dates, each saying which it is.
+    expect(page).toContain('(Prepared: 19 December 2026)');
+    expect(page).toContain('(Field data: 14 \x96 16 December 2026)');
     // Grid lines are named where they meet the edge.
     expect(page).toContain('(N 2,000,100)');
     expect(page).toContain('(E 6,000,200)');
