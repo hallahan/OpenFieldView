@@ -194,6 +194,29 @@ const scaleBar = new maplibregl.ScaleControl({ unit: units === 'm' ? 'metric' : 
 // Bottom left: on a phone the button that brings the menu back waits at the bottom right.
 map.addControl(scaleBar, 'bottom-left');
 
+// The map's picture must fill its box. MapLibre follows the box with a
+// ResizeObserver, but it ignores the observer's first report, so a box that
+// changes between the map's start and that report (as it can while a phone's
+// browser settles its toolbars) leaves the picture short of the menu until
+// the box changes again. Seen on an iPhone in Brave. So look again whenever
+// the box or the page may have changed size, and catch the map up if it lags.
+function fitMap() {
+  const box = map.getContainer();
+  const canvas = map.getCanvas();
+  if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight) map.resize();
+}
+let fitFrame = 0;
+const fitSoon = () => {
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(fitMap);
+};
+new ResizeObserver(fitSoon).observe(map.getContainer());
+addEventListener('resize', fitSoon);
+visualViewport?.addEventListener('resize', fitSoon);
+addEventListener('pageshow', fitSoon);
+document.addEventListener('visibilitychange', fitSoon);
+map.once('load', fitSoon);
+
 let creditsShown = '';
 /**
  * Says whose the map on show is, in the small print at the foot of the menu:
