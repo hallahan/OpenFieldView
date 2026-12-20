@@ -1,6 +1,6 @@
 # OpenFieldView
 
-A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) Carlson SurvCE / SurvPC raw data (`.rw5`) and points in a text file (`.csv`, PNEZD or PENZD), and will grow to cover other data collector formats.
+A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file (`.csv`, PNEZD or PENZD) and AutoCAD or Civil 3D drawings (`.dwg`), and will grow to cover other data collector formats.
 
 Try it at https://openfieldview.org/.
 
@@ -9,7 +9,7 @@ There are two ways to use it:
 - **Open a file without an account** at https://openfieldview.org/viewer. The file is read in the browser and never leaves the device.
 - **Keep a job's files in a field book.** With a free account, a field book holds a job's field files, map layers and photos together, day by day, at one address the crew can open. See [Field books](#field-books).
 
-Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file either way and you get:
+Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with COGO points in it, either way and you get:
 
 - its points on a MapLibre map (streets, satellite or topo basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
@@ -20,6 +20,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file either way and you g
 - links that open a point, or the job, in Google Maps, Apple Maps or Organic Maps, see below
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
+- the linework and text of an AutoCAD or Civil 3D drawing (`.dwg`) drawn under the job as a map layer, see below
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
@@ -90,6 +91,23 @@ Such a file says nothing about itself, so three things are settled under the poi
 - **Columns.** A header row that names northing and easting (or Y and X) settles the order. Without one, the order is the one that puts the points inside the coordinate system: in a state plane zone or UTM, a northing read as an easting lands far outside it. Assumed coordinates fit neither way, so PNEZD is taken, and the choice is there to change.
 
 The units and column order chosen last are remembered on the device. In a field book, the owner's choices are kept with the book's coordinate system, so everyone who opens the book sees the points in the same place. Points in assumed coordinates open in their own coordinates and can be placed by hand, like any other [job in assumed coordinates](#jobs-in-assumed-coordinates). A file of latitudes and longitudes isn't read yet.
+
+## AutoCAD and Civil 3D drawings (DWG)
+
+A `.dwg` is read in the browser, with no AutoCAD or Civil 3D and nothing sent anywhere. It is two things at once:
+
+- **Its COGO points are a list of points.** A Civil 3D drawing's COGO points open like a points file: number, northing, easting, elevation and raw description, with the description as the point's code, so linework from codes, the surface and the plans work as for a job. A point's panel adds what the drawing says about it: its full description and description format, layer, point and label style, and rotations. As with a points file the coordinate system and units are chosen under the point list (the reader doesn't take them from the drawing), and points in assumed coordinates open on a plain grid and can be placed by hand.
+- **Its model space is a map layer.** Lines, arcs, circles, ellipses, polylines, splines, solid fills, hatches (as a light fill inside their boundary), text, AutoCAD points and blocks are drawn under the job in the drawing's colours, darkened where they'd vanish on the street map. Text is its true size on the ground: it reads when you zoom in, and is a faint stroke where it would be too small to read. Each drawing is listed under **Map layers** with a switch, zoom and remove, and a **Layers** list that switches its CAD layers on and off. Tap anything to see what it is and which layer it's on. Layers that are off, frozen or set not to plot in the drawing aren't shown.
+
+Open one from the page's **Open** box, **Add a KML, KMZ or DWG**, or by dropping it on the page; in a field book, add it like any other file. A drawing with no COGO points is a map layer only.
+
+**Where it goes on the map.** A drawing is in grid coordinates, so it sits where the open job's grid does: through the job's coordinate system, in the job's own coordinates on the plain grid, or wherever a job in assumed coordinates was placed by hand. It's taken to be in the job's units. With no job open it uses the field book's coordinate system, or the one chosen last on the device; if its coordinates fall outside that system (assumed coordinates do), it is shown on the plain grid instead. A drawing that can't be put where the open job is says so in its row.
+
+**Civil 3D objects** (surfaces, alignments, parcels, pipe networks, their labels) are drawn from the picture of each that Civil 3D keeps in the drawing. A drawing saved with `PROXYGRAPHICS` set to 0 keeps no such pictures: the row then says how many objects couldn't be drawn. Set `PROXYGRAPHICS` to 1 in Civil 3D, save, and add the drawing again. COGO points don't need it: they are read from the drawing's point database, and the app draws them itself in place of the drawing's own markers and labels.
+
+Read: drawings saved in the AutoCAD 2004, 2010, 2013 and 2018 formats (2018 is what AutoCAD and Civil 3D 2018 and later save). A drawing in the 2007 format, or 2000 and older, says so and asks for a **Save As** in the 2018 format. Not drawn yet: images, wipeouts (which only hide what's under them), 3D solids, dimensions, hatch patterns and linetype patterns (a line with a linetype is dashed), paper space layouts, and external references. DXF files aren't read yet. An arc is drawn as short chords that stay within a hundredth of a drawing unit of it.
+
+In a field book a drawing uploaded again under the same name is a new version of it. The reader is in `src/dwg/` and has its own [README](src/dwg/README.md).
 
 ## Linework from feature codes
 

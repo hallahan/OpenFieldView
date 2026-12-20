@@ -357,9 +357,13 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #overlay-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 .section-label { font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .overlay-empty { margin: 0; font-size: 14px; color: var(--muted); }
-#overlay-row.has-overlays .overlay-empty { display: none; }
-#overlay-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-#overlay-list:empty { display: none; }
+#overlay-row.has-overlays .overlay-empty, #overlay-row.has-drawings .overlay-empty { display: none; }
+#overlay-list, #drawing-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#overlay-list:empty, #drawing-list:empty { display: none; }
+/* A drawing's CAD layers: a long list, so it scrolls inside its own box. */
+#drawing-list .overlay-folders > ul { max-height: 260px; overflow-y: auto; }
+#drawing-list .swatch.cad { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: baseline; }
+.drawing-problem { color: #b42318; }
 li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel); border-radius: 6px; }
 .overlay-head { display: flex; align-items: flex-start; gap: 4px; }
 .overlay-head .check { flex: 1; min-width: 0; align-items: center; }

@@ -25,7 +25,7 @@ import {
 } from './api';
 import { PRESETS } from './crs';
 import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
-import { contextFeatures, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
+import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
 import { resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
@@ -40,6 +40,11 @@ export interface FieldBookHost {
   /** Hand a feature library or geoid model to the viewer. */
   support(file: File): Promise<void>;
   overlays: { addFile(file: File): Promise<void>; removeFile(name: string): void };
+  /**
+   * Draws a drawing's linework as a map layer, and says how many COGO points
+   * it has and whether it had anything to draw.
+   */
+  drawings: { addFile(file: File): Promise<{ points: number; drawn: boolean }>; removeFile(name: string): void };
   /** The layer the other files' points are drawn beneath. */
   before(): string | undefined;
   alignToImagery(): boolean;
@@ -57,8 +62,9 @@ interface Entry {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
-/** 1 for a list of points (.csv), 0 for a job file: for sorting jobs first. */
-const pointsOnly = (e: Entry) => (/\.csv$/i.test(e.shown.name) ? 1 : 0);
+/** 1 for a list of points (a .csv, or a drawing with its COGO points), 0 for a job file: for sorting jobs first. */
+const pointsOnly = (e: Entry) => (isPointsList(e.shown.name) ? 1 : 0);
+const isDwg = (name: string) => /\.dwg$/i.test(name);
 const KIND_LABEL: Record<string, string> = {
   survey: 'Job file',
   overlay: 'Map layer',
@@ -108,6 +114,9 @@ export function initFieldBook(host: FieldBookHost) {
   /** Why a .csv isn't drawn, by file id; empty when it reads as points. Not every CSV is a list of points. */
   const csvProblems = new Map<number, string>();
   const overlaysShown = new Map<string, string>();
+  const drawingsShown = new Map<string, string>();
+  /** What reading each drawing found, by file id: its COGO points, or why it couldn't be read. */
+  const drawingsRead = new Map<number, { points: number; drawn: boolean; unreadable?: string }>();
   const supported = new Set<number>();
   let opened: number | undefined;
   let applying = Promise.resolve();
@@ -235,11 +244,29 @@ export function initFieldBook(host: FieldBookHost) {
         overlaysShown.delete(e.logicalId);
       }
     }
+    // A drawing's linework is a map layer; its COGO points are read below like any list of points.
+    for (const e of entries.filter((x) => isDwg(x.shown.name))) {
+      const shown = drawingsShown.get(e.logicalId);
+      if (on(e) && !shown) {
+        try {
+          drawingsRead.set(e.shown.id, await host.drawings.addFile(await download(e.shown)));
+          drawingsShown.set(e.logicalId, e.shown.name);
+        } catch (err) {
+          drawingsRead.set(e.shown.id, { points: 0, drawn: false, unreadable: (err as Error).message });
+        }
+      } else if (!on(e) && shown) {
+        host.drawings.removeFile(shown);
+        drawingsShown.delete(e.logicalId);
+      }
+    }
     const surveys: Entry[] = [];
     for (const e of entries) {
       if (!SURVEY_FILE.test(e.shown.name) || !on(e)) continue;
-      // A .csv can be a report or a spreadsheet: one that isn't points is kept, and that's all.
-      if (pointsOnly(e) && (await csvProblem(e.shown))) continue;
+      // A drawing with no COGO points has nothing to list: it is a map layer and that's all.
+      if (isDwg(e.shown.name)) {
+        if (!drawingsRead.get(e.shown.id)?.points) continue;
+        // A .csv can be a report or a spreadsheet: one that isn't points is kept, and that's all.
+      } else if (pointsOnly(e) && (await csvProblem(e.shown))) continue;
       surveys.push(e);
     }
     if (!surveys.some((e) => e.logicalId === openId)) openId = (surveys.find((e) => !pointsOnly(e)) ?? surveys[0])?.logicalId;
@@ -419,9 +446,12 @@ export function initFieldBook(host: FieldBookHost) {
 
   function fileHtml(e: Entry): string {
     const f = e.shown;
-    const unread = csvProblems.get(f.id);
-    const drawable = SURVEY_FILE.test(f.name) && !unread;
-    const toggles = drawable || f.kind === 'overlay';
+    const dwg = isDwg(f.name);
+    const read = drawingsRead.get(f.id);
+    const unread = csvProblems.get(f.id) || read?.unreadable;
+    // What can be opened for its points: a drawing only once it's been read and has some.
+    const drawable = SURVEY_FILE.test(f.name) && !unread && (!dwg || !!read?.points);
+    const toggles = drawable || f.kind === 'overlay' || (dwg && !unread);
     const isOpen = drawable && e.logicalId === openId && !off.has(e.logicalId);
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
@@ -437,12 +467,20 @@ export function initFieldBook(host: FieldBookHost) {
       f.kind === 'library' || f.kind === 'geoid'
         ? 'Used for the job files in this field book.'
         : !toggles
-          ? f.kind === 'drawing'
-            ? "Kept with the field book. Drawing it on the map isn't built yet."
-            : unread
-              ? `Kept with the field book. Not on the map: ${esc(unread)}`
+          ? unread
+            ? `Kept with the field book. Not on the map: ${esc(unread)}`
+            : f.kind === 'drawing'
+              ? "Kept with the field book. Drawing a DXF on the map isn't built yet."
               : 'Kept with the field book.'
-          : '';
+          : dwg && read
+            ? // Where the linework sits, or why it's off the map, is said under Map layers, which keeps up as jobs open.
+              [
+                read.drawn ? 'Its linework is under Map layers.' : '',
+                read.points ? '' : read.drawn ? 'It has no COGO points to list.' : 'Nothing in it can be shown: it has no COGO points, and nothing in its model space that can be drawn.',
+              ]
+                .filter(Boolean)
+                .join(' ')
+            : '';
     const others = entries.filter((o) => o !== e && o.shown.kind === f.kind && o.shown.kind !== 'photo');
     return `<li class="book-file${isOpen ? ' open' : ''}" data-id="${e.logicalId}">
       <div class="bf-row">
@@ -613,7 +651,7 @@ export function initFieldBook(host: FieldBookHost) {
         }
         hashes.add(c.sha256);
         // A points file is matched by its name alone, so it needs no fingerprint.
-        if (SURVEY_FILE.test(c.file.name) && !/\.csv$/i.test(c.file.name)) {
+        if (SURVEY_FILE.test(c.file.name) && !isPointsList(c.file.name)) {
           try {
             c.signature = signatureOf(await readSurvey(new Uint8Array(bytes), c.file.name, { projection }));
           } catch {

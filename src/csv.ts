@@ -23,7 +23,8 @@ export const ORDER_LABELS: Record<CsvOrder, string> = {
   PENZD: 'Point, easting, northing (PENZD)',
 };
 
-const METRES: Record<Rw5Units, number> = { usft: 1200 / 3937, ift: 0.3048, m: 1 };
+/** Metres in one of each unit a file's coordinates can be in. */
+export const METRES: Record<Rw5Units, number> = { usft: 1200 / 3937, ift: 0.3048, m: 1 };
 
 export interface CsvOptions {
   /** proj4 definition of the grid, and how to describe it. Defaults to CA zone 3. */
@@ -192,7 +193,7 @@ export function parseCsv(text: string, options: CsvOptions = {}): JxlDocument & 
   }
 
   const points = toPoints(rows, order, METRES[units]);
-  const crs = csvCrs(projection, units);
+  const crs = chosenCrs(projection, units);
   const info: CsvInfo = { order, source, skipped };
   return {
     points,
@@ -218,11 +219,15 @@ function plausible(rows: Row[], order: CsvOrder, def: string, metres: number): b
   return Math.abs(east - x0) < 600_000;
 }
 
-function csvCrs(projection: NonNullable<CsvOptions['projection']>, units: Rw5Units): CrsInfo {
+/**
+ * The coordinate system of a file that was given one here, because the file
+ * has none of its own to read. `why` finishes the sentence saying so.
+ */
+export function chosenCrs(projection: NonNullable<CsvOptions['projection']>, units: Rw5Units, why = "a points file doesn't record it"): CrsInfo {
   // GRS80 grids in North America are NAD83; anything else is left unshifted.
   const nad83 = /ellps=GRS80|NAD83/i.test(projection.proj4) || projection.label.includes('NAD83');
   const entries: [string, string][] = [
-    ['Coordinate system', `${projection.label} (chosen in OpenFieldView; a points file doesn't record it)`],
+    ['Coordinate system', `${projection.label} (chosen in OpenFieldView; ${why})`],
     ['Distance units', `${UNIT_LABELS[units]} (chosen in OpenFieldView)`],
   ];
   if (nad83) entries.push(['NAD83 → WGS84 for the map', 'NAD83(2011) → ITRF2014 → ITRF2020 (≈ WGS84 G2296)']);

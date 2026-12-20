@@ -10,6 +10,7 @@ import { parseJxl, type JxlDocument } from './jxl';
 import { gridFitsProjection, projectGrid } from './projection';
 import { isRw5, parseRw5, type Rw5Units } from './rw5';
 import { isPointCsv, parseCsv, type CsvOrder } from './csv';
+import { drawingToDocument, isDwg, readDrawing } from './c3d';
 import { isVce, readVce, vceToJxl } from './vce';
 
 export interface ReadOptions {
@@ -34,15 +35,27 @@ export interface FileProjection {
 }
 
 /** Extensions of the survey files the map can draw. */
-export const SURVEY_FILE = /\.(jxl|job|rw5|vce|csv)$/i;
+export const SURVEY_FILE = /\.(jxl|job|rw5|vce|csv|dwg)$/i;
+
+/**
+ * True for a file that is only a list of points, as against a job: a points
+ * .csv, or a drawing with its COGO points. A job says more, so it is opened
+ * ahead of one, and a list of points is never taken for a new version of a job.
+ */
+export const isPointsList = (name: string) => /\.(csv|dwg)$/i.test(name);
 
 /** True for a file that is read as a list of points: any .csv, and a text file that looks like one. */
 export const isPointsFile = (name: string, text: string) => /\.csv$/i.test(name) || isPointCsv(name, text);
 
-/** Read a .job, .jxl, .vce, .rw5 or points .csv and work out where its points go on the map. */
+/** Read a .job, .jxl, .vce, .rw5, points .csv or drawing's COGO points and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
   let doc: JxlDocument;
   if (isJob(bytes)) doc = parseJxl(jobToJxl(bytes), {});
+  else if (isDwg(bytes)) {
+    const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
+    const preset = PRESETS.find((p) => p.id === chosen.input);
+    doc = drawingToDocument(readDrawing(bytes), { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: o.projection?.units });
+  }
   else if (isVce(bytes)) doc = parseJxl(vceToJxl(await readVce(bytes), { jobName: name.replace(/\.vce$/i, '') }), {});
   else {
     const text = new TextDecoder().decode(bytes);

@@ -79,7 +79,7 @@ export interface JxlDocument {
   /** Attributes of the <JOBFile> root: jobName, TimeStamp, controllerSerialNumber, ... */
   job: Attrs;
   /** Which kind of file this came from. Missing means JobXML. */
-  format?: 'jxl' | 'rw5' | 'job' | 'csv';
+  format?: 'jxl' | 'rw5' | 'job' | 'csv' | 'dwg';
   /** For a points file: its column order and how that was settled. */
   csv?: CsvInfo;
   /** Where a job in assumed coordinates was placed on the map by hand. */

@@ -14,7 +14,7 @@
         <button id="sheet-handle" aria-label="Expand or collapse panel"><span></span></button>
         <header>
           <h1><a href="/" title="Your field books"><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</a></h1>
-          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce), Carlson raw (.rw5) and points (.csv) files in the browser. Files you open here stay on your device.</p>
+          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce), Carlson raw (.rw5) and points (.csv) files, and AutoCAD or Civil 3D drawings (.dwg), in the browser. Files you open here stay on your device.</p>
         </header>
 
         <!-- A field book, when the address is one (/b/k7m2xq). Filled in by src/fieldbook.ts. -->
@@ -77,7 +77,7 @@
           <label id="dropzone" for="file-input">
             <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
             <input id="file-input" type="file" hidden />
-            <strong>Open a .job, .jxl, .vce, .rw5 or .csv file</strong>
+            <strong>Open a .job, .jxl, .vce, .rw5, .csv or .dwg file</strong>
             <span class="drop-hint">or drop it anywhere on the page</span>
           </label>
           <div class="samples">
@@ -172,10 +172,11 @@
             <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
             <input id="overlay-input" type="file" multiple hidden />
             <div class="fxl-head"><span class="section-label">Map layers</span></div>
-            <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center.</p>
+            <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center, or the linework of an AutoCAD or Civil 3D drawing.</p>
             <ul id="overlay-list"></ul>
+            <ul id="drawing-list"></ul>
             <div class="fxl-actions">
-              <label for="overlay-input" class="link">Add a KML or KMZ</label>
+              <label for="overlay-input" class="link">Add a KML, KMZ or DWG</label>
             </div>
           </section>
 
@@ -290,7 +291,7 @@
             <a href="/">OpenFieldView</a>
           </form>
         </div>
-        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .csv of points, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
+        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .csv of points, a .dwg drawing, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

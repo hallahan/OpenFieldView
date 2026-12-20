@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bookPath, formatDay, localDay, parseBookPath } from './api';
-import { contextFeatures, readSurvey, signatureOf, SURVEY_FILE } from './open';
+import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE } from './open';
 import { decide, overlap, SAME_JOB } from '../worker/versions';
 
 const bytes = (path: string) => new Uint8Array(readFileSync(resolve(__dirname, path)));
@@ -72,8 +72,21 @@ describe('reading a field book file on its own', () => {
   });
 
   it('knows which files it can draw', () => {
-    for (const name of ['a.jxl', 'A.JOB', 'b.rw5', 'c.vce', 'a.csv']) expect(SURVEY_FILE.test(name)).toBe(true);
-    for (const name of ['a.txt', 'a.kml', 'a.jpg', 'jxl']) expect(SURVEY_FILE.test(name)).toBe(false);
+    for (const name of ['a.jxl', 'A.JOB', 'b.rw5', 'c.vce', 'a.csv', 'topo.dwg', 'TOPO.DWG']) expect(SURVEY_FILE.test(name)).toBe(true);
+    for (const name of ['a.txt', 'a.kml', 'a.jpg', 'jxl', 'a.dxf']) expect(SURVEY_FILE.test(name)).toBe(false);
+  });
+
+  it('knows a list of points from a job: a points file, and a drawing with its COGO points', () => {
+    for (const name of ['control.csv', 'topo.dwg', 'TOPO.DWG']) expect(isPointsList(name)).toBe(true);
+    for (const name of ['a.jxl', 'a.job', 'a.rw5', 'a.vce']) expect(isPointsList(name)).toBe(false);
+  });
+
+  it('reads a drawing by what it is, and says how to save one it cannot read', async () => {
+    const old = new Uint8Array(128);
+    old.set(new TextEncoder().encode('AC1015'));
+    await expect(readSurvey(old, 'topo.dwg')).rejects.toThrow(/AutoCAD 2000 format.*Save As/);
+    // Whatever it's called.
+    await expect(readSurvey(old, 'topo.csv')).rejects.toThrow(/AutoCAD 2000 format/);
   });
 });
 

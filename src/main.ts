@@ -4,7 +4,8 @@ import './style.css';
 import type { FeatureCollection, Point } from 'geojson';
 import { calibrationHtml } from './calibrationview';
 import { PRESETS } from './crs';
-import { currentEpoch, nad83ToWgs84 } from './datum';
+import proj4 from 'proj4';
+import { currentEpoch, nad83ToWgs84, NAD83_TO_ITRF2020, removePlaneAdjustment, type Helmert, type PlaneAdjustment } from './datum';
 import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type FeatureLibrary } from './fxl';
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
 import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
@@ -16,18 +17,20 @@ import type { BookSummary, SharedLibrary } from './api';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
+import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
+import { initDrawingLayers, type Placing } from './drawinglayer';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
 import { initSurfaceView } from './surfaceview';
 import { terrainUrls } from './terrain';
 import { contourNote, topoStyle, type ContourUnit } from './topo';
 import { lineGroups, linesAtPoint } from './lineprops';
-import { gridFitsProjection, projectGrid, resolveProjection } from './projection';
+import { gridFitsProjection, projectGrid, resolveProjection, toMeterOf } from './projection';
 import { isGgf, readGgf, type GeoidGrid } from './geoid';
 import { geoidKey, getGeoid, saveGeoid } from './geoidstore';
 import { isJob, jobGeoidFile, jobToJxl } from './job';
 import { isVce, readVce, vceToJxl } from './vce';
 import { isRw5, parseRw5, UNIT_LABELS, type Rw5Units } from './rw5';
-import { isPointCsv, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
+import { isPointCsv, METRES, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
 import { mapLinksHtml } from './maplinks';
@@ -41,6 +44,7 @@ import {
   isPlacement,
   normalizeAngle,
   parseAngle,
+  placeGrid,
   removePlacement,
   repin,
   type Placement,
@@ -115,6 +119,15 @@ let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' ? savedBas
 let assumedJob = false;
 /** Showing it in its own coordinates on a plain background rather than on the map. */
 let localView = false;
+/**
+ * With no job open, a drawing whose coordinates fall in no coordinate system
+ * in use is shown the way a job in assumed coordinates is: in its own
+ * northings and eastings on a plain background. This is the frame it's laid
+ * out in.
+ */
+let drawingFrame: Placement | undefined;
+/** Whether the map is the plain background with a grid, not streets or imagery. */
+const plainView = () => localView || (!doc && !!drawingFrame);
 let library: FeatureLibrary | undefined;
 /** Resolves once the stored libraries have been listed and the last one opened. */
 let libraryReady: Promise<void> = Promise.resolve();
@@ -177,6 +190,16 @@ const overlays = initOverlays({
   status: (html, error) => setStatus(html, error),
   readPref,
   writePref,
+  // "Add a map layer" takes a drawing too, which is read here.
+  other: (file) => (/\.dwg$/i.test(file.name) ? loadFile(file) : undefined),
+});
+// The linework of AutoCAD and Civil 3D drawings, above the KML layers and under the job.
+const drawings = initDrawingLayers({
+  map,
+  placing: () => drawingPlacing(),
+  basemap: () => (plainView() ? 'streets' : basemap),
+  removed: () => settleDrawingView(),
+  above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
 });
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
@@ -185,6 +208,15 @@ const fieldBook = initFieldBook({
   close: () => closeDoc(),
   support: (file) => loadFile(file),
   overlays,
+  drawings: {
+    addFile: async (file) => {
+      const drawing = readDrawing(new Uint8Array(await file.arrayBuffer()));
+      const added = drawings.add(file.name, drawing);
+      settleDrawingView();
+      return { points: drawing.points.length, drawn: !added.empty };
+    },
+    removeFile: (name) => drawings.removeFile(name),
+  },
   before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
@@ -201,6 +233,7 @@ map.on('style.load', () => {
   imagery.styleLoaded();
   localGrid.addLayers();
   overlays.styleLoaded();
+  drawings.styleLoaded();
   addPointLayers();
   refreshLines();
   surfaceView.refresh();
@@ -350,7 +383,7 @@ map.on('click', (e) => {
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
   if (line && (!point || line.d < point.d)) selectLine(line.fid, false);
   else if (point) select(point.index, false);
-  else if (!overlays.handleClick(e.point, TAP_TOLERANCE)) fieldBook.handleClick(e.point, TAP_TOLERANCE);
+  else if (!overlays.handleClick(e.point, TAP_TOLERANCE) && !drawings.handleClick(e.point, TAP_TOLERANCE)) fieldBook.handleClick(e.point, TAP_TOLERANCE);
 });
 // Layers the cursor shows as tappable; the highlight is under the line itself.
 const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected');
@@ -522,6 +555,7 @@ async function loadFile(file: File) {
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
   if (isVce(bytes)) return loadVce(bytes, file.name, file.size);
+  if (isDwg(bytes)) return loadDwg(bytes, file.name, file.size);
   const text = new TextDecoder().decode(bytes);
   if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
   else load(text, file.name, file.size);
@@ -570,6 +604,62 @@ async function loadVce(bytes: Uint8Array, name: string, size: number) {
     setStatus(esc((e as Error).message), true);
   }
 }
+
+// An AutoCAD or Civil 3D drawing: its linework becomes a map layer, and its
+// COGO points, when it has any, are opened as the job. The points are the
+// drawing's own, so there's no text to parse again: load() is handed the
+// drawing, and a made-up key in place of the file's text.
+let openDrawing: Drawing | undefined;
+/** Set by loadDwg for the load() it is about to make. */
+let nextDrawing: Drawing | undefined;
+let drawingSerial = 0;
+
+async function loadDwg(bytes: Uint8Array, name: string, size: number) {
+  let drawing: Drawing;
+  let added: ReturnType<typeof drawings.add>;
+  try {
+    setStatus('Reading the drawing…');
+    // Let the page say so before a big drawing keeps it busy.
+    await new Promise((done) => setTimeout(done));
+    drawing = readDrawing(bytes);
+    added = drawings.add(name, drawing);
+  } catch (e) {
+    setStatus(esc((e as Error).message), true);
+    return;
+  }
+  const layerNote = [added.empty ? '' : `Its linework is under Map layers: ${added.counts}.`, added.missing].filter(Boolean).join(' ');
+  if (!drawing.points.length) {
+    const missing = added.missing ? `<br><span class="muted">${esc(added.missing)}</span>` : '';
+    if (added.empty) {
+      setStatus(`<strong>${esc(name)}</strong> has no COGO points, and nothing in its model space that can be drawn.${missing}`, true);
+      return;
+    }
+    settleDrawingView();
+    const problem = drawings.problem(name);
+    const where = problem
+      ? `Not on the map: ${problem}.`
+      : !doc && drawingFrame
+        ? `Shown in its own northings and eastings on a plain background: they don't fall inside ${noJobSystem().label}.`
+        : '';
+    setStatus(
+      `<strong>${esc(name)}</strong> added as a map layer: ${esc(added.counts)}. It has no COGO points to list.` +
+        (where ? `<br><span class="muted">${esc(where)}</span>` : '') +
+        missing,
+      !!problem,
+    );
+    drawings.show(name);
+    return;
+  }
+  try {
+    nextDrawing = drawing;
+    drawingNote = layerNote;
+    load(`dwg:${++drawingSerial}:${name}`, name, size);
+  } finally {
+    nextDrawing = undefined;
+  }
+}
+/** What became of the open drawing's linework, for the status line. */
+let drawingNote = '';
 
 async function addGeoid(bytes: Uint8Array, fileName: string) {
   let geoid: GeoidGrid;
@@ -625,9 +715,11 @@ function rw5Projection(): { input: string; proj4: string } {
  * points.
  */
 function load(text: string, name: string, size: number, gridDef?: { input: string; proj4: string }) {
-  const rw5 = isRw5(text);
+  // A drawing's points come from the drawing itself, not from `text`.
+  const drawing = nextDrawing ?? (loaded?.text === text ? openDrawing : undefined);
+  const rw5 = !drawing && isRw5(text);
   // Any .csv is read as points, so one that isn't says why; another text file only when it looks like points.
-  const csv = !rw5 && (/\.csv$/i.test(name) || isPointCsv(name, text));
+  const csv = !drawing && !rw5 && (/\.csv$/i.test(name) || isPointCsv(name, text));
   if (!loaded || loaded.text !== text) {
     rw5Units = undefined;
     csvOrder = undefined;
@@ -639,18 +731,21 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // A field book's coordinate system stands in for one the file doesn't give.
   const book = fieldBook.projection();
   const fromBook = !gridDef ? book : undefined;
-  if ((rw5 || csv) && fromBook) gridDef = fromBook;
+  if ((rw5 || csv || drawing) && fromBook) gridDef = fromBook;
   try {
-    if (rw5 || csv) {
+    if (rw5 || csv || drawing) {
       const chosen = gridDef ?? rw5Projection();
       const preset = PRESETS.find((p) => p.id === chosen.input);
       const projection = { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id };
-      doc = rw5
+      // Nothing in a points file or a drawing says its units: the field book's, else what was last chosen on this device.
+      const units = rw5Units ?? book?.units ?? oneOf(readPref('csv.units'), UNITS);
+      doc = drawing
+        ? drawingToDocument(drawing, { projection, units })
+        : rw5
         ? parseRw5(text, { projection, units: rw5Units })
         : parseCsv(text, {
             projection,
-            // Nothing in the file says: the field book's, else what was last chosen on this device.
-            units: rw5Units ?? book?.units ?? oneOf(readPref('csv.units'), UNITS),
+            units,
             order: csvOrder,
             usual: book?.order ?? oneOf(readPref('csv.order'), ORDERS),
           });
@@ -669,6 +764,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   const reloaded = loaded?.text === text;
   loaded = { text, name, size };
   openJob = nextJob?.job ?? (reloaded ? openJob : undefined);
+  openDrawing = drawing;
   selected = undefined;
   selectedLine = undefined;
   back = undefined;
@@ -699,6 +795,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   const projectionLabel = gridDef ? gridDef.input : detected?.label;
   // Assumed coordinates (N 5000, E 5000) don't belong to any real zone.
   gridAssumed = !!doc.gridOnlyCount && !!projection && !gridFitsProjection(doc.points, projection.proj4);
+  mapProjection = projection && { proj4: projection.proj4, label: projectionLabel ?? projection.input, adjustment: doc.crs.adjustment };
   if (projection) $<HTMLInputElement>('#proj-input').value = projection.input;
   if (doc.gridOnlyCount && projection && !gridAssumed && !placement) {
     try {
@@ -715,12 +812,14 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   assumedJob = placeable && (!!placement || doc.points.some((p) => p.coords.lat === undefined && p.coords.north !== undefined));
   const view = readPref(viewKey());
   localView = assumedJob && (view ? view === 'local' : !placement);
+  // The job decides the view now, not a drawing that was open on its own.
+  drawingFrame = undefined;
   if (localView) showLocal();
   else localGrid.set(undefined, 1);
   applyStyle();
   // The geoid only matters to GNSS points: a total station job needs no reminder.
   const geoidNote = doc.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
-  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote };
+  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote, drawing: drawing ? drawingNote : '' };
   planSystem = assumedJob || gridAssumed ? 'Assumed coordinates' : (projectionLabel ?? '');
   renderLoadStatus();
   exportBox.refresh();
@@ -742,6 +841,8 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   setSelectedFilter();
   refreshMap(true);
   refreshLines();
+  // Drawings sit where the job's grid does, which may just have changed.
+  drawings.refresh();
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true);
 }
@@ -753,6 +854,8 @@ function closeDoc() {
   doc = undefined;
   loaded = undefined;
   openJob = undefined;
+  openDrawing = undefined;
+  mapProjection = undefined;
   linework = undefined;
   placement = undefined;
   selected = undefined;
@@ -765,7 +868,7 @@ function closeDoc() {
   localGrid.set(undefined, 1);
   applyStyle();
   document.body.classList.remove('loaded');
-  $('#dropzone strong').textContent = 'Open a .job, .jxl, .vce, .rw5 or .csv file';
+  $('#dropzone strong').textContent = 'Open a .job, .jxl, .vce, .rw5, .csv or .dwg file';
   setStatus('');
   for (const id of ['#tabs', '#tab-points', '#tab-metadata', '#tab-calibration', '#projection', '#align-row']) $(id).hidden = true;
   refreshMap(false);
@@ -773,6 +876,8 @@ function closeDoc() {
   rebuildSurface();
   renderLibrary();
   renderPlace();
+  settleDrawingView();
+  drawings.refresh();
 }
 
 /** What the open job is, for its field book's card. */
@@ -801,8 +906,9 @@ function renderProjection() {
   const remaining = doc.points.filter((p) => p.coords.north !== undefined && (p.coords.lat === undefined || p.coords.source === 'Local')).length;
   const rw5 = doc.format === 'rw5';
   const csv = doc.format === 'csv';
-  $('#projection').hidden = !rw5 && !csv && remaining === 0 && !assumedJob;
-  $('#units-row').hidden = !rw5 && !csv;
+  const dwg = doc.format === 'dwg';
+  $('#projection').hidden = !rw5 && !csv && !dwg && remaining === 0 && !assumedJob;
+  $('#units-row').hidden = !rw5 && !csv && !dwg;
   $<HTMLSelectElement>('#units-select').value = Object.entries(UNIT_LABELS).find(([, v]) => v === doc?.crs.distanceUnits)?.[0] ?? 'usft';
   $('#order-row').hidden = !csv;
   if (doc.csv) {
@@ -825,6 +931,10 @@ function renderProjection() {
     text = remaining
       ? `A points file doesn't record its coordinate system. ${n} couldn't be placed with this one.`
       : `A points file doesn't record its coordinate system, units or column order, so check these are the ones it was written in.`;
+  } else if (dwg) {
+    text = remaining
+      ? `The drawing's coordinate system isn't read from it. ${n} couldn't be placed with this one.`
+      : `The drawing's coordinate system and units aren't read from it, so check these are the ones it was drawn in.`;
   } else {
     text = `${n} only have grid coordinates. Choose their coordinate system to place them on the map.`;
   }
@@ -848,7 +958,7 @@ function renderProjection() {
 }
 
 /** The open file and how its points got on the map, for the status line. */
-let statusNote = { name: '', projected: '', geoid: '' };
+let statusNote = { name: '', projected: '', geoid: '', drawing: '' };
 /** What the open job's coordinates are, for the title strip of a plan. */
 let planSystem = '';
 
@@ -865,6 +975,7 @@ function renderLoadStatus() {
     `<strong>${esc(statusNote.name)}</strong>: ${doc.points.length} points${types.length ? ` (${types.join(', ')})` : ''}${local ? '' : `, ${mapped} on the map`}.` +
       (statusNote.projected ? `<br><span class="muted">${esc(statusNote.projected)}</span>` : '') +
       (statusNote.geoid ? `<br><span class="muted">${esc(statusNote.geoid)}</span>` : '') +
+      (statusNote.drawing ? `<br><span class="muted">${esc(statusNote.drawing)}</span>` : '') +
       (placed ? `<br><span class="muted">${placed} points in assumed coordinates, placed by hand.</span>` : '') +
       (local ? `<br><span class="muted">${local} points shown in their own assumed coordinates.</span>` : ''),
   );
@@ -900,7 +1011,8 @@ $('#sample-csv-btn').addEventListener('click', async () => {
 function reloadPointsFile(change: { units?: Rw5Units; order?: CsvOrder }) {
   if (!loaded || !doc) return;
   const inUse = doc.crs.projection;
-  const csv = doc.format === 'csv';
+  // A drawing's units are chosen like a points file's.
+  const csv = doc.format === 'csv' || doc.format === 'dwg';
   // A points file's units and order are nowhere in the file, so the choice is
   // kept: on this device, and in the field book when its owner makes it.
   if (csv && change.units) writePref('csv.units', change.units);
@@ -1100,7 +1212,7 @@ $('#proj-form').addEventListener('submit', async (e) => {
   if (!input) return;
   try {
     const def = await resolveProjection(input);
-    if (doc?.format === 'rw5' || doc?.format === 'csv') writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
+    if (doc?.format === 'rw5' || doc?.format === 'csv' || doc?.format === 'dwg') writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
     // Re-parse so total station shots from GNSS setups can be reduced too.
     load(loaded.text, loaded.name, loaded.size, { input, proj4: def });
     // The owner's choice becomes the field book's coordinate system.
@@ -1152,6 +1264,7 @@ $<HTMLInputElement>('#align-toggle').addEventListener('change', (e) => {
   rebuildLinework();
   renderDetail();
   overlays.realign();
+  drawings.refresh();
   fieldBook.realign();
 });
 
@@ -1431,6 +1544,8 @@ function propRow(prop: Prop, unit: Unit): string {
 }
 
 function pointGroup(p: JxlPoint): PropGroup {
+  // A drawing's point isn't a measurement: what the drawing says about it is in its own group.
+  if (doc?.format === 'dwg') return { title: 'Point', props: [{ label: 'From', value: 'A Civil 3D COGO point in the drawing' }] };
   const props: PropGroup['props'] = [{ label: 'Measured by', value: p.type }];
   if (p.method) props.push({ label: 'Method', value: p.method });
   if (p.surveyMethod) props.push({ label: 'Survey method', value: p.surveyMethod });
@@ -1577,13 +1692,14 @@ document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((
 /** The style the map shows: the chosen basemap, or plain for a job in its own coordinates. */
 let styleShown = basemapKey();
 function applyStyle() {
-  const local = localView;
+  const local = plainView();
   document.body.classList.toggle('local-view', local);
   renderBasemapToggle();
   const want = local ? 'local' : basemapKey();
   if (want === styleShown) return;
   styleShown = want;
   styleReady = false;
+  drawings.styleGone();
   // Linework colours are tuned for a light background or for imagery.
   lineMap.setBasemap(local ? 'streets' : basemap);
   map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
@@ -1600,7 +1716,7 @@ const pointers = new Set<number>();
 
 /** The job's own name, so every version of it opened from a repo shares its settings. */
 function jobKey() {
-  return doc?.job.jobName || (loaded?.name ?? '').replace(/(_[0-9a-f]{7})?\.(jxl|rw5|job|csv|txt)$/i, '');
+  return doc?.job.jobName || (loaded?.name ?? '').replace(/(_[0-9a-f]{7})?\.(jxl|rw5|job|csv|txt|dwg)$/i, '');
 }
 
 function offsetKey() {
@@ -1781,6 +1897,7 @@ function redrawPlaced() {
   alignPoints();
   refreshMap(false);
   rebuildLinework();
+  drawings.refresh(true);
   updatePin();
   renderPlaceFields();
 }
@@ -2000,7 +2117,107 @@ function showLocal() {
   removePlacement(doc.points);
   const frame = initialPlacement(doc.points, 0, 0);
   if (frame) applyPlacement(doc.points, frame, 'Local');
+  localFrame = frame;
   localGrid.set(frame, jobUnit().metres);
+}
+
+/** The frame a job shown in its own coordinates is laid out in. */
+let localFrame: Placement | undefined;
+/** The coordinate system the open job's grid goes on the map with. */
+let mapProjection: { proj4: string; label: string; adjustment?: PlaneAdjustment } | undefined;
+
+/**
+ * How a drawing's grid coordinates get on the map just now: the way the open
+ * job's do, or, with no job open, through the field book's coordinate system
+ * or the one used last. A drawing made from a job is in the job's grid.
+ */
+function drawingPlacing(): Placing {
+  if (doc) {
+    const metres = jobUnit().metres;
+    const pl = localView ? localFrame : placement;
+    if (pl) {
+      return {
+        metres,
+        toMap: (north, east) => {
+          const [lat, lon] = placeGrid(pl, north, east);
+          return [lon, lat];
+        },
+      };
+    }
+    if (assumedJob || gridAssumed) return { why: "the open job is in assumed coordinates and hasn't been placed on the map" };
+    if (!mapProjection) return { why: "the open job doesn't say what its coordinate system is" };
+    return projectedPlacing(mapProjection, metres, doc.crs.nad83 && alignToImagery ? doc.crs.datumChain : undefined);
+  }
+  const system = noJobSystem();
+  const frame = drawingFrame;
+  if (frame) {
+    return {
+      metres: system.metres,
+      toMap: (north, east) => {
+        const [lat, lon] = placeGrid(frame, north, east);
+        return [lon, lat];
+      },
+    };
+  }
+  const nad83 = /ellps=GRS80|NAD83/i.test(system.proj4);
+  return projectedPlacing(system, system.metres, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
+}
+
+/** With no job open: the field book's coordinate system and unit, else the ones used last on this device. */
+function noJobSystem(): { proj4: string; label: string; metres: number } {
+  const book = fieldBook.projection();
+  const chosen = book ?? rw5Projection();
+  return {
+    proj4: chosen.proj4,
+    label: PRESETS.find((p) => p.id === chosen.input)?.label ?? chosen.input,
+    metres: METRES[book?.units ?? oneOf(readPref('csv.units'), UNITS) ?? 'usft'],
+  };
+}
+
+/**
+ * Decide the view for drawings open with no job: the map when their
+ * coordinates fit the coordinate system in use, else a plain background
+ * around the first one that doesn't. A job, once open, decides instead.
+ */
+function settleDrawingView() {
+  if (doc) return;
+  const had = drawingFrame;
+  drawingFrame = undefined;
+  const middle = drawings.misfit();
+  if (middle) drawingFrame = had && had.north === middle.north && had.east === middle.east ? had : { ...middle, lat: 0, lon: 0, rotation: 0, updated: '' };
+  if (drawingFrame === had) return;
+  localGrid.set(drawingFrame, drawingFrame ? noJobSystem().metres : 1);
+  applyStyle();
+  drawings.refresh();
+}
+
+function projectedPlacing(system: { proj4: string; label: string; adjustment?: PlaneAdjustment }, metres: number, chain: Helmert[] | undefined): Placing {
+  let transform: proj4.Converter;
+  try {
+    transform = proj4(system.proj4, 'EPSG:4326');
+  } catch {
+    return { why: `the coordinate system ${system.label} couldn't be used` };
+  }
+  const scale = system.proj4.startsWith('+') ? toMeterOf(system.proj4) : 1;
+  // The shift from NAD83 to the imagery is the same across a site to a
+  // millimetre or so: worked out once, not for every vertex of a drawing.
+  let shift: [number, number] | undefined;
+  return {
+    metres,
+    toMap: (north, east) => {
+      const [n, e] = system.adjustment ? removePlaneAdjustment(system.adjustment, north, east) : [north, east];
+      const [lon, lat] = transform.forward([e / scale, n / scale]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) return undefined;
+      if (!chain) return [lon, lat];
+      if (!shift) {
+        const w = nad83ToWgs84(lat, lon, 0, mapEpoch, chain);
+        shift = [w.lon - lon, w.lat - lat];
+      }
+      return [lon + shift[0], lat + shift[1]];
+    },
+    fits: (north, east) => gridFitsProjection([{ coords: { north, east } } as JxlPoint], system.proj4),
+    system: system.label,
+  };
 }
 
 function setLocalView(on: boolean) {
@@ -2011,6 +2228,7 @@ function setLocalView(on: boolean) {
     showLocal();
   } else {
     removePlacement(doc.points);
+    localFrame = undefined;
     localGrid.set(undefined, 1);
     if (placement) applyPlacement(doc.points, placement);
   }
