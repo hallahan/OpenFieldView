@@ -221,6 +221,9 @@ button:disabled { opacity: .6; cursor: default; }
 .error-text { color: #e03131; }
 .small { font-size: 12px; margin: 0; }
 a { color: var(--accent); }
+/* Open a position in a maps app. */
+.map-links { display: flex; flex-wrap: wrap; gap: 2px 14px; font-family: var(--font-sans); font-size: 14px; font-weight: 500; }
+.map-links a { color: var(--link); white-space: nowrap; }
 .map-error { margin: 40px auto; max-width: 420px; padding: 16px; text-align: center; color: var(--muted); }
 
 /* Touch screens (phones, the controller): bigger targets, no zoom-on-focus. */
@@ -239,6 +242,8 @@ a { color: var(--accent); }
   .align-actions button { padding: 10px 16px; }
   #dropzone { padding: 22px; }
   .fxl-actions label.link, .fxl-actions button.link { padding: 6px 0; }
+  .map-links { gap: 0 18px; }
+  .map-links a { padding: 8px 0; }
   .samples button.link { padding: 6px 0; }
   .drop-hint { display: none; }
   .detail-nav { font-size: 15px; }

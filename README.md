@@ -11,12 +11,13 @@ There are two ways to use it:
 
 Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file either way and you get:
 
-- its points on a MapLibre map (streets or satellite basemap), coloured by code
+- its points on a MapLibre map (streets, satellite or topo basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Measurements** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
 - a plan of the job as a PDF, or as a DXF drawing for CAD, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
+- links that open a point, or the job, in Google Maps, Apple Maps or Organic Maps, see below
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
@@ -151,6 +152,22 @@ One sheet per file for now: a job too large for the scale you pick is cut off at
 - **Format.** AutoCAD 2004 DXF, in text, which current CAD programs read. Labels aren't thinned or moved clear of each other as they are on the PDF: they are text to move as you draft.
 
 Not in the drawing yet: a library's fills and the marks along a line such as a fence's, true arcs (a curve is short chords through the shots), 3D polylines and the surface.
+
+## Basemaps
+
+**Streets**, **Satellite** and **Topo** at the top of the map choose what the job is drawn over, and the choice is remembered on the device.
+
+- **Streets** is OpenStreetMap, from [OpenFreeMap](https://openfreemap.org/).
+- **Satellite** is Esri World Imagery. Imagery is often a metre or more out: see [Lining up with the basemap](#lining-up-with-the-basemap).
+- **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet for a job in feet and in metres for one in metres. Once a site fills the screen they are every 10 ft with every 50 ft heavier and labelled (5 m and 25 m), and wider apart further out.
+
+The topo elevations are public data, the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open data set: about a 10 m grid in the United States, from the USGS. They show the lie of the land around a site. They are not the survey, and no substitute for one: the job's own [surface](#surface-dtm) and its contours are drawn over them, darker. The hill shading and the contour lines are worked out in the browser from the elevation tiles (`topo.ts`, `terrain.ts`, with [maplibre-contour](https://github.com/onthegomap/maplibre-contour)).
+
+## Open in a maps app
+
+A point's panel has **Open in** with links to Google Maps, Apple Maps and Organic Maps, for driving to a control point or finding a shot again. The Metadata tab has the same links for the job as a whole, at the middle of what was measured. On a phone or a controller a link opens the app if it is installed, and the app's web page if it isn't.
+
+The links carry the position the point is drawn at on the map (WGS84 at today's date, after the shift below) and the point's name, and nothing else. A job still in assumed coordinates has no links until it is placed on the map.
 
 ## Positions
 

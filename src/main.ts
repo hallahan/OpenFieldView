@@ -18,6 +18,8 @@ import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
 import { initSurfaceView } from './surfaceview';
+import { terrainUrls } from './terrain';
+import { contourNote, topoStyle, type ContourUnit } from './topo';
 import { lineGroups, linesAtPoint } from './lineprops';
 import { gridFitsProjection, projectGrid, resolveProjection } from './projection';
 import { isGgf, readGgf, type GeoidGrid } from './geoid';
@@ -28,6 +30,7 @@ import { isRw5, parseRw5, UNIT_LABELS, type Rw5Units } from './rw5';
 import { isPointCsv, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
+import { mapLinksHtml } from './maplinks';
 import { groundDelta, IMAGERY_TILES, initImagery, isZero, type ImageryOffset } from './imagery';
 import {
   applyPlacement,
@@ -105,7 +108,9 @@ let showLines = readPref('showLines') !== 'false';
 // on, each stays on for the next job on this device.
 let showShots = readPref('showShots') === 'true';
 let showBaselines = readPref('showBaselines') === 'true';
-let basemap = 'streets';
+// The basemap chosen last on this device.
+const savedBasemap = readPref('basemap');
+let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' ? savedBasemap : 'streets';
 /** The open job is in assumed coordinates: off the map until placed by hand. */
 let assumedJob = false;
 /** Showing it in its own coordinates on a plain background rather than on the map. */
@@ -125,7 +130,7 @@ let map: maplibregl.Map;
 try {
   map = new maplibregl.Map({
     container: 'map',
-    style: BASEMAPS.streets,
+    style: basemapStyle(),
     center: [0, 20],
     zoom: 1.5,
     maxZoom: MAX_ZOOM,
@@ -150,6 +155,7 @@ const surfaceView = initSurfaceView({
 });
 
 const lineMap = initLineMap(map);
+lineMap.setBasemap(basemap);
 // Total station shots and GNSS baselines, under the linework and the points.
 const observationLines = initObservationLines(map);
 observationLines.setVisible('shot', showShots);
@@ -1455,6 +1461,8 @@ function coordinateGroup(p: JxlPoint): PropGroup {
     if (c.mapLat !== undefined && (c.mapLat !== c.lat || c.mapLon !== c.lon)) {
       props.push({ label: `Map position (ITRF2020 ≈ WGS84, ${mapEpoch.toFixed(2)})`, value: `${c.mapLat.toFixed(9)}, ${c.mapLon!.toFixed(9)}` });
     }
+    // Where the point is drawn on the map is where a maps app should pin it.
+    props.push({ label: 'Open in', value: mapLinksHtml(c.mapLat ?? c.lat, c.mapLon ?? c.lon!, p.name), kind: 'html' });
   }
   return { title: 'Coordinates', props };
 }
@@ -1481,7 +1489,27 @@ function renderMetadata() {
   }
   const sections = [...doc.metadata, { title: 'Linework', entries: lines }];
   if (placement) sections.push({ title: 'Placed on the map', entries: placementEntries(placement) });
-  $('#tab-metadata').innerHTML = sections.map((s) => table(s.title, s.entries)).join('');
+  $('#tab-metadata').innerHTML = whereHtml() + sections.map((s) => table(s.title, s.entries)).join('');
+}
+
+/**
+ * Where the job is, with links that open it in a maps app: the middle of
+ * what was measured, since keyed-in control can be miles away. Nothing for a
+ * job still in its own assumed coordinates.
+ */
+function whereHtml(): string {
+  if (!doc || localView) return '';
+  const on = doc.points.filter((p) => !p.deleted && p.coords.mapLat !== undefined && p.coords.mapLon !== undefined && p.coords.source !== 'Local');
+  const measured = on.filter((p) => p.type !== 'Keyed in');
+  const pts = measured.length ? measured : on;
+  if (!pts.length) return '';
+  const span = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+  const [lat, lon] = [span(pts.map((p) => p.coords.mapLat!)), span(pts.map((p) => p.coords.mapLon!))];
+  const name = doc.job.jobName || openJob?.name || 'Job';
+  return `<h3>Where it is</h3><table class="kv">
+    <tr><th>Middle of the job</th><td>${lat.toFixed(6)}, ${lon.toFixed(6)}</td></tr>
+    <tr><th>Open in</th><td>${mapLinksHtml(lat, lon, name)}</td></tr>
+  </table>`;
 }
 
 /** The Calibration tab, shown when the job has a site calibration, checkshots or RTK bases. */
@@ -1510,10 +1538,35 @@ function table(title: string, entries: [string, string][]) {
 
 // ---------------------------------------------------------------- basemap
 
+/**
+ * Topo contours are in the open job's unit. With no job open they are in
+ * feet where the device is set to a region that measures in feet.
+ */
+function contourUnit(): ContourUnit {
+  if (doc) return jobUnit().label === 'm' ? 'm' : 'ft';
+  return /-(US|LR|MM)\b/i.test(navigator.language) ? 'ft' : 'm';
+}
+
+function basemapStyle(): string | StyleSpecification {
+  return basemap === 'topo' ? topoStyle(GLYPHS, contourUnit(), terrainUrls()) : BASEMAPS[basemap];
+}
+
+/** Names a basemap style, so that it's only swapped when it would change. */
+const basemapKey = () => (basemap === 'topo' ? `topo-${contourUnit()}` : basemap);
+
+function renderBasemapToggle() {
+  document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.basemap === basemap);
+    if (b.dataset.basemap === 'topo') b.title = `Hill shading and contours (at a site, every ${contourNote(contourUnit())}) from public elevation data, not from the survey`;
+  });
+}
+renderBasemapToggle();
+
 document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((b) =>
   b.addEventListener('click', () => {
-    document.querySelectorAll('#basemap-toggle button').forEach((x) => x.classList.toggle('active', x === b));
     basemap = b.dataset.basemap!;
+    writePref('basemap', basemap);
+    renderBasemapToggle();
     applyStyle();
     if (basemap !== 'satellite') setAligning(false);
     renderAlign();
@@ -1522,17 +1575,18 @@ document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((
 );
 
 /** The style the map shows: the chosen basemap, or plain for a job in its own coordinates. */
-let styleShown = 'streets';
+let styleShown = basemapKey();
 function applyStyle() {
   const local = localView;
   document.body.classList.toggle('local-view', local);
-  const want = local ? 'local' : basemap;
+  renderBasemapToggle();
+  const want = local ? 'local' : basemapKey();
   if (want === styleShown) return;
   styleShown = want;
   styleReady = false;
   // Linework colours are tuned for a light background or for imagery.
   lineMap.setBasemap(local ? 'streets' : basemap);
-  map.setStyle(local ? localStyle(GLYPHS) : BASEMAPS[basemap]);
+  map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
 }
 
 // ---------------------------------------------------------------- imagery alignment
