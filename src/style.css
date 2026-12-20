@@ -378,14 +378,20 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #draw-bar[hidden] { display: none; }
 #draw-bar p { margin: 0; }
 .draw-tools { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+/* The colors, then undo, redo and stop at the far end. */
+.draw-row { display: flex; align-items: center; gap: 2px; }
+.draw-row button[data-act] {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--fg); font: 19px/1 var(--font-sans);
+}
+.draw-row button[data-act]:hover { background: var(--panel); }
+.draw-row button:disabled { opacity: .35; }
 .draw-tools button {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 0 auto; min-width: 50px;
   padding: 6px 5px 4px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: 500 12px var(--font-sans);
 }
 .draw-tools button:hover { background: var(--panel); }
 .draw-tools button.active { background: var(--active); color: var(--bg); }
-.draw-tools button[data-act] { min-width: 34px; font-size: 19px; line-height: 1; }
-.draw-tools button:disabled { opacity: .35; }
 .draw-gap { flex: 1 1 6px; }
 .draw-prompt { font-weight: 500; }
 .draw-prompt.muted { font-weight: 400; }
@@ -404,7 +410,7 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #draw-label { flex: 1 1 160px; width: auto; font: 15px var(--font-sans); }
 #draw-cmd { font: 500 14px var(--font-mono); }
 .draw-colors { display: inline-flex; gap: 5px; }
-.draw-colors button { width: 24px; height: 24px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--sk); box-shadow: 0 0 0 1px var(--border); }
+.draw-colors button { flex: none; width: 24px; height: 24px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--sk); box-shadow: 0 0 0 1px var(--border); }
 .draw-colors button.on { box-shadow: 0 0 0 2px var(--fg); }
 #draw-note, #draw-keep p { font-size: 13.5px; }
 #draw-keep { display: flex; flex-direction: column; gap: 4px; }
@@ -426,15 +432,17 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   .drawing main { display: flex; flex-direction: column; }
   .drawing #map { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
   #draw-bar {
-    /* As tall as the panel it stands in for, whatever it holds, so the map never jumps under a finger. */
-    position: static; flex: 0 0 auto; box-sizing: border-box; height: var(--sheet-height, 42dvh); max-width: none; max-height: none; gap: 7px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
-    padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+    /* Only as tall as what it holds; the map keeps its top still as it changes (sketchlayer.ts). */
+    position: static; flex: 0 0 auto; box-sizing: border-box; max-width: none; max-height: 60dvh; gap: 6px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    padding: 4px 10px calc(8px + env(safe-area-inset-bottom));
   }
-  .draw-tools { flex-wrap: wrap; justify-content: space-between; }
-  .draw-tools button[data-tool] { flex: 1 1 0; min-width: 44px; }
-  .draw-gap { flex-basis: 100%; height: 0; }
-  .draw-tools button[data-act] { flex: 0 0 44px; margin-left: auto; }
-  .draw-tools button[data-act] ~ button[data-act] { margin-left: 0; }
+  .draw-tools { justify-content: space-between; }
+  /* Each tool as wide as its name, and the room left over shared out, so Rectangle fits on the narrowest phone. */
+  #draw-bar .draw-tools button { flex: 1 1 auto; min-width: 0; padding: 6px 2px 4px; }
+  #draw-bar .draw-row button[data-act] { width: 40px; height: 34px; }
+  /* Seven colors and three buttons share one row on the narrowest phone. */
+  .draw-colors { gap: 4px; }
+  #draw-bar .draw-colors button { --sw: clamp(18px, calc((100vw - 186px) / 7), 30px); width: var(--sw); height: var(--sw); }
   .draw-hint { display: none; }
 }
 @media (pointer: coarse) {
@@ -443,6 +451,7 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   .draw-actions button, #draw-keep button:not(.link) { padding: 10px 14px; }
   #draw-label, #draw-cmd { font-size: 16px; padding: 9px 10px; }
   .draw-colors button { width: 30px; height: 30px; }
+  .draw-row button[data-act] { width: 44px; height: 38px; }
   .sk-handle { width: 22px; height: 22px; }
   .sk-handle.mid { width: 15px; height: 15px; }
 }
