@@ -1,0 +1,17 @@
+// Cloudflare hosting for openfieldview.org (docs/cloudflare-hosting.md).
+// Workers Builds runs `npm run build` and then `npx wrangler deploy` on every
+// push to main. There is no server code: this Worker only serves dist/.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "openfieldview",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get index.html, like a single page app expects.
+    "not_found_handling": "single-page-application"
+  },
+  // Keep the free <name>.<account>.workers.dev address for checking builds.
+  "workers_dev": true,
+  "preview_urls": true
+}
