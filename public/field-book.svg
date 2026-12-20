@@ -1,19 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- Field book icon: contours on the left page, a pinned point on the right. -->
-  <defs><clipPath id="tile"><rect width="64" height="64" rx="14"/></clipPath></defs>
-  <g clip-path="url(#tile)">
-    <rect width="64" height="64" fill="#98b3a1"/>
-    <path d="M5 19V50C15 48 25 49 32 53C39 49 49 48 59 50V19Z" fill="#404d45"/>
-    <g fill="#fffbf0">
-      <path d="M31 20C25 15.5 16 14.5 9 16.5V46.5C16 44.5 25 45.5 31 49.5Z"/>
-      <path d="M33 20C39 15.5 48 14.5 55 16.5V46.5C48 44.5 39 45.5 33 49.5Z"/>
-    </g>
-    <g fill="none" stroke="#6c8073" stroke-width="2.2" stroke-linecap="round">
-      <path d="M13 26C17 22.5 23 23 27 26.5"/>
-      <path d="M13 33C17 29.5 23 30 27 33.5"/>
-      <path d="M13 40C17 36.5 23 37 27 40.5"/>
-    </g>
-    <path d="M44 42C39.5 36.5 38 33.5 38 30.5A6 6 0 0 1 50 30.5C50 33.5 48.5 36.5 44 42Z" fill="#c2410c"/>
-    <circle cx="44" cy="30.5" r="2.2" fill="#fffbf0"/>
+  <!-- No clip paths, like binoculars.svg: everything drawn sits inside the tile. -->
+  <rect width="64" height="64" rx="14" fill="#98b3a1"/>
+  <path d="M5 19V50C15 48 25 49 32 53C39 49 49 48 59 50V19Z" fill="#404d45"/>
+  <g fill="#fffbf0">
+    <path d="M31 20C25 15.5 16 14.5 9 16.5V46.5C16 44.5 25 45.5 31 49.5Z"/>
+    <path d="M33 20C39 15.5 48 14.5 55 16.5V46.5C48 44.5 39 45.5 33 49.5Z"/>
   </g>
+  <g fill="none" stroke="#6c8073" stroke-width="2.2" stroke-linecap="round">
+    <path d="M13 26C17 22.5 23 23 27 26.5"/>
+    <path d="M13 33C17 29.5 23 30 27 33.5"/>
+    <path d="M13 40C17 36.5 23 37 27 40.5"/>
+  </g>
+  <path d="M44 42C39.5 36.5 38 33.5 38 30.5A6 6 0 0 1 50 30.5C50 33.5 48.5 36.5 44 42Z" fill="#c2410c"/>
+  <circle cx="44" cy="30.5" r="2.2" fill="#fffbf0"/>
 </svg>
