@@ -160,12 +160,16 @@ export function inUnit(metres: number, unit: Unit): string {
   return `${v.toFixed(unit.metres === 1 ? 3 : 2)} ${unit.label}`;
 }
 
-/** What happened to a point, in a line: "Moved 0.12 sft, 0.03 sft up" and the like. */
-export function describeChange(c: Change): string {
+/**
+ * What happened to a point, in a line: "Moved 0.12 sft, 0.03 sft up" and the
+ * like. In `shown` when the page shows lengths in a unit of its own, else in
+ * the unit of the point's file.
+ */
+export function describeChange(c: Change, shown?: Unit): string {
   if (c.kind === 'added') return 'Added';
   if (c.kind === 'removed') return 'Removed';
   if (c.kind === 'recoded') return `Code changed from ${c.before.code || '(none)'} to ${c.now.code || '(none)'}`;
-  const unit = c.now.unit;
+  const unit = shown ?? c.now.unit;
   const parts: string[] = [];
   if (c.horizontal > SAME_PLACE) parts.push(`Moved ${inUnit(c.horizontal, unit)}`);
   if (c.vertical !== undefined && Math.abs(c.vertical) > SAME_PLACE) parts.push(`${parts.length ? '' : 'Elevation '}${inUnit(Math.abs(c.vertical), unit)} ${c.vertical > 0 ? 'up' : 'down'}`);

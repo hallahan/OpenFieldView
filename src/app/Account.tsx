@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { api, type User } from '../api';
 import { RequireUser, useSession } from './App';
 import { Meter, PlainFields, typed } from './parts';
+import { DEFAULT_UNITS, storedUnits, storeUnits, UNIT_CHOICES, type UnitChoice } from '../unitpref';
 
 export function Account() {
   return <RequireUser>{(user) => <AccountPage user={user} />}</RequireUser>;
@@ -17,10 +18,51 @@ function AccountPage({ user }: { user: User }) {
         <Meter used={user.usedBytes} limit={user.limitBytes} />
         <p className="muted small">The limit covers every file in all of your field books, with each version you've uploaded.</p>
       </div>
+      <Units user={user} />
       <Photos user={user} />
       <ChangePassword />
       {!user.isAdmin && <DeleteAccount />}
     </section>
+  );
+}
+
+/** The unit lengths are shown in, on this account and, so the map page has it before it has asked, on this device. */
+function Units({ user }: { user: User }) {
+  const { setUser } = useSession();
+  const [error, setError] = useState('');
+  const chosen = user.units ?? storedUnits() ?? DEFAULT_UNITS;
+
+  async function set(units: UnitChoice) {
+    setError('');
+    storeUnits(units);
+    try {
+      setUser((await api.accountSettings({ units })).user);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Units</h2>
+      <div className="choices" role="radiogroup" aria-label="Show lengths in">
+        {UNIT_CHOICES.map((u) => (
+          <label className="tick" key={u.value}>
+            <input type="radio" name="units" checked={chosen === u.value} onChange={() => set(u.value)} />
+            <span>{u.name}</span>
+          </label>
+        ))}
+      </div>
+      <p className="muted small">
+        Coordinates, distances, elevations and contours are shown in this unit, whatever unit a job was recorded in. A job recorded in international feet
+        keeps its own foot. Plans and drawings you save stay in the job's unit.
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

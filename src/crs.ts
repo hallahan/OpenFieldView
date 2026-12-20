@@ -73,6 +73,12 @@ export interface CrsInfo {
    * RW5 file's SF. Its height is in metres.
    */
   scaleFactor?: { value: number; name: string; height?: number };
+  /**
+   * The job is in a ground coordinate system (Trimble's LocalSite of type
+   * Ground): its coordinates are scaled up to the ground already, so a grid
+   * distance in it is a ground distance.
+   */
+  ground?: boolean;
   /** Lat/long are NAD83, so they need shifting to sit on WGS84 imagery. */
   nad83: boolean;
   /** NAD83(2011) → ITRF2014 → ITRF2020 transformations used for that shift. */
@@ -187,6 +193,7 @@ export function detectCrs(root: Element): CrsInfo {
     projection: chosen,
     adjustment,
     scaleFactor,
+    ground: !onGrid || undefined,
     nad83,
     datumChain,
     entries,

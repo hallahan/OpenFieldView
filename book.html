@@ -259,6 +259,15 @@
           <section id="tab-metadata" class="tab" hidden></section>
         </div>
 
+        <!-- Each person's own choice, kept on the device and on their account (src/unitpref.ts). -->
+        <div id="show-units-row">
+          <span id="show-units-label">Show lengths in</span>
+          <div id="show-units" class="segmented" role="group" aria-labelledby="show-units-label">
+            <button type="button" data-units="sft" title="US survey feet. A job recorded in international feet keeps its own foot.">US survey feet</button>
+            <button type="button" data-units="m">Metres</button>
+          </div>
+        </div>
+
         <!-- For people, and for an assistant reading the page: where its tools are (src/agent.ts). -->
         <p id="ai-foot">
           An AI assistant can read and work this page.
@@ -289,6 +298,7 @@
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
           <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
           <button id="draw-toggle" class="map-tool" title="Draw on the map: lines, shapes and notes for the crew" aria-pressed="false" hidden>Draw</button>
+          <button id="measure-toggle" class="map-tool" title="Measure between points or any places on the map: bearing, grid and ground distance" aria-pressed="false">Measure</button>
         </div>
         <div id="align-bar" role="status" hidden>
           <p><strong>Drag the imagery</strong> to line it up with your points and linework. <span id="align-offset" class="muted"></span></p>
@@ -312,6 +322,7 @@
           </div>
         </div>
         <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
+        <div id="measure-bar" role="region" aria-label="Measuring" hidden></div>
         <div id="book-lock" hidden>
           <form class="lock-card">
             <img src="/field-book.svg" alt="" />

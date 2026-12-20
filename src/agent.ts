@@ -56,7 +56,7 @@ export interface AgentHost {
   doc(): JxlDocument | undefined;
   /** The open job's file name. */
   jobName(): string;
-  /** The unit lengths are given in: the job's, or the one a points file would be read in. */
+  /** The unit lengths are given and taken in: the one the page shows them in. */
   unit(): Unit;
   /** What the page calls the coordinate system, if it knows. */
   system(): string | undefined;
@@ -352,7 +352,7 @@ export function initAgent(host: AgentHost) {
               return {
                 point: p.name,
                 kind: c.kind,
-                what: describeChange(c),
+                what: describeChange(c, unit),
                 ...(c.kind === 'moved' ? { moved: inUnit(c.horizontal, unit), ...(c.vertical !== undefined ? { up: inUnit(c.vertical, unit) } : {}) } : {}),
               };
             }),

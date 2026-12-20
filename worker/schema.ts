@@ -103,6 +103,11 @@ export const MIGRATIONS: string[][] = [
       r2_key TEXT
     )`,
   ],
+  [
+    // The unit an account wants lengths shown in: 'sft' (US survey feet) or
+    // 'm'. Null until they choose, which shows US survey feet.
+    `ALTER TABLE users ADD COLUMN units TEXT`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

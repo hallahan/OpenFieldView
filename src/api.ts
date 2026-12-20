@@ -6,6 +6,8 @@ export interface User {
   isAdmin: boolean;
   /** Photos upload as they are, instead of being shrunk first. */
   keepOriginals: boolean;
+  /** The unit lengths are shown in (src/unitpref.ts); null until they choose, which shows US survey feet. */
+  units: 'sft' | 'm' | null;
   usedBytes: number;
   limitBytes: number;
 }
@@ -187,7 +189,7 @@ export const api = {
   signIn: (email: string, password: string) => call<{ user: User }>('POST', '/signin', { email, password }),
   signOut: () => call<{ ok: true }>('POST', '/signout', {}),
   changePassword: (current: string, next: string) => call<{ ok: true }>('POST', '/account/password', { current, next }),
-  accountSettings: (change: { keepOriginals?: boolean }) => call<{ user: User }>('POST', '/account/settings', change),
+  accountSettings: (change: { keepOriginals?: boolean; units?: 'sft' | 'm' }) => call<{ user: User }>('POST', '/account/settings', change),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', '/account/delete', { password }),
 
   books: () => call<{ books: BookCard[] }>('GET', '/books'),

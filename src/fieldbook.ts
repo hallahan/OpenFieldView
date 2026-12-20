@@ -43,7 +43,7 @@ import { pointTable } from './agenttools';
 import { PRESETS } from './crs';
 import type { GeoidGrid } from './geoid';
 import { encodePoints } from './pointtable';
-import { unitOf } from './properties';
+import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
@@ -89,6 +89,8 @@ export interface FieldBookHost {
   /** Show this part of the world, [west, south, east, north], at once. */
   startAt(frame: [number, number, number, number]): void;
   setSheet(expanded: boolean): void;
+  /** The unit the page shows lengths in, for a file in the unit `own`. */
+  shownUnit(own: Unit): Unit;
   /**
    * Where a grid position in metres goes on the map when the open job is
    * shown in its own coordinates or was placed by hand; undefined when the
@@ -635,7 +637,7 @@ export function initFieldBook(host: FieldBookHost) {
                            (c, i) => `<li><button type="button" class="chg-row" data-change="${i}">
                              <span class="chg-dot ${c.kind}"></span><strong>${esc(pointOf(c).name || '(unnamed)')}</strong>
                              <span class="muted">${esc(pointOf(c).code)}</span>
-                             <span class="chg-what">${esc(describeChange(c))}${severalFiles ? ` · ${esc(fileName(pointOf(c).file))}` : ''}</span></button></li>`,
+                             <span class="chg-what">${esc(describeChange(c, host.shownUnit(pointOf(c).unit)))}${severalFiles ? ` · ${esc(fileName(pointOf(c).file))}` : ''}</span></button></li>`,
                          )
                          .join('')}</ul>${changes.length > listed.length ? `<p class="muted">and ${(changes.length - listed.length).toLocaleString('en-US')} more, all on the map.</p>` : ''}</details>`
                      : ''
@@ -650,7 +652,7 @@ export function initFieldBook(host: FieldBookHost) {
     const el = document.createElement('div');
     el.className = 'context-popup';
     el.innerHTML = `<strong>${esc(p.name || '(unnamed)')}</strong>${p.code ? ` <span class="muted">${esc(p.code)}</span>` : ''}
-      <div><span class="chg-dot ${c.kind}"></span>${esc(describeChange(c))}</div>
+      <div><span class="chg-dot ${c.kind}"></span>${esc(describeChange(c, host.shownUnit(p.unit)))}</div>
       <div class="muted">since ${esc(weekDay(since ?? ''))} · ${esc(view?.files.filter((f) => f.logicalId === p.file).pop()?.name ?? '')}</div>`;
     popup?.remove();
     // A moved point: keep the note on the far side from where the point was, so it doesn't cover the way it went.
@@ -1445,6 +1447,11 @@ export function initFieldBook(host: FieldBookHost) {
         .catch(() => {});
       // The other files drawn behind the open one are read with it too.
       void apply();
+    },
+    /** Lengths are shown in another unit: the list of what changed says how far in it. */
+    unitsChanged() {
+      popup?.remove();
+      renderChanges();
     },
     /** The basemap style was swapped: draw the other files' points and the changes again. */
     styleLoaded() {

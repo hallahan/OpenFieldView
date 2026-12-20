@@ -166,6 +166,7 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 label.tick { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 8px; }
 label.tick input { width: 20px; height: 20px; flex-shrink: 0; padding: 0; }
 label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--fg); }
+.choices { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 
 /* ---------------------------------------------------------------- admin */
 .site-settings .pause { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 0; margin: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }

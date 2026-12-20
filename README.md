@@ -22,6 +22,8 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
 - the linework and text of an AutoCAD or Civil 3D drawing (`.dwg`) drawn under the job as a map layer, see below
 - **Draw**: lines, polygons, rectangles, circles, points and notes drawn on the map by tapping or by typing CAD-style commands, to mark a working area or leave a note for the crew, see [Drawing on the map](#drawing-on-the-map)
+- **Measure**: tap two points, two corners of anything drawn, or any two places on the map for the bearing between them and the distance on the grid and on the ground, see [Measuring on the map](#measuring-on-the-map)
+- lengths in US survey feet or metres, as each person chooses, see [Units](#units)
 - **Use with AI**: Claude, ChatGPT and other assistants can read a field book through a connector, and an assistant working in the browser can drive the map, see [Use with AI](#use-with-ai)
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
@@ -185,10 +187,10 @@ Not in the drawing yet: a library's fills and the marks along a line such as a f
 
 **Draw**, beside the basemap buttons, opens a bar of tools for marking up the map: the limits of the working area, a route in, where to park, a note for the crew that works there tomorrow. It isn't survey data. Nothing drawn is added to the job's points or linework.
 
-- **Tools.** Point, line, polygon, rectangle, circle and note. Tap the map for each point, then **Done** (or **Close shape**, which joins a line back to its start as a polygon). A rectangle is two opposite corners and is square to grid north; a circle is its centre and a point on its rim, or a typed radius. The bar says what the tool wants next, and once a thing is drawn it shows its length, or its area and the distance round it, in the job's units.
+- **Tools.** Point, line, polygon, rectangle, circle and note. Tap the map for each point, then **Done** (or **Close shape**, which joins a line back to its start as a polygon). A rectangle is two opposite corners and is square to grid north; a circle is its centre and a point on its rim, or a typed radius. The bar says what the tool wants next, and once a thing is drawn it shows its length, or its area and the distance round it, in the unit lengths are [shown in](#units).
 - **Snapping.** A tap on or beside one of the job's points takes that point's exact coordinates, not the spot the finger landed on.
 - **Typed commands.** The command box under the tools takes the commands a CAD or TBC user would type, with or without a tool running. `LINE` (`L`), `POLYGON` (`POL`), `RECTANGLE` (`REC`), `CIRCLE` (`C`), `POINT` (`PO`) and `TEXT` (`T`) start a tool; `REVERSE` (`REV`), `ERASE` (`E`), `UNDO` (`U`), `REDO` and `ZOOM` (`Z`) act on what's drawn; `?` lists them. A whole shape can go on one line: `L 101 102 103` draws through three of the job's points, `REC 5000,5000 @100,50` a rectangle 100 north by 50 east from a corner, `C 101 25` a circle of radius 25 about point 101, `T 101 Stay off the fresh concrete` a note. A `C` at the end of a line closes it.
-- **Where a point is wanted**, type `northing,easting` in the job's units, the name of one of the job's points, `@north,east` for a step from the last point, or `@distance<azimuth` for a distance and direction from it. The azimuth is from grid north, as decimal degrees (`45.5`), degrees-minutes-seconds (`45-30-00`) or a bearing (`N45-30E`). On a bare map with no job open, coordinates are `latitude,longitude`.
+- **Where a point is wanted**, type `northing,easting` in the unit lengths are shown in, the name of one of the job's points, `@north,east` for a step from the last point, or `@distance<azimuth` for a distance and direction from it. The azimuth is from grid north, as decimal degrees (`45.5`), degrees-minutes-seconds (`45-30-00`) or a bearing (`N45-30E`). On a bare map with no job open, coordinates are `latitude,longitude`.
 - **Changing it.** With **Select**, tap something to pick it. Drag a round handle to move a corner, a small handle between two corners to add one, or the shape itself to move all of it; tap a corner and **Remove corner** takes it out. A picked thing can be given a name or a note, which is written beside it, and one of seven colours. **Delete** removes it. **Undo** and **Redo** (Ctrl+Z, Ctrl+Y) step through every change.
 - **Reverse direction.** A picked line or shape shows arrows along it and a filled handle at its start. **Reverse direction** (or `REV`) turns a line end for end, and sends a polygon or rectangle the other way round its corners, keeping its first corner. A circle, a point and a note have no direction.
 - **Where it sits.** With a job open, a sketch is in the job's grid coordinates, so it follows the job: under its coordinate system, where a job in assumed coordinates has been placed by hand, and onto its plans. With no job open it's in latitude and longitude.
@@ -198,6 +200,33 @@ Not in the drawing yet: a library's fills and the marks along a line such as a f
 On a phone the tools sit under the map while you draw, in place of the menu and at the height it had, so the map stays clear and doesn't jump.
 
 Not built yet: names and notes on the plans (only the lines are plotted), snapping to the corners of other drawn things, true arcs (a circle is a ring of short chords), rectangles turned off grid north, line styles and widths, and drawing by several people on one book at once (the last save wins, and earlier versions stay in the book).
+
+## Measuring on the map
+
+**Measure**, beside **Draw** on the map, gives the bearing and the distance between places you tap. Tap one, then another; each tap after that adds a leg, and the legs are listed with a total. **Undo** (or Backspace) takes the last place back, **Clear** starts again, and **Done** (or Esc) puts the tool away. On a phone the readings sit under the map while you measure, in place of the menu.
+
+- **What a tap takes hold of.** One of the job's points, if the tap is on or beside it: its own grid coordinates, elevation and height, not the spot the finger landed on. Else the nearest corner or end of anything else drawn on the map (linework, a drawing, a KML layer, a sketch, another file's points in a field book), as exactly as that layer holds it. Else the place tapped, which is only as good as the tap; the bar says which it was.
+- **The bearing** is written the way a surveyor writes it, `N 45°13'57" E`, and is a grid bearing: from grid north, as a plan in the job's coordinate system would show it.
+- **Grid and ground.** The grid distance is the distance between the two grid positions. The ground distance is the grid distance divided by the combined scale factor along the line, and the bar shows the factor and its two parts so the figure can be checked by hand.
+- **The combined scale factor** is the grid scale factor times the elevation factor, worked out for the line itself and not taken from the job as one number.
+  - The **grid scale factor** is the projection's own scale at a place: the length of a short line on the grid over its length on the ellipsoid, from the job's projection parameters, times the scale of a site calibration if the job has one. It works for any projection the job is in (State Plane, UTM, a projection typed in).
+  - The **elevation factor** is R ÷ (R + h), where R is the ellipsoid's mean radius of curvature at the place and h is the height above the ellipsoid, not the elevation.
+  - Along a line the factor is taken at both ends and the middle and weighted 1 : 4 : 1, as the State Plane manuals give for long lines.
+- **The height** is the one thing a tap on the map doesn't have, so the best there is is used, and the bar says which: a point's own measured ellipsoid height (a GNSS point has one); else its elevation plus the geoid separation, which the job's own GNSS points give (each has both heights; the middle value is taken); else the height of the nearest point, for a tap on blank map; else the job's project height. With no heights at all the elevation factor is left out and the bar says so. A metre of height is 0.16 parts per million, so across a site any of these is finer than the distance can be read.
+- **At one point.** A point's panel gives the combined scale factor at that point, with its two parts, under its coordinates; so does the first tap while measuring.
+- **It agrees with the line panel.** A line's properties give ground distance the way Trimble Access defines it (the distance on the ellipsoid raised to the mean height of the points). Between two points the two ways agree to a thousandth of a foot.
+- **Where there is no projection**: a job in assumed coordinates, or one placed on the map by hand, uses the scale factor the job itself records, if it records one, and otherwise gives the grid distance alone and says why. A job in a ground coordinate system has ground distances already. With no job open and no coordinate system, the distance is on the ellipsoid between the two places on the map and the bearing is from true north.
+- **Also shown**, smaller: the differences in northing and easting, and between two points with elevations the difference in elevation and the slope distance.
+
+Not built yet: an area for a closed figure, saving a measurement, measuring to the nearest place along a line rather than to its corners, and the same sums through the AI tools (their `measure` goes between named points).
+
+## Units
+
+Lengths are shown in **US survey feet** unless you choose **Metres**: coordinates, elevations, distances, areas, the surface's contours and the topo basemap's contours, whatever unit a job was recorded in. The choice is under **Show lengths in** at the foot of the menu on the map page, in the **Measure** bar, and on the Account page. It is each person's own: it is kept on the device, and for someone signed in on their account, so it follows them to another device.
+
+- A job recorded in **international feet** keeps its own foot when feet are chosen. The two feet differ by two parts in a million, which is four feet in a State Plane northing of two million.
+- What you type follows it too: coordinates and distances typed into **Draw**, and the numbers the AI tools take and give.
+- **Plans and drawings** saved from a job (PDF, DXF) stay in the job's own unit, as do the offsets a feature library's line codes carry, the points tables kept for the AI connector, and how a file is read (the **Distance units** of a points file say what unit the file is in, not what the page shows).
 
 ## Use with AI
 
@@ -247,7 +276,7 @@ No account is needed. Someone who isn't signed in gets a robot check, and one ne
 
 - **Streets** is OpenStreetMap, from [OpenFreeMap](https://openfreemap.org/).
 - **Satellite** is Esri World Imagery. Imagery is often a metre or more out: see [Lining up with the basemap](#lining-up-with-the-basemap). While it is the basemap, an **Imagery** slider beside the buttons turns it down, from all of it to a tenth, fading it toward white so the points and linework stand out; under half, the job is drawn in the darker colours it has on the street map. The setting is remembered on the device. The same imagery can go [under a plan](#plans-pdf).
-- **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet for a job in feet and in metres for one in metres. Once a site fills the screen they are every 10 ft with every 50 ft heavier and labelled (5 m and 25 m), and wider apart further out.
+- **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet or in metres, whichever lengths are [shown in](#units). Once a site fills the screen they are every 10 ft with every 50 ft heavier and labelled (5 m and 25 m), and wider apart further out.
 
 Whose each map is doesn't take room on the map. The credits its sources ask for (OpenFreeMap, OpenMapTiles and OpenStreetMap for the street and topo maps, Esri and its imagery providers for the satellite, the terrain's sources for the topo) are in small print for the basemap on show, as the last lines of the menu, on every screen. The other pages name them in their footer, and a plan with imagery carries its credit on the sheet.
 

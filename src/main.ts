@@ -13,7 +13,7 @@ import { initLineMap, LINE_LAYERS } from './linemap';
 import { initObservationLines, observationFeatures, OBSERVATION_LAYERS } from './observations';
 import { initExport } from './export/ui';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
-import { parseBookPath, type BookSummary, type SharedLibrary } from './api';
+import { api, parseBookPath, type BookSummary, type SharedLibrary } from './api';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
@@ -21,6 +21,8 @@ import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
 import { initDrawingLayers, type Placing } from './drawinglayer';
 import { isSketchFile } from './sketch';
 import { initSketch } from './sketchlayer';
+import { initMeasure } from './measuretool';
+import { factor, heightsOf, lineScale, placeHeightNote, type Heights, type MeasureOptions } from './measure';
 import { initAgent } from './agent';
 import { findPoint } from './agenttools';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
@@ -58,6 +60,7 @@ import { formatProp, latLonDms, unitOf, type Prop, type PropGroup, type Unit } f
 import { esc, formatBytes } from './util';
 import { isUnknownText, unknownFile } from './open';
 import { mergeCredits } from './credits';
+import { DEFAULT_UNITS, shownFor, shownUnit, storedUnits, storeUnits, unitChoice, type UnitChoice } from './unitpref';
 import { openReport } from './report';
 import type { ReportKind } from './reportfacts';
 
@@ -124,6 +127,10 @@ let listed: number[] = [];
 let colorBy: 'code' | 'type' = 'code';
 let alignToImagery = readPref('alignToImagery') !== 'false';
 let showLines = readPref('showLines') !== 'false';
+/** The unit lengths are shown and typed in: the person's choice, not the job's (unitpref.ts). */
+let units: UnitChoice = storedUnits() ?? DEFAULT_UNITS;
+/** Someone is signed in, whose account keeps their unit. */
+let signedIn = false;
 // Both start off, so a job opens as its points and linework alone. Switched
 // on, each stays on for the next job on this device.
 let showShots = readPref('showShots') === 'true';
@@ -279,7 +286,7 @@ const sketch = initSketch({
   placing: () => drawingPlacing(),
   hasGrid: () => !!doc || !!drawingFrame || !!fieldBook.projection(),
   plain: () => plainView(),
-  unit: () => sketchUnit(),
+  unit: () => shown(),
   system: () => (doc ? (mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'Assumed coordinates' : undefined)) : noJobSystem().label),
   pointAt: (at) => {
     const near = doc && nearestPoint(at);
@@ -297,6 +304,31 @@ const sketch = initSketch({
   setSheet: (expanded) => setSheet(expanded),
   readPref,
   writePref,
+  changed: (on) => on && measure.setActive(false),
+});
+// Measuring between places on the map: the bearing, and the distance on the grid and on the ground.
+const measure = initMeasure({
+  map,
+  placing: () => drawingPlacing(),
+  hasGrid: () => !!doc || !!drawingFrame || !!fieldBook.projection(),
+  plain: () => plainView(),
+  unit: () => shown(),
+  units: () => units,
+  setUnits: (choice) => setUnits(choice, true),
+  pointAt: (at) => {
+    const near = doc && nearestPoint(at);
+    const p = near && near.d <= SNAP_REACH ? doc!.points[near.index] : undefined;
+    const c = p?.coords;
+    if (!p || !c || c.mapLon === undefined || c.mapLat === undefined) return undefined;
+    // A height counts when it was measured above the ellipsoid, not worked back from the grid.
+    const height = c.source === 'WGS84' || c.source === 'ECEF' ? c.height : undefined;
+    return { name: p.name, lon: c.mapLon, lat: c.mapLat, north: c.north, east: c.east, elevation: c.elevation, height };
+  },
+  scaling: () => measureScaling(),
+  busy: () => aligning || placing,
+  isSheet: () => isSheet(),
+  setSheet: (expanded) => setSheet(expanded),
+  changed: (on) => on && sketch.setActive(false),
 });
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
@@ -327,13 +359,14 @@ const fieldBook = initFieldBook({
   summary: () => bookSummary(),
   startAt,
   setSheet: (expanded) => setSheet(expanded),
+  shownUnit: (own) => shownFor(units, own),
 });
 // What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
 initAgent({
   map,
   doc: () => doc,
   jobName: () => statusNote.name,
-  unit: () => sketchUnit(),
+  unit: () => shown(),
   system: () => (doc ? (mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'Assumed coordinates' : undefined)) : undefined),
   plain: () => plainView(),
   linework: () => (showLines ? linework : undefined),
@@ -378,6 +411,8 @@ map.on('style.load', () => {
   refreshLines();
   surfaceView.refresh();
   fieldBook.styleLoaded();
+  // Last, so that what is measured is over everything else.
+  measure.styleLoaded();
 });
 
 // If the basemap style itself can't be fetched, fall back to a plain
@@ -495,7 +530,7 @@ function rebuildLinework() {
 
 /** Build the surface again from the job's shots and linework as they now stand. */
 function rebuildSurface() {
-  surfaceView.update(doc?.points, linework?.figures ?? [], library, jobUnit());
+  surfaceView.update(doc?.points, linework?.figures ?? [], library, shown());
 }
 
 /** The figure in the current linework built from the same points as `f`. */
@@ -521,7 +556,8 @@ const SNAP_REACH = 12;
 map.on('click', (e) => {
   if (aligning) return;
   if (placing) return pivotAt(e.point);
-  // While drawing, every tap is for the sketch.
+  // While measuring or drawing, every tap is for that.
+  if (measure.active()) return void measure.handleClick(e);
   if (sketch.active()) return void sketch.handleClick(e);
   const point = nearestPoint(e.point);
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
@@ -742,12 +778,6 @@ async function addSketch(file: File) {
   }
 }
 
-/** The unit lengths in a sketch are typed and shown in: the job's, or the one points files are read in. */
-function sketchUnit(): Unit {
-  if (doc) return jobUnit();
-  const metres = noJobSystem().metres;
-  return { label: metres === 1 ? 'm' : Math.abs(metres - 0.3048) < 1e-9 ? 'ift' : 'sft', metres };
-}
 
 // A binary Trimble Access job is read as the JobXML it translates to. The job
 // stores ellipsoid heights and names a geoid model; elevations need that
@@ -1045,6 +1075,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // Drawings sit where the job's grid does, which may just have changed.
   drawings.refresh();
   sketch.refresh();
+  measure.reset();
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true, 'coordinates');
   // A link to one point (…?point=101), such as the AI connector gives out: open on it, once.
@@ -1088,6 +1119,7 @@ function closeDoc() {
   settleDrawingView();
   drawings.refresh();
   sketch.refresh();
+  measure.reset();
 }
 
 /** What the open job is, for its field book's card. */
@@ -1508,7 +1540,14 @@ function alignPoints() {
       c.mapLon = c.lon;
     }
   }
-  $('#align-shift').textContent = shift && moved ? `(moves points ${moved.toFixed(2)} m)` : '';
+  pointsShift = shift ? moved : 0;
+  renderShift();
+}
+
+/** How far the shift to the imagery moves the job's points, in metres; 0 for none. */
+let pointsShift = 0;
+function renderShift() {
+  $('#align-shift').textContent = pointsShift ? `(moves points ${(pointsShift / shown().metres).toFixed(2)} ${shown().label})` : '';
 }
 
 function groundDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -1529,6 +1568,7 @@ $<HTMLInputElement>('#align-toggle').addEventListener('change', (e) => {
   overlays.realign();
   drawings.refresh();
   sketch.refresh();
+  measure.reset();
   fieldBook.realign();
 });
 
@@ -1818,7 +1858,7 @@ function renderDetail() {
 }
 
 function renderPointDetail(el: HTMLElement, p: JxlPoint) {
-  const unit = jobUnit();
+  const unit = shown();
   const order = stepOrder();
   const at = order.indexOf(p.index);
   const from = linework?.figures[backLine() ?? -1];
@@ -1862,7 +1902,7 @@ function photosHtml(p: JxlPoint): string {
 }
 
 function renderLineDetail(el: HTMLElement, line: LineFigure) {
-  const unit = jobUnit();
+  const unit = shown();
   const props = linework!.lines.features[line.fid].properties;
   // The colour it's drawn in on this basemap.
   const color = lineMap.visibleColor(props.color ?? codeColorFn()(props.code));
@@ -1934,7 +1974,7 @@ function pointGroup(p: JxlPoint): PropGroup {
   return { title: 'Point', props };
 }
 
-/** Coordinates as the crew saw them: grid in the job's units, lat/long in DMS. */
+/** Coordinates as the crew saw them: grid in the unit lengths are shown in, lat/long in DMS. */
 function coordinateGroup(p: JxlPoint): PropGroup {
   const c = p.coords;
   const props: PropGroup['props'] = [];
@@ -1943,6 +1983,19 @@ function coordinateGroup(p: JxlPoint): PropGroup {
   length('Easting', c.east);
   length('Elevation', c.elevation);
   if (c.reduced) props.push({ label: 'Grid from', value: 'Reduced from the total station observation by OpenFieldView' });
+  // What a grid distance here is of the ground distance: the projection's scale at the point, times the elevation factor for its height (measure.ts).
+  const scaling = measureScaling();
+  if (c.north !== undefined && c.east !== undefined && scaling.system) {
+    const here = { lon: 0, lat: 0, north: c.north, east: c.east, elevation: c.elevation, height: c.source === 'WGS84' || c.source === 'ECEF' ? c.height : undefined };
+    const s = lineScale(here, here, scaling.system, scaling.heights);
+    if (s) {
+      props.push({
+        label: 'Combined scale factor',
+        value: s.elevation !== undefined ? `${factor(s.combined)} = grid ${factor(s.grid!)} × elevation ${factor(s.elevation)}` : `${factor(s.combined)}, the grid's alone: no height here`,
+        hint: s.elevation !== undefined ? `Grid distance ÷ ground distance at this point. Height above the ellipsoid: ${placeHeightNote(s.ends?.[0])}.` : 'Grid distance ÷ distance on the ellipsoid at this point.',
+      });
+    }
+  }
   // A job shown in its own coordinates has no real lat/long.
   if (c.lat !== undefined && c.source !== 'Local') {
     const deg = (v: number) => `<span class="sub-value">${v.toFixed(9)}°</span>`;
@@ -1960,8 +2013,73 @@ function coordinateGroup(p: JxlPoint): PropGroup {
   return { title: 'Coordinates', props };
 }
 
+/** The unit the open job was recorded in: how its typed offsets and its drawings are read, and what its plans are saved in. */
 function jobUnit(): Unit {
   return unitOf(doc?.crs.distanceUnits);
+}
+
+/**
+ * The unit lengths are shown and typed in: US survey feet or metres, as the
+ * person chose. A job in international feet keeps its own foot, and so do
+ * points files read in them with no job open.
+ */
+function shown(): Unit {
+  if (doc) return shownUnit(units, doc.crs.distanceUnits);
+  return shownUnit(units, Math.abs(noJobSystem().metres - 0.3048) < 1e-9 ? 'InternationalFeet' : undefined);
+}
+
+/** Show lengths in another unit: everything on the page that shows one is drawn again. */
+function setUnits(next: UnitChoice, keep: boolean) {
+  if (keep) {
+    storeUnits(next);
+    // Kept on the account too, for someone signed in, so it follows them to another device.
+    if (signedIn) void api.accountSettings({ units: next }).catch(() => {});
+  }
+  if (next === units) return renderUnits();
+  units = next;
+  renderUnits();
+  renderShift();
+  rebuildSurface();
+  renderDetail();
+  renderMetadata();
+  renderCalibration();
+  renderAlign();
+  const frame = doc ? (localView ? localFrame : undefined) : drawingFrame;
+  if (frame) localGrid.set(frame, shown().metres);
+  // Topo contours are in the unit too.
+  applyStyle();
+  sketch.refresh();
+  measure.refresh();
+  fieldBook.unitsChanged();
+}
+
+/** The job's heights above the ellipsoid, for the elevation factor: worked out once for each job. */
+let jobHeights: { of: JxlDocument; heights: Heights } | undefined;
+
+/**
+ * What a ground distance is worked out from just now (measure.ts): the
+ * projection the job's grid is in, with the job's heights; for a job with no
+ * projection (assumed coordinates, or placed by hand), the factor the job
+ * itself gives, if it gives one.
+ */
+function measureScaling(): MeasureOptions {
+  if (!doc) return drawingFrame ? {} : { system: { def: noJobSystem().proj4 } };
+  if (doc.crs.ground) return { ground: true };
+  if (jobHeights?.of !== doc) jobHeights = { of: doc, heights: heightsOf(doc.points, doc.crs.scaleFactor?.height) };
+  const jobScale = doc.crs.scaleFactor && { value: doc.crs.scaleFactor.value, name: doc.crs.scaleFactor.name };
+  const byHand = !!(localView ? localFrame : placement) || assumedJob || gridAssumed;
+  return {
+    system: byHand || !mapProjection ? undefined : { def: mapProjection.proj4, adjustment: mapProjection.adjustment },
+    heights: jobHeights.heights,
+    jobScale,
+  };
+}
+
+function renderUnits() {
+  document.querySelectorAll<HTMLButtonElement>('#show-units button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.units === units);
+    b.setAttribute('aria-pressed', String(b.dataset.units === units));
+  });
 }
 
 function renderMetadata() {
@@ -2018,7 +2136,7 @@ function renderCalibration() {
   }
   const byName = new Map<string, number>();
   for (const p of doc.points) if (!p.deleted) byName.set(p.name, p.index);
-  el.innerHTML = calibrationHtml(cal, jobUnit(), (name) => byName.get(name));
+  el.innerHTML = calibrationHtml(cal, shown(), (name) => byName.get(name));
   el.querySelectorAll<HTMLElement>('tr[data-point]').forEach((tr) => tr.addEventListener('click', () => select(Number(tr.dataset.point), true)));
 }
 
@@ -2031,13 +2149,9 @@ function table(title: string, entries: [string, string][]) {
 
 // ---------------------------------------------------------------- basemap
 
-/**
- * Topo contours are in the open job's unit. With no job open they are in
- * feet where the device is set to a region that measures in feet.
- */
+/** Topo contours are in the unit lengths are shown in. */
 function contourUnit(): ContourUnit {
-  if (doc) return jobUnit().label === 'm' ? 'm' : 'ft';
-  return /-(US|LR|MM)\b/i.test(navigator.language) ? 'ft' : 'm';
+  return units === 'm' ? 'm' : 'ft';
 }
 
 function basemapStyle(): string | StyleSpecification {
@@ -2098,6 +2212,7 @@ function applyStyle() {
   styleReady = false;
   drawings.styleGone();
   sketch.styleGone();
+  measure.styleGone();
   // Linework colours are tuned for a light background or for imagery.
   lineMap.setBasemap(tone());
   map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
@@ -2140,6 +2255,7 @@ function setImageryOffset(o: ImageryOffset | undefined, save: boolean) {
 function setAligning(on: boolean) {
   if (on) setPlacing(false);
   if (on) sketch.setActive(false);
+  if (on) measure.setActive(false);
   aligning = on;
   dragFrom = undefined;
   syncMapLock();
@@ -2177,7 +2293,7 @@ function renderAlign() {
 }
 
 function describeOffset(o: ImageryOffset) {
-  const unit = jobUnit();
+  const unit = shown();
   const part = (v: number, pos: string, neg: string) => `${(Math.abs(v) / unit.metres).toFixed(2)} ${unit.label} ${v < 0 ? neg : pos}`;
   return `${part(o.east, 'east', 'west')}, ${part(o.north, 'north', 'south')}`;
 }
@@ -2298,6 +2414,7 @@ function redrawPlaced() {
   rebuildLinework();
   drawings.refresh(true);
   sketch.refresh();
+  measure.reset();
   // What changed between a field book's days is marked where the job's points are.
   fieldBook.moved();
   updatePin();
@@ -2308,6 +2425,7 @@ function setPlacing(on: boolean) {
   if (on && !doc) return;
   if (on) setAligning(false);
   if (on) sketch.setActive(false);
+  if (on) measure.setActive(false);
   if (on && localView) setLocalView(false);
   placing = on;
   placeDrag = undefined;
@@ -2385,7 +2503,7 @@ function updatePin() {
 }
 
 function placementEntries(pl: Placement): [string, string][] {
-  const unit = jobUnit();
+  const unit = shown();
   const len = (v: number) => `${(v / unit.metres).toFixed(3)} ${unit.label}`;
   const pivot = pivotPoint();
   return [
@@ -2521,7 +2639,7 @@ function showLocal() {
   const frame = initialPlacement(doc.points, 0, 0);
   if (frame) applyPlacement(doc.points, frame, 'Local');
   localFrame = frame;
-  localGrid.set(frame, jobUnit().metres);
+  localGrid.set(frame, shown().metres);
 }
 
 /** The frame a job shown in its own coordinates is laid out in. */
@@ -2591,10 +2709,11 @@ function settleDrawingView() {
   const middle = drawings.misfit();
   if (middle) drawingFrame = had && had.north === middle.north && had.east === middle.east ? had : { ...middle, lat: 0, lon: 0, rotation: 0, updated: '' };
   if (drawingFrame === had) return;
-  localGrid.set(drawingFrame, drawingFrame ? noJobSystem().metres : 1);
+  localGrid.set(drawingFrame, drawingFrame ? shown().metres : 1);
   applyStyle();
   drawings.refresh();
   sketch.refresh();
+  measure.reset();
 }
 
 function projectedPlacing(system: { proj4: string; label: string; adjustment?: PlaneAdjustment }, metres: number, chain: Helmert[] | undefined): Placing {
@@ -2639,6 +2758,7 @@ function projectedPlacing(system: { proj4: string; label: string; adjustment?: P
 function setLocalView(on: boolean) {
   if (!doc || on === localView) return;
   localView = on;
+  measure.reset();
   writePref(viewKey(), on ? 'local' : 'map');
   if (on) {
     showLocal();
@@ -2662,6 +2782,25 @@ function setLocalView(on: boolean) {
   renderCalibration();
   fieldBook.moved();
 }
+
+$('#show-units').addEventListener('click', (e) => {
+  const choice = unitChoice((e.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.units);
+  if (choice) setUnits(choice, true);
+});
+renderUnits();
+// Someone signed in has their unit on their account, which wins over what this device remembers.
+void api
+  .session()
+  .then((s) => {
+    signedIn = !!s.user;
+    const theirs = unitChoice(s.user?.units);
+    if (!theirs) return;
+    storeUnits(theirs);
+    setUnits(theirs, false);
+  })
+  .catch(() => {
+    // No connection, or a copy of the page with no server behind it: the device's choice stands.
+  });
 
 // Everything above is in place: open the field book the address names, if it names one.
 void fieldBook.start();

@@ -101,6 +101,23 @@ describe('accounts', () => {
     expect((await c.post('/account/settings', { keepOriginals: true })).data.user.keepOriginals).toBe(true);
   });
 
+  it('keeps the unit an account wants lengths shown in', async () => {
+    const c = client();
+    const made = await c.post('/signup', { email: 'chainman@example.com', password: 'surveying1' });
+    // Not chosen yet: the app shows US survey feet.
+    expect(made.data.user.units).toBeNull();
+    expect((await c.post('/account/settings', { units: 'm' })).data.user.units).toBe('m');
+    // Another setting leaves it alone, and it is there at the next sign-in.
+    expect((await c.post('/account/settings', { keepOriginals: true })).data.user).toMatchObject({ units: 'm', keepOriginals: true });
+    expect((await client().post('/signin', { email: 'chainman@example.com', password: 'surveying1' })).data.user.units).toBe('m');
+    expect((await c.post('/account/settings', { units: 'sft' })).data.user.units).toBe('sft');
+    // Only the two there are.
+    const bad = await c.post('/account/settings', { units: 'furlongs' });
+    expect(bad.status).toBe(400);
+    expect((await c.get('/session')).data.user.units).toBe('sft');
+    expect((await client().post('/account/settings', { units: 'm' })).status).toBe(401);
+  });
+
   it("makes the admin from the setup password, and never from a signup", async () => {
     // The address is spelled with capitals in the Worker's settings.
     expect((await client().post('/signup', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(409);
