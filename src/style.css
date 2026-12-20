@@ -319,8 +319,9 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #export-row[hidden] { display: none; }
 .export-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .export-fields select { min-width: 0; width: 100%; max-width: none; }
-#export-pdf { align-self: flex-start; padding: 8px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
-#export-pdf:disabled { opacity: 0.6; cursor: default; }
+.export-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-buttons button { padding: 8px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.export-buttons button:disabled { opacity: 0.6; cursor: default; }
 #export-note { margin: 0; }
 #export-note:empty { display: none; }
 #export-note.error { color: var(--accent); }

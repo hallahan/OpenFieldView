@@ -18,8 +18,10 @@ const mapPage = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), mapPage()],
   build: {
-    // MapLibre alone is ~1 MB minified.
-    chunkSizeWarningLimit: 1500,
+    // MapLibre alone is ~1 MB minified. The rest of the map page is the file
+    // readers and the PDF and DXF export, kept in one file so that saving a
+    // plan works where the signal has gone since the page loaded.
+    chunkSizeWarningLimit: 1600,
     rollupOptions: {
       input: {
         // The app shell: sign in, your field books, admin.

@@ -15,7 +15,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file either way and you g
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Measurements** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
-- a plan of the job as a PDF, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
+- a plan of the job as a PDF, or as a DXF drawing for CAD, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
@@ -128,7 +128,7 @@ Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20
 
 ## Plans (PDF)
 
-**Plan (PDF)** under the map saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
+**Save as PDF** in the **Plan (PDF or DXF)** box under the map saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
 
 - **Coordinates.** The plan is drawn in the job's own grid coordinates and units, not from the map: a point sits exactly where its stored northing and easting put it, whether those are state plane, UTM or assumed. Grid ticks are labelled with their northings and eastings. A point that has only a latitude and longitude is placed on the grid from the points that have both, and the page says how many were.
 - **Sheets.** Letter, 11 × 17 inches, and the California record of survey sheet: 18 × 26 inches with a one inch margin.
@@ -139,6 +139,18 @@ Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20
 - **Layers.** Grid, linework, points, labels and the border are separate layers that a PDF reader can switch off.
 
 One sheet per file for now: a job too large for the scale you pick is cut off at the border, and the title strip says so.
+
+## Drawings (DXF)
+
+**Save as DXF** in the same box saves the job as a drawing for AutoCAD, Civil 3D, BricsCAD, QGIS or anything else that reads DXF, with the sheet, scale, area and labels chosen for the PDF. Like the PDF it is made in the browser.
+
+- **Model space** is the job in its own grid coordinates and units, one drawing unit to a foot or a metre, never moved or turned: each point at its stored northing, easting and elevation, the linework as polylines, and each point's name, elevation and code as text beside it. The whole job is there, whatever area the sheet shows.
+- **Layers.** Points and lines go on the layer the feature library gives their code. A code the library doesn't list, or a job with no library, gets a layer named after the code without its string number (`EP1` and `EP2` share `EP`); points with no code are on `POINTS`. Names, elevations and codes are on `PT_NAME`, `PT_ELEV` and `PT_DESC`. All three are always in the drawing: the ones you didn't tick are on layers that are switched off. Layers and lines take the library's colours, and white or black in a library becomes colour 7, which CAD shows as whichever suits its background. Untick **Colour** and everything is colour 7.
+- **Sized for the plot.** Text is 0.08 inch high on paper at the plot scale (2 mm on a metric job), a dashed line's dashes are the library's lengths at that scale, and a library symbol is a block (`SYM_` and its name) drawn once and placed on each point at its plotted size.
+- **The sheet** is a layout named `Letter`, `11x17` or `18x26`, in inches for a job in feet and millimetres for one in metres. It has the PDF plan's border, title strip, scale bar, north arrow and grid ticks, and a locked viewport onto the model at the plot scale. Where the PDF turns the plan to fit, the drawing turns the viewport's view and leaves the model alone, so coordinates stay true; text and symbols are turned to read level on the sheet. The viewport's outline is on `VIEWPORT`, a layer that doesn't plot.
+- **Format.** AutoCAD 2004 DXF, in text, which current CAD programs read. Labels aren't thinned or moved clear of each other as they are on the PDF: they are text to move as you draft.
+
+Not in the drawing yet: a library's fills and the marks along a line such as a fence's, true arcs (a curve is short chords through the shots), 3D polylines and the surface.
 
 ## Positions
 

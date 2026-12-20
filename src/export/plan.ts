@@ -19,6 +19,8 @@ export interface PlanPoint {
   color: string;
   /** Name of the library's symbol for the point's first code, if it has one. */
   symbol?: string;
+  /** The layer a CAD drawing puts it on. */
+  layer: string;
   /** A vertex of the linework, so the line already shows where it is. */
   onLine: boolean;
 }
@@ -33,6 +35,8 @@ export interface PlanLine {
   /** The library's line style, with its pattern in millimetres on paper. */
   style?: LineStyle;
   styleScale: number;
+  /** The layer a CAD drawing puts it on. */
+  layer: string;
   pts: [number, number][];
 }
 
@@ -58,6 +62,14 @@ export interface PlanColors {
   point: (p: JxlPoint) => string;
   /** The colour for a line, from its code and the library's colour for it if any. */
   line: (code: string, libraryColor?: string) => string;
+}
+
+/**
+ * The CAD layer for a code: the library's layer for it, else the code without
+ * its string number (EP1 and EP2 share EP), else `fallback`.
+ */
+function layerOf(code: string, library: FeatureLibrary | undefined, fallback: string): string {
+  return lookupFeature(library, code)?.layer || code.replace(/\d+$/, '') || code || fallback;
 }
 
 /** A least-squares shift, turn and scale from one plane to another. */
@@ -145,6 +157,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
       z: p.coords.elevation === undefined ? undefined : p.coords.elevation / unit.metres,
       color: colors.point(p),
       symbol: symbol && library?.symbols.get(symbol)?.strokes.length ? symbol : undefined,
+      layer: layerOf(first, library, 'POINTS'),
       onLine: onLines.has(p.index),
     });
   }
@@ -165,6 +178,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
       fillOpacity: props.fillOpacity,
       style: props.lineStyle ? library?.lineStyles.get(props.lineStyle) : undefined,
       styleScale: props.scale,
+      layer: layerOf(props.feature || props.code, library, 'LINES'),
       pts: pts.map(scaled),
     });
   }

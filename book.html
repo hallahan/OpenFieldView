@@ -140,7 +140,7 @@
           </section>
 
           <section id="export-row" hidden>
-            <div class="fxl-head"><span class="section-label">Plan (PDF)</span></div>
+            <div class="fxl-head"><span class="section-label">Plan (PDF or DXF)</span></div>
             <div class="export-fields">
               <label for="export-sheet">Sheet</label>
               <select id="export-sheet"></select>
@@ -161,7 +161,10 @@
               <label class="check"><input id="export-turn" type="checkbox" checked /><span>Turn to fit the sheet</span></label>
               <label class="check"><input id="export-color" type="checkbox" checked /><span>Colour</span></label>
             </div>
-            <button id="export-pdf" class="primary">Save as PDF</button>
+            <div class="export-buttons">
+              <button id="export-pdf" class="primary">Save as PDF</button>
+              <button id="export-dxf">Save as DXF</button>
+            </div>
             <p id="export-note" class="muted"></p>
           </section>
 
