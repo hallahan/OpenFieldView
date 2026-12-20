@@ -395,7 +395,8 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 .book-mode #dropzone, .book-mode .samples, .book-mode header .sub, .book-mode #book-hint { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
 #book-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-#book-name { font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+#book-icon { width: 32px; height: 32px; flex-shrink: 0; }
+#book-name { flex: 1; min-width: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; align-self: center; }
 #book-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .chip { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--fg); font-size: 13.5px; font-weight: 600; }
 .chip[aria-expanded='true'] { background: var(--active); border-color: var(--active); color: var(--bg); }
