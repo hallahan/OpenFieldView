@@ -281,33 +281,36 @@ a { color: var(--accent); }
   #app { flex-direction: column; height: 100dvh; }
   main { order: 1; min-height: 0; }
   /* The bar and the menu together take --sheet-height of the screen: 42dvh
-     until the bar is dragged somewhere else. The bar is 44px high
+     until the bar is dragged somewhere else. The bar is --sheet-bar high
      (SHEET_BAR in main.ts) and carries the app's name, the handle and the
      arrows; the menu's own header, which held the name, goes. */
+  :root { --sheet-bar: 38px; }
+  /* Three columns, the outer two of equal width, so the handle sits in the
+     middle of the screen whichever arrows show; only a name too wide for its
+     half pushes it over. */
   #sheet-bar {
-    order: 2; display: flex; align-items: center; gap: 10px; position: relative; flex: 0 0 auto;
-    box-sizing: border-box; height: 44px; padding: 0 8px 0 12px; border-top: 1px solid var(--border); background: var(--sage);
+    order: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 10px; position: relative; flex: 0 0 auto;
+    box-sizing: border-box; height: var(--sheet-bar); padding: 0 8px; border-top: 1px solid var(--border); background: var(--sage);
     touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none;
   }
   #sheet-title {
-    display: flex; align-items: center; gap: 6px; flex: none; min-width: 0;
-    color: var(--on-sage); text-decoration: none; font: 600 18px/1 var(--font-serif); -webkit-touch-callout: none;
+    display: flex; align-items: center; gap: 5px; justify-self: start;
+    color: var(--on-sage); text-decoration: none; font: 600 16px/1 var(--font-serif); -webkit-touch-callout: none;
   }
-  #sheet-title .logo { width: 24px; height: 24px; flex-shrink: 0; }
-  /* The handle sits in the middle of the room between the name and the arrows. */
-  #sheet-bar .grab { flex: none; margin: 0 auto; width: 44px; height: 5px; border-radius: 3px; background: var(--active); opacity: .5; }
-  #sheet-arrows { display: flex; gap: 6px; flex: none; }
+  #sheet-title .logo { width: 20px; height: 20px; flex-shrink: 0; }
+  #sheet-bar .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--active); opacity: .5; }
+  #sheet-arrows { display: flex; gap: 6px; justify-self: end; }
   #sheet-arrows button {
-    display: flex; align-items: center; justify-content: center; width: 44px; height: 34px; padding: 0;
-    border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--fg); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; width: 38px; height: 28px; padding: 0;
+    border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--fg); cursor: pointer;
   }
   #sheet-arrows button[hidden] { display: none; }
-  #sheet-arrows button svg { width: 18px; height: 18px; flex: none; }
+  #sheet-arrows button svg { width: 16px; height: 16px; flex: none; }
   /* The menu's header held the name; it stays only as the first item, so the gap after it spaces the menu from the bar. */
   #sidebar > header { height: 0; margin: 0; padding: 0; background: none; }
   #sidebar > header > * { display: none; }
   #sidebar {
-    order: 3; width: auto; height: calc(var(--sheet-height, 42dvh) - 44px); flex-shrink: 0;
+    order: 3; width: auto; height: calc(var(--sheet-height, 42dvh) - var(--sheet-bar)); flex-shrink: 0;
     padding: 0 14px calc(14px + env(safe-area-inset-bottom));
     border-right: none;
   }
@@ -315,6 +318,7 @@ a { color: var(--accent); }
   .sheet-hidden #sidebar { display: none; }
   .sheet-hidden #sheet-bar {
     position: fixed; z-index: 4; left: auto; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); height: auto; padding: 0;
+    grid-template-columns: auto;
     border: none; background: none; cursor: default;
   }
   .sheet-hidden #sheet-title, .sheet-hidden #sheet-bar .grab { display: none; }
@@ -323,8 +327,8 @@ a { color: var(--accent); }
   }
   .sheet-hidden #sheet-arrows button svg { width: 22px; height: 22px; }
   /* All menu: it lies over the map, which keeps its size underneath. */
-  .sheet-full #sheet-bar { position: fixed; z-index: 6; top: 0; left: 0; right: 0; height: calc(44px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-top: none; }
-  .sheet-full #sidebar { position: fixed; z-index: 5; inset: calc(44px + env(safe-area-inset-top)) 0 0 0; height: auto; background: var(--bg); }
+  .sheet-full #sheet-bar { position: fixed; z-index: 6; top: 0; left: 0; right: 0; height: calc(var(--sheet-bar) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-top: none; }
+  .sheet-full #sidebar { position: fixed; z-index: 5; inset: calc(var(--sheet-bar) + env(safe-area-inset-top)) 0 0 0; height: auto; background: var(--bg); }
   /* While the bar is dragged, nothing under the finger is selected or scrolled. */
   .sheet-dragging { user-select: none; -webkit-user-select: none; }
   .sheet-dragging #sidebar { pointer-events: none; }
