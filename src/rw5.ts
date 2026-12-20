@@ -19,6 +19,7 @@ import { NAD83_TO_ITRF2020 } from './datum';
 import type { Attrs, Coordinates, JxlDocument, JxlPoint, MetadataSection, ObservationType } from './jxl';
 import { toMeterOf } from './projection';
 import type { Prop, PropGroup } from './properties';
+import type { Observation } from './observations';
 
 export type Rw5Units = 'usft' | 'ift' | 'm';
 
@@ -113,6 +114,14 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
   /** Best known grid of each point name, in file units. First fix wins, later shots are checks. */
   const known = new Map<string, Grid>();
   let setup: Setup | undefined;
+  /** A line for the map from each setup to each point shot from it. */
+  const shots = new Map<string, Observation>();
+  const shotLine = (from: string, to: string, backsight: boolean) => {
+    if (!from || !to || from === to) return;
+    const line = shots.get(`${from}\n${to}`);
+    if (line) line.backsight ||= backsight;
+    else shots.set(`${from}\n${to}`, { kind: 'shot', from, to, backsight });
+  };
   let hi = 0;
   let hr = 0;
   let date = '';
@@ -228,6 +237,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
           setup = { station: name, at: known.get(name), backCircle: 0, setBack: {} };
         }
         setup.backsight = f('BP');
+        if (setup.backsight) shotLine(setup.station, setup.backsight, true);
         setup.backCircle = angle(f('BC')) ?? 0;
         setup.bsAzimuth = azimuth(f('BS'));
         const bp = setup.backsight && known.get(setup.backsight);
@@ -250,6 +260,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
       case 'BR': {
         const name = f('FP') ?? '';
         const rod = n('HR') ?? hr;
+        if (setup) shotLine(setup.station, name, l.rec === 'BD' || l.rec === 'BR' || name === setup.backsight);
         if (l.rec === 'BD' || l.rec === 'BR') {
           if (setup) setRecords.push({ l, setup: { ...setup }, hi, hr: rod });
           last = undefined;
@@ -355,6 +366,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
     crs,
     job,
     format: 'rw5',
+    ...(shots.size ? { observations: [...shots.values()] } : {}),
   };
 }
 

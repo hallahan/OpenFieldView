@@ -50,6 +50,8 @@ export const RecordType = {
   GridPosition: 17,
   Polar: 19,
   TotalStationObservation: 21,
+  MeanTurnedAngle: 23,
+  Atmosphere: 26,
   BackBearing: 27,
   Station: 29,
   PointEnd: 31,
@@ -80,6 +82,7 @@ export const RecordType = {
   BubbleTilt: 172,
   KinematicTransformations: 216,
   Deleted: 1000,
+  TargetChange: 1001,
   JobName: 1003,
   Features: 1004,
 } as const;
@@ -260,18 +263,43 @@ const METHODS: Record<number, string> = {
   6: 'BearingDistancePointIntersection',
   11: 'GpsStaticObservation',
   13: 'GpsRTKControlPoint',
+  37: 'AngleOnly',
+  39: 'DirectReading',
+  54: 'MeanTurnedAngle',
   59: 'CopiedPoint',
   60: 'FromBase',
+  61: 'TraverseAdjusted',
 };
-const SURVEY_METHODS: Record<number, string> = { 0: 'KeyedIn', 1: 'Autonomous', 14: 'RTK', 15: 'NetworkRTK' };
-const CLASSIFICATIONS: Record<number, string> = { 0: 'Check', 1: 'BackSight', 2: 'Stakeout', 3: 'Construction', 4: 'Normal', 7: 'Averaged', 9: 'Control' };
+const SURVEY_METHODS: Record<number, string> = { 0: 'KeyedIn', 1: 'Autonomous', 3: 'Fix', 14: 'RTK', 15: 'NetworkRTK' };
+const CLASSIFICATIONS: Record<number, string> = {
+  0: 'Check',
+  1: 'BackSight',
+  2: 'Stakeout',
+  3: 'Construction',
+  4: 'Normal',
+  5: 'MTA',
+  6: 'Adjusted',
+  7: 'Averaged',
+  9: 'Control',
+};
 
 function enumName(map: Record<number, string>, v: number): string {
   return map[v] ?? `Unknown${v}`;
 }
 
-/** The feature codes and their attributes, as in a point or a type 1004 record. */
-function readFeatures(c: Cursor): JobFeature[] {
+/**
+ * Whether a job was written by Trimble Access before 2025.10 (database
+ * version 25.10). Those have one byte fewer after each feature code.
+ */
+function isOlderLayout(file: JobFile): boolean {
+  return Number(file.version.split('.')[0]) < 25;
+}
+
+/**
+ * The feature codes and their attributes, as in a point or a type 1004
+ * record. `older`: the job is from before Trimble Access 2025.10.
+ */
+function readFeatures(c: Cursor, older = false): JobFeature[] {
   const n = c.u32();
   const out: JobFeature[] = [];
   for (let i = 0; i < n; i++) {
@@ -279,8 +307,8 @@ function readFeatures(c: Cursor): JobFeature[] {
     // byte), then the code itself. JobXML joins them: "1" + "EL" is "EL1".
     const stringNumber = c.str();
     const name = c.str() + stringNumber;
-    c.u8();
-    c.u16();
+    // `03 00 00` before the attribute count, or `03 00` in an older job.
+    c.o += older ? 2 : 3;
     const count = c.u32();
     const attributes: JobAttribute[] = [];
     for (let k = 0; k < count; k++) {
@@ -302,11 +330,11 @@ function readFeatures(c: Cursor): JobFeature[] {
   return out;
 }
 
-export function decodePoint(payload: Uint8Array): JobPointRecord {
+export function decodePoint(payload: Uint8Array, older = false): JobPointRecord {
   const c = new Cursor(payload);
   // The record opens with the point's note text (empty for most points).
   const note = c.str();
-  const features = readFeatures(c);
+  const features = readFeatures(c, older);
   const description1 = c.str();
   // Seven bytes sit between the first description and the name. They are all
   // zero in every sample so far; the first is taken to be an empty second
@@ -772,6 +800,12 @@ interface PointState {
   deleted: boolean;
   wgs84?: Vec3;
   grid?: { north: number; east: number; elevation?: number };
+  /** Coordinates as stored (keyed in, copied, averaged, adjusted), not a measurement. */
+  stored: boolean;
+  /** A measurement that fixes the point's position: anything but a shot of angles alone. */
+  fixes: boolean;
+  /** For a total station shot, its setup's station record. */
+  station?: number;
 }
 
 /** What a point needs from the rest of the job. */
@@ -781,7 +815,7 @@ interface Context {
   /** Ground positions of the points read so far, by name. */
   positions: Map<string, Vec3>;
   /** The point each of those positions belongs to. */
-  held: Map<string, JobPointRecord>;
+  held: Map<string, PointState>;
   references: Map<number, { name: string; antenna: number }>;
   /** Grid position of a WGS84 position, once the job has a projection. */
   toGrid?: (p: Vec3) => { north: number; east: number; elevation?: number };
@@ -839,7 +873,6 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
       }
     : undefined;
 
-  const backsightReadings = backsightCircles(j);
   const x = new Xml();
   const ctx: Context = { j, jobName: name, positions: new Map(), held: new Map(), references: new Map(), toGrid };
   const points: PointState[] = [];
@@ -981,34 +1014,48 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
         x.open('StationRecord', attrs);
         x.el('StationName', c.at(1).str());
         x.el('TheodoliteHeight', c.f64());
-        x.el('ScaleFactor', c.at(c.o + 36).f64());
+        // After 18 empty bytes: the instrument's record, then the atmosphere's.
+        const atmosphere = c.at(c.o + 22).u32();
+        if (j.byId.get(atmosphere)?.type === RecordType.Atmosphere) x.el('AtmosphereID', hexId(atmosphere));
+        x.el('ScaleFactor', c.at(c.o + 10).f64());
         x.close('StationRecord');
         break;
       }
+      case RecordType.Atmosphere: {
+        if (r.payload.length < 35) break;
+        x.open('AtmosphereRecord', attrs);
+        x.el('Pressure', c.at(1).f64());
+        x.el('Temperature', c.f64());
+        x.el('PPM', c.f64());
+        x.el('ApplyEarthCurvatureCorrection', String(c.u8() !== 0));
+        x.el('ApplyRefractionCorrection', String(c.u8() !== 0));
+        x.el('RefractionCoefficient', c.f64());
+        x.close('AtmosphereRecord');
+        break;
+      }
       case RecordType.BackBearing: {
-        const station = c.at(1).str();
-        const backsight = c.str();
-        const azimuth = c.f64();
-        const reading = backsightReadings.get(r.id);
+        // The circle readings to the backsight on each face. The azimuth to
+        // it, and so the orientation correction JobXML gives, isn't stored:
+        // Trimble Access works it out from the two points' coordinates as
+        // they are now, and so does the JobXML reader.
         x.open('BackBearingRecord', attrs);
-        x.el('Station', station);
-        x.el('BackSight', backsight);
-        x.el('Face1HorizontalCircle', degOrUndefined(reading));
-        // The circle reading plus this is a grid azimuth.
-        if (azimuth !== undefined && reading !== undefined) x.el('OrientationCorrection', deg(wrapAngle(azimuth - reading)));
+        x.el('Station', c.at(1).str());
+        x.el('BackSight', c.str());
+        x.el('Face1HorizontalCircle', degOrUndefined(c.f64()));
+        x.el('Face2HorizontalCircle', degOrUndefined(c.f64()));
         x.close('BackBearingRecord');
         break;
       }
       case RecordType.Target: {
-        // Name, target number, then the height; the prism constant follows
-        // 53 bytes not yet decoded.
+        // Name, target number, then the height. The prism constant is the
+        // double 27 bytes from the end: what lies between it and the height
+        // isn't decoded, and is 31 bytes shorter before Trimble Access 2025.10.
         c.at(1).str();
         c.o += 3;
         const height = c.f64();
-        c.o += 53;
         x.open('TargetRecord', attrs);
         x.el('TargetHeight', height);
-        x.el('PrismConstant', c.f64());
+        x.el('PrismConstant', c.at(r.payload.length - 27).f64());
         x.close('TargetRecord');
         break;
       }
@@ -1024,7 +1071,7 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
   for (const p of points) {
     if (p.deleted) continue;
     const held = reduced.get(p.point.name);
-    if (!held || supersedes(p.point, held.point)) reduced.set(p.point.name, p);
+    if (!held || supersedes(p, held)) reduced.set(p.point.name, p);
   }
   x.open('Reductions');
   for (const p of points) {
@@ -1075,64 +1122,60 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
   return [...head, ...x.out, '</JOBFile>', ''].join('\n');
 }
 
-/** Radians in [0, 2π). */
-function wrapAngle(a: number): number {
-  const t = a % (2 * Math.PI);
-  return t < 0 ? t + 2 * Math.PI : t;
-}
-
 /**
- * Total station observation: circle readings and the setup they were made in.
- * Angles in radians, the vertical one a zenith angle; the slope distance is as
- * the instrument measured it.
+ * Total station readings: one observation (type 21), or the mean of a point's
+ * rounds (type 23, a mean turned angle, whose horizontal angle is turned from
+ * the backsight). Angles in radians, the vertical one a zenith angle; the
+ * slope distance is as the instrument measured it, and empty for a shot of
+ * angles alone.
  */
 function decodeObservation(payload: Uint8Array) {
   const c = new Cursor(payload, 1);
   const ha = c.f64();
   const va = c.f64();
   const sd = c.f64();
-  c.at(61);
+  // Both kinds end with the IDs of the setup's records and two more bytes.
+  // Counted from the end, because what lies between differs: some versions
+  // of Trimble Access write an empty double before the IDs and some don't.
+  c.at(payload.length - 14);
   return { ha, va, sd, station: c.u32(), target: c.u32(), backBearing: c.u32() };
 }
 
-/**
- * The horizontal circle reading to each backsight, by backsight record. The
- * backsight record has the azimuth to the backsight point but not the reading;
- * that is the first observation in the setup to a point of the backsight's name.
- */
-function backsightCircles(j: Journal): Map<number, number> {
-  const out = new Map<number, number>();
-  const names = new Map<number, string>();
-  for (const r of j.topLevel()) {
-    if (r.type === RecordType.BackBearing) {
-      const c = new Cursor(r.payload, 1);
-      c.str(); // station
-      names.set(r.id, c.str());
-    }
-    if (r.type !== RecordType.Point) continue;
-    const obs = j.latestChild(r.id, RecordType.TotalStationObservation);
-    if (!obs) continue;
-    const o = decodeObservation(obs.payload);
-    const name = j.latestChild(r.id, RecordType.JobName);
-    const pointName = name ? new Cursor(name.payload, 2).str() : decodePoint(r.payload).name;
-    if (o.ha !== undefined && !out.has(o.backBearing) && names.get(o.backBearing) === pointName) out.set(o.backBearing, o.ha);
-  }
-  return out;
-}
+// Trimble Access's search rules for which of several points with one name is
+// the point ("Managing points with duplicate names" in its help):
+//
+// - Stored coordinates (keyed in, copied, averaged, adjusted) come before any
+//   measurement, whatever the classes and the order.
+// - Among stored coordinates the highest class is the point. Within a class
+//   the oldest stands, except that a newer control point replaces an older one.
+// - Among measurements, one that fixes the point comes before a shot of
+//   angles alone. Then the class decides, with a mean turned angle above the
+//   single shots of its own setup only, and the oldest standing otherwise.
+// - A check class point is only the point when there is nothing else.
+//
+// Borne out by the samples: Averaged over Normal, Normal over Check, Adjusted
+// and Control over everything measured, copied coordinates over later shots,
+// and a setup's first mean turned angle over its single-face shots.
+const COORDINATE_RANK = ['Control', 'Averaged', 'Adjusted', 'Normal', 'Construction'];
+const MEASUREMENT_RANK = ['Control', 'Averaged', 'Adjusted', 'MTA', 'Normal', 'Construction'];
+/** Classes the rules treat as Normal. */
+const AS_NORMAL = new Set(['BackSight', 'Stakeout']);
 
-// Trimble Access's search rules: of several points with one name, the
-// highest class is the point. Within a class the oldest stands, except that
-// a newer control point replaces an older one. Only Averaged over Normal and
-// Normal over Check are borne out by the samples; the rest follows Trimble's
-// documentation.
-const CLASS_RANK = ['Control', 'Averaged', 'Adjusted', 'Normal', 'Construction', 'Check'];
-
-function supersedes(candidate: JobPointRecord, held: JobPointRecord): boolean {
-  const rank = (p: JobPointRecord) => {
-    const i = CLASS_RANK.indexOf(p.classification);
-    return i < 0 ? CLASS_RANK.length : i;
+function supersedes(candidate: PointState, held: PointState): boolean {
+  const [a, b] = [candidate.point.classification, held.point.classification];
+  if (a === 'Check' || b === 'Check') return a !== 'Check';
+  if (candidate.stored !== held.stored) return candidate.stored;
+  const rank = (order: string[], c: string) => {
+    const i = order.indexOf(AS_NORMAL.has(c) ? 'Normal' : c);
+    return i < 0 ? order.length : i;
   };
-  return rank(candidate) < rank(held) || (rank(candidate) === rank(held) && candidate.classification === 'Control');
+  if (candidate.stored) {
+    const [ra, rb] = [rank(COORDINATE_RANK, a), rank(COORDINATE_RANK, b)];
+    return ra < rb || (ra === rb && a === 'Control');
+  }
+  if (candidate.fixes !== held.fixes) return candidate.fixes;
+  if ((a === 'MTA') !== (b === 'MTA') && candidate.station !== held.station) return false;
+  return rank(MEASUREMENT_RANK, a) < rank(MEASUREMENT_RANK, b);
 }
 
 /**
@@ -1223,15 +1266,16 @@ function writeGrid(x: Xml, tag: string, g: PointState['grid']) {
 
 function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
   const { j, positions, references } = ctx;
-  const point = decodePoint(r.payload);
+  const older = isOlderLayout(j.file);
+  const point = decodePoint(r.payload, older);
   // A rename, and a later attribute edit, each carry the new value whole.
   const renamed = j.latestChild(r.id, RecordType.JobName);
   if (renamed) point.name = new Cursor(renamed.payload, 2).str();
   const edited = j.latestChild(r.id, RecordType.Features);
-  if (edited) point.features = readFeatures(new Cursor(edited.payload, 1));
+  if (edited) point.features = readFeatures(new Cursor(edited.payload, 1), older);
   const del = j.latestChild(r.id, RecordType.Deleted);
   const deleted = !!del && del.payload[1] === 0;
-  const state: PointState = { record: r, point, deleted };
+  const state: PointState = { record: r, point, deleted, stored: false, fixes: true };
 
   x.open('PointRecord', { ID: hexId(r.id), TimeStamp: r.time });
   x.el('Name', point.name);
@@ -1347,20 +1391,39 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     }
   }
   const observation = j.latestChild(r.id, RecordType.TotalStationObservation);
-  if (observation) {
+  const mean = observation ? undefined : j.latestChild(r.id, RecordType.MeanTurnedAngle);
+  const shot = observation ?? mean;
+  if (shot) {
     // Reduced to grid by the JobXML reader, from the setup records.
-    const o = decodeObservation(observation.payload);
-    x.open('Circle');
+    const o = decodeObservation(shot.payload);
+    x.open(observation ? 'Circle' : 'MTA');
     x.el('HorizontalCircle', degOrUndefined(o.ha));
     x.el('VerticalCircle', degOrUndefined(o.va));
     x.el('EDMDistance', o.sd);
-    // The point's source tag is F1 for every shot so far; F2 is a guess.
-    x.el('Face', point.source === 'F1' ? 'Face1' : point.source === 'F2' ? 'Face2' : undefined);
-    x.close('Circle');
+    if (observation) {
+      // The point's source tag gives the face.
+      x.el('Face', point.source === 'F1' ? 'Face1' : point.source === 'F2' ? 'Face2' : undefined);
+    } else {
+      // How well the rounds agree, then how many readings of each kind went in.
+      const c = new Cursor(shot.payload, 25);
+      x.el('HorizontalCircleStandardError', degOrUndefined(c.f64()));
+      x.el('VerticalCircleStandardError', degOrUndefined(c.f64()));
+      x.el('EDMDistanceStandardError', c.f64());
+      x.el('NumberOfHorizontalAngles', c.u32());
+      x.el('NumberOfVerticalAngles', c.u32());
+      x.el('NumberOfDistances', c.u32());
+    }
+    x.close(observation ? 'Circle' : 'MTA');
+    // An edit to a shot's target (a corrected height, say) stores a new
+    // target record and points the shot at it.
+    const retargeted = j.latestChild(r.id, RecordType.TargetChange);
     x.el('StationID', hexId(o.station));
     x.el('BackBearingID', hexId(o.backBearing));
-    x.el('TargetID', hexId(o.target));
+    x.el('TargetID', hexId(retargeted ? new Cursor(retargeted.payload, 1).u32() : o.target));
+    state.station = o.station;
+    state.fixes = o.sd !== undefined;
   }
+  state.stored = !!(wgs || grid) && !vector && !polar && !shot;
   // Grid coordinates of anything that only has a WGS84 position. JobXML
   // calls them computed, to tell them from keyed-in ones.
   if (!state.grid && state.wgs84 && ctx.toGrid) {
@@ -1413,9 +1476,9 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
 
   if (!deleted && state.wgs84) {
     const held = ctx.held.get(point.name);
-    if (!held || supersedes(point, held)) {
+    if (!held || supersedes(state, held)) {
       positions.set(point.name, state.wgs84);
-      ctx.held.set(point.name, point);
+      ctx.held.set(point.name, state);
     }
   }
   return state;

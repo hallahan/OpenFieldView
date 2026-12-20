@@ -3,13 +3,17 @@
 Trimble doesn't publish the `.job` format. This is what has been worked out so
 far, by comparing JOB files with JobXML (`.jxl`) exported from the same jobs.
 It is enough to read points, codes, feature attributes, edits, renames,
-deletes, GNSS observations and their quality control, averaged points, the
-site calibration and the coordinate system. `src/job.ts` implements it, and
+deletes, GNSS observations and their quality control, averaged points, total
+station setups with their shots and rounds, the site calibration and the
+coordinate system. `src/job.ts` implements it, and
 `src/job.compare.test.ts` checks it against JobXML.
 
 Checked against Trimble Access 25.10, 25.20 and 26.10 (database versions
 2510-3, 2520-12, 2610-15): eleven job and JobXML pairs in all, GNSS control
-and topo work with site calibrations. Everything is little-endian. Confidence is marked
+and topo work with site calibrations. Also against one job from Trimble
+Access 2024.10 (database 24.10.2): a total station traverse of 26 setups,
+shot in rounds and adjusted on the controller. A few records are shorter in
+that older version, noted where they are. Everything is little-endian. Confidence is marked
 where it matters: **known** means it matches JobXML on every point of every
 sample, **guess** means it fits the samples but hasn't been tested by a job
 that would tell it apart from something else.
@@ -78,6 +82,8 @@ Kinds:
 | 17 | `Grid` | keyed-in grid: north, east, elevation (metres) |
 | 19 | `SourcePoint`, `Polar` | COGO point: source name, azimuth, horizontal and vertical distance |
 | 21 | `Circle`, `StationID`, `BackBearingID`, `TargetID` | child of a point: total station observation, see below |
+| 23 | `MTA`, `StationID`, `BackBearingID`, `TargetID` | child of a point: the mean of its rounds (mean turned angle), see below |
+| 26 | `AtmosphereRecord` | pressure, temperature, PPM, curvature and refraction, see below |
 | 27 | `BackBearingRecord` | see below |
 | 29 | `StationRecord` | see below |
 | 31 | — | end of a point's records (payload `00`) |
@@ -114,6 +120,7 @@ Kinds:
 | 204 | `IMUCenteringAlignmentRecord` | not decoded |
 | 215–217 | `DisplacementModelsRecord`, `KinematicTransformationsRecord`, `ReferenceFrameTransformationsRecord` | 216 decoded |
 | 1000 | `Deleted` | child of a point: `00 00` deleted, `00 01` restored. Latest wins |
+| 1001 | `TargetID` | child of a point: `u8` 0, `u32` ID of the target record that replaces the observation's own, after the target was edited. Latest wins |
 | 1003 | `jobName`, point `Name` | child of record 0: the job's current name (`00 02`, name). Child of a point: its new name after a rename (`00 00`, name) |
 | 1004 | `Features` | child of a point: its whole code and attribute list again, after an edit. Latest wins |
 
@@ -130,15 +137,15 @@ the job.
 | What | Encoding |
 | --- | --- |
 | note | string, usually empty. A point whose attributes were edited before it was stored opens with "Modified 2:01:25 PM 11/6/2026", "Old values CTRLP", a line each |
-| feature codes | `u32` count, then for each: string number, code, `u8` 3, `u16` 0, `u32` attribute count, attributes. The string number is usually empty (a lone zero byte); JobXML appends it to the code, so `1` + `EL` is `EL1` |
+| feature codes | `u32` count, then for each: string number, code, `u8` 3, `u16` 0 (one zero byte only before Access 2025.10), `u32` attribute count, attributes. The string number is usually empty (a lone zero byte); JobXML appends it to the code, so `1` + `EL` is `EL1` |
 | attribute | `u16` type, name, value: type 0 Numeric `f64`; 1 Text string; 2 Menu `u16` item index + string; 5 File string; 8 Photo string (file name only; JobXML adds `<job> Files/`) |
 | description 1 | string |
 | ? | 7 bytes, all zero in the samples. **Guess:** the first is an empty description 2 |
 | name | string |
-| source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `F1` total station face 1, `SN`, `F2`… |
-| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 13 GpsRTKControlPoint, 59 CopiedPoint, 60 FromBase. Not yet named: 39 and 44 (total station shots), 32 (a point keyed in to replace a deleted shot) |
-| survey method | `u16`: 0 KeyedIn, 1 Autonomous, 14 RTK, 15 NetworkRTK; 3 on total station shots, not yet named |
-| classification | `u16`: 0 Check, 1 BackSight, 2 Stakeout, 3 Construction, 4 Normal, 7 Averaged, 9 Control |
+| source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `F1` total station face 1, `F2` face 2, `MA` mean turned angle, `AJ` adjusted, `SN`… |
+| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 13 GpsRTKControlPoint, 37 AngleOnly, 39 DirectReading, 54 MeanTurnedAngle, 59 CopiedPoint, 60 FromBase, 61 TraverseAdjusted. Not yet named: 44 (a total station shot), 32 (a point keyed in to replace a deleted shot) |
+| survey method | `u16`: 0 KeyedIn, 1 Autonomous, 3 Fix (total station), 14 RTK, 15 NetworkRTK |
+| classification | `u16`: 0 Check, 1 BackSight, 2 Stakeout, 3 Construction, 4 Normal, 5 MTA, 6 Adjusted, 7 Averaged, 9 Control |
 | ? | `u8` 0 |
 | source file | string: for a copied point, the path of the file it came from |
 | ? | `u16` 0 or 1 |
@@ -147,12 +154,27 @@ A point's precision (35), quality control (32, 33), bubble tilt (172) and, for
 an averaged point, standard deviations (144) and residuals (155) follow it as
 top-level records, up to the point's end marker (31).
 
-Several points can share a name: a mark shot twice and then averaged, or a
-base keyed in and later checked. JobXML's `Reductions` has one point per
-name, chosen by class: Control, Averaged, Adjusted, Normal, Construction,
-Check. Within a class the oldest stands, except that a newer control point
-replaces an older one. **Known** for Averaged over Normal and Normal over
-Check; the rest is Trimble's documented search rule.
+Several points can share a name: a mark shot twice and then averaged, a
+base keyed in and later checked, or a traverse point shot on both faces from
+two setups, meaned and then adjusted. JobXML's `Reductions` has one point
+per name, chosen by Trimble Access's search rules ("Managing points with
+duplicate names" in its help):
+
+- Stored coordinates (keyed in, copied, averaged, adjusted) come before any
+  measurement, whatever the classes and the order in the file.
+- Among stored coordinates the class decides: Control, Averaged, Adjusted,
+  Normal, Construction. Within a class the oldest stands, except that a
+  newer control point replaces an older one.
+- Among measurements, one that fixes the point comes before a shot of angles
+  alone. Then the class decides, backsight and stakeout shots counting as
+  Normal, and a mean turned angle outranking only the single shots of its own
+  setup. Otherwise the oldest stands.
+- A check shot is the point only when there is nothing else.
+
+**Known** on the samples: Averaged over Normal, Normal over Check, Adjusted
+and Control over everything measured, copied coordinates over later shots,
+and a setup's first mean turned angle over its single-face shots. These
+rules pick the same record as JobXML for all 36 names of the traverse job.
 
 The point's code in JobXML is the feature code names joined by spaces.
 JobXML from Access 26 only lists codes that have attributes as `Features`;
@@ -196,34 +218,60 @@ bytes (not understood), `u32` ID of the observation's point record, `u8`
 included in the average, north, east and elevation residuals, three empty
 doubles (the angle residuals of a total station observation), 2 bytes.
 
-### Total station (21, 27, 29, 135)
+### Total station (21, 23, 26, 27, 29, 135)
 
-Worked out from a real job with one setup, checked against TBC's export of it.
-Angles are radians, distances metres.
+Worked out from two real jobs: one setup shot on face 2 (Access 26.10),
+checked against TBC's export of it and against the design point of a shot it
+staked out, and a traverse of 26 setups shot in rounds (Access 2024.10),
+checked against its JobXML. Angles are radians, distances metres.
 
 - **Station (29):** `u8` 0, station point name, instrument height, 18 zero
-  bytes, two record IDs (not yet known what of), `u32` 1, `u32` 1, 2 bytes,
-  the station scale factor, then an empty double, `u32` 1 and three empty
-  doubles.
-- **Backsight (27):** `u8` 0, station name, backsight name, the grid azimuth
-  from station to backsight, two empty doubles. The circle reading to the
-  backsight isn't here: it's the observation (21) in that setup to a point
-  of the backsight's name, and the orientation correction is the azimuth less
-  that reading.
+  bytes, `u32` instrument record ID, `u32` atmosphere record ID (type 26),
+  `u32` 1, `u32` 1, 2 bytes, the station scale factor, then an empty double,
+  `u32` 1 and three empty doubles.
+- **Atmosphere (26):** `u8` 0, pressure (millibars), temperature (°C), PPM,
+  `u8` apply earth curvature, `u8` apply refraction, refraction coefficient
+  (0.142), 2 bytes (`01 00`, not understood).
+- **Backsight (27):** `u8` 0, station name, backsight name, then three
+  doubles: the face 1 circle reading to the backsight, the face 2 reading,
+  and an empty one. The record is first written with face 1 alone and
+  replaced (kind `0x2a31`) once face 2 has been read. The azimuth to the
+  backsight is not stored (below).
 - **Target (135):** `u8` 0, name ("Target 2"), `u16` target number, `u8` 0,
-  target height, 53 bytes (not decoded), prism constant, 19 bytes.
+  target height, bytes not decoded (53 of them, 22 before Access 2025.10),
+  prism constant, 19 bytes. The prism constant is always the double 27 bytes
+  from the end.
 - **Observation (21, child of the point):** `u8` 0, horizontal circle,
-  zenith angle, slope distance as measured (without the prism constant),
-  `u16` 1, three standard deviations, `u16` 0 or 2, an empty double, then the
-  record IDs of the station, target and backsight, and `54 08`. The point's
-  source tag gives the face.
+  vertical circle, slope distance as measured (no prism constant, no PPM;
+  empty for a shot of angles alone), `u16` 1, three standard deviations,
+  `u16` 0 or 2, an empty double (absent before Access 2025.10, so 67 bytes
+  instead of 75), then the record IDs of the station, target and backsight,
+  and `54 08`. The IDs are best read from the end: they start 14 bytes
+  before it. A vertical circle over 180° is a face 2 reading, whose zenith
+  angle is 360° less the circle.
+- **Mean turned angle (23, child of the point):** `u8` 0, mean horizontal
+  angle turned from the backsight, mean zenith angle, mean slope distance
+  (empty when the rounds were angles alone), three standard errors, three
+  `u32` counts (horizontal angles, vertical angles, distances), then the
+  same three record IDs and `54 08`.
 
-Reduced like this, which matches TBC: slope distance plus prism constant, times the
-sine of the zenith angle for the horizontal distance, times the station scale
-factor and the combined scale factor at the station (point scale of the
-projection, and the ellipsoid height for the elevation factor) to get grid.
-On that job the shots' vectors from the station match TBC's to under a millimetre;
-the positions differ by TBC's own adjustment of the station point.
+Trimble Access reduces a shot like this. It matches JobXML on the 542 shots
+of the traverse job: across the line 0.00 mm, elevation within 0.14 mm.
+
+1. Slope distance: (measured + prism constant) × (1 + PPM × 10⁻⁶).
+2. Zenith angle: observed + *k* × slope × sin *z* / (2*R*), for refraction
+   coefficient *k* and earth radius *R* = 6,371,000 m.
+3. Level distance: slope × sin *z*. This is horizontal at the prism's height.
+4. Rise: slope × cos *z* + level² / (2*R*) for curvature. The elevation is
+   the station's + instrument height + rise − target height.
+5. Azimuth: for a single reading, the azimuth to the backsight + the reading
+   − the backsight reading **on the same face**. For a mean turned angle,
+   the azimuth to the backsight + the angle.
+6. Grid distance: level × station scale factor × the combined scale factor
+   halfway along the line at the prism's height (the projection's point
+   scale, and the ellipsoid height for the elevation factor).
+
+Steps 2 and 4 apply only when the atmosphere record turns them on.
 
 ### Calibration point (44)
 
@@ -294,6 +342,17 @@ they match JobXML to 0.01 mm:
   isn't in the job, only its file name; see below.
 - **The combined scale factor.** Given at the mean of the points' grid
   coordinates (one point per name) and the project height.
+- **The azimuth to a backsight.** Worked out from the coordinates of the
+  station and the backsight as the search rules give them when the job is
+  exported, so a traverse adjustment changes it. JobXML's
+  `OrientationCorrection` is that azimuth less the mean of the backsight's
+  face 1 reading and its face 2 reading turned 180°.
+- **The ellipsoid height of a total station point.** The elevation factor
+  needs it, and it is the elevation plus the geoid height. The reader uses
+  the elevation alone for now, which is out by 5 parts per million of the
+  distance where the geoid is 34 m from the ellipsoid: 2 mm on the traverse
+  job's longest shot (365 m). With that height put in by hand the shots
+  match JobXML to 0.03 mm.
 
 ## Geoid grid file (.ggf)
 
@@ -318,8 +377,9 @@ bilinear interpolation is off by up to 1 mm).
 
 ## Still to work out
 
-- Resections, more than one setup, face 2 and rounds; stakeouts; types 92, 124, 138 and 220.
-- Curvature and refraction on total station elevations (under 0.5 mm on the sample job's shots, all under 170 m).
+- Resections; stakeouts; types 92, 124, 138 and 220; point method 44.
+- Using the geoid model for the elevation factor of total station shots (above).
+- The two bytes that end an atmosphere record, and the bytes of a target record between its height and its prism constant.
 - What's in the 7 bytes after description 1, using a point with description 2.
 - Enum values not in the samples: other projections, units, methods.
 - The satellite list and warning flags in quality control 1.

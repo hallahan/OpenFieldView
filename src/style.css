@@ -308,6 +308,11 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 
 /* The surface (DTM) of the open job. */
 #dtm-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+#observations-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+#observations-row[hidden], #observations-row .check[hidden] { display: none; }
+/* A short stroke in the colour the map draws each kind of measurement in. */
+.line-key { display: inline-block; width: 22px; margin-right: 7px; vertical-align: middle; border-top: 2px solid #0b7285; }
+.line-key.baseline { border-top: 2px dashed #9c36b5; }
 #dtm-row[hidden], #dtm-controls[hidden], #dtm-ramp[hidden], #view-3d[hidden], #dtm-exaggeration[hidden] { display: none; }
 #dtm-status { margin: 0; font-size: 14px; color: var(--muted); }
 #dtm-controls { display: flex; flex-direction: column; gap: 6px; }
