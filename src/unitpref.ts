@@ -1,6 +1,6 @@
 // The unit lengths are shown in: each person's own choice, not the job's.
 //
-// US survey feet unless they pick metres. The choice is kept on the device
+// US survey feet unless they pick meters. The choice is kept on the device
 // (the `units` preference) and, for someone signed in, on their account, so
 // it follows them to another device.
 //
@@ -8,7 +8,7 @@
 // still says how the file is read, and plans and drawings saved from a job
 // stay in the job's unit.
 
-import { METRES, unitOf, US_SURVEY_FEET, type Unit } from './properties';
+import { METERS, unitOf, US_SURVEY_FEET, type Unit } from './properties';
 
 export type UnitChoice = 'sft' | 'm';
 
@@ -36,7 +36,7 @@ export function storeUnits(choice: UnitChoice) {
 
 export const UNIT_CHOICES: { value: UnitChoice; name: string; short: string }[] = [
   { value: 'sft', name: 'US survey feet', short: 'Feet' },
-  { value: 'm', name: 'Metres', short: 'Metres' },
+  { value: 'm', name: 'Meters', short: 'Meters' },
 ];
 
 /** A stored choice, or undefined for anything else. */
@@ -56,6 +56,6 @@ export function shownUnit(choice: UnitChoice, jobUnits?: string): Unit {
 
 /** The same, from the unit a file is in. */
 export function shownFor(choice: UnitChoice, own: Unit): Unit {
-  if (choice === 'm') return METRES;
+  if (choice === 'm') return METERS;
   return own.label === 'ift' ? own : US_SURVEY_FEET;
 }

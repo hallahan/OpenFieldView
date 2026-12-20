@@ -14,7 +14,7 @@ export const STREET_TILES = 'https://tiles.openfreemap.org/planet';
 
 /**
  * Elevation tiles: the Terrain Tiles open data set (Mapzen, hosted on AWS),
- * heights in metres packed into the colours of a PNG ("terrarium").
+ * heights in meters packed into the colors of a PNG ("terrarium").
  */
 export const TERRAIN_TILES = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
 /** The finest tiles asked for: about 7 m a pixel in California, as fine as the 10 m data behind them. */
@@ -39,7 +39,7 @@ export function contourThresholds(unit: ContourUnit): Thresholds {
 
 /** Contour lines are made, in the browser, for the map tiles up to this zoom, and stretched past it. */
 export const CONTOUR_MAXZOOM = 15;
-/** The unit's size in metres turned into what an elevation in metres is multiplied by. */
+/** The unit's size in meters turned into what an elevation in meters is multiplied by. */
 export const contourMultiplier = (unit: ContourUnit) => (unit === 'ft' ? 3.28084 : 1);
 
 /** Where the elevation comes from, as tile addresses MapLibre can ask for. */

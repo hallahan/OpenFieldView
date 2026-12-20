@@ -82,7 +82,7 @@ describe("the projection's scale at a place", () => {
   it('is 0.9996 on the central meridian of a UTM zone and 1 about 180 km out', () => {
     expect(gridScaleAt(UTM10, undefined, 4_200_000, 500_000).k).toBeCloseTo(0.9996, 9);
     expect(gridScaleAt(UTM10, undefined, 4_200_000, 680_000).k).toBeCloseTo(1, 4);
-    // In feet the grid position is still given in metres, and the scale is the same.
+    // In feet the grid position is still given in meters, and the scale is the same.
     expect(gridScaleAt(UTM10.replace('+units=m', '+units=us-ft'), undefined, 4_200_000, 500_000).k).toBeCloseTo(0.9996, 9);
   });
 
@@ -133,10 +133,10 @@ describe('the height above the ellipsoid of a place', () => {
   });
 
   it('says when an elevation had to stand in for it', () => {
-    const levelled = heightsOf([point('1', 37.9, -122.06, { elevation: 45, source: 'Grid' }), point('2', 37.901, -122.06, { elevation: 47, source: 'Grid' })]);
-    expect(levelled.separation).toBeUndefined();
-    expect(heightAt(place(point('1', 37.9, -122.06, { elevation: 45 })), levelled)).toEqual({ h: 45, from: 'elevation', rough: true });
-    expect(heightAt({ lat: 37.9009, lon: -122.06, ...zone3(37.9009, -122.06) }, levelled)).toEqual({ h: 47, from: 'nearest', name: '2', rough: true });
+    const leveled = heightsOf([point('1', 37.9, -122.06, { elevation: 45, source: 'Grid' }), point('2', 37.901, -122.06, { elevation: 47, source: 'Grid' })]);
+    expect(leveled.separation).toBeUndefined();
+    expect(heightAt(place(point('1', 37.9, -122.06, { elevation: 45 })), leveled)).toEqual({ h: 45, from: 'elevation', rough: true });
+    expect(heightAt({ lat: 37.9009, lon: -122.06, ...zone3(37.9009, -122.06) }, leveled)).toEqual({ h: 47, from: 'nearest', name: '2', rough: true });
   });
 
   it("falls back on the job's project height, and then on nothing", () => {
@@ -176,7 +176,7 @@ describe('measuring between two places', () => {
     const leg = measureLeg(place(a), place(b), { system, heights: heightsOf([a, b]) });
     const onEllipsoid = inverse(a.coords.lat!, a.coords.lon!, b.coords.lat!, b.coords.lon!).distance;
     const raised = onEllipsoid * (1 + 13.8 / gridScaleAt(ZONE3, undefined, a.coords.north!, a.coords.east!).radius);
-    // 130 m: the two ways agree to a hundredth of a millimetre.
+    // 130 m: the two ways agree to a hundredth of a millimeter.
     expect(Math.abs(leg.ground! - raised)).toBeLessThan(1e-5);
   });
 
@@ -189,7 +189,7 @@ describe('measuring between two places', () => {
     expect(s.grid).toBeCloseTo((at(south) + 4 * mid + at(north)) / 6, 12);
     // Over 120 km the mean of the ends alone would be 20 parts per million out.
     expect(Math.abs(s.grid! - (at(south) + at(north)) / 2)).toBeGreaterThan(1e-5);
-    // The grid distance over the weighted factor is the distance on the ellipsoid, to a few millimetres in 120 km.
+    // The grid distance over the weighted factor is the distance on the ellipsoid, to a few millimeters in 120 km.
     const grid = Math.hypot(north.coords.north! - south.coords.north!, north.coords.east! - south.coords.east!);
     const onEllipsoid = inverse(37.2, -121.9, 38.3, -121.9).distance;
     expect(Math.abs(grid / s.grid! - onEllipsoid)).toBeLessThan(0.01);
@@ -275,26 +275,26 @@ describe('how the ground distance was got, in words', () => {
   const a = point('A', 37.9063, -122.065, { height: 12.4, elevation: 44.9, source: 'WGS84' });
   const b = point('B', 37.9072, -122.0638, { height: 15.2, elevation: 47.7, source: 'WGS84' });
   const system = { def: ZONE3 };
-  const metres = (m: number) => `${m.toFixed(1)} m`;
+  const meters = (m: number) => `${m.toFixed(1)} m`;
 
   it('gives the factor and its two parts, and where the height came from', () => {
     const leg = measureLeg(place(a), place(b), { system, heights: heightsOf([a, b]) });
     const s = leg.scale!;
-    expect(scaleNote(leg, metres)).toBe(
+    expect(scaleNote(leg, meters)).toBe(
       `Combined scale factor ${s.combined.toFixed(8)} = grid ${s.grid!.toFixed(8)} × elevation ${s.elevation!.toFixed(8)}, at 13.8 m above the ellipsoid (measured at both ends).`,
     );
     const tapped: Place = { lat: 37.9071, lon: -122.0639, ...zone3(37.9071, -122.0639) };
-    expect(scaleNote(measureLeg(place(a), tapped, { system, heights: heightsOf([a, b]) }), metres)).toContain('(one end from its measured height, the other from the height of B, the nearest point)');
-    expect(scaleNote(measureLeg(tapped, tapped, { system, heights: heightsOf([a, b]) }), metres)).toContain('(the height of B, the nearest point)');
+    expect(scaleNote(measureLeg(place(a), tapped, { system, heights: heightsOf([a, b]) }), meters)).toContain('(one end from its measured height, the other from the height of B, the nearest point)');
+    expect(scaleNote(measureLeg(tapped, tapped, { system, heights: heightsOf([a, b]) }), meters)).toContain('(the height of B, the nearest point)');
   });
 
   it('says so when an elevation stands in for the height, or there is no height at all', () => {
     const bare: Place = { lat: 37.9063, lon: -122.065, ...zone3(37.9063, -122.065), elevation: 44.9 };
-    const rough = scaleNote(measureLeg(bare, { ...bare, north: bare.north! + 50 }, { system }), metres);
+    const rough = scaleNote(measureLeg(bare, { ...bare, north: bare.north! + 50 }, { system }), meters);
     expect(rough).toContain("(from both ends' elevations, with no geoid separation known)");
     expect(rough).toContain('An elevation is standing in for the height above the ellipsoid');
     const none: Place = { lat: 37.9063, lon: -122.065, ...zone3(37.9063, -122.065) };
-    expect(scaleNote(measureLeg(none, { ...none, north: none.north! + 50 }, { system }), metres)).toMatch(/^Scale factor 0\.9999\d{4}, the projection's alone: there are no heights here/);
+    expect(scaleNote(measureLeg(none, { ...none, north: none.north! + 50 }, { system }), meters)).toMatch(/^Scale factor 0\.9999\d{4}, the projection's alone: there are no heights here/);
   });
 
   it("names the job's own factor, a ground system, a calibration, and no factor", () => {
@@ -302,14 +302,14 @@ describe('how the ground distance was got, in words', () => {
       { lat: 0, lon: 0, north: 5000, east: 5000 },
       { lat: 0, lon: 0, north: 5100, east: 5100 },
     ];
-    expect(scaleNote(measureLeg(p, q, { jobScale: { value: 0.99995, name: 'combined scale factor' } }), metres)).toBe(
+    expect(scaleNote(measureLeg(p, q, { jobScale: { value: 0.99995, name: 'combined scale factor' } }), meters)).toBe(
       "Combined scale factor 0.99995000, the job's own: this grid has no projection to work one out from along the line.",
     );
-    expect(scaleNote(measureLeg(p, q, { ground: true }), metres)).toBe('The job is in a ground coordinate system, so its grid distances are ground distances.');
-    expect(scaleNote(measureLeg(p, q), metres)).toMatch(/^No ground distance/);
+    expect(scaleNote(measureLeg(p, q, { ground: true }), meters)).toBe('The job is in a ground coordinate system, so its grid distances are ground distances.');
+    expect(scaleNote(measureLeg(p, q), meters)).toMatch(/^No ground distance/);
     const adjustment = { originNorth: a.coords.north!, originEast: a.coords.east!, translationNorth: 0, translationEast: 0, rotation: 0, scale: 1.00003 };
-    expect(scaleNote(measureLeg(place(a), place(b), { system: { def: ZONE3, adjustment }, heights: heightsOf([a, b]) }), metres)).toContain("The grid factor includes the site calibration's scale, 1.00003000.");
-    expect(scaleNote(measureLeg({ lat: 1, lon: 1 }, { lat: 1, lon: 1.001 }), metres)).toBe('');
+    expect(scaleNote(measureLeg(place(a), place(b), { system: { def: ZONE3, adjustment }, heights: heightsOf([a, b]) }), meters)).toContain("The grid factor includes the site calibration's scale, 1.00003000.");
+    expect(scaleNote(measureLeg({ lat: 1, lon: 1 }, { lat: 1, lon: 1.001 }), meters)).toBe('');
     expect(heightNote(undefined)).toBe('');
     // One place alone: where its own height came from.
     expect(placeHeightNote(heightAt(place(a), heightsOf([a, b])))).toBe('measured');
@@ -319,7 +319,7 @@ describe('how the ground distance was got, in words', () => {
 });
 
 describe('a projection defined in feet', () => {
-  it('has the same scale as the same projection in metres', () => {
+  it('has the same scale as the same projection in meters', () => {
     const feet = ZONE3.replace('+units=m', '+units=us-ft');
     const g = zone3(37.75, -122.1);
     expect(gridScaleAt(feet, undefined, g.north, g.east).k).toBeCloseTo(gridScaleAt(ZONE3, undefined, g.north, g.east).k, 10);

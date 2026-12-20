@@ -72,8 +72,8 @@ export function initOverlays(opts: OverlayOptions) {
     const image = bitmap ? drawImage(bitmap, tint || undefined, ratio) : drawBuiltin(builtinIcon(href) ?? { shape: 'dot', base: '#ffffff' }, tint || undefined, ratio);
     const [ax, ay] = anchor.split(',').map(Number);
     // Feature properties can't hold an icon-offset array, so the image is
-    // padded instead, putting its hotspot at the centre.
-    map.addImage(id, centreOn(image, ax, ay), { pixelRatio: ratio });
+    // padded instead, putting its hotspot at the center.
+    map.addImage(id, centerOn(image, ax, ay), { pixelRatio: ratio });
   });
 
   // ------------------------------------------------------------ map layers
@@ -513,12 +513,12 @@ export function initOverlays(opts: OverlayOptions) {
       .join('')}</ul>`;
   }
 
-  /** The overlay's most used line or icon colour, for its swatch in the list. */
+  /** The overlay's most used line or icon color, for its swatch in the list. */
   function swatchColor(o: Overlay): string {
     const counts = new Map<string, number>();
     for (const p of o.doc.placemarks) {
       const c = p.kind === 'point' ? p.style.icon?.color?.color : p.style.line?.color?.color;
-      // White is Google Earth's default; prefer a colour that says something.
+      // White is Google Earth's default; prefer a color that says something.
       if (c) counts.set(c, (counts.get(c) ?? 0) + (c === '#ffffff' ? 0.001 : 1));
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '#f5d50b';
@@ -595,8 +595,8 @@ export function initOverlays(opts: OverlayOptions) {
   };
 }
 
-/** Pad an image so the point at fractions (ax, ay) of it is at the centre. */
-function centreOn(image: ImageData, ax: number, ay: number): ImageData {
+/** Pad an image so the point at fractions (ax, ay) of it is at the center. */
+function centerOn(image: ImageData, ax: number, ay: number): ImageData {
   if (Math.abs(ax - 0.5) < 0.01 && Math.abs(ay - 0.5) < 0.01) return image;
   const w = Math.ceil(2 * Math.max(ax, 1 - ax) * image.width);
   const h = Math.ceil(2 * Math.max(ay, 1 - ay) * image.height);

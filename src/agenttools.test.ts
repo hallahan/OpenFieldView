@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SOURCE_NOTE } from './toolspec';
 import { aboutApp, checkInput, codeCounts, findPoint, guide, hasCode, jobNumbers, measurePoints, pointRow, queryPoints, SOURCE, ToolError, toolNamed, TOOLS } from './agenttools';
 import type { JxlPoint } from './jxl';
-import { METRES, US_SURVEY_FEET } from './properties';
+import { METERS, US_SURVEY_FEET } from './properties';
 
 const FOOT = 1200 / 3937;
 
@@ -47,7 +47,7 @@ const job = () => [
 describe('a point as the tools give it', () => {
   it("is in the job's unit, with where it is drawn on the map", () => {
     expect(pointRow(job()[1], US_SURVEY_FEET)).toEqual({ name: '101', code: 'EP1 BL', type: 'GNSS', north: 5003, east: 5004, elevation: 101.5, lat: 38.00001, lon: -120.99999 });
-    expect(pointRow(job()[1], METRES).north).toBeCloseTo(5003 * FOOT, 4);
+    expect(pointRow(job()[1], METERS).north).toBeCloseTo(5003 * FOOT, 4);
   });
 
   it('leaves out an elevation it has none of, and marks a deleted point', () => {
@@ -105,7 +105,7 @@ describe('listing points', () => {
     expect(queryPoints(job(), { type: 'total station' }, US_SURVEY_FEET).points.map((p) => p.name)).toEqual(['102']);
   });
 
-  it('finds points round a point, nearest first, with how far each is', () => {
+  it('finds points around a point, nearest first, with how far each is', () => {
     const list = queryPoints(job(), { near: { point: 'CP1', radius: 10 } }, US_SURVEY_FEET);
     expect(list.points.map((p) => [p.name, p.distance])).toEqual([
       ['CP1', 0],
@@ -114,7 +114,7 @@ describe('listing points', () => {
     ]);
   });
 
-  it('finds points round a typed northing and easting, and inside bounds', () => {
+  it('finds points around a typed northing and easting, and inside bounds', () => {
     expect(queryPoints(job(), { near: { north: 5100, east: 5100, radius: 1 } }, US_SURVEY_FEET).points.map((p) => p.name)).toEqual(['103']);
     expect(queryPoints(job(), { bounds: { min_north: 5050, max_east: 5500 } }, US_SURVEY_FEET).points.map((p) => p.name)).toEqual(['103']);
   });

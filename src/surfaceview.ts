@@ -93,7 +93,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
       if (surface?.triangles.length) shown = { job, surface, input };
       else empty = input;
     }
-    options.unit = job?.unit.metres ?? 1;
+    options.unit = job?.unit.meters ?? 1;
     options.unitLabel = job?.unit.label ?? 'm';
     await dtm.set(shown?.surface, shown?.input.plane);
     if (!shown && dtm.is3d()) set3d(false);
@@ -142,7 +142,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
           .slice(0, LIST_MAX)
           .map(
             (c, i) =>
-              `<li><button class="link" data-crossing="${i}">${esc(c.a.code)} ${esc(c.a.from)}–${esc(c.a.to)} × ${esc(c.b.code)} ${esc(c.b.from)}–${esc(c.b.to)}</button> <span class="muted">${n(Math.abs(c.dz) / job.unit.metres)} ${esc(u)} apart in elevation</span></li>`,
+              `<li><button class="link" data-crossing="${i}">${esc(c.a.code)} ${esc(c.a.from)}–${esc(c.a.to)} × ${esc(c.b.code)} ${esc(c.b.from)}–${esc(c.b.to)}</button> <span class="muted">${n(Math.abs(c.dz) / job.unit.meters)} ${esc(u)} apart in elevation</span></li>`,
           )
           .join('')}${crossings.length > LIST_MAX ? `<li class="muted">and ${crossings.length - LIST_MAX} more</li>` : ''}</ul>`
       : '<p class="muted">No breaklines cross.</p>';
@@ -154,7 +154,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
   }
 
   function area(m2: number, unit: Unit): string {
-    if (unit.metres < 0.5) return `${(m2 / 4046.8564224).toFixed(2)} ac`;
+    if (unit.meters < 0.5) return `${(m2 / 4046.8564224).toFixed(2)} ac`;
     return m2 >= 10000 ? `${(m2 / 10000).toFixed(2)} ha` : `${Math.round(m2)} m²`;
   }
 

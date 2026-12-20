@@ -18,7 +18,7 @@
 // finds the best there is: the point's own measured ellipsoid height; else
 // its elevation plus the separation of geoid and ellipsoid, which the job's
 // own GNSS points give (each has both heights); else the height of the
-// nearest point; else the job's project height. A metre of height is 0.16
+// nearest point; else the job's project height. A meter of height is 0.16
 // parts per million, so across a site any of these is closer than the
 // distance can be read.
 
@@ -32,7 +32,7 @@ export interface Place {
   /** Where it is on the map. */
   lon: number;
   lat: number;
-  /** On the grid, in metres, where there is a grid. */
+  /** On the grid, in meters, where there is a grid. */
   north?: number;
   east?: number;
   /** A survey point's name, when the place is one. */
@@ -147,7 +147,7 @@ export interface LineScale {
 export interface Leg {
   /** `grid`: on the job's grid. `ellipsoid`: between map positions, where there is no grid. */
   on: 'grid' | 'ellipsoid';
-  /** Horizontal, in metres. */
+  /** Horizontal, in meters. */
   distance: number;
   /** Clockwise from grid north, or from true north on the ellipsoid, in degrees. Missing for no distance. */
   azimuth?: number;
@@ -351,7 +351,7 @@ export function heightNote(ends: LineScale['ends']): string {
  * How the ground distance was got, in a sentence or two. `length` writes a
  * height in the unit the page shows.
  */
-export function scaleNote(leg: Leg, length: (metres: number) => string): string {
+export function scaleNote(leg: Leg, length: (meters: number) => string): string {
   if (leg.on === 'ellipsoid') return '';
   const s = leg.scale;
   if (!s) return "No ground distance: this grid has no projection to work a scale factor out from, and the job doesn't give one.";

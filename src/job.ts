@@ -474,10 +474,10 @@ function offset(pos: Vec3, d: Vec3): Vec3 {
 
 /**
  * Ground point under a GNSS antenna. `height` is from the ground mark to the
- * antenna phase centre, along the pole. With IMU tilt the pole leans by pitch
+ * antenna phase center, along the pole. With IMU tilt the pole leans by pitch
  * (about the device's right axis) and roll (about its forward axis), and the
  * device faces `yaw`. These sign conventions reproduce Trimble Access's
- * reductions to well under a millimetre.
+ * reductions to well under a millimeter.
  */
 export function groundUnderAntenna(apc: Vec3, height: number, attitude?: Vector['attitude']): Vec3 {
   let e = 0;
@@ -857,7 +857,7 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
   const verticalRecord = Array.from(systemDoc.getElementsByTagName('VerticalAdjustmentRecord')).at(-1);
   const vertical = verticalRecord && verticalAdjustment(verticalRecord);
   // Latitudes and heights are on the job's own ellipsoid. For NAD83 that is
-  // GRS80, a tenth of a millimetre flatter than WGS84: enough to show in a
+  // GRS80, a tenth of a millimeter flatter than WGS84: enough to show in a
   // northing and an elevation.
   const ellipsoid = Array.from(systemDoc.getElementsByTagName('EllipsoidRecord'))
     .map((e) => ({ a: Number(e.getElementsByTagName('EarthRadius')[0]?.textContent), f: Number(e.getElementsByTagName('Flattening')[0]?.textContent) }))
@@ -1357,7 +1357,7 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
       x.close('Attitude');
       x.close('DeviceAxisOrientation');
     }
-    // The vector runs between the two antennas' phase centres.
+    // The vector runs between the two antennas' phase centers.
     const mark = positions.get(baseName);
     const height = antennaHeight(j, v.antenna);
     if (mark && height !== undefined) {
@@ -1567,7 +1567,7 @@ export function combinedScaleFactor(toGrid: proj4.Converter, lat: number, lon: n
   return (k * r) / (r + h);
 }
 
-/** Ground mark to antenna phase centre: measured height plus the antenna's offset. */
+/** Ground mark to antenna phase center: measured height plus the antenna's offset. */
 function antennaHeight(j: Journal, antennaId: number): number | undefined {
   const a = j.byId.get(antennaId);
   if (!a) return undefined;

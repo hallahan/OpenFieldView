@@ -10,7 +10,7 @@ Steps 1 to 4 put the site on the domain (about 20 minutes). Step 5 switches on a
 
 1. Sign in at <https://dash.cloudflare.com>.
 2. Left sidebar: **Workers & Pages** → **Create application**. Stay on the **Workers** side (not Pages).
-3. Pick the option to start from a Git repository (labelled **Import a repository** or **Connect GitHub**; Cloudflare renames it now and then). The first time, Cloudflare sends you to GitHub to install its app: choose **Only select repositories → hallahan/OpenFieldView** and click **Install & Authorize**. Back in Cloudflare, pick `OpenFieldView` in the list.
+3. Pick the option to start from a Git repository (labeled **Import a repository** or **Connect GitHub**; Cloudflare renames it now and then). The first time, Cloudflare sends you to GitHub to install its app: choose **Only select repositories → hallahan/OpenFieldView** and click **Install & Authorize**. Back in Cloudflare, pick `OpenFieldView` in the list.
 4. Fill in the settings:
 
    | Field | Value |

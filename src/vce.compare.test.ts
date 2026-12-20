@@ -20,7 +20,7 @@ import { parseVce } from './vce';
 const dir = process.env.VCE_PAIRS;
 const pairs = dir ? readdirSync(dir).filter((f) => /\.vce$/i.test(f)).map((f) => f.replace(/\.vce$/i, '')) : [];
 
-/** Metres on the ground for a lat/lon difference in degrees. */
+/** Meters on the ground for a lat/lon difference in degrees. */
 function horizontal(a: JxlPoint, b: JxlPoint): number {
   const dn = (a.coords.lat! - b.coords.lat!) * 111_130;
   const de = (a.coords.lon! - b.coords.lon!) * 111_130 * Math.cos((a.coords.lat! * Math.PI) / 180);

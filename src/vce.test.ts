@@ -318,7 +318,7 @@ const bytes = project([
 // ---------------------------------------------------------------- tests
 
 describe('VCE', () => {
-  it('is recognised by its parts, not its name', () => {
+  it('is recognized by its parts, not its name', () => {
     expect(isVce(bytes)).toBe(true);
     expect(isVce(zip({ 'doc.kml': '<kml/>' }))).toBe(false);
     expect(isVce(new TextEncoder().encode('<JOBFile/>'))).toBe(false);

@@ -190,7 +190,7 @@ export function initMeasure(host: MeasureHost) {
           if (d < least) [least, exact] = [d, pos];
         }
       }
-      // The same corner, not a neighbour: within two pixels of where it was drawn.
+      // The same corner, not a neighbor: within two pixels of where it was drawn.
       if (exact && map.project(exact as [number, number]).dist(map.project([lon, lat])) <= 2) [lon, lat] = exact;
     } catch {
       // The layer went while it was being asked: the corner as drawn will do.
@@ -209,9 +209,9 @@ export function initMeasure(host: MeasureHost) {
     if (picked !== undefined && picked >= legs.length) picked = undefined;
   }
 
-  const length = (metres: number, places = 3) => `${(metres / host.unit().metres).toFixed(places)} ${host.unit().label}`;
-  const number = (metres: number, places = 3) => (metres / host.unit().metres).toFixed(places);
-  const signed = (metres: number) => `${metres < 0 ? '−' : '+'}${length(Math.abs(metres))}`;
+  const length = (meters: number, places = 3) => `${(meters / host.unit().meters).toFixed(places)} ${host.unit().label}`;
+  const number = (meters: number, places = 3) => (meters / host.unit().meters).toFixed(places);
+  const signed = (meters: number) => `${meters < 0 ? '−' : '+'}${length(Math.abs(meters))}`;
 
   // ------------------------------------------------------------ on the map
 

@@ -46,7 +46,7 @@ export type KmlKind = 'point' | 'line' | 'polygon';
 export interface KmlPlacemark {
   fid: number;
   name: string;
-  /** Description HTML as written; not yet sanitised. */
+  /** Description HTML as written; not yet sanitized. */
   description: string;
   /** ExtendedData as [display name, value]. */
   data: [string, string][];
@@ -291,11 +291,11 @@ export function parseKml(text: string): KmlDocument {
   return out;
 }
 
-/** Corners of a LatLonBox turned `rotation` degrees anticlockwise about its centre. */
+/** Corners of a LatLonBox turned `rotation` degrees counterclockwise about its center. */
 export function boxCorners(n: number, s: number, e: number, w: number, rotation: number): KmlGroundOverlay['corners'] {
   const cx = (e + w) / 2;
   const cy = (n + s) / 2;
-  // Turn in metres, not degrees, so the image keeps its shape away from the equator.
+  // Turn in meters, not degrees, so the image keeps its shape away from the equator.
   const k = Math.cos((cy * Math.PI) / 180);
   const a = (rotation * Math.PI) / 180;
   const turn = (x: number, y: number): Position => {
@@ -357,7 +357,7 @@ function merge(a: KmlStyle, b: KmlStyle): KmlStyle {
 
 export const DEFAULT_ICON = 'http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png';
 
-/** KML colours are aabbggrr hex. */
+/** KML colors are aabbggrr hex. */
 export function parseKmlColor(t: string): KmlColor | undefined {
   const hex = t.trim().replace(/^#/, '');
   if (!/^[0-9a-f]{8}$/i.test(hex)) {

@@ -161,7 +161,7 @@ each with an `IElementTypeId` that says how the line arrives at it:
 TBC draws a run of smooth segments as one curve through the points that
 meets the straight segments either side, and the next line, without a corner.
 The app draws it the same way (Hermite curves whose tangents continue the
-neighbouring straights). When a project has linestrings, the app draws them
+neighboring straights). When a project has linestrings, the app draws them
 instead of building lines from the codes, so edits made in TBC show. They go
 into the JobXML as a `<Linework>` block of `<Linestring>`s, which isn't part of
 Trimble's JobXML.

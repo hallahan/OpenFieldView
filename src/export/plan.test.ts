@@ -5,12 +5,12 @@ import type { SketchFeature } from '../sketch';
 import { buildPlan, SKETCH_LAYER, sketchLines, similarity } from './plan';
 import { fileBase } from './ui';
 
-// NAD83(2011) / California zone 3, in metres.
+// NAD83(2011) / California zone 3, in meters.
 const ZONE3 = '+proj=lcc +lat_0=36.5 +lon_0=-120.5 +lat_1=38.4333333333333 +lat_2=37.0666666666667 +x_0=2000000 +y_0=500000 +ellps=GRS80 +units=m +no_defs';
 const FOOT = 1200 / 3937;
 const colors = { point: () => '#c2410c', line: (_code: string, color?: string) => color ?? '#1d4ed8' };
 
-/** A point at metres east and north of a spot in the zone, with the grid coordinates the projection gives it. */
+/** A point at meters east and north of a spot in the zone, with the grid coordinates the projection gives it. */
 function shot(index: number, name: string, e: number, n: number, parts: { grid?: boolean; map?: boolean } = {}): JxlPoint {
   const [east0, north0] = [1860000, 620000];
   const [east, north] = [east0 + e, north0 + n];
@@ -118,10 +118,10 @@ describe('a job as a plan', () => {
 });
 
 describe('what was drawn on the map, on a plan', () => {
-  const feet: Parameters<typeof sketchLines>[1] = { unit: { label: 'sft', metres: FOOT }, frame: 'grid' };
+  const feet: Parameters<typeof sketchLines>[1] = { unit: { label: 'sft', meters: FOOT }, frame: 'grid' };
   const drawn = (f: Partial<SketchFeature>): SketchFeature => ({ id: 'a', kind: 'line', frame: 'grid', coords: [], ...f }) as SketchFeature;
 
-  it('draws a line in the plan\'s unit on its own layer, in its colour and under its name', () => {
+  it('draws a line in the plan\'s unit on its own layer, in its color and under its name', () => {
     const [line] = sketchLines([drawn({ coords: [[1860000, 620000], [1860030.48, 620000]], label: 'Fence to stay', color: '#2f9e44' })], feet);
     expect(line.layer).toBe(SKETCH_LAYER);
     expect(line.description).toBe('Fence to stay');
@@ -138,7 +138,7 @@ describe('what was drawn on the map, on a plan', () => {
         drawn({ kind: 'polygon', coords: [[0, 0], [10, 0], [10, 10]] }),
         drawn({ id: 'b', kind: 'circle', coords: [[100, 200]], radius: 5 }),
       ],
-      { ...feet, unit: { label: 'm', metres: 1 } },
+      { ...feet, unit: { label: 'm', meters: 1 } },
     );
     expect(area.polygon).toBe(true);
     expect(area.pts[area.pts.length - 1]).toEqual(area.pts[0]);

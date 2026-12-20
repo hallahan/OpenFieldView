@@ -52,7 +52,7 @@ describe('parseRw5', () => {
     for (const [name, t] of Object.entries(sampleTruth)) {
       const p = doc.points.find((q) => q.name === name && q.classification !== 'Check shot')!;
       expect(p, name).toBeDefined();
-      // The doc is in metres; the truth is in the file's US feet.
+      // The doc is in meters; the truth is in the file's US feet.
       expect(p.coords.north! / USFT, name).toBeCloseTo(t.n, 2);
       expect(p.coords.east! / USFT, name).toBeCloseTo(t.e, 2);
       expect(p.coords.elevation! / USFT, name).toBeCloseTo(t.z, 2);
@@ -79,10 +79,10 @@ describe('parseRw5', () => {
     expect(gridFitsProjection(doc.points, PRESETS[0].proj4)).toBe(false);
   });
 
-  it('honours a units override', () => {
+  it('honors a units override', () => {
     const doc = parseRw5(sample, { units: 'm' });
     expect(doc.points.find((p) => p.name === '1')!.coords.north).toBe(5000);
-    expect(doc.crs.entries).toContainEqual(['Distance units', 'Metres (file says US survey feet)']);
+    expect(doc.crs.entries).toContainEqual(['Distance units', 'Meters (file says US survey feet)']);
   });
 
   it('reads GPS records with their quality and local grid', () => {
@@ -104,7 +104,7 @@ describe('parseRw5', () => {
     for (const name of ['200', '201', '202']) {
       const p = doc.points.find((q) => q.name === name)!;
       expect(p.coords.source).toBe('Localized');
-      // Within a few millimetres.
+      // Within a few millimeters.
       expect(Math.abs(p.coords.lat! - localizedTruth[name].lat) * 111_000).toBeLessThan(0.005);
       expect(Math.abs(p.coords.lon! - localizedTruth[name].lon) * 88_000).toBeLessThan(0.005);
     }

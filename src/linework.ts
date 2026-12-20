@@ -29,9 +29,9 @@ export interface LineProps {
   feature: string;
   description: string;
   kind: 'line' | 'polygon';
-  /** Library colour; the map picks one when there's none. */
+  /** Library color; the map picks one when there's none. */
   color?: string;
-  /** Polygon fill colour and opacity. */
+  /** Polygon fill color and opacity. */
   fill?: string;
   fillOpacity?: number;
   /** Library line style name, and its scale. */
@@ -48,7 +48,7 @@ export interface CodeToken {
 /** How a figure's outline is built from its points. */
 export type FigureShape = 'line' | 'join' | 'rectangle' | 'circleEdge' | 'circleCenter';
 
-/** A point along a figure, in a local plane (metres east and north). */
+/** A point along a figure, in a local plane (meters east and north). */
 export interface FigureNode {
   /** The point's index in the job. */
   index: number;
@@ -73,7 +73,7 @@ export interface LineFigure {
   /** Closed by a close code; rectangles and circles always are. */
   closed: boolean;
   nodes: FigureNode[];
-  /** Rectangle width or circle radius keyed after the control code, in metres. */
+  /** Rectangle width or circle radius keyed after the control code, in meters. */
   value?: number;
   /** A line the library draws alongside another figure, such as the back of a curb. */
   offset?: { of: number; line: OffsetLine };
@@ -130,7 +130,7 @@ function isNumber(s: string) {
 type Draft = Omit<LineFigure, 'fid' | 'polygon'>;
 
 /**
- * Join the job's points into lines. `unit` is metres per job distance unit,
+ * Join the job's points into lines. `unit` is meters per job distance unit,
  * for the sizes keyed after rectangle and circle codes.
  */
 export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit = 1): Linework {
@@ -293,7 +293,7 @@ export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Li
     });
   const lines = linestrings.map((l) => ({ l, nodes: nodesOf(l) })).filter((x) => x.nodes.length >= 2);
   // Where another line ends at a point, the point before it there.
-  const neighbour = (index: number, self: (typeof lines)[number]): [number, number] | undefined => {
+  const neighbor = (index: number, self: (typeof lines)[number]): [number, number] | undefined => {
     for (const other of lines) {
       if (other === self || other.l.closed) continue;
       const n = other.nodes;
@@ -309,8 +309,8 @@ export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Li
     for (const n of nodes) onLines.add(n.index);
     const draft: Draft = { code: l.code || l.name, def, shape: 'line', nodes, closed: l.closed };
     if (!l.closed) {
-      const lead = neighbour(nodes[0].index, line);
-      const trail = neighbour(nodes[nodes.length - 1].index, line);
+      const lead = neighbor(nodes[0].index, line);
+      const trail = neighbor(nodes[nodes.length - 1].index, line);
       if (lead) draft.lead = lead;
       if (trail) draft.trail = trail;
     }
@@ -383,17 +383,17 @@ function curve(pts: [number, number][], kind: FigureNode['curveStart'], before: 
 
 /** Circular arc from a through b to c, or undefined if they're in a line. */
 export function arcThrough(a: [number, number], b: [number, number], c: [number, number], detail = 1): [number, number][] | undefined {
-  const centre = circumcentre(a, b, c);
-  if (!centre) return undefined;
-  const r = Math.hypot(a[0] - centre[0], a[1] - centre[1]);
-  const ang = (p: [number, number]) => Math.atan2(p[1] - centre[1], p[0] - centre[0]);
+  const center = circumcenter(a, b, c);
+  if (!center) return undefined;
+  const r = Math.hypot(a[0] - center[0], a[1] - center[1]);
+  const ang = (p: [number, number]) => Math.atan2(p[1] - center[1], p[0] - center[0]);
   const a0 = ang(a);
   // Sweep in the direction that passes through b.
   const ccw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
   let sweep = ang(c) - a0;
   if (ccw && sweep < 0) sweep += 2 * Math.PI;
   if (!ccw && sweep > 0) sweep -= 2 * Math.PI;
-  return arcPoints(centre, r, a0, sweep, a, c, detail);
+  return arcPoints(center, r, a0, sweep, a, c, detail);
 }
 
 function tangentArc(before: [number, number], a: [number, number], b: [number, number], detail: number): [number, number][] {
@@ -404,21 +404,21 @@ function tangentArc(before: [number, number], a: [number, number], b: [number, n
   const cross = tx * dy - ty * dx;
   const tl = Math.hypot(tx, ty);
   if (!tl || Math.abs(cross) < 1e-9 * tl * Math.hypot(dx, dy)) return [a, b];
-  // Centre lies on the normal to the tangent at a, equidistant from a and b.
+  // Center lies on the normal to the tangent at a, equidistant from a and b.
   const nx = -ty / tl;
   const ny = tx / tl;
   const t = (dx * dx + dy * dy) / (2 * (dx * nx + dy * ny));
-  const centre: [number, number] = [a[0] + nx * t, a[1] + ny * t];
+  const center: [number, number] = [a[0] + nx * t, a[1] + ny * t];
   const r = Math.abs(t);
-  const a0 = Math.atan2(a[1] - centre[1], a[0] - centre[0]);
-  let sweep = Math.atan2(b[1] - centre[1], b[0] - centre[0]) - a0;
+  const a0 = Math.atan2(a[1] - center[1], a[0] - center[0]);
+  let sweep = Math.atan2(b[1] - center[1], b[0] - center[0]) - a0;
   if (cross > 0 && sweep < 0) sweep += 2 * Math.PI;
   if (cross < 0 && sweep > 0) sweep -= 2 * Math.PI;
-  return arcPoints(centre, r, a0, sweep, a, b, detail);
+  return arcPoints(center, r, a0, sweep, a, b, detail);
 }
 
 function arcPoints(
-  centre: [number, number],
+  center: [number, number],
   r: number,
   a0: number,
   sweep: number,
@@ -431,13 +431,13 @@ function arcPoints(
   const out: [number, number][] = [first];
   for (let k = 1; k < steps; k++) {
     const t = a0 + (sweep * k) / steps;
-    out.push([centre[0] + r * Math.cos(t), centre[1] + r * Math.sin(t)]);
+    out.push([center[0] + r * Math.cos(t), center[1] + r * Math.sin(t)]);
   }
   out.push(last);
   return out;
 }
 
-function circumcentre(a: [number, number], b: [number, number], c: [number, number]): [number, number] | undefined {
+function circumcenter(a: [number, number], b: [number, number], c: [number, number]): [number, number] | undefined {
   const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
   const scale = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1])) ** 2;
   if (!scale || Math.abs(d) < 1e-9 * scale) return undefined;
@@ -451,16 +451,16 @@ function circumcentre(a: [number, number], b: [number, number], c: [number, numb
 }
 
 export function circleThrough(a: [number, number], b: [number, number], c: [number, number], detail = 1): [number, number][] | undefined {
-  const centre = circumcentre(a, b, c);
-  return centre && circle(centre, Math.hypot(a[0] - centre[0], a[1] - centre[1]), detail);
+  const center = circumcenter(a, b, c);
+  return center && circle(center, Math.hypot(a[0] - center[0], a[1] - center[1]), detail);
 }
 
-function circle(centre: [number, number], r: number, detail = 1): [number, number][] {
+function circle(center: [number, number], r: number, detail = 1): [number, number][] {
   const out: [number, number][] = [];
   const steps = 72 * detail;
   for (let k = 0; k <= steps; k++) {
     const t = (k / steps) * 2 * Math.PI;
-    out.push([centre[0] + r * Math.cos(t), centre[1] + r * Math.sin(t)]);
+    out.push([center[0] + r * Math.cos(t), center[1] + r * Math.sin(t)]);
   }
   return out;
 }
@@ -618,8 +618,8 @@ function sameXY(a: [number, number], b: [number, number]) {
 }
 
 /**
- * A flat east/north plane in metres around the job. Over a few kilometres the
- * error is far below a millimetre in shape, and lines meet the drawn points
+ * A flat east/north plane in meters around the job. Over a few kilometers the
+ * error is far below a millimeter in shape, and lines meet the drawn points
  * exactly because both use the map positions.
  */
 export function localPlane(points: JxlPoint[]) {

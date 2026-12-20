@@ -45,7 +45,7 @@ describe('telling a drawing from other files', () => {
 });
 
 describe("a drawing's COGO points as a job's points", () => {
-  it('reads each point with its number, position and description, in metres', () => {
+  it('reads each point with its number, position and description, in meters', () => {
     const doc = drawingToDocument(drawing(), { units: 'usft' });
     expect(doc.format).toBe('dwg');
     expect(doc.points.map((p) => p.name)).toEqual(['129', '1', '2']);
@@ -67,7 +67,7 @@ describe("a drawing's COGO points as a job's points", () => {
   it('uses the units it is told: a metric drawing is not scaled', () => {
     const doc = drawingToDocument(drawing(), { units: 'm' });
     expect(doc.points[0].coords.north).toBe(2109876.543);
-    expect(doc.crs.distanceUnits).toMatch(/metre/i);
+    expect(doc.crs.distanceUnits).toMatch(/meter/i);
   });
 
   it('defaults to California zone 3 in US survey feet, and says the drawing did not say', () => {

@@ -29,7 +29,7 @@ export interface ExportHost {
   job: () => ExportJob | undefined;
   /** Whether a point is inside what the map shows now. */
   inView: (p: JxlPoint) => boolean;
-  /** Colours as on the map, but for white paper. */
+  /** Colors as on the map, but for white paper. */
   colorOf: () => (code: string) => string;
   /** How far the imagery has been moved to line up with the job, as fractions of the Web Mercator world (east, south). */
   imageryShift: () => [number, number] | undefined;
@@ -155,7 +155,7 @@ export function initExport(host: ExportHost) {
         surveyed: surveyedOn(job.doc.points.filter((p) => focus.has(p.index))),
         library: job.library,
         focus,
-        // A working area drawn round the job belongs on the sheet with it.
+        // A working area drawn around the job belongs on the sheet with it.
         hold: area.value === 'view' ? undefined : drawn.flatMap((l) => l.pts),
       };
       const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.${kind}`;
@@ -193,7 +193,7 @@ export function initExport(host: ExportHost) {
           try {
             const backdrop = await renderBackdrop(on, toPlan, toWorld, Number(strength.value) / 100, { shift: host.imageryShift() });
             options.imagery = backdrop;
-            pictured = ` The imagery is a picture under the survey, not part of it, and can be a few ${unitLabel === 'm' ? 'metres' : 'feet'} out of place.`;
+            pictured = ` The imagery is a picture under the survey, not part of it, and can be a few ${unitLabel === 'm' ? 'meters' : 'feet'} out of place.`;
             if (backdrop.missing) pictured += ` ${backdrop.missing} of its tiles didn't arrive and are blank.`;
           } catch (e) {
             pictured = ` The imagery is left out: ${(e as Error).message}`;

@@ -92,7 +92,7 @@ export interface FieldBookHost {
   /** The unit the page shows lengths in, for a file in the unit `own`. */
   shownUnit(own: Unit): Unit;
   /**
-   * Where a grid position in metres goes on the map when the open job is
+   * Where a grid position in meters goes on the map when the open job is
    * shown in its own coordinates or was placed by hand; undefined when the
    * map is placing points by their coordinate system.
    */
@@ -304,7 +304,7 @@ export function initFieldBook(host: FieldBookHost) {
     if (plan.bytes > ZIP_MOST) return say(`This field book is ${formatBytes(plan.bytes)}, more than a browser can put in one zip. Download its files one at a time.`, true);
     zipping = true;
     button.disabled = true;
-    // Files fetched only for the zip aren't kept afterwards: a book can hold hundreds of photos.
+    // Files fetched only for the zip aren't kept afterward: a book can hold hundreds of photos.
     const had = new Set(downloads.keys());
     try {
       const got: ZipFile[] = new Array(plan.entries.length);
@@ -375,7 +375,7 @@ export function initFieldBook(host: FieldBookHost) {
     return problem;
   }
 
-  /** Bring the map in line with the ticks in the file list. One run at a time. */
+  /** Bring the map in line with the checkboxes in the file list. One run at a time. */
   function apply(): Promise<void> {
     applying = applying.then(applyNow).catch((e) => note((e as Error).message, true));
     return applying;

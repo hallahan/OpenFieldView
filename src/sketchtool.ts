@@ -85,12 +85,12 @@ export function parsePosition(text: string, ctx: ToolContext, last?: Pos): Pos |
     if (polar) {
       const az = parseAzimuth(polar[2]);
       if (az === undefined) return { error: `“${polar[2]}” isn't an angle. Try 45, 45-30-15 or N45-30E.` };
-      const d = Number(polar[1]) * ctx.unit.metres;
+      const d = Number(polar[1]) * ctx.unit.meters;
       const rad = (az * Math.PI) / 180;
       return offset(ctx.frame, last, d * Math.sin(rad), d * Math.cos(rad));
     }
     const pair = PAIR.exec(rest);
-    if (pair) return offset(ctx.frame, last, Number(pair[2]) * ctx.unit.metres, Number(pair[1]) * ctx.unit.metres);
+    if (pair) return offset(ctx.frame, last, Number(pair[2]) * ctx.unit.meters, Number(pair[1]) * ctx.unit.meters);
     return { error: `“${t}” isn't a step from the last point. Try @north,east or @distance<azimuth.` };
   }
   const pair = PAIR.exec(t);
@@ -100,7 +100,7 @@ export function parsePosition(text: string, ctx: ToolContext, last?: Pos): Pos |
   if (pair) {
     const a = Number(pair[1]);
     const b = Number(pair[2]);
-    if (ctx.frame === 'grid') return [b * ctx.unit.metres, a * ctx.unit.metres];
+    if (ctx.frame === 'grid') return [b * ctx.unit.meters, a * ctx.unit.meters];
     if (Math.abs(a) > 90 || Math.abs(b) > 180) return { error: 'On this map a position is latitude,longitude in degrees, such as 37.9021,-122.0611.' };
     return [b, a];
   }
@@ -131,7 +131,7 @@ export class Tool {
       case 'rectangle':
         return n === 0 ? { ...base, prompt: `Tap one corner, ${how}.` } : { ...base, prompt: 'Tap the opposite corner, or type @north,east for its size.' };
       case 'circle':
-        return n === 0 ? { ...base, prompt: `Tap the centre, ${how}.` } : { ...base, expects: 'radius', prompt: `Tap a point on the circle, or type its radius in ${this.ctx.unit.label}.` };
+        return n === 0 ? { ...base, prompt: `Tap the center, ${how}.` } : { ...base, expects: 'radius', prompt: `Tap a point on the circle, or type its radius in ${this.ctx.unit.label}.` };
       case 'line':
         return n === 0
           ? { ...base, prompt: `Tap the first point, ${how}.` }
@@ -173,9 +173,9 @@ export class Tool {
     }
   }
 
-  private radius(metres: number): ToolResult {
-    if (!(metres > 1e-4)) return { made: [], done: false, error: 'The radius has to be more than nothing.' };
-    return { made: [this.feature('circle', [this.picked[0]], { radius: metres })], done: true };
+  private radius(meters: number): ToolResult {
+    if (!(meters > 1e-4)) return { made: [], done: false, error: 'The radius has to be more than nothing.' };
+    return { made: [this.feature('circle', [this.picked[0]], { radius: meters })], done: true };
   }
 
   /** A line typed at the tool's prompt. */
@@ -192,7 +192,7 @@ export class Tool {
       this.undo();
       return { made: [], done: false };
     }
-    if (step.expects === 'radius' && new RegExp(`^${NUMBER}$`).test(t)) return this.radius(Number(t) * this.ctx.unit.metres);
+    if (step.expects === 'radius' && new RegExp(`^${NUMBER}$`).test(t)) return this.radius(Number(t) * this.ctx.unit.meters);
     const at = parsePosition(t, this.ctx, this.picked[this.picked.length - 1]);
     if ('error' in at) return { made: [], done: false, error: at.error };
     return this.point(at);

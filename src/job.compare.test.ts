@@ -27,7 +27,7 @@ function rounded(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value ?? null, (_, v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v)));
 }
 
-/** Metres on the ground for a lat/lon difference in degrees. */
+/** Meters on the ground for a lat/lon difference in degrees. */
 function horizontal(a: JxlPoint, b: JxlPoint): number {
   const dn = (a.coords.lat! - b.coords.lat!) * 111_130;
   const de = (a.coords.lon! - b.coords.lon!) * 111_130 * Math.cos((a.coords.lat! * Math.PI) / 180);

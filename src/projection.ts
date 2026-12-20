@@ -20,7 +20,7 @@ export async function resolveProjection(input: string): Promise<string> {
   return def;
 }
 
-/** Metres per unit of a proj4 definition. */
+/** Meters per unit of a proj4 definition. */
 export function toMeterOf(def: string): number {
   const toMeterParam = def.match(/\+to_meter=([\d.eE+-]+)/);
   if (toMeterParam) return Number(toMeterParam[1]);
@@ -63,7 +63,7 @@ export function gridFitsProjection(points: JxlPoint[], def: string): boolean {
 
 /**
  * Compute lat/lon for points that only have grid coordinates. JobXML grid
- * values are always metres, so convert to the projection's unit first. When
+ * values are always meters, so convert to the projection's unit first. When
  * the job has a site calibration, its grid is the calibrated one, so the
  * calibration is removed before un-projecting.
  * Returns the number of points placed.
@@ -95,12 +95,12 @@ export interface GridScale {
   k: number;
   lat: number;
   lon: number;
-  /** The ellipsoid's mean radius of curvature there, metres: R in the elevation factor R / (R + h). */
+  /** The ellipsoid's mean radius of curvature there, meters: R in the elevation factor R / (R + h). */
   radius: number;
 }
 
 /**
- * The scale of a projection at a grid position (metres), worked out from the
+ * The scale of a projection at a grid position (meters), worked out from the
  * projection itself: a short line along the meridian through the place, as
  * long on the grid as the projection draws it, over its length on the
  * ellipsoid. State Plane and UTM are conformal, so the scale is the same in
@@ -125,7 +125,7 @@ export function gridScaleAt(def: string, adjustment: PlaneAdjustment | undefined
 }
 
 /**
- * Grid distance over ground distance at a grid position (metres): the
+ * Grid distance over ground distance at a grid position (meters): the
  * projection's point scale times the elevation factor, and the scale of a
  * plane adjustment if there is one. The elevation stands in for the ellipsoid
  * height, which needs a geoid model; the difference is a few parts per million.

@@ -11,7 +11,7 @@
 // ones used last.
 
 import { PRESETS } from './crs';
-import { chosenCrs, METRES } from './csv';
+import { chosenCrs, METERS } from './csv';
 import { cogoPoints, hex, openDwg, type CogoPoint, type Dwg } from './dwg/index.js';
 import { modelSpace, type Model } from './dwg/draw/model.js';
 import type { JxlDocument, JxlPoint, MetadataSection } from './jxl';
@@ -124,7 +124,7 @@ const lines = (text: string) => text.replace(/\\P/g, '\n');
 const degrees = (radians: number) => `${(((radians * 180) / Math.PI) % 360).toFixed(4).replace(/\.?0+$/, '')}°`;
 
 /** What the point database says about a point beyond its number, position and description. */
-function attributes(p: CogoPoint, metres: number): Prop[] {
+function attributes(p: CogoPoint, meters: number): Prop[] {
   const props: Prop[] = [];
   const add = (label: string, value: string | undefined) => value !== undefined && value !== '' && props.push({ label, value });
   const raw = lines(p.rawDescription);
@@ -141,14 +141,14 @@ function attributes(p: CogoPoint, metres: number): Prop[] {
   if (p.markerRotation !== undefined) add('Marker rotation', degrees(p.markerRotation));
   if (p.labelRotation !== undefined) add('Label rotation', degrees(p.labelRotation));
   if (p.labelOffset) {
-    props.push({ label: 'Label dragged east', value: p.labelOffset.dx * metres, kind: 'length' });
-    props.push({ label: 'Label dragged north', value: p.labelOffset.dy * metres, kind: 'length' });
+    props.push({ label: 'Label dragged east', value: p.labelOffset.dx * meters, kind: 'length' });
+    props.push({ label: 'Label dragged north', value: p.labelOffset.dy * meters, kind: 'length' });
   }
   if (p.handle !== undefined) add('Handle', hex(p.handle));
   return props;
 }
 
-function toPoints(points: CogoPoint[], metres: number): JxlPoint[] {
+function toPoints(points: CogoPoint[], meters: number): JxlPoint[] {
   return points.map((p, index) => ({
     index,
     id: String(p.number),
@@ -156,9 +156,9 @@ function toPoints(points: CogoPoint[], metres: number): JxlPoint[] {
     // The raw description is what the crew coded in the field; the full one is made from it for labels.
     code: lines(p.rawDescription).replace(/\s*\n\s*/g, ' '),
     coords: {
-      north: p.northing * metres,
-      east: p.easting * metres,
-      ...(p.elevation === null ? {} : { elevation: p.elevation * metres }),
+      north: p.northing * meters,
+      east: p.easting * meters,
+      ...(p.elevation === null ? {} : { elevation: p.elevation * meters }),
     },
     origin: 'FieldBook' as const,
     type: 'Other' as const,
@@ -169,7 +169,7 @@ function toPoints(points: CogoPoint[], metres: number): JxlPoint[] {
     surveyMethod: '',
     classification: '',
     stored: '',
-    observation: [{ title: 'In the drawing', props: attributes(p, metres) }],
+    observation: [{ title: 'In the drawing', props: attributes(p, meters) }],
   }));
 }
 
@@ -211,7 +211,7 @@ export function drawingToDocument(d: Drawing, options: DrawingOptions = {}): Jxl
   if (!d.points.length) throw new Error('This drawing has no COGO points. Its linework can still be shown as a map layer.');
   const units = options.units ?? 'usft';
   const projection = options.projection ?? { label: PRESETS[0].label, proj4: PRESETS[0].proj4, id: PRESETS[0].id };
-  const points = toPoints(d.points, METRES[units]);
+  const points = toPoints(d.points, METERS[units]);
   const crs = chosenCrs(projection, units, "it isn't read from the drawing");
   return { points, metadata: metadata(d, crs), gridOnlyCount: points.length, crs, job: {}, format: 'dwg' };
 }

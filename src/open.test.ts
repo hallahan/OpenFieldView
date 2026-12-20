@@ -61,10 +61,10 @@ describe('reading a field book file on its own', () => {
     const book = { input: 'EPSG:6419', proj4: '+proj=lcc +lat_0=36.5 +lon_0=-120.5 +lat_1=38.4333333333333 +lat_2=37.0666666666667 +x_0=2000000 +y_0=500000 +ellps=GRS80 +units=m +no_defs' };
     const plain = await readSurvey(text, 'control.csv', { projection: book });
     expect(plain.points[0].coords.north).toBeCloseTo((5000 * 1200) / 3937, 9);
-    const metres = await readSurvey(text, 'control.csv', { projection: { ...book, units: 'm', order: 'PENZD' } });
-    expect(metres.points[0].coords).toMatchObject({ east: 5000, north: 6000, elevation: 100 });
+    const meters = await readSurvey(text, 'control.csv', { projection: { ...book, units: 'm', order: 'PENZD' } });
+    expect(meters.points[0].coords).toMatchObject({ east: 5000, north: 6000, elevation: 100 });
     // Assumed coordinates: read, but not put on the map.
-    expect(contextFeatures(metres, 'f').features).toHaveLength(0);
+    expect(contextFeatures(meters, 'f').features).toHaveLength(0);
   });
 
   it('says so when a .csv is not a list of points', async () => {
@@ -90,7 +90,7 @@ describe('reading a field book file on its own', () => {
   });
 });
 
-describe("recognising a job that's been saved again", () => {
+describe("recognizing a job that's been saved again", () => {
   it('fingerprints a job by its points', async () => {
     const a = signatureOf(await readSurvey(jxl, 'sample.jxl'));
     expect(a).toHaveLength(29);

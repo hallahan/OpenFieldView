@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { changeFeatures, changeStyleLayers, changeSummary, countChanges, describeChange, diffPoints, diffPointsOf, inUnit, pointOf, zoomToSee, type Change, type DiffPoint } from './bookdiff';
 import { parseJxl } from './jxl';
-import { METRES, US_SURVEY_FEET } from './properties';
+import { METERS, US_SURVEY_FEET } from './properties';
 
-const FT = US_SURVEY_FEET.metres;
+const FT = US_SURVEY_FEET.meters;
 /** A point in a job in feet, given in feet. */
 const pt = (name: string, north: number, east: number, elevation: number | undefined, code = '', more: Partial<DiffPoint> = {}): DiffPoint => ({
   file: 'job',
@@ -89,7 +89,7 @@ describe('what changed between two days', () => {
   });
 
   it('compares points that have no grid position by latitude and longitude', () => {
-    const gnss = (lat: number): DiffPoint => ({ file: 'job', name: 'B1', code: '', lat, lon: -121, unit: METRES });
+    const gnss = (lat: number): DiffPoint => ({ file: 'job', name: 'B1', code: '', lat, lon: -121, unit: METERS });
     expect(diffPoints([gnss(38)], [gnss(38)])).toEqual([]);
     const [c] = diffPoints([gnss(38)], [gnss(38 + 1 / 111_195)]);
     if (c.kind !== 'moved') throw new Error('not a move');
@@ -98,7 +98,7 @@ describe('what changed between two days', () => {
   });
 
   it('treats a point with no position on either day as unmoved, and one that gains a position as moved', () => {
-    const bare = (code = ''): DiffPoint => ({ file: 'job', name: 'X', code, unit: METRES });
+    const bare = (code = ''): DiffPoint => ({ file: 'job', name: 'X', code, unit: METERS });
     expect(diffPoints([bare()], [bare()])).toEqual([]);
     expect(kinds(diffPoints([bare('A')], [bare('B')]))).toEqual(['recoded:X']);
     const [c] = diffPoints([bare()], [{ ...bare(), north: 10, east: 10 }]);
@@ -124,7 +124,7 @@ describe('what changed between two days', () => {
 
   it('writes lengths in the file\'s unit', () => {
     expect(inUnit(FT * 12.345, US_SURVEY_FEET)).toBe('12.35 sft');
-    expect(inUnit(0.0124, METRES)).toBe('0.012 m');
+    expect(inUnit(0.0124, METERS)).toBe('0.012 m');
   });
 });
 
@@ -154,7 +154,7 @@ describe('the changes on the map', () => {
   });
 
   it('leaves out what has no place on the map, and draws no line for a change of elevation alone', () => {
-    const unplaced: DiffPoint = { file: 'job', name: 'X', code: '', north: 5, east: 5, unit: METRES };
+    const unplaced: DiffPoint = { file: 'job', name: 'X', code: '', north: 5, east: 5, unit: METERS };
     expect(changeFeatures([{ kind: 'added', now: unplaced }]).features).toEqual([]);
     const up = diffPoints([pt('1', 5000, 5000, 100)], [pt('1', 5000, 5000, 101)]);
     expect(changeFeatures(up).features.map((f) => f.properties?.change)).toEqual(['moved']);
@@ -164,13 +164,13 @@ describe('the changes on the map', () => {
 describe("a job's points for comparing", () => {
   const doc = parseJxl(readFileSync(resolve(__dirname, '../public/sample.jxl'), 'utf8'), {});
 
-  it('takes every point that is not deleted, with its grid position in metres and its unit', () => {
+  it('takes every point that is not deleted, with its grid position in meters and its unit', () => {
     const points = diffPointsOf(doc, 'job-1');
     expect(points).toHaveLength(doc.points.filter((p) => !p.deleted).length);
     expect(points.every((p) => p.file === 'job-1')).toBe(true);
     const first = doc.points.find((p) => !p.deleted)!;
     expect(points[0]).toMatchObject({ name: first.name, code: first.code, north: first.coords.north, east: first.coords.east });
-    expect(points[0].unit.metres).toBeGreaterThan(0);
+    expect(points[0].unit.meters).toBeGreaterThan(0);
   });
 
   it('uses the position the map draws a point at, and the open job\'s grid for one with none', () => {
@@ -212,11 +212,11 @@ describe('marking the changes on the map', () => {
   });
 
   it('zooms in until a small move can be seen, and out for a big one', () => {
-    // 512 px tiles: at zoom z the world is 512 * 2^z px round the equator.
-    const metresPerPixel = (zoom: number, lat: number) => (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
-    for (const [metres, lat] of [[0.03, 38], [0.16, 38], [50, 38], [2, 0], [2, 64]]) {
-      const zoom = zoomToSee(metres, lat);
-      expect(metres / metresPerPixel(zoom, lat)).toBeCloseTo(120, 6);
+    // 512 px tiles: at zoom z the world is 512 * 2^z px around the equator.
+    const metersPerPixel = (zoom: number, lat: number) => (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+    for (const [meters, lat] of [[0.03, 38], [0.16, 38], [50, 38], [2, 0], [2, 64]]) {
+      const zoom = zoomToSee(meters, lat);
+      expect(meters / metersPerPixel(zoom, lat)).toBeCloseTo(120, 6);
     }
     expect(zoomToSee(0.03, 38)).toBeGreaterThan(zoomToSee(0.16, 38));
     expect(zoomToSee(50, 38)).toBeLessThan(19);

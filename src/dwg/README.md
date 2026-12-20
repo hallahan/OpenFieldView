@@ -2,7 +2,7 @@
 
 This folder reads AutoCAD and Civil 3D drawings (`.dwg`) in the browser, with no AutoCAD, no Civil 3D and
 no commercial DWG library. It is `c3d-dwg` and the model-space part of `dwg-plot`, both written for
-C3DExtractor by the same author and brought here under the same Apache-2.0 licence as the rest of
+C3DExtractor by the same author and brought here under the same Apache-2.0 license as the rest of
 OpenFieldView. It is plain JavaScript with no dependencies; `index.d.ts` and `draw/model.d.ts` give
 the app its types.
 

@@ -4,7 +4,7 @@
 // lines typed at the command box alike (see sketchtool.ts). A tap on a survey
 // point uses the point's own coordinates, so a line drawn from point to point
 // is exact. Something already drawn is changed by tapping it: its corners
-// become handles to drag, and the bar offers a name, a colour, Reverse
+// become handles to drag, and the bar offers a name, a color, Reverse
 // direction and Delete.
 //
 // The sketch being drawn is kept on the device as it changes. In a field
@@ -63,7 +63,7 @@ export interface SketchHost {
   system: () => string | undefined;
   /** The survey point at a place on screen, if one is within reach of a tap. */
   pointAt: (at: maplibregl.Point) => { name: string; north: number; east: number } | undefined;
-  /** A survey point by name: grid position in metres, and where it is on the map. */
+  /** A survey point by name: grid position in meters, and where it is on the map. */
   pointNamed: (name: string) => { north?: number; east?: number; lon?: number; lat?: number } | undefined;
   /** Layers the sketch is kept beneath. */
   above: () => string[];
@@ -98,7 +98,7 @@ const TOOLS: { name: ToolName | 'select'; label: string; title: string; icon: st
   { name: 'line', label: 'Line', title: 'LINE: tap point after point, then Done', icon: '<path d="M3 14l5-8 4 5 3-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' },
   { name: 'polygon', label: 'Polygon', title: 'POLYGON: tap each corner, then Done', icon: '<path d="M3 7l6-4.5L15.5 7 13 15H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
   { name: 'rectangle', label: 'Rectangle', title: 'RECTANGLE: tap two opposite corners', icon: '<rect x="2.5" y="4.5" width="13" height="9" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
-  { name: 'circle', label: 'Circle', title: 'CIRCLE: tap the centre, then a point on it or type the radius', icon: '<circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { name: 'circle', label: 'Circle', title: 'CIRCLE: tap the center, then a point on it or type the radius', icon: '<circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
   { name: 'text', label: 'Note', title: 'TEXT: tap where a note goes and type it', icon: '<path d="M4 4h10v2.4h-3.6V15H7.6V6.4H4z"/>' },
 ];
 
@@ -158,7 +158,7 @@ export function draftStyleLayers(): LayerSpecification[] {
   ];
 }
 
-/** A small arrowhead pointing along a line (to the right, as a line runs), dark with a light edge so it shows on any colour. */
+/** A small arrowhead pointing along a line (to the right, as a line runs), dark with a light edge so it shows on any color. */
 function arrowImage(ratio: number): ImageData | undefined {
   const size = 14 * ratio;
   const canvas = document.createElement('canvas');
@@ -379,14 +379,14 @@ export function initSketch(host: SketchHost) {
     const at = (m: maplibregl.Marker) => pick(map.project(m.getLngLat()), m.getLngLat(), f.frame);
 
     if (f.kind === 'circle') {
-      const centre = handle('vertex', f, f.coords[0], 'Drag to move the circle');
-      centre?.on('dragstart', () => dragStart());
-      centre?.on('drag', () => {
-        const pos = at(centre);
+      const center = handle('vertex', f, f.coords[0], 'Drag to move the circle');
+      center?.on('dragstart', () => dragStart());
+      center?.on('drag', () => {
+        const pos = at(center);
         const cur = current();
         if (pos && cur) live(moveVertex(cur, 0, pos));
       });
-      centre?.on('dragend', dragEnd);
+      center?.on('dragend', dragEnd);
       const rim = handle('mid', f, offset(f.frame, f.coords[0], f.radius ?? 0, 0), 'Drag to change the radius');
       rim?.on('dragstart', () => dragStart());
       rim?.on('drag', () => {
@@ -753,7 +753,7 @@ export function initSketch(host: SketchHost) {
   }
 
   const swatches = (chosen: string) =>
-    `<span class="draw-colors" role="group" aria-label="Colour">${SKETCH_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === chosen ? 'on' : ''}" style="--sk:${c}" title="Colour" aria-label="Colour ${c}" aria-pressed="${c === chosen}"></button>`).join('')}</span>`;
+    `<span class="draw-colors" role="group" aria-label="Color">${SKETCH_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === chosen ? 'on' : ''}" style="--sk:${c}" title="Color" aria-label="Color ${c}" aria-pressed="${c === chosen}"></button>`).join('')}</span>`;
 
   function renderContext() {
     const el = $('#draw-context');
@@ -785,7 +785,7 @@ export function initSketch(host: SketchHost) {
       return;
     }
     el.innerHTML = `<p class="draw-prompt muted">${own.features.length ? 'Pick a tool, or tap something you drew to change it.' : 'Pick a tool and tap the map. A tap on a survey point uses its exact position.'}</p>
-      <div class="draw-edit"><span class="muted">Colour</span>${swatches(color)}</div>`;
+      <div class="draw-edit"><span class="muted">Color</span>${swatches(color)}</div>`;
   }
 
   function renderKeep() {
@@ -1134,7 +1134,7 @@ export function initSketch(host: SketchHost) {
         error: !!note?.classList.contains('error-text'),
       };
     },
-    /** Give things in the sketch a name or a colour; the ones it found are returned. */
+    /** Give things in the sketch a name or a color; the ones it found are returned. */
     restyle(ids: string[], style: { label?: string; color?: string }): SketchFeature[] {
       if (!keeping.editable) return [];
       let next = own;

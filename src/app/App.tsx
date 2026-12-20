@@ -122,7 +122,7 @@ function Footer() {
   return (
     <footer className="foot">
       <span>
-        Free and open source under the Apache 2.0 licence. <a href="https://github.com/hallahan/OpenFieldView">Source on GitHub</a>
+        Free and open source under the Apache 2.0 license. <a href="https://github.com/hallahan/OpenFieldView">Source on GitHub</a>
       </span>{' '}
       {/* Loaded when asked for: the form is not needed to show a page. */}
       <button type="button" className="report-link" onClick={() => void import('../report').then((m) => m.openReport())}>

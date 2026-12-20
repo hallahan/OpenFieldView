@@ -6,7 +6,7 @@ import { readDxf, type DxfFile, type DxfRecord } from '../fixtures/read-dxf';
 import { parseFxl } from '../fxl';
 import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
-import { METRES } from '../properties';
+import { METERS } from '../properties';
 import { LAYERS, planDxf } from './drawing';
 import { buildPlan, type Plan } from './plan';
 import { SHEETS, type SheetOptions } from './sheet';
@@ -20,7 +20,7 @@ function codedPlan(): Plan {
   return buildPlan(doc, lineworkFor(doc, library, FOOT), library, colors);
 }
 
-/** The same plan moved by a function, for a job that lies along a diagonal or is in metres. */
+/** The same plan moved by a function, for a job that lies along a diagonal or is in meters. */
 function moved(plan: Plan, to: (x: number, y: number) => [number, number]): Plan {
   return {
     ...plan,
@@ -47,7 +47,7 @@ describe('a plan as a DXF drawing', () => {
   const made = planDxf(plan, options);
   const file = readDxf(made.bytes);
   save('coded-letter', made.bytes);
-  // Feet of the job to a millimetre of paper, at 40 feet to the inch.
+  // Feet of the job to a millimeter of paper, at 40 feet to the inch.
   const k = 40 / 25.4;
 
   it('is at the scale and on the sheet the PDF plan would be', () => {
@@ -61,12 +61,12 @@ describe('a plan as a DXF drawing', () => {
     expect(file.header.get('$PSLTSCALE')).toEqual([[70, '0']]);
   });
 
-  it("puts each code on its library layer, with the layer's colour", () => {
+  it("puts each code on its library layer, with the layer's color", () => {
     expect(made.layers).toEqual(['Roadbed', 'Roadside', 'Structures', 'CP', 'Vegetation']);
     const table = layers(file);
     for (const name of [...made.layers, '0', ...Object.values(LAYERS)]) expect(table.has(name), name).toBe(true);
     // The library draws concrete in white, which a drawing shows as black or
-    // white to suit its background: colour 7, with no fixed colour.
+    // white to suit its background: color 7, with no fixed color.
     expect(table.get('Roadbed')!.get(62)).toBe('7');
     expect(table.get('Roadbed')!.get(420)).toBeUndefined();
     // The fence's brown.
@@ -84,7 +84,7 @@ describe('a plan as a DXF drawing', () => {
     expect([last.num(10), last.num(20)]).toEqual([6000060, 2000205]);
     expect(last.num(30)).toBeCloseTo(100 + 17 * 0.37, 6);
     expect(last.get(8)).toBe('Vegetation');
-    // A point on a layer of another colour carries its own.
+    // A point on a layer of another color carries its own.
     const onConcrete = points.find((r) => r.get(8) === 'Roadbed')!;
     expect(onConcrete.num(420)).toBe(0xc2410c);
     expect(points[0].get(420)).toBeUndefined();
@@ -128,7 +128,7 @@ describe('a plan as a DXF drawing', () => {
     const texts = model(file).filter((r) => r.type === 'TEXT');
     for (const layer of [LAYERS.names, LAYERS.elevations, LAYERS.codes]) expect(texts.filter((r) => r.get(8) === layer)).toHaveLength(18);
     const table = layers(file);
-    // A layer that is off has its colour written negative.
+    // A layer that is off has its color written negative.
     expect(table.get(LAYERS.names)!.num(62)).toBeGreaterThan(0);
     expect(table.get(LAYERS.elevations)!.num(62)).toBeLessThan(0);
     expect(table.get(LAYERS.codes)!.num(62)).toBeLessThan(0);
@@ -166,7 +166,7 @@ describe('a plan as a DXF drawing', () => {
     const layout = file.section('OBJECTS').filter((r) => r.type === 'LAYOUT')[1];
     expect(layout.all(1)[1]).toBe('Letter');
     expect([layout.num(11), layout.num(21)]).toEqual([11, 8.5]);
-    // Millimetres to the paper unit: inches.
+    // Millimeters to the paper unit: inches.
     expect(layout.num(72)).toBe(0);
     const v = view(file);
     expect(v.get(8)).toBe(LAYERS.viewport);
@@ -219,7 +219,7 @@ describe('a plan as a DXF drawing', () => {
     const v = view(f);
     expect(v.num(51)).toBeCloseTo(rotation, 4);
     expect(v.num(45) / v.num(41)).toBeCloseTo(scale.value, 4);
-    // The view's centre is given in the turned view's own axes: turned back,
+    // The view's center is given in the turned view's own axes: turned back,
     // it is the place in the job that the middle of the drawing area shows.
     const [cx, cy] = turned.layout.toPlan(area.x + area.w / 2, area.y + area.h / 2);
     const r = (rotation * Math.PI) / 180;
@@ -252,8 +252,8 @@ describe('a plan as a DXF drawing', () => {
     for (const r of model(f)) expect(r.get(420), r.type).toBeUndefined();
   });
 
-  it('lays a metric job out in millimetres', () => {
-    const metric: Plan = { ...moved(plan, (x, y) => [x * FOOT, y * FOOT]), unit: METRES };
+  it('lays a metric job out in millimeters', () => {
+    const metric: Plan = { ...moved(plan, (x, y) => [x * FOOT, y * FOOT]), unit: METERS };
     metric.points = metric.points.map((p) => ({ ...p, z: p.z === undefined ? undefined : p.z * FOOT }));
     const out = planDxf(metric, { ...options, labels: { name: true, elevation: true } });
     save('metric-letter', out.bytes);
@@ -262,10 +262,10 @@ describe('a plan as a DXF drawing', () => {
     expect(f.header.get('$INSUNITS')).toEqual([[70, '6']]);
     const layout = f.section('OBJECTS').filter((r) => r.type === 'LAYOUT')[1];
     expect([layout.num(11), layout.num(21)]).toEqual([279.4, 215.9]);
-    // A millimetre of sheet is half a metre of the job.
+    // A millimeter of sheet is half a meter of the job.
     const v = view(f);
     expect(v.num(45) / v.num(41)).toBeCloseTo(0.5, 6);
-    // Capitals 2 mm high on paper are a metre high at 1:500, and elevations have three decimals.
+    // Capitals 2 mm high on paper are a meter high at 1:500, and elevations have three decimals.
     const texts = model(f).filter((r) => r.type === 'TEXT');
     expect(texts[0].num(40)).toBeCloseTo(1, 6);
     expect(texts[1].get(1)).toBe((100 * FOOT).toFixed(3));

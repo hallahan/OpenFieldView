@@ -24,7 +24,7 @@ export function rebuildObject(o, { splices = [], strings } = {}) {
     for (const t of strings) sw.TU(t);
     w.copyBits(sw.buf, 0, sw.pos);
     const n = sw.pos;
-    // read backwards from the flag bit: [strings][hi RS, only when size >= 0x8000][lo RS][flag 1]
+    // read backward from the flag bit: [strings][hi RS, only when size >= 0x8000][lo RS][flag 1]
     if (n < 0x8000) w.RS(n); else { w.RS(n >>> 15); w.RS((n & 0x7FFF) | 0x8000); }
     w.B(1);
   } else {

@@ -11,7 +11,7 @@ const DROP = new Set('script style iframe frame frameset object embed applet for
 const ATTRS = new Set(['colspan', 'rowspan', 'align', 'valign', 'width', 'border', 'cellpadding', 'cellspacing', 'color', 'href', 'src', 'alt', 'title']);
 
 /**
- * Sanitise HTML. `image` maps an img src to a safe URL (an image bundled in
+ * Sanitize HTML. `image` maps an img src to a safe URL (an image bundled in
  * the KMZ) or undefined to drop it: images on the web aren't loaded.
  */
 export function sanitizeHtml(html: string, image: (src: string) => string | undefined = () => undefined): string {

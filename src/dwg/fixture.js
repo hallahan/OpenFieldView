@@ -29,7 +29,7 @@ function stored({ type, handle, entity = false, owner, layer, write, strings = [
     w.B(0); // no display cache
     w.BB(owner ? 0 : 2); // owned by a block, or by model space
     w.BL(0); w.B(1); w.B(0); // no reactors, no extension dictionary, no data store
-    w.BS(256); // colour ByLayer
+    w.BS(256); // color ByLayer
     w.BD(1); // linetype scale
     w.BB(0); w.BB(0); // linetype and plot style ByLayer
     w.BB(0); w.RC(0); // material ByLayer, shadows
@@ -60,7 +60,7 @@ const entry = (w) => { w.B(0); w.B(0); };
 
 /**
  * madeUpDrawing({ layers, points, entities, blocks }) → an opened drawing, as openDwg() returns one.
- *   layers:   [{ name, color (AutoCAD colour index), off, frozen }]; layer "0" is always there
+ *   layers:   [{ name, color (AutoCAD color index), off, frozen }]; layer "0" is always there
  *   points:   [{ number, easting, northing, elevation (null = none), rawDescription, format, layer,
  *                pointStyle (a name), markerRotation }]; a point whose rawDescription is undefined is
  *                one the drawing holds no description text for

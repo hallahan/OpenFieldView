@@ -39,7 +39,7 @@ describe('the PDF writer', () => {
     if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/writer.pdf`, bytes);
   });
 
-  it('draws in millimetres and escapes text', async () => {
+  it('draws in millimeters and escapes text', async () => {
     const pdf = new Pdf(100, 100, { title: 'A (b) \\ c' });
     pdf.text(5, 5, 'TOP (EC) 12°30\'', { size: 3, font: 'Helvetica-Bold' });
     pdf.text(5, 15, 'Δ not in the font', { size: 3 });

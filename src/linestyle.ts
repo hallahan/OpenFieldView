@@ -1,13 +1,13 @@
 // Draw a feature library's line styles and point symbols for the map.
 //
-// Line styles are defined in paper millimetres, so they're drawn at a fixed
+// Line styles are defined in paper millimeters, so they're drawn at a fixed
 // screen size like a CAD plot: the part along the line becomes a MapLibre
 // dash array, and ticks, crosses and text become a repeating line-pattern
 // image laid over it. Point symbols become icons.
 
 import type { FeatureLibrary, LineStyle, Stroke } from './fxl';
 
-/** Screen pixels per paper millimetre (96 dpi). */
+/** Screen pixels per paper millimeter (96 dpi). */
 export const PX_PER_MM = 96 / 25.4;
 /** Width of linework on screen, in CSS pixels. */
 export const LINE_WIDTH = 2;
@@ -48,7 +48,7 @@ export function decorationSize(library: FeatureLibrary, style: LineStyle, scale:
   return { width: Math.round(style.period * unit), height: Math.min(48, Math.max(6, Math.ceil(2 * reach * unit + 4))) };
 }
 
-/** One repeat of the style's decorations, centred on the line. */
+/** One repeat of the style's decorations, centered on the line. */
 export function decorationImage(
   library: FeatureLibrary,
   style: LineStyle,
@@ -67,7 +67,7 @@ export function decorationImage(
   ctx.lineWidth = 1.4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // Strokes near the ends of a repeat continue into the neighbouring ones.
+  // Strokes near the ends of a repeat continue into the neighboring ones.
   for (const dx of [-style.period, 0, style.period]) {
     ctx.save();
     ctx.translate(dx * unit, height / 2);

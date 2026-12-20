@@ -1,4 +1,4 @@
-// A small vector PDF writer: one page, drawn in millimetres with y up, with
+// A small vector PDF writer: one page, drawn in millimeters with y up, with
 // the standard Helvetica fonts and layers that can be switched in a PDF
 // reader. It exists so a plan can be made in the browser, on a controller in
 // the field, without a server and without a large library.
@@ -47,10 +47,10 @@ const num = (v: number) => {
 
 export interface TextOptions {
   font?: Font;
-  /** Cap height is about 0.72 of this. In millimetres. */
+  /** Cap height is about 0.72 of this. In millimeters. */
   size: number;
   align?: 'left' | 'center' | 'right';
-  /** Degrees anticlockwise about the anchor. */
+  /** Degrees counterclockwise about the anchor. */
   angle?: number;
   color?: Rgb;
 }
@@ -76,12 +76,12 @@ export class Pdf {
   private fonts: Font[] = [];
   private images: PdfImage[] = [];
   /**
-   * A white outline of this width, in millimetres, behind text drawn from
+   * A white outline of this width, in millimeters, behind text drawn from
    * here on, so it can be read over a picture. 0 for none.
    */
   textHalo = 0;
 
-  /** A page of this size in millimetres. */
+  /** A page of this size in millimeters. */
   constructor(
     readonly width: number,
     readonly height: number,
@@ -104,7 +104,7 @@ export class Pdf {
     draw();
     this.op('Q');
   }
-  /** Draw what `draw` draws moved to (x, y), turned anticlockwise and scaled. */
+  /** Draw what `draw` draws moved to (x, y), turned counterclockwise and scaled. */
   placed(x: number, y: number, angle: number, scale: number, draw: () => void) {
     const r = (angle * Math.PI) / 180;
     const [c, s] = [Math.cos(r) * scale, Math.sin(r) * scale];
@@ -145,7 +145,7 @@ export class Pdf {
     this.op(`${num(x)} ${num(y)} ${num(w)} ${num(h)} re`);
     return this;
   }
-  /** A circle, or with `start` and `delta` in degrees (anticlockwise from east) an arc of one. */
+  /** A circle, or with `start` and `delta` in degrees (counterclockwise from east) an arc of one. */
   arc(cx: number, cy: number, r: number, start = 0, delta = 360) {
     const steps = Math.max(1, Math.ceil(Math.abs(delta) / 90));
     const step = ((delta / steps) * Math.PI) / 180;
@@ -200,7 +200,7 @@ export class Pdf {
 
   /** The finished file. */
   async bytes(): Promise<Uint8Array> {
-    // Everything on the page is drawn in millimetres.
+    // Everything on the page is drawn in millimeters.
     const content = latin1(`${num(MM)} 0 0 ${num(MM)} 0 0 cm 1 J 1 j\n${this.ops.join('\n')}\n`);
     const packed = await deflate(content);
 

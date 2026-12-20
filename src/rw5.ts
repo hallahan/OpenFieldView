@@ -26,10 +26,10 @@ export type Rw5Units = 'usft' | 'ift' | 'm';
 export const UNIT_LABELS: Record<Rw5Units, string> = {
   usft: 'US survey feet',
   ift: 'International feet',
-  m: 'Metres',
+  m: 'Meters',
 };
 
-const METRES: Record<Rw5Units, number> = { usft: 1200 / 3937, ift: 0.3048, m: 1 };
+const METERS: Record<Rw5Units, number> = { usft: 1200 / 3937, ift: 0.3048, m: 1 };
 
 export interface Rw5Options {
   /** proj4 definition of the grid, and how to describe it. Defaults to CA zone 3. */
@@ -148,7 +148,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
       for (const r of group) {
         if (!r.draft) continue;
         const s: Setup = { ...r.setup, setBack: { direct: angle(bd?.l.fields.get('AR')), reverse: angle(br?.l.fields.get('AR')) } };
-        const shot = reduce(r.l, s, { hi: r.hi, hr: r.hr, face2: r.l.rec === 'FR', ...mode, angle, azimuth, radius: EARTH_RADIUS_M / metres() });
+        const shot = reduce(r.l, s, { hi: r.hi, hr: r.hr, face2: r.l.rec === 'FR', ...mode, angle, azimuth, radius: EARTH_RADIUS_M / meters() });
         if (shot) {
           r.draft.grid = shot;
           r.draft.reduced = true;
@@ -177,7 +177,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
         const spread = Math.max(...located.map((d) => Math.hypot(d.grid!.north - out.grid!.north, d.grid!.east - out.grid!.east)));
         out.observation = [
           ...first.observation,
-          { title: 'Angle set', props: [{ label: 'Observations', value: obs.length }, { label: 'Largest spread from mean', value: spread * metres(), kind: 'length' }] },
+          { title: 'Angle set', props: [{ label: 'Observations', value: obs.length }, { label: 'Largest spread from mean', value: spread * meters(), kind: 'length' }] },
         ];
         if (!known.has(name)) known.set(name, out.grid);
         else out.check = true;
@@ -197,7 +197,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
     mode.edmOffset = mo.fields.get('EO') ?? '';
   }
   const units: Rw5Units = options.units ?? mode.units ?? 'usft';
-  const metres = () => METRES[units];
+  const meters = () => METERS[units];
 
   for (const l of lines) {
     counts.set(l.rec, (counts.get(l.rec) ?? 0) + 1);
@@ -267,11 +267,11 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
           break;
         }
         const d = draft(l, name, 'Total station', (({ SS: 'Side shot', TR: 'Traverse' }) as Record<string, string>)[l.rec] ?? 'Angle set', date);
-        d.observation = [observationGroup(l, setup, hi, rod, mode.gon, metres())];
+        d.observation = [observationGroup(l, setup, hi, rod, mode.gon, meters())];
         if (l.rec === 'FD' || l.rec === 'FR') {
           if (setup) setRecords.push({ l, setup: { ...setup }, hi, hr: rod, draft: d });
         } else {
-          const shot = setup && reduce(l, setup, { hi, hr: rod, face2: false, ...mode, angle, azimuth, radius: EARTH_RADIUS_M / metres() });
+          const shot = setup && reduce(l, setup, { hi, hr: rod, face2: false, ...mode, angle, azimuth, radius: EARTH_RADIUS_M / meters() });
           if (shot) {
             d.grid = shot;
             d.reduced = true;
@@ -353,7 +353,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
   flushSets();
 
   const projection = options.projection ?? { label: PRESETS[0].label, proj4: PRESETS[0].proj4, id: PRESETS[0].id };
-  const scale = metres();
+  const scale = meters();
   const points: JxlPoint[] = drafts.map((d, index) => toPoint(d, index, scale));
   const localization = localize(points, projection.proj4);
 
@@ -459,7 +459,7 @@ function bearing(v: string, angle: (v: string) => number | undefined): number | 
   return ew === 'E' ? 180 - a : 180 + a;
 }
 
-function observationGroup(l: Line, s: Setup | undefined, hi: number, hr: number, gon: boolean, metres: number): PropGroup {
+function observationGroup(l: Line, s: Setup | undefined, hi: number, hr: number, gon: boolean, meters: number): PropGroup {
   const props: Prop[] = [];
   const f = (tag: string) => l.fields.get(tag);
   const ang = (tag: string, label: string) => {
@@ -468,7 +468,7 @@ function observationGroup(l: Line, s: Setup | undefined, hi: number, hr: number,
   };
   const len = (tag: string, label: string) => {
     const v = num(f(tag));
-    if (v !== undefined) props.push({ label, value: v * metres, kind: 'length' });
+    if (v !== undefined) props.push({ label, value: v * meters, kind: 'length' });
   };
   if (s) props.push({ label: 'Station', value: s.station });
   if (s?.backsight) props.push({ label: 'Backsight', value: s.backsight });
@@ -484,8 +484,8 @@ function observationGroup(l: Line, s: Setup | undefined, hi: number, hr: number,
   len('SD', 'Slope distance');
   len('HD', 'Horizontal distance');
   len('CE', 'Change in elevation');
-  props.push({ label: 'Instrument height', value: hi * metres, kind: 'length' });
-  props.push({ label: 'Rod height', value: hr * metres, kind: 'length' });
+  props.push({ label: 'Instrument height', value: hi * meters, kind: 'length' });
+  props.push({ label: 'Rod height', value: hr * meters, kind: 'length' });
   if (!s?.at) props.push({ label: 'Not reduced', value: 'The station has no coordinates' });
   else if (s.bsAzimuth === undefined && !f('AZ') && !f('BR')) props.push({ label: 'Not reduced', value: 'No backsight azimuth' });
   return { title: 'Total station observation', props };
@@ -519,18 +519,18 @@ function gnssQualityNote(d: Draft, note: string) {
     const key = m[1].toUpperCase();
     d.attributes[`Quality.${key}`] = m[2];
     const label = labels[key] ?? key;
-    // HRMS and VRMS are metres in SurvCE's quality line.
+    // HRMS and VRMS are meters in SurvCE's quality line.
     if ((key === 'HRMS' || key === 'VRMS') && num(m[2]) !== undefined) group.props.push({ label, value: num(m[2])!, kind: 'length' });
     else group.props.push({ label, value: m[2] });
   }
 }
 
-function toPoint(d: Draft, index: number, metres: number): JxlPoint {
+function toPoint(d: Draft, index: number, meters: number): JxlPoint {
   const coords: Coordinates = {};
   if (d.grid) {
-    coords.north = d.grid.north * metres;
-    coords.east = d.grid.east * metres;
-    if (d.grid.elevation !== undefined) coords.elevation = d.grid.elevation * metres;
+    coords.north = d.grid.north * meters;
+    coords.east = d.grid.east * meters;
+    if (d.grid.elevation !== undefined) coords.elevation = d.grid.elevation * meters;
     if (d.reduced) coords.reduced = true;
   }
   if (d.lat !== undefined && d.lon !== undefined) {
@@ -563,7 +563,7 @@ function toPoint(d: Draft, index: number, metres: number): JxlPoint {
 
 export interface Localization {
   pairs: number;
-  /** Root mean square misfit of the GPS points, metres. */
+  /** Root mean square misfit of the GPS points, meters. */
   rms: number;
   scale: number;
   /** Degrees, local grid to projection grid, counter-clockwise. */

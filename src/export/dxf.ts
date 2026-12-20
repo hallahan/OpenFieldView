@@ -13,7 +13,7 @@ export interface Look {
   linetype?: string;
   /** Scale of the linetype's pattern on this entity. */
   ltscale?: number;
-  /** Line weight in millimetres. */
+  /** Line weight in millimeters. */
   weight?: number;
 }
 
@@ -24,14 +24,14 @@ export interface LayerOptions {
   off?: boolean;
   /** False keeps the layer off the plot (a viewport's outline). */
   plot?: boolean;
-  /** Line weight in millimetres. */
+  /** Line weight in millimeters. */
   weight?: number;
 }
 
 export interface TextLook {
   /** Height of the capitals. */
   height: number;
-  /** Degrees anticlockwise. */
+  /** Degrees counterclockwise. */
   angle?: number;
   style?: string;
   align?: 'left' | 'center' | 'right';
@@ -46,7 +46,7 @@ export interface Viewport {
   /** The model space point at its middle, and how much of the model its height shows. */
   center: [number, number];
   viewHeight: number;
-  /** Degrees the model is turned anticlockwise in it. */
+  /** Degrees the model is turned counterclockwise in it. */
   twist: number;
   layer: string;
 }
@@ -71,7 +71,7 @@ export interface DxfSetup {
   };
 }
 
-/** Line weights a drawing can hold, in hundredths of a millimetre. */
+/** Line weights a drawing can hold, in hundredths of a millimeter. */
 const WEIGHTS = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
 
 const lineweight = (mm: number) => WEIGHTS.reduce((best, w) => (Math.abs(w - mm * 100) < Math.abs(best - mm * 100) ? w : best));
@@ -116,7 +116,7 @@ export function tableName(name: string, fallback: string): string {
   return clean || fallback;
 }
 
-/** AutoCAD's indexed colours, near enough: 1 to 9, then 24 hues in ten shades, then greys. */
+/** AutoCAD's indexed colors, near enough: 1 to 9, then 24 hues in ten shades, then grays. */
 function indexedColors(): Rgb255[] {
   const table: Rgb255[] = [
     [0, 0, 0],
@@ -148,13 +148,13 @@ function indexedColors(): Rgb255[] {
 let palette: Rgb255[] | undefined;
 
 /**
- * Black and white are both colour 7, which a CAD program draws white on a
- * dark screen and black on paper. As a true colour either would vanish on
+ * Black and white are both color 7, which a CAD program draws white on a
+ * dark screen and black on paper. As a true color either would vanish on
  * one of the two.
  */
 const isPlain = ([r, g, b]: Rgb255) => Math.max(r, g, b) < 40 || Math.min(r, g, b) > 215;
 
-/** The indexed colour nearest a colour, for programs that don't read true colours. */
+/** The indexed color nearest a color, for programs that don't read true colors. */
 export function colorIndex([r, g, b]: Rgb255): number {
   if (isPlain([r, g, b])) return 7;
   palette ??= indexedColors();
@@ -212,7 +212,7 @@ export class Space {
     if (this.paper) g.int(67, 1);
     g.add(8, this.dxf.layer(look.layer));
     if (look.linetype) g.add(6, this.dxf.linetypeName(look.linetype));
-    // In the order the DXF reference lists them: colour, lineweight, linetype scale, true colour.
+    // In the order the DXF reference lists them: color, lineweight, linetype scale, true color.
     if (look.rgb) g.int(62, colorIndex(look.rgb));
     if (look.weight !== undefined) g.int(370, lineweight(look.weight));
     if (look.ltscale !== undefined && Math.abs(look.ltscale - 1) > 1e-9) g.add(48, look.ltscale);
@@ -232,7 +232,7 @@ export class Space {
   polyline(pts: readonly (readonly [number, number])[], closed: boolean, look: Look) {
     if (pts.length < 2) return;
     if (pts.length === 2 && !closed) return this.line(pts[0], pts[1], look);
-    // 128: the linetype's pattern runs on round the corners instead of starting again at each.
+    // 128: the linetype's pattern runs on around the corners instead of starting again at each.
     const g = this.start('LWPOLYLINE', look, 'AcDbPolyline').int(90, pts.length).int(70, (closed ? 1 : 0) | 128);
     for (const [x, y] of pts) g.xy(x, y);
   }
@@ -241,7 +241,7 @@ export class Space {
     this.start('CIRCLE', look, 'AcDbCircle').xyz(x, y, 0).add(40, r);
   }
 
-  /** An arc anticlockwise from `start` to `end`, in degrees from east. */
+  /** An arc counterclockwise from `start` to `end`, in degrees from east. */
   arc(x: number, y: number, r: number, start: number, end: number, look: Look) {
     const turn = (a: number) => ((a % 360) + 360) % 360;
     this.start('ARC', look, 'AcDbCircle').xyz(x, y, 0).add(40, r).add(100, 'AcDbArc').add(50, turn(start)).add(51, turn(end));
@@ -461,7 +461,7 @@ export class Dxf {
     // must not scale them again.
     v('$PSLTSCALE').int(70, 0);
     v('$MEASUREMENT').int(70, metric ? 1 : 0);
-    // 21 is US survey feet, 2 international feet, 6 metres.
+    // 21 is US survey feet, 2 international feet, 6 meters.
     v('$INSUNITS').int(70, metric ? 6 : setup.unit === 'sft' ? 21 : 2);
     end();
 
@@ -509,7 +509,7 @@ export class Dxf {
     for (const l of this.layers.values()) {
       record('LAYER', l.handle, 'LAYER', 'AcDbLayerTableRecord').add(2, l.name).int(70, 0);
       const index = l.rgb ? colorIndex(l.rgb) : 7;
-      // A negative colour is a layer that is switched off.
+      // A negative color is a layer that is switched off.
       out.int(62, l.off ? -index : index);
       if (l.rgb && !isPlain(l.rgb)) out.int(420, trueColor(l.rgb));
       out.add(6, l.linetype ? this.linetypeName(l.linetype) : 'Continuous');

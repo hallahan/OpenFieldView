@@ -745,7 +745,7 @@ const SEGMENT_SMOOTH = 17;
 
 /**
  * TBC's linestrings through the project's points: what feature coding built,
- * with any edits made in TBC afterwards. Not JobXML; the JobXML parser reads
+ * with any edits made in TBC afterward. Not JobXML; the JobXML parser reads
  * it as the job's office linework. Lines through coordinates rather than
  * points (imported from KML or CAD) are left out.
  */

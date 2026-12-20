@@ -36,7 +36,7 @@ import { geoidKey, getGeoid, saveGeoid } from './geoidstore';
 import { isJob, jobGeoidFile, jobToJxl } from './job';
 import { isVce, readVce, vceToJxl } from './vce';
 import { isRw5, parseRw5, UNIT_LABELS, type Rw5Units } from './rw5';
-import { isPointCsv, METRES, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
+import { isPointCsv, METERS, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
 import { mapLinksHtml } from './maplinks';
@@ -56,7 +56,7 @@ import {
   toGrid,
   type Placement,
 } from './placement';
-import { formatProp, latLonDms, unitOf, type Prop, type PropGroup, type Unit } from './properties';
+import { formatProp, latLonDms, unitOf, unitWords, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
 import { isUnknownText, unknownFile } from './open';
 import { mergeCredits } from './credits';
@@ -157,7 +157,7 @@ let drawingFrame: Placement | undefined;
 /** Whether the map is the plain background with a grid, not streets or imagery. */
 const plainView = () => localView || (!doc && !!drawingFrame);
 /**
- * What the job's colours are tuned for: the basemap, but imagery turned well
+ * What the job's colors are tuned for: the basemap, but imagery turned well
  * down counts as a light map, where pale linework and white text would be lost.
  */
 const tone = () => (plainView() || (basemap === 'satellite' && imageryOpacity < PALE) ? 'streets' : basemap);
@@ -434,7 +434,7 @@ function addPointLayers() {
   const layout = { visibility: 'visible' } as const;
   observationLines.addLayers(tone());
   lineMap.addLayers(showLines);
-  // Tile the points at full precision: the default (z18) quantises them to
+  // Tile the points at full precision: the default (z18) quantizes them to
   // about 2 cm, which smears shots that are a few hundredths apart.
   map.addSource('points', { type: 'geojson', data: toGeoJSON(), maxzoom: 24 });
   map.addLayer({
@@ -444,7 +444,7 @@ function addPointLayers() {
     layout,
     paint: {
       // Vertices of linework are smaller, and points drawn with a library
-      // symbol shrink to a dot at its centre. All shrink a little at the
+      // symbol shrink to a dot at its center. All shrink a little at the
       // deepest zooms so close shots stay apart.
       'circle-radius': [
         'interpolate',
@@ -513,7 +513,7 @@ function rebuildLinework() {
   const was = (fid: number | undefined) => (fid !== undefined ? linework?.figures[fid] : undefined);
   const line = was(selectedLine);
   const from = was(backLine());
-  linework = doc ? lineworkFor(doc, library, jobUnit().metres) : undefined;
+  linework = doc ? lineworkFor(doc, library, jobUnit().meters) : undefined;
   // Keep the selected line, and the line a point was opened from, if they're still drawn.
   if (line) {
     selectedLine = sameFigure(line);
@@ -654,8 +654,8 @@ function colorFn(): (p: JxlPoint) => string {
 }
 
 /**
- * Colour for a feature code: the library's colour if it has one, otherwise
- * one of the palette colours, the most common codes getting distinct ones.
+ * Color for a feature code: the library's color if it has one, otherwise
+ * one of the palette colors, the most common codes getting distinct ones.
  */
 function codeColorFn(forPaper = false): (code: string) => string {
   // Count every feature code on each point, so "PCC" and "PCC EC" match.
@@ -664,11 +664,11 @@ function codeColorFn(forPaper = false): (code: string) => string {
     for (const t of parseCode(p.code, library)) counts.set(t.code, (counts.get(t.code) ?? 0) + 1);
   }
   const ranked = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
-  // The most common codes get distinct colours; the rest share grey.
+  // The most common codes get distinct colors; the rest share gray.
   const byCode = new Map(ranked.map((code, i) => [code, PALETTE[Math.min(i, PALETTE.length - 1)]]));
   return (code) => {
     const fromLibrary = lookupFeature(library, code)?.style.color;
-    // The map shifts library colours to show on its basemap; paper takes them as they are.
+    // The map shifts library colors to show on its basemap; paper takes them as they are.
     return fromLibrary ? (forPaper ? fromLibrary : lineMap.visibleColor(fromLibrary)) : (byCode.get(code) ?? PALETTE[PALETTE.length - 1]);
   };
 }
@@ -683,7 +683,7 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
   }),
 );
 
-/** The points the map frames when a job opens: what was measured on it. Keyed-in control can be kilometres away. */
+/** The points the map frames when a job opens: what was measured on it. Keyed-in control can be kilometers away. */
 function framedPoints(): JxlPoint[] {
   const located = (doc?.points ?? []).filter((p) => p.coords.mapLat !== undefined);
   const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
@@ -1057,7 +1057,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   $('#align-row').hidden = !doc.crs.nad83;
   alignPoints();
   setImageryOffset(readOffset(), false);
-  linework = lineworkFor(doc, library, jobUnit().metres);
+  linework = lineworkFor(doc, library, jobUnit().meters);
   rebuildSurface();
   renderProjection();
   $('#tabs').hidden = false;
@@ -1257,7 +1257,7 @@ function reportFacts(): [string, string][] {
     facts.push(['Read as', `${doc.format ?? 'JobXML'}, ${doc.points.length} points`]);
     const system = mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'assumed coordinates' : '');
     if (system) facts.push(['Coordinate system', system]);
-    if (doc.crs.distanceUnits) facts.push(['Distance unit', doc.crs.distanceUnits]);
+    if (doc.crs.distanceUnits) facts.push(['Distance unit', unitWords(doc.crs.distanceUnits)]);
   }
   const asked = $<HTMLInputElement>('#proj-input').value.trim();
   if (asked) facts.push(['Coordinate system typed', asked.slice(0, 200)]);
@@ -1374,7 +1374,7 @@ let storedLibraries: string[] = [];
 let sharedLibraries: SharedLibrary[] = [];
 let libraryNote = '';
 
-/** Use a library (or none) for linework and colours. */
+/** Use a library (or none) for linework and colors. */
 function useLibrary(lib: FeatureLibrary | undefined, note = '') {
   library = lib;
   libraryNote = note;
@@ -1544,10 +1544,10 @@ function alignPoints() {
   renderShift();
 }
 
-/** How far the shift to the imagery moves the job's points, in metres; 0 for none. */
+/** How far the shift to the imagery moves the job's points, in meters; 0 for none. */
 let pointsShift = 0;
 function renderShift() {
-  $('#align-shift').textContent = pointsShift ? `(moves points ${(pointsShift / shown().metres).toFixed(2)} ${shown().label})` : '';
+  $('#align-shift').textContent = pointsShift ? `(moves points ${(pointsShift / shown().meters).toFixed(2)} ${shown().label})` : '';
 }
 
 function groundDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -1649,7 +1649,7 @@ setSheetState('partial');
 
 // A drag moves the bar; the bar holds the pointer meanwhile, so a drag begun
 // on the button works too. A tap steps, but on its click and not when the
-// finger lifts: a phone sends the click afterwards to whatever is under the
+// finger lifts: a phone sends the click afterward to whatever is under the
 // finger by then, which would be the map where the bar had been.
 let sheetDrag: { id: number; from: number; grip: number; moved: boolean } | undefined;
 /** When a drag of the bar last ended, so the click a mouse sends after it isn't taken for a tap. */
@@ -1904,7 +1904,7 @@ function photosHtml(p: JxlPoint): string {
 function renderLineDetail(el: HTMLElement, line: LineFigure) {
   const unit = shown();
   const props = linework!.lines.features[line.fid].properties;
-  // The colour it's drawn in on this basemap.
+  // The color it's drawn in on this basemap.
   const color = lineMap.visibleColor(props.color ?? codeColorFn()(props.code));
   const from = back && 'point' in back ? doc?.points[back.point] : undefined;
   const count = linework!.figures.length;
@@ -2019,13 +2019,13 @@ function jobUnit(): Unit {
 }
 
 /**
- * The unit lengths are shown and typed in: US survey feet or metres, as the
+ * The unit lengths are shown and typed in: US survey feet or meters, as the
  * person chose. A job in international feet keeps its own foot, and so do
  * points files read in them with no job open.
  */
 function shown(): Unit {
   if (doc) return shownUnit(units, doc.crs.distanceUnits);
-  return shownUnit(units, Math.abs(noJobSystem().metres - 0.3048) < 1e-9 ? 'InternationalFeet' : undefined);
+  return shownUnit(units, Math.abs(noJobSystem().meters - 0.3048) < 1e-9 ? 'InternationalFeet' : undefined);
 }
 
 /** Show lengths in another unit: everything on the page that shows one is drawn again. */
@@ -2045,7 +2045,7 @@ function setUnits(next: UnitChoice, keep: boolean) {
   renderCalibration();
   renderAlign();
   const frame = doc ? (localView ? localFrame : undefined) : drawingFrame;
-  if (frame) localGrid.set(frame, shown().metres);
+  if (frame) localGrid.set(frame, shown().meters);
   // Topo contours are in the unit too.
   applyStyle();
   sketch.refresh();
@@ -2160,7 +2160,7 @@ function basemapStyle(): string | StyleSpecification {
 
 /**
  * Names a basemap style, so that it's only swapped when it would change.
- * Pale imagery is a style of its own: the job over it is drawn in other colours.
+ * Pale imagery is a style of its own: the job over it is drawn in other colors.
  */
 const basemapKey = () => (basemap === 'topo' ? `topo-${contourUnit()}` : basemap === 'satellite' && imageryOpacity < PALE ? 'satellite-pale' : basemap);
 
@@ -2176,7 +2176,7 @@ function renderBasemapToggle() {
 }
 renderBasemapToggle();
 
-// Sliding fades the imagery as it goes. The job's colours follow once the
+// Sliding fades the imagery as it goes. The job's colors follow once the
 // slider is let go, since that redraws the map.
 $<HTMLInputElement>('#imagery-opacity-range').addEventListener('input', (e) => {
   imageryOpacity = Math.min(1, Math.max(0.1, Number((e.target as HTMLInputElement).value) / 100));
@@ -2213,7 +2213,7 @@ function applyStyle() {
   drawings.styleGone();
   sketch.styleGone();
   measure.styleGone();
-  // Linework colours are tuned for a light background or for imagery.
+  // Linework colors are tuned for a light background or for imagery.
   lineMap.setBasemap(tone());
   map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
 }
@@ -2294,7 +2294,7 @@ function renderAlign() {
 
 function describeOffset(o: ImageryOffset) {
   const unit = shown();
-  const part = (v: number, pos: string, neg: string) => `${(Math.abs(v) / unit.metres).toFixed(2)} ${unit.label} ${v < 0 ? neg : pos}`;
+  const part = (v: number, pos: string, neg: string) => `${(Math.abs(v) / unit.meters).toFixed(2)} ${unit.label} ${v < 0 ? neg : pos}`;
   return `${part(o.east, 'east', 'west')}, ${part(o.north, 'north', 'south')}`;
 }
 
@@ -2504,7 +2504,7 @@ function updatePin() {
 
 function placementEntries(pl: Placement): [string, string][] {
   const unit = shown();
-  const len = (v: number) => `${(v / unit.metres).toFixed(3)} ${unit.label}`;
+  const len = (v: number) => `${(v / unit.meters).toFixed(3)} ${unit.label}`;
   const pivot = pivotPoint();
   return [
     ['Pinned at', `${pivot ? `${pivot.name}, ` : ''}N ${len(pl.north)}, E ${len(pl.east)}`],
@@ -2639,7 +2639,7 @@ function showLocal() {
   const frame = initialPlacement(doc.points, 0, 0);
   if (frame) applyPlacement(doc.points, frame, 'Local');
   localFrame = frame;
-  localGrid.set(frame, shown().metres);
+  localGrid.set(frame, shown().meters);
 }
 
 /** The frame a job shown in its own coordinates is laid out in. */
@@ -2654,11 +2654,11 @@ let mapProjection: { proj4: string; label: string; adjustment?: PlaneAdjustment 
  */
 function drawingPlacing(): Placing {
   if (doc) {
-    const metres = jobUnit().metres;
+    const meters = jobUnit().meters;
     const pl = localView ? localFrame : placement;
     if (pl) {
       return {
-        metres,
+        meters,
         toMap: (north, east) => {
           const [lat, lon] = placeGrid(pl, north, east);
           return [lon, lat];
@@ -2668,13 +2668,13 @@ function drawingPlacing(): Placing {
     }
     if (assumedJob || gridAssumed) return { why: "the open job is in assumed coordinates and hasn't been placed on the map" };
     if (!mapProjection) return { why: "the open job doesn't say what its coordinate system is" };
-    return projectedPlacing(mapProjection, metres, doc.crs.nad83 && alignToImagery ? doc.crs.datumChain : undefined);
+    return projectedPlacing(mapProjection, meters, doc.crs.nad83 && alignToImagery ? doc.crs.datumChain : undefined);
   }
   const system = noJobSystem();
   const frame = drawingFrame;
   if (frame) {
     return {
-      metres: system.metres,
+      meters: system.meters,
       toMap: (north, east) => {
         const [lat, lon] = placeGrid(frame, north, east);
         return [lon, lat];
@@ -2683,17 +2683,17 @@ function drawingPlacing(): Placing {
     };
   }
   const nad83 = /ellps=GRS80|NAD83/i.test(system.proj4);
-  return projectedPlacing(system, system.metres, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
+  return projectedPlacing(system, system.meters, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
 }
 
 /** With no job open: the field book's coordinate system and unit, else the ones used last on this device. */
-function noJobSystem(): { proj4: string; label: string; metres: number } {
+function noJobSystem(): { proj4: string; label: string; meters: number } {
   const book = fieldBook.projection();
   const chosen = book ?? rw5Projection();
   return {
     proj4: chosen.proj4,
     label: PRESETS.find((p) => p.id === chosen.input)?.label ?? chosen.input,
-    metres: METRES[book?.units ?? oneOf(readPref('csv.units'), UNITS) ?? 'usft'],
+    meters: METERS[book?.units ?? oneOf(readPref('csv.units'), UNITS) ?? 'usft'],
   };
 }
 
@@ -2709,14 +2709,14 @@ function settleDrawingView() {
   const middle = drawings.misfit();
   if (middle) drawingFrame = had && had.north === middle.north && had.east === middle.east ? had : { ...middle, lat: 0, lon: 0, rotation: 0, updated: '' };
   if (drawingFrame === had) return;
-  localGrid.set(drawingFrame, drawingFrame ? shown().metres : 1);
+  localGrid.set(drawingFrame, drawingFrame ? shown().meters : 1);
   applyStyle();
   drawings.refresh();
   sketch.refresh();
   measure.reset();
 }
 
-function projectedPlacing(system: { proj4: string; label: string; adjustment?: PlaneAdjustment }, metres: number, chain: Helmert[] | undefined): Placing {
+function projectedPlacing(system: { proj4: string; label: string; adjustment?: PlaneAdjustment }, meters: number, chain: Helmert[] | undefined): Placing {
   let transform: proj4.Converter;
   try {
     transform = proj4(system.proj4, 'EPSG:4326');
@@ -2725,10 +2725,10 @@ function projectedPlacing(system: { proj4: string; label: string; adjustment?: P
   }
   const scale = system.proj4.startsWith('+') ? toMeterOf(system.proj4) : 1;
   // The shift from NAD83 to the imagery is the same across a site to a
-  // millimetre or so: worked out once, not for every vertex of a drawing.
+  // millimeter or so: worked out once, not for every vertex of a drawing.
   let shift: [number, number] | undefined;
   return {
-    metres,
+    meters,
     toMap: (north, east) => {
       const [n, e] = system.adjustment ? removePlaneAdjustment(system.adjustment, north, east) : [north, east];
       const [lon, lat] = transform.forward([e / scale, n / scale]);
@@ -2742,7 +2742,7 @@ function projectedPlacing(system: { proj4: string; label: string; adjustment?: P
     },
     toGrid: (lon, lat) => {
       if (chain && !shift) {
-        // A metre and a half either way doesn't change the shift.
+        // A meter and a half either way doesn't change the shift.
         const w = nad83ToWgs84(lat, lon, 0, mapEpoch, chain);
         shift = [w.lon - lon, w.lat - lat];
       }

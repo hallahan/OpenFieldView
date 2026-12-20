@@ -64,7 +64,7 @@ Kinds:
 - Strings are null-terminated UTF-8.
 - Doubles are IEEE `f64`. `a0 c8 eb 85 f3 cc e1 7f` (about 1e308) means "no value". A point keyed in with a name
   and no coordinates (a placeholder the crew fills in later) has it for its northing, easting and elevation.
-- Geodetic coordinates and projection angles are radians. Lengths are metres,
+- Geodetic coordinates and projection angles are radians. Lengths are meters,
   whatever units the job displays in.
 - Several records start with the two letters `KI` after the first byte. Points
   carry a similar two-letter tag (below).
@@ -79,7 +79,7 @@ Kinds:
 | 8 | `ECEFDeltas` … | GNSS vector, no tilt |
 | 9 | `ECEFDeltas`, `DeviceAxisOrientation` | GNSS vector with IMU tilt |
 | 15 | `WGS84` | keyed-in or base position: lat, lon (radians), height |
-| 17 | `Grid` | keyed-in grid: north, east, elevation (metres) |
+| 17 | `Grid` | keyed-in grid: north, east, elevation (meters) |
 | 19 | `SourcePoint`, `Polar` | COGO point: source name, azimuth, horizontal and vertical distance |
 | 21 | `Circle`, `StationID`, `BackBearingID`, `TargetID` | child of a point: total station observation, see below |
 | 23 | `MTA`, `StationID`, `BackBearingID`, `TargetID` | child of a point: the mean of its rounds (mean turned angle), see below |
@@ -182,18 +182,18 @@ Access 25 also lists the plain ones (BL, EL…).
 
 ### GNSS vector (types 8 and 9)
 
-`u8` 0, ΔX, ΔY, ΔZ (`f64`, ECEF metres), `u32` reference record ID, `u32`
+`u8` 0, ΔX, ΔY, ΔZ (`f64`, ECEF meters), `u32` reference record ID, `u32`
 antenna record ID. Type 9 then has `u8` 3 (IMU tilt), yaw, pitch, roll
 (radians), and their standard deviations.
 
-The vector runs from the base antenna's phase centre to the rover's. To get
+The vector runs from the base antenna's phase center to the rover's. To get
 the ground mark (**known**, matches JobXML to < 0.01 mm on every point):
 
 1. Base mark: the WGS84 position of the point named in the reference record.
-2. Base phase centre: up the ellipsoid normal by the base antenna's height.
-3. Rover phase centre: base phase centre + ΔX, ΔY, ΔZ.
+2. Base phase center: up the ellipsoid normal by the base antenna's height.
+3. Rover phase center: base phase center + ΔX, ΔY, ΔZ.
 4. Pole length *H*: antenna record's measured height + the equipment record's vertical offset.
-5. Down the pole. In local east/north/up at the phase centre, with
+5. Down the pole. In local east/north/up at the phase center, with
    *p* = −pitch, *r* = roll, *a* = −yaw:
    forward = *H* sin *p* cos *r*, right = *H* sin *r*, up = *H* cos *p* cos *r*;
    east = forward sin *a* + right cos *a*, north = forward cos *a* − right sin *a*.
@@ -223,7 +223,7 @@ doubles (the angle residuals of a total station observation), 2 bytes.
 Worked out from two real jobs: one setup shot on face 2 (Access 26.10),
 checked against TBC's export of it and against the design point of a shot it
 staked out, and a traverse of 26 setups shot in rounds (Access 2024.10),
-checked against its JobXML. Angles are radians, distances metres.
+checked against its JobXML. Angles are radians, distances meters.
 
 - **Station (29):** `u8` 0, station point name, instrument height, 18 zero
   bytes, `u32` instrument record ID, `u32` atmosphere record ID (type 26),
@@ -369,7 +369,7 @@ such as `g18us.ggf` for GEOID18. `src/geoid.ts` reads it. Little-endian:
 | 80 | 16 | `f64` latitude and longitude spacing |
 | 96 | 8 | `i32` rows, `i32` columns |
 | 104 | 42 | flags, not understood |
-| 146 | … | `f32` geoid heights in metres, row by row from the south-west corner, each row west to east |
+| 146 | … | `f32` geoid heights in meters, row by row from the south-west corner, each row west to east |
 
 Trimble Access interpolates with a quadratic through the three nearest rows
 and columns (**known**: this matches its elevations to 0.01 mm, where

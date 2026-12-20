@@ -21,7 +21,7 @@ function tie(east: number, north: number): Tie {
   return { x, y, lon, lat };
 }
 
-/** Metres on the ground between two places given as fractions of the world. */
+/** Meters on the ground between two places given as fractions of the world. */
 const apart = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) * 2 * Math.PI * EARTH * Math.cos(LAT * RAD);
 
 describe('where the imagery goes under a plan', () => {
@@ -37,7 +37,7 @@ describe('where the imagery goes under a plan', () => {
   it('is fitted from points that are on the plan and on the map', () => {
     const ties = [tie(-120, -80), tie(150, -60), tie(140, 110), tie(-90, 95), tie(10, 5)];
     const toWorld = planToWorld(ties)!;
-    // A place that wasn't in the fit lands where the map has it, to a few centimetres.
+    // A place that wasn't in the fit lands where the map has it, to a few centimeters.
     const other = tie(60, -40);
     expect(apart(toWorld(other.x, other.y), mercator(other.lon, other.lat))).toBeLessThan(0.05);
     // Also for a job strung along a road, where there is next to nothing across it to fit to.

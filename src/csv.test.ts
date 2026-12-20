@@ -105,10 +105,10 @@ describe('reading a points file', () => {
     expect(parseCsv(line, { units: 'm' }).points[0].coords).toMatchObject({ north: 1000, east: 2000, elevation: 10 });
     expect(parseCsv(line, { units: 'ift' }).points[0].coords.north).toBeCloseTo(304.8, 9);
     expect(parseCsv(line, { units: 'usft' }).points[0].coords.north).toBeCloseTo(304.8006096, 6);
-    expect(parseCsv(line, { units: 'm' }).crs.distanceUnits).toBe('Metres');
+    expect(parseCsv(line, { units: 'm' }).crs.distanceUnits).toBe('Meters');
   });
 
-  it('works out the order in metres and in UTM too', () => {
+  it('works out the order in meters and in UTM too', () => {
     const utm = PRESETS.find((p) => p.id === 'EPSG:6339')!;
     const [e, n] = proj4('EPSG:4326', utm.proj4).forward([-122.06, 37.9]);
     const rows = [0, 1, 2].map((i) => `${i + 1},${(n + i * 10).toFixed(3)},${(e + i * 7).toFixed(3)},12.5,GND`).join('\n');

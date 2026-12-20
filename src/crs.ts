@@ -2,13 +2,13 @@
 
 import { verticalAdjustment } from './calibration';
 import { nad83ChainFromJob, planeAdjustmentFromJob, type Helmert, type PlaneAdjustment } from './datum';
-import { formatLength, otherUnit, unitOf } from './properties';
+import { formatLength, otherUnit, unitOf, unitWords } from './properties';
 import { child, num, text_ } from './xml';
 
 export interface CrsPreset {
   id: string;
   label: string;
-  /** proj4 definition in metres, the unit JobXML stores grid values in. */
+  /** proj4 definition in meters, the unit JobXML stores grid values in. */
   proj4: string;
   match: RegExp;
 }
@@ -63,14 +63,14 @@ export interface CrsInfo {
   /** Reference epochs of the job's datum, e.g. "2017.50". */
   epochs: string[];
   distanceUnits: string;
-  /** Grid projection to use for grid-only points, in metres. */
+  /** Grid projection to use for grid-only points, in meters. */
   projection?: { label: string; proj4: string; id?: string };
   /** Site calibration applied to the job's grid coordinates. */
   adjustment?: PlaneAdjustment;
   /**
    * Grid distance ÷ ground distance for the job as a whole, when it records
    * one: Trimble Access's combined scale factor at the project location, or an
-   * RW5 file's SF. Its height is in metres.
+   * RW5 file's SF. Its height is in meters.
    */
   scaleFactor?: { value: number; name: string; height?: number };
   /**
@@ -155,7 +155,7 @@ export function detectCrs(root: Element): CrsInfo {
   if (calibration.length) entries.push(['Site calibration', calibration.join(', ')]);
   // Calibration lengths in the job's unit with the other in brackets: "0.123 m (0.404 sft)".
   const jobUnit = unitOf(distanceUnits);
-  const bothUnits = (metres: number) => `${formatLength(metres, jobUnit)} (${formatLength(metres, otherUnit(jobUnit))})`;
+  const bothUnits = (meters: number) => `${formatLength(meters, jobUnit)} (${formatLength(meters, otherUnit(jobUnit))})`;
   if (adjustment) {
     entries.push([
       'Horizontal adjustment',
@@ -170,14 +170,14 @@ export function detectCrs(root: Element): CrsInfo {
       `constant ${bothUnits(plane.constant)}, slope N ${(plane.slopeNorth * 1e6).toFixed(2)} ppm, E ${(plane.slopeEast * 1e6).toFixed(2)} ppm`,
     ]);
   }
-  if (distanceUnits) entries.push(['Distance units', distanceUnits]);
+  if (distanceUnits) entries.push(['Distance units', unitWords(distanceUnits)]);
   if (shown) entries.push(['Distances (Cogo setting)', shown.replace(/Distance$/, '')]);
   if (scaleFactor) {
     // Trimble Access takes the project height as being above the ellipsoid.
     const at = scaleFactor.height !== undefined ? `, at ${formatLength(scaleFactor.height, unitOf(distanceUnits))} above the ellipsoid` : '';
     entries.push(['Combined scale factor', `${scaleFactor.value.toFixed(8)}${at}`]);
   }
-  entries.push(['Grid projection used', chosen ? chosen.label : 'Not recognised: enter one to place grid-only points']);
+  entries.push(['Grid projection used', chosen ? chosen.label : 'Not recognized: enter one to place grid-only points']);
   if (nad83) {
     entries.push(['NAD83 → WGS84 for the map', `NAD83(2011) → ITRF2014 → ITRF2020 (≈ WGS84 G2296)`]);
     datumChain.forEach((h, i) => entries.push([`Step ${i + 1}`, `${h.name}, reversed`]));

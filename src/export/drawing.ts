@@ -21,9 +21,9 @@ export const LAYERS = {
   viewport: 'VIEWPORT',
 } as const;
 
-/** Height of the capitals of a point's text on paper, in millimetres: 0.08 inch, or 2 mm on a metric sheet. */
+/** Height of the capitals of a point's text on paper, in millimeters: 0.08 inch, or 2 mm on a metric sheet. */
 const capHeight = (feet: boolean) => (feet ? 0.08 * 25.4 : 2);
-/** Half the size of a library symbol on paper, in millimetres, as on the PDF. */
+/** Half the size of a library symbol on paper, in millimeters, as on the PDF. */
 const SYMBOL = 1.5;
 /** The capitals of Helvetica and Arial are this much of the type size. */
 const CAPS = 0.716;
@@ -52,7 +52,7 @@ export function planDxf(plan: Plan, options: SheetOptions): DrawingResult {
   const dxf = new Dxf();
   const feet = plan.unit.label !== 'm';
   const color = options.color !== false;
-  // Drawing units to a millimetre of paper at the plot scale.
+  // Drawing units to a millimeter of paper at the plot scale.
   const k = 1 / layout.scale.mmPerUnit;
   // Text and symbols are turned back, to stand upright on the turned sheet.
   const level = -layout.rotation;
@@ -62,8 +62,8 @@ export function planDxf(plan: Plan, options: SheetOptions): DrawingResult {
   dxf.style('Bold', 'arialbd.ttf');
   dxf.style('Italic', 'ariali.ttf');
 
-  // A layer takes the colour of the first thing drawn on it; anything of
-  // another colour on the same layer carries its own.
+  // A layer takes the color of the first thing drawn on it; anything of
+  // another color on the same layer carries its own.
   const layerColors = new Map<string, Rgb255>();
   const look = (layer: string, css: string): Look => {
     const rgb: Rgb255 = color ? rgb255(css) : [0, 0, 0];
@@ -81,7 +81,7 @@ export function planDxf(plan: Plan, options: SheetOptions): DrawingResult {
     if (base === 'none') continue;
     const l = look(line.layer, line.color);
     if (Array.isArray(base) && base.length >= 2) {
-      // The pattern is millimetres on paper: here it is lengths in the model
+      // The pattern is millimeters on paper: here it is lengths in the model
       // at the plot's scale, alternately dash and gap.
       l.linetype = dxf.linetype(
         style!.name,
@@ -242,7 +242,7 @@ const STYLES: Record<Font, string> = { Helvetica: 'Standard', 'Helvetica-Bold': 
 
 /**
  * The sheet's ticks, border and title strip, drawn into paper space with the
- * calls that draw them on a PDF page. Sheet millimetres become paper units.
+ * calls that draw them on a PDF page. Sheet millimeters become paper units.
  */
 class PaperCanvas implements Canvas {
   layer: string = LAYERS.sheet;
@@ -268,7 +268,7 @@ class PaperCanvas implements Canvas {
   }
   private rgb(c: Rgb): Rgb255 | undefined {
     const rgb = c.map((v) => Math.round(v * 255)) as Rgb255;
-    // Black is the layer's own colour.
+    // Black is the layer's own color.
     return Math.max(...rgb) < 40 ? undefined : rgb;
   }
   private get outline(): Look {

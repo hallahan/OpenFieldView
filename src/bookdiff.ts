@@ -21,7 +21,7 @@ export interface DiffPoint {
   file: string;
   name: string;
   code: string;
-  /** Grid position in metres, when the point has one. */
+  /** Grid position in meters, when the point has one. */
   north?: number;
   east?: number;
   elevation?: number;
@@ -39,9 +39,9 @@ export type Change =
       kind: 'moved';
       before: DiffPoint;
       now: DiffPoint;
-      /** Metres along the ground. */
+      /** Meters along the ground. */
       horizontal: number;
-      /** Metres up (down when negative); undefined when either has no elevation. */
+      /** Meters up (down when negative); undefined when either has no elevation. */
       vertical?: number;
       /** Its code changed as well. */
       recoded: boolean;
@@ -50,19 +50,19 @@ export type Change =
 
 export type ChangeKind = Change['kind'];
 
-/** Smaller differences than this, in metres, are the same position written out twice. */
+/** Smaller differences than this, in meters, are the same position written out twice. */
 export const SAME_PLACE = 0.0005;
 
 const EARTH_RADIUS = 6371008.8;
 
 /**
- * The map zoom at which this many metres on the ground are about `pixels`
+ * The map zoom at which this many meters on the ground are about `pixels`
  * long on screen at this latitude, so a move of a tenth of a foot can be
  * zoomed into until it shows.
  */
-export function zoomToSee(metres: number, lat: number, pixels = 120): number {
+export function zoomToSee(meters: number, lat: number, pixels = 120): number {
   const round = 2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180);
-  return Math.log2((round * pixels) / (Math.max(metres, 1e-6) * 512));
+  return Math.log2((round * pixels) / (Math.max(meters, 1e-6) * 512));
 }
 
 /** A document's points as they are compared: the ones not deleted. */
@@ -79,7 +79,7 @@ export function diffPointsOf(doc: JxlDocument, file: string, gridToMap?: (north:
   return out;
 }
 
-/** The ground distance between two points in metres: by grid when both have it, else by latitude and longitude. */
+/** The ground distance between two points in meters: by grid when both have it, else by latitude and longitude. */
 function apart(a: DiffPoint, b: DiffPoint): number | undefined {
   if (a.north !== undefined && a.east !== undefined && b.north !== undefined && b.east !== undefined) return Math.hypot(b.north - a.north, b.east - a.east);
   if (a.lat !== undefined && a.lon !== undefined && b.lat !== undefined && b.lon !== undefined) {
@@ -154,10 +154,10 @@ export function changeSummary(changes: Change[]): string {
 /** The point a change is shown at: where it is now, or where it was when it's gone. */
 export const pointOf = (c: Change): DiffPoint => (c.kind === 'removed' ? c.before : c.now);
 
-/** A length in a file's unit, to the hundredth of a foot or the millimetre. */
-export function inUnit(metres: number, unit: Unit): string {
-  const v = metres / unit.metres;
-  return `${v.toFixed(unit.metres === 1 ? 3 : 2)} ${unit.label}`;
+/** A length in a file's unit, to the hundredth of a foot or the millimeter. */
+export function inUnit(meters: number, unit: Unit): string {
+  const v = meters / unit.meters;
+  return `${v.toFixed(unit.meters === 1 ? 3 : 2)} ${unit.label}`;
 }
 
 /**
@@ -204,13 +204,13 @@ export function changeFeatures(changes: Change[]): FeatureCollection {
   return { type: 'FeatureCollection', features };
 }
 
-/** The colour each kind of change is drawn in, on the map and in the list. */
+/** The color each kind of change is drawn in, on the map and in the list. */
 export const CHANGE_COLORS: Record<ChangeKind, string> = { added: '#2f9e44', moved: '#e8590c', recoded: '#1c7ed6', removed: '#c92a2a' };
 export const CHANGE_LABELS: Record<ChangeKind, string> = { added: 'Added', moved: 'Moved', recoded: 'Re-coded', removed: 'Removed' };
 
 /**
  * The map layers that mark the changes, bottom first; they go under the
- * book's own points. A ring round each point that's new, moved or re-coded;
+ * book's own points. A ring around each point that's new, moved or re-coded;
  * for a move, a line back to a hollow dot where the point was; a cross where
  * a point that's gone used to be.
  */

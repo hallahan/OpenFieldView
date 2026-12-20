@@ -1,5 +1,5 @@
 // Moving the satellite imagery to line up with the survey. Imagery is often
-// a metre or more out, and the survey is the better position, so the tiles
+// a meter or more out, and the survey is the better position, so the tiles
 // are redrawn shifted by an offset rather than the points being moved.
 import maplibregl, { type Map as MaplibreMap, type RasterTileSource } from 'maplibre-gl';
 
@@ -8,7 +8,7 @@ const PROTOCOL = 'ofv-imagery';
 const R = 6378137;
 const TILE = 256;
 
-/** How far the imagery is moved, in metres on the ground near `lat`. */
+/** How far the imagery is moved, in meters on the ground near `lat`. */
 export interface ImageryOffset {
   east: number;
   north: number;
@@ -29,7 +29,7 @@ export function mercatorShift(o: ImageryOffset): [number, number] {
   return [dLon / 360, y(o.lat + dLat) - y(o.lat)];
 }
 
-/** Metres east and north between two positions near `lat`. */
+/** Meters east and north between two positions near `lat`. */
 export function groundDelta(from: maplibregl.LngLat, to: maplibregl.LngLat, lat: number): [number, number] {
   const rad = Math.PI / 180;
   return [(to.lng - from.lng) * rad * R * Math.cos(lat * rad), (to.lat - from.lat) * rad * R];
