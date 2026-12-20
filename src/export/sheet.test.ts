@@ -1,0 +1,297 @@
+// @vitest-environment jsdom
+import { readFileSync, writeFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { parseFxl } from '../fxl';
+import { parseJxl, type JxlDocument } from '../jxl';
+import { lineworkFor } from '../linework';
+import { METRES, US_SURVEY_FEET, type Unit } from '../properties';
+import { buildPlan, type Plan } from './plan';
+import { drawSheet, ink, layoutSheet, plotScale, SHEETS, standardScales } from './sheet';
+
+/** A plan of bare points, for laying out. */
+function planOf(pts: [number, number][], unit: Unit = US_SURVEY_FEET): Plan {
+  return {
+    unit,
+    frame: 'grid',
+    points: pts.map(([x, y], index) => ({ index, name: String(100 + index), code: '', x, y, z: 10 + index, color: '#c2410c', onLine: false })),
+    lines: [],
+    fitted: { count: 0, worst: 0 },
+  };
+}
+
+/** The page's drawing instructions, unpacked. */
+function content(bytes: Uint8Array): string {
+  const s = Buffer.from(bytes).toString('latin1');
+  const start = s.indexOf('stream\n') + 7;
+  const length = Number(/\/Length (\d+)/.exec(s)![1]);
+  const body = Buffer.from(bytes.subarray(start, start + length));
+  return s.includes('/FlateDecode') ? inflateSync(body).toString('latin1') : body.toString('latin1');
+}
+
+const save = (name: string, bytes: Uint8Array) => {
+  if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/${name}.pdf`, bytes);
+};
+
+describe('plot scales', () => {
+  it("are engineer's scales in feet and round ratios in metres", () => {
+    const feet = standardScales(US_SURVEY_FEET).map((s) => s.text);
+    expect(feet.slice(0, 9)).toEqual(['1 in = 1 ft', '1 in = 2 ft', '1 in = 3 ft', '1 in = 4 ft', '1 in = 5 ft', '1 in = 6 ft', '1 in = 8 ft', '1 in = 10 ft', '1 in = 20 ft']);
+    expect(feet).toContain('1 in = 40 ft');
+    const metres = standardScales(METRES).map((s) => s.text);
+    expect(metres.slice(0, 5)).toEqual(['1:10', '1:20', '1:25', '1:50', '1:100']);
+    // 40 feet to the inch: a foot is 25.4 / 40 mm of paper. At 1:500 a metre is 2 mm.
+    expect(plotScale(US_SURVEY_FEET, 40).mmPerUnit).toBeCloseTo(0.635, 9);
+    expect(plotScale(METRES, 500).mmPerUnit).toBeCloseTo(2, 9);
+  });
+});
+
+describe('laying a plan out on a sheet', () => {
+  const box: [number, number][] = [
+    [6000000, 2000000],
+    [6000300, 2000000],
+    [6000300, 2000200],
+    [6000000, 2000200],
+  ];
+
+  it('picks the largest standard scale the job fits at, north up', () => {
+    const layout = layoutSheet(planOf(box), { sheet: 'letter', title: 'Box' });
+    // Letter leaves 254 by 175.5 mm inside the border and above the title
+    // strip, less room for labels: 300 by 200 ft needs more than 32 ft to the inch.
+    expect(layout.scale.text).toBe('1 in = 40 ft');
+    expect(layout.rotation).toBe(0);
+    expect(layout.fits).toBe(true);
+    expect(layout.grid).toBe(100);
+    // The middle of the job is the middle of the drawing area.
+    const [x, y] = layout.toSheet(6000150, 2000100);
+    expect(x).toBeCloseTo(layout.area.x + layout.area.w / 2, 6);
+    expect(y).toBeCloseTo(layout.area.y + layout.area.h / 2, 6);
+    // East is to the right and north is up, at 0.635 mm to the foot.
+    const [x1, y1] = layout.toSheet(6000250, 2000100);
+    expect(x1 - x).toBeCloseTo(63.5, 6);
+    expect(y1).toBeCloseTo(y, 6);
+    const back = layout.toPlan(x1, y1);
+    expect(back[0]).toBeCloseTo(6000250, 6);
+    expect(back[1]).toBeCloseTo(2000100, 6);
+  });
+
+  it('uses a larger sheet for a larger scale', () => {
+    expect(layoutSheet(planOf(box), { sheet: 'tabloid', title: 'Box' }).scale.text).toBe('1 in = 30 ft');
+    const ros = layoutSheet(planOf(box), { sheet: 'ros', title: 'Box' });
+    expect(ros.scale.text).toBe('1 in = 20 ft');
+    // 18 by 26 inches with an inch of margin all round.
+    expect(ros.area.w).toBeCloseTo(24 * 25.4, 6);
+    expect(SHEETS.ros.height).toBeCloseTo(18 * 25.4, 6);
+  });
+
+  // A strip of road 900 ft long and 50 ft wide, running north-east.
+  const d = Math.SQRT1_2;
+  const strip: [number, number][] = [
+    [0, 0],
+    [900 * d, 900 * d],
+    [900 * d - 50 * d, 900 * d + 50 * d],
+    [-50 * d, 50 * d],
+  ];
+
+  it('turns a job that plots larger turned, and keeps north in the upper half', () => {
+    const north = layoutSheet(planOf(strip), { sheet: 'letter', title: 'Strip', rotation: 'north' });
+    expect(north.rotation).toBe(0);
+    expect(north.scale.text).toBe('1 in = 200 ft');
+    const fit = layoutSheet(planOf(strip), { sheet: 'letter', title: 'Strip' });
+    expect(fit.scale.text).toBe('1 in = 100 ft');
+    // Turned 45 degrees clockwise, so the road lies along the sheet.
+    expect(fit.rotation).toBeCloseTo(-45, 6);
+    const [a, b] = [fit.toSheet(0, 0), fit.toSheet(900 * d, 900 * d)];
+    expect(b[1]).toBeCloseTo(a[1], 6);
+    expect(b[0] - a[0]).toBeCloseTo(900 * 0.254, 6);
+    const back = fit.toPlan(...b);
+    expect(back[0]).toBeCloseTo(900 * d, 6);
+    expect(back[1]).toBeCloseTo(900 * d, 6);
+  });
+
+  it('leaves a job north up when turning it gains nothing', () => {
+    // Tilted a little, but it fits at the same scale either way.
+    const tilted = box.map(([x, y]) => [x + (y - 2000000) * 0.05, y] as [number, number]);
+    expect(layoutSheet(planOf(tilted), { sheet: 'letter', title: 'Tilted' }).rotation).toBe(0);
+  });
+
+  it('takes a scale it is given, and says when the job is too large for it', () => {
+    const layout = layoutSheet(planOf(box), { sheet: 'letter', title: 'Box', scale: 10 });
+    expect(layout.scale.text).toBe('1 in = 10 ft');
+    expect(layout.fits).toBe(false);
+  });
+
+  it('frames the points it is told to, so far-off control does not shrink the job', () => {
+    const far = planOf([...box, [6050000, 2050000]]);
+    expect(layoutSheet(far, { sheet: 'letter', title: 'Far' }).scale.value).toBeGreaterThan(1000);
+    expect(layoutSheet(far, { sheet: 'letter', title: 'Far', focus: new Set([0, 1, 2, 3]) }).scale.text).toBe('1 in = 40 ft');
+  });
+
+  it('works in metres', () => {
+    const layout = layoutSheet(planOf([[500000, 4000000], [500100, 4000060]], METRES), { sheet: 'tabloid', title: 'Metric' });
+    expect(layout.scale.text).toBe('1:500');
+    expect(layout.grid).toBe(50);
+  });
+});
+
+// A small job in US survey feet on a California grid, coded with the test
+// library: a dashed edge of concrete with a curve in it, a fence, a filled
+// building, trees with a symbol and two control points.
+const FOOT = 1200 / 3937;
+function codedJob(): JxlDocument {
+  const rows: [string, string, number, number][] = [
+    ['CP1', 'CP', 20, 20],
+    ['CP2', 'CP', 380, 230],
+    ['100', 'PCC BL', 40, 60],
+    ['101', 'PCC', 120, 62],
+    ['102', 'PCC BC', 200, 70],
+    ['103', 'PCC', 250, 100],
+    ['104', 'PCC EC', 270, 150],
+    ['105', 'PCC EL', 275, 220],
+    ['110', 'FENCL BL', 40, 30],
+    ['111', 'FENCL', 180, 28],
+    ['112', 'FENCL EL', 330, 60],
+    ['120', 'BLDG BL', 80, 120],
+    ['121', 'BLDG', 160, 120],
+    ['122', 'BLDG', 160, 180],
+    ['123', 'BLDG CL', 80, 180],
+    ['130', 'TREE', 220, 190],
+    ['131', 'TREE', 300, 110],
+    ['132', 'TREE', 60, 205],
+  ];
+  const [lat0, lon0] = [38.5, -121.5];
+  const perLat = 1 / 111195;
+  const perLon = perLat / Math.cos((lat0 * Math.PI) / 180);
+  const points = rows.map(([name, code, e, n], index) => ({
+    index,
+    name,
+    code,
+    deleted: false,
+    coords: {
+      north: (2000000 + n) * FOOT,
+      east: (6000000 + e) * FOOT,
+      elevation: (100 + index * 0.37) * FOOT,
+      mapLat: lat0 + n * FOOT * perLat,
+      mapLon: lon0 + e * FOOT * perLon,
+    },
+  }));
+  return { points, crs: { distanceUnits: 'USSurveyFeet' } } as unknown as JxlDocument;
+}
+
+describe('ink', () => {
+  it('darkens colours too pale for white paper and reads short and long hex', () => {
+    expect(ink('#000')).toEqual([0, 0, 0]);
+    expect(ink('#c2410c')[0]).toBeCloseTo(0xc2 / 255, 6);
+    const yellow = ink('#ffff00');
+    expect(0.2126 * yellow[0] + 0.7152 * yellow[1] + 0.0722 * yellow[2]).toBeCloseTo(0.6, 6);
+    expect(ink('not a colour')).toEqual([0, 0, 0]);
+  });
+});
+
+describe('drawing a sheet', () => {
+  const now = new Date('2026-12-20T06:00:00Z');
+
+  it('draws the grid, points, labels, border, title, scale bar and north arrow on layers', async () => {
+    const { pdf, layout, labels } = drawSheet(planOf([[6000000, 2000000], [6000300, 2000000], [6000300, 2000200], [6000000, 2000200]]), {
+      sheet: 'letter',
+      title: 'Guardrail topo',
+      system: 'NAD83(2011) / California zone 3',
+      date: '19 December 2026',
+      labels: { name: true, elevation: true },
+      now,
+    });
+    const bytes = await pdf.bytes();
+    save('box-letter', bytes);
+    const file = Buffer.from(bytes).toString('latin1');
+    for (const layer of ['Grid', 'Linework', 'Points', 'Point labels', 'Border and title']) expect(file).toContain(`/Name (${layer})`);
+    expect(file).toContain('/Title (Guardrail topo)');
+    const page = content(bytes);
+    expect(page).toContain('(Scale 1 in = 40 ft)');
+    expect(page).toContain('(Guardrail topo)');
+    expect(page).toContain('(NAD83\\(2011\\) / California zone 3. Grid coordinates in US survey feet.)');
+    expect(page).toContain('(19 December 2026)');
+    // Grid lines are named where they meet the edge.
+    expect(page).toContain('(N 2,000,100)');
+    expect(page).toContain('(E 6,000,200)');
+    // Every point has room for its name and elevation here.
+    expect(labels).toEqual({ shown: 4, wanted: 4 });
+    expect(page).toContain('(100)');
+    expect(page).toContain('(10.00)');
+    // The scale bar is a round length that fits: 100 ft halved.
+    expect(page).toContain('(50)');
+    expect(page).toContain('(ft)');
+    expect(layout.fits).toBe(true);
+  });
+
+  it('drops labels that have no room and says so', async () => {
+    // A hundred points in a tight cluster beside two that set the scale.
+    const pts: [number, number][] = [[0, 0], [400, 250]];
+    for (let i = 0; i < 100; i++) pts.push([200 + (i % 10) * 0.8, 120 + Math.floor(i / 10) * 0.8]);
+    const { pdf, labels } = drawSheet(planOf(pts), { sheet: 'letter', title: 'Crowded', now });
+    expect(labels.wanted).toBe(102);
+    expect(labels.shown).toBeGreaterThan(2);
+    expect(labels.shown).toBeLessThan(60);
+    const bytes = await pdf.bytes();
+    save('crowded-letter', bytes);
+    expect(content(bytes)).toContain(`(${labels.shown} of 102 point labels shown: the rest had no room at this scale.)`);
+  });
+
+  it('draws in black alone when asked', async () => {
+    const { pdf } = drawSheet(planOf([[0, 0], [300, 200]]), { sheet: 'letter', title: 'Black', color: false, now });
+    const page = content(await pdf.bytes());
+    for (const m of page.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:rg|RG)/g)) expect(m[1] === m[2] && m[2] === m[3]).toBe(true);
+  });
+
+  it('draws coded linework: dashes, a fence, a filled building, a curve and symbols', async () => {
+    const doc = codedJob();
+    const library = parseFxl(readFileSync('src/fixtures/library.fxl', 'utf8'), 'library.fxl');
+    const linework = lineworkFor(doc, library, FOOT);
+    const plan = buildPlan(doc, linework, library, { point: () => '#c2410c', line: (_code, color) => color ?? '#1d4ed8' });
+    expect(plan.frame).toBe('grid');
+    expect(plan.unit.label).toBe('sft');
+    expect(plan.lines.map((l) => l.code).sort()).toEqual(['BLDG', 'FENCL', 'PCC']);
+    // Points sit at the coordinates the job stores, in its own unit.
+    expect(plan.points[0].x).toBeCloseTo(6000020, 6);
+    expect(plan.points[0].y).toBeCloseTo(2000020, 6);
+    for (const [sheet, color] of [
+      ['letter', true],
+      ['letter', false],
+      ['tabloid', true],
+    ] as const) {
+      const { pdf, layout, labels } = drawSheet(plan, { sheet, title: 'Coded job', system: 'NAD83(2011) / California zone 3', date: '19 December 2026', labels: { name: true, elevation: true, code: true }, color, library, now });
+      const bytes = await pdf.bytes();
+      save(`coded-${sheet}${color ? '' : '-black'}`, bytes);
+      const page = content(bytes);
+      expect(layout.scale.text).toBe(sheet === 'letter' ? '1 in = 40 ft' : '1 in = 30 ft');
+      expect(labels.shown).toBe(labels.wanted);
+      // The concrete edge is dashed, the building is filled and see-through,
+      // and the fence's crosses are placed along it.
+      expect(page).toMatch(/\[[\d. ]+\] 0 d/);
+      expect(page).toContain('gs');
+      expect(page.match(/ cm\n/g)!.length).toBeGreaterThan(10);
+      expect(page).toContain('(CP1)');
+      expect(page).toContain('(100.00)');
+      expect(page).toContain('(PCC BL)');
+    }
+  });
+
+  it('draws the sample job with its linework and library on each sheet', async () => {
+    const doc = parseJxl(readFileSync('public/sample.jxl', 'utf8'));
+    const library = parseFxl(readFileSync('src/fixtures/library.fxl', 'utf8'), 'library.fxl');
+    // The map places points by latitude and longitude; a plan needs those too.
+    for (const p of doc.points) {
+      p.coords.mapLat ??= p.coords.lat;
+      p.coords.mapLon ??= p.coords.lon;
+    }
+    const linework = lineworkFor(doc, library, 1);
+    const plan = buildPlan(doc, linework, library, { point: () => '#c2410c', line: (_code, color) => color ?? '#1d4ed8' });
+    expect(plan.points.length).toBeGreaterThan(10);
+    for (const sheet of ['letter', 'tabloid', 'ros'] as const) {
+      const { pdf, layout } = drawSheet(plan, { sheet, title: 'Sample job', system: doc.crs.projection?.label, labels: { name: true, code: true }, library, now });
+      const bytes = await pdf.bytes();
+      save(`sample-${sheet}`, bytes);
+      expect(layout.fits).toBe(true);
+      expect(Buffer.from(bytes).toString('latin1')).toContain(`/MediaBox [0 0 ${Number((SHEETS[sheet].width * 72 / 25.4).toFixed(3))} ${Number((SHEETS[sheet].height * 72 / 25.4).toFixed(3))}]`);
+    }
+  });
+});

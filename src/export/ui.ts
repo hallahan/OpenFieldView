@@ -1,0 +1,164 @@
+// The Export box on the map page: choose a sheet, a scale and what to label,
+// and save the open job as a PDF plan. The file is made in the browser.
+
+import type { FeatureLibrary } from '../fxl';
+import type { JxlDocument, JxlPoint } from '../jxl';
+import type { Linework } from '../linework';
+import { unitOf } from '../properties';
+import { buildPlan } from './plan';
+import { drawSheet, SHEETS, standardScales, type SheetName } from './sheet';
+
+export interface ExportJob {
+  doc: JxlDocument;
+  /** Left out when linework is switched off on the map. */
+  linework?: Linework;
+  library?: FeatureLibrary;
+  /** The file's name, for naming the PDF. */
+  name: string;
+  /** What the coordinates are, for the title strip. */
+  system?: string;
+}
+
+export interface ExportHost {
+  job: () => ExportJob | undefined;
+  /** Whether a point is inside what the map shows now. */
+  inView: (p: JxlPoint) => boolean;
+  /** Colours as on the map, but for white paper. */
+  colorOf: () => (code: string) => string;
+  readPref: (key: string) => string | null;
+  writePref: (key: string, value: string) => void;
+}
+
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+
+/** A file name made from a job's name: no folders, no characters a file system refuses. */
+export function fileBase(name: string): string {
+  const base = name
+    .replace(/\.(jxl|job|rw5|vce|xml)$/i, '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return base || 'plan';
+}
+
+export function initExport(host: ExportHost) {
+  const row = $('#export-row');
+  const sheet = $<HTMLSelectElement>('#export-sheet');
+  const area = $<HTMLSelectElement>('#export-area');
+  const scale = $<HTMLSelectElement>('#export-scale');
+  const turn = $<HTMLInputElement>('#export-turn');
+  const color = $<HTMLInputElement>('#export-color');
+  const boxes = { name: $<HTMLInputElement>('#export-names'), elevation: $<HTMLInputElement>('#export-elevations'), code: $<HTMLInputElement>('#export-codes') };
+  const button = $<HTMLButtonElement>('#export-pdf');
+  const note = $('#export-note');
+
+  sheet.innerHTML = (Object.keys(SHEETS) as SheetName[])
+    .reverse()
+    .map((name) => `<option value="${name}">${SHEETS[name].label}</option>`)
+    .join('');
+
+  // Choices are remembered on the device. The scale isn't: it belongs to a job.
+  const selects: [HTMLSelectElement, string][] = [
+    [sheet, 'exportSheet'],
+    [area, 'exportArea'],
+  ];
+  for (const [el, key] of selects) {
+    const saved = host.readPref(key);
+    if (saved && [...el.options].some((o) => o.value === saved)) el.value = saved;
+    el.addEventListener('change', () => host.writePref(key, el.value));
+  }
+  const checks: [HTMLInputElement, string][] = [
+    [turn, 'exportTurn'],
+    [color, 'exportColor'],
+    [boxes.name, 'exportNames'],
+    [boxes.elevation, 'exportElevations'],
+    [boxes.code, 'exportCodes'],
+  ];
+  for (const [el, key] of checks) {
+    const saved = host.readPref(key);
+    if (saved) el.checked = saved === 'true';
+    el.addEventListener('change', () => host.writePref(key, String(el.checked)));
+  }
+
+  let unitLabel = '';
+  /** Show the box for the open job, or hide it when there is none. */
+  function refresh() {
+    const job = host.job();
+    row.hidden = !job;
+    note.textContent = '';
+    if (!job) return;
+    const unit = unitOf(job.doc.crs.distanceUnits);
+    if (unit.label === unitLabel) return;
+    unitLabel = unit.label;
+    // From 1 in = 5 ft or 1:50 up: nobody plots a survey larger.
+    const scales = standardScales(unit).filter((s) => s.value >= (unit.label === 'm' ? 50 : 5) && s.value <= 100000);
+    scale.innerHTML = `<option value="">Largest that fits</option>${scales.map((s) => `<option value="${s.value}">${s.text}</option>`).join('')}`;
+  }
+
+  async function save() {
+    const job = host.job();
+    if (!job) return;
+    button.disabled = true;
+    note.classList.remove('error');
+    note.textContent = 'Drawing the plan…';
+    try {
+      const colorOf = host.colorOf();
+      const plan = buildPlan(job.doc, job.linework, job.library, {
+        point: (p) => colorOf(p.code.split(/\s+/)[0]),
+        line: (code, libraryColor) => libraryColor ?? colorOf(code),
+      });
+      if (!plan.points.length) throw new Error('This job has no points with coordinates to draw.');
+      const on = new Set(plan.points.map((p) => p.index));
+      let focus: Set<number>;
+      if (area.value === 'view') {
+        focus = new Set(job.doc.points.filter((p) => on.has(p.index) && host.inView(p)).map((p) => p.index));
+        if (!focus.size) throw new Error('None of the job is on the map just now. Move the map to the part to plot, or choose the whole job.');
+      } else {
+        // What was measured on this job: keyed-in control can be miles away.
+        const measured = job.doc.points.filter((p) => on.has(p.index) && p.type !== 'Keyed in');
+        focus = new Set((measured.length ? measured : job.doc.points.filter((p) => on.has(p.index))).map((p) => p.index));
+      }
+      const name = sheet.value as SheetName;
+      const { pdf, layout, labels } = drawSheet(plan, {
+        sheet: name,
+        scale: scale.value ? Number(scale.value) : undefined,
+        rotation: turn.checked ? 'fit' : 'north',
+        labels: { name: boxes.name.checked, elevation: boxes.elevation.checked, code: boxes.code.checked },
+        color: color.checked,
+        title: job.doc.job.jobName || fileBase(job.name),
+        system: job.system,
+        date: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+        library: job.library,
+        focus,
+      });
+      const bytes = await pdf.bytes();
+      const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.pdf`;
+      download(new Blob([bytes as BlobPart], { type: 'application/pdf' }), file);
+      const turned = Math.abs(layout.rotation) >= 0.05 ? `, turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'} to fit` : '';
+      const dropped = labels.shown < labels.wanted ? ` ${labels.shown} of ${labels.wanted} point labels had room: plot a smaller area or a larger sheet for the rest.` : '';
+      const large = layout.fits ? '' : ' The job is larger than the sheet at this scale, so its edges are cut off.';
+      const fitted = plan.fitted.count ? ` ${plan.fitted.count} points had only a latitude and longitude and were placed on the grid from the others.` : '';
+      note.textContent = `Saved ${file} at ${layout.scale.text}${turned}.${large}${dropped}${fitted}`;
+    } catch (e) {
+      note.classList.add('error');
+      note.textContent = (e as Error).message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener('click', () => void save());
+
+  return { refresh };
+}
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  // Give the browser a moment to start the download before the link goes.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}

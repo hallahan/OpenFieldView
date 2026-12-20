@@ -622,7 +622,7 @@ function sameXY(a: [number, number], b: [number, number]) {
  * error is far below a millimetre in shape, and lines meet the drawn points
  * exactly because both use the map positions.
  */
-function localPlane(points: JxlPoint[]) {
+export function localPlane(points: JxlPoint[]) {
   const lat0 = points.length ? points.reduce((s, p) => s + p.coords.mapLat!, 0) / points.length : 0;
   const lon0 = points.length ? points.reduce((s, p) => s + p.coords.mapLon!, 0) / points.length : 0;
   const r = Math.PI / 180;

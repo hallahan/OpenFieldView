@@ -138,6 +138,32 @@
             <div id="dtm-crossings"></div>
           </section>
 
+          <section id="export-row" hidden>
+            <div class="fxl-head"><span class="section-label">Plan (PDF)</span></div>
+            <div class="export-fields">
+              <label for="export-sheet">Sheet</label>
+              <select id="export-sheet"></select>
+              <label for="export-area">Area</label>
+              <select id="export-area">
+                <option value="job">The whole job</option>
+                <option value="view">What the map shows</option>
+              </select>
+              <label for="export-scale">Scale</label>
+              <select id="export-scale"></select>
+            </div>
+            <div class="dtm-toggles">
+              <label class="check"><input id="export-names" type="checkbox" checked /><span>Point names</span></label>
+              <label class="check"><input id="export-elevations" type="checkbox" /><span>Elevations</span></label>
+              <label class="check"><input id="export-codes" type="checkbox" /><span>Codes</span></label>
+            </div>
+            <div class="dtm-toggles">
+              <label class="check"><input id="export-turn" type="checkbox" checked /><span>Turn to fit the sheet</span></label>
+              <label class="check"><input id="export-color" type="checkbox" checked /><span>Colour</span></label>
+            </div>
+            <button id="export-pdf" class="primary">Save as PDF</button>
+            <p id="export-note" class="muted"></p>
+          </section>
+
           <section id="overlay-row">
             <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
             <input id="overlay-input" type="file" multiple hidden />

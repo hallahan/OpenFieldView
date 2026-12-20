@@ -310,6 +310,15 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #dtm-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 #observations-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 #observations-row[hidden], #observations-row .check[hidden] { display: none; }
+#export-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+#export-row[hidden] { display: none; }
+.export-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.export-fields select { min-width: 0; width: 100%; max-width: none; }
+#export-pdf { align-self: flex-start; padding: 8px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+#export-pdf:disabled { opacity: 0.6; cursor: default; }
+#export-note { margin: 0; }
+#export-note:empty { display: none; }
+#export-note.error { color: var(--accent); }
 /* A short stroke in the colour the map draws each kind of measurement in. */
 .line-key { display: inline-block; width: 22px; margin-right: 7px; vertical-align: middle; border-top: 2px solid #0b7285; }
 .line-key.baseline { border-top: 2px dashed #9c36b5; }
