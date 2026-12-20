@@ -426,7 +426,7 @@ async function setupHint(c: Ctx): Promise<string> {
   const missing = [!c.env.ADMIN_EMAIL?.trim() && 'ADMIN_EMAIL', !c.env.ADMIN_PASSWORD && 'ADMIN_PASSWORD'].filter(Boolean);
   if (!missing.length) return '';
   if (await c.env.DB.prepare('SELECT 1 FROM users WHERE is_admin = 1 LIMIT 1').first()) return '';
-  return ` Setting this site up? It has no admin yet, and the Worker can't see ${missing.join(' or ')}. In Cloudflare, add ${missing.length > 1 ? 'them' : 'it'} to this Worker under Settings, Variables and Secrets (Production, not the build's variables), then deploy.`;
+  return ` Setting this site up? It has no admin yet, and the Worker can't see ${missing.join(' or ')}. In Cloudflare, add ${missing.length > 1 ? 'them' : 'it'} in this Worker's Settings under "Runtime variables and secrets" (not the list under Builds), then deploy.`;
 }
 
 app.post('/api/signin', async (c) => {
