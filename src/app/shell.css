@@ -92,6 +92,8 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 .new-book { max-width: 520px; }
 .empty { text-align: center; padding: 44px 16px; border: 2px dashed var(--border); border-radius: 12px; }
 .empty p { max-width: 460px; margin: 0 auto 18px; }
+.empty-icon { width: 64px; height: 64px; }
+.empty-icon + h2 { margin-top: 10px; }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
 .book-card {
   display: flex; flex-direction: column; height: 100%; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
@@ -101,13 +103,15 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 .thumb { position: relative; aspect-ratio: 16 / 9; background: #dfe6dc; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb-empty {
-  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #5b6a60; font: 14px var(--font-sans);
+  width: 100%; height: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: #5b6a60; font: 14px var(--font-sans);
   /* A hint of grid paper. */
   background: linear-gradient(#cfd9cf 1px, transparent 1px) 0 0 / 100% 24px, linear-gradient(90deg, #cfd9cf 1px, transparent 1px) 0 0 / 24px 100%, #e6ece2;
 }
+.thumb-empty img { width: 48px; height: 48px; }
 .thumb .badge.lock { position: absolute; top: 8px; right: 8px; background: #1e1b4b; color: #fff; }
 .book-text { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 3px; }
-.book-text h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+.book-text h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; display: flex; align-items: flex-start; gap: 8px; }
+.book-icon { width: 24px; height: 24px; flex-shrink: 0; margin-top: 1px; }
 .book-text p { margin: 0; }
 .when { font-family: var(--font-sans); font-size: 14px; }
 .facts, .crs { font-family: var(--font-sans); font-size: 13.5px; color: var(--muted); }

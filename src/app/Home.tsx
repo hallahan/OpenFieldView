@@ -97,6 +97,7 @@ function Books({ user }: { user: User }) {
       {!books && !error && <p className="loading">Loading your field books…</p>}
       {books && !books.length && !creating && (
         <div className="empty">
+          <img className="empty-icon" src="/field-book.svg" alt="" width="64" height="64" />
           <h2>No field books yet</h2>
           <p>Make one for a job, then drop in its field files, map layers and photos. Come back each day and add what's new.</p>
           <button className="btn primary big" onClick={() => setCreating(true)}>
@@ -167,7 +168,14 @@ function Card({ book }: { book: BookCard }) {
       {/* The map page is its own page, so this is a plain link. */}
       <a className="book-card" href={bookPath(book)}>
         <div className="thumb">
-          {book.hasThumb ? <img src={thumbUrl(book)} alt="" loading="lazy" /> : <div className="thumb-empty">{book.files ? 'No map picture yet' : 'No files yet'}</div>}
+          {book.hasThumb ? (
+            <img src={thumbUrl(book)} alt="" loading="lazy" />
+          ) : (
+            <div className="thumb-empty">
+              <img src="/field-book.svg" alt="" width="48" height="48" />
+              <span>{book.files ? 'No map picture yet' : 'No files yet'}</span>
+            </div>
+          )}
           {book.hasPassword && (
             <span className="badge lock" title="Needs a password to view">
               Password
@@ -175,7 +183,10 @@ function Card({ book }: { book: BookCard }) {
           )}
         </div>
         <div className="book-text">
-          <h2>{book.name}</h2>
+          <h2>
+            <img className="book-icon" src="/field-book.svg" alt="" width="24" height="24" />
+            {book.name}
+          </h2>
           <p className="when">{book.lastDay ? `Last upload ${formatDay(book.lastDay)}` : 'Nothing uploaded yet'}</p>
           <p className="facts">
             {[
