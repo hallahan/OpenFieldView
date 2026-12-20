@@ -18,6 +18,8 @@ export interface Env {
   ADMIN_PASSWORD?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
+  /** Only on a preview whose database and bucket couldn't be made (scripts/preview-storage.mjs). */
+  PREVIEW_STORAGE_ERROR?: string;
 }
 
 interface UserRow {
@@ -69,8 +71,11 @@ const MB = 1024 * 1024;
 const DEFAULTS = {
   /** What a new account may store. */
   default_limit_bytes: 100 * MB,
-  /** What the whole site may store: under R2's free 10 GB. */
-  site_cap_bytes: 8 * 1024 * MB,
+  /**
+   * What the whole site may store. R2's first 10 GB are free; filled to this
+   * cap it costs under 2 dollars a month (docs/cloudflare-hosting.md).
+   */
+  site_cap_bytes: 100 * 1024 * MB,
   signups_paused: 0,
 };
 /** Cloudflare caps a request body at 100 MB on the free and pro plans. */
@@ -314,7 +319,9 @@ const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jp
 app.use('/api/*', async (c, next) => {
   // A preview deployed without its own database and bucket (wrangler.jsonc, "previews").
   if (!c.env.DB || !c.env.BUCKET) {
-    return fail(c, 503, "This copy of OpenFieldView has no database, so accounts and field books are switched off here. Opening files on this device still works.", {
+    // scripts/preview-storage.mjs leaves the reason here when it couldn't set the storage up.
+    const why = c.env.PREVIEW_STORAGE_ERROR ? ` (Setting up the preview's storage failed: ${c.env.PREVIEW_STORAGE_ERROR})` : '';
+    return fail(c, 503, `This copy of OpenFieldView has no database, so accounts and field books are switched off here. Opening files on this device still works.${why}`, {
       noStorage: true,
     });
   }
@@ -402,6 +409,26 @@ app.post('/api/signup', async (c) => {
   return c.json({ user: await publicUser(c.env.DB, made!) });
 });
 
+/** Whether this is the admin's setup password from the Worker's secrets. */
+async function isSetupPassword(c: Ctx, password: string): Promise<boolean> {
+  const secret = c.env.ADMIN_PASSWORD;
+  if (!secret) return false;
+  // A value pasted into the dashboard can carry a stray space or line break.
+  return (await sameSecret(password, secret)) || (await sameSecret(password, secret.trim()));
+}
+
+/**
+ * Why nobody can become the admin, for the person setting a site up: until an
+ * admin exists, a failed sign-in names the setup secrets the Worker can't see.
+ * It tells a stranger nothing they could use, and stops once there's an admin.
+ */
+async function setupHint(c: Ctx): Promise<string> {
+  const missing = [!c.env.ADMIN_EMAIL?.trim() && 'ADMIN_EMAIL', !c.env.ADMIN_PASSWORD && 'ADMIN_PASSWORD'].filter(Boolean);
+  if (!missing.length) return '';
+  if (await c.env.DB.prepare('SELECT 1 FROM users WHERE is_admin = 1 LIMIT 1').first()) return '';
+  return ` Setting this site up? It has no admin yet, and the Worker can't see ${missing.join(' or ')}. In Cloudflare, add ${missing.length > 1 ? 'them' : 'it'} in this Worker's Settings under "Runtime variables and secrets" (not the list under Builds), then deploy.`;
+}
+
 app.post('/api/signin', async (c) => {
   const b = await body(c);
   const email = cleanEmail(b.email);
@@ -415,7 +442,7 @@ app.post('/api/signin', async (c) => {
   // The admin account is made, or made admin, the first time the admin's
   // address signs in with the setup password kept in the Worker's secrets.
   const adminEmail = c.env.ADMIN_EMAIL?.trim().toLowerCase();
-  if (email === adminEmail && c.env.ADMIN_PASSWORD && !user?.is_admin && (await sameSecret(password, c.env.ADMIN_PASSWORD))) {
+  if (email === adminEmail && !user?.is_admin && (await isSetupPassword(c, password))) {
     const hash = await hashPassword(password);
     user = await db
       .prepare(
@@ -425,7 +452,7 @@ app.post('/api/signin', async (c) => {
       .bind(email, hash, now())
       .first<UserRow>();
   } else if (!user || !(await checkPassword(password, user.pass_hash))) {
-    return fail(c, 401, "That email and password don't match an account.");
+    return fail(c, 401, "That email and password don't match an account." + (await setupHint(c)));
   }
   if (!user) return fail(c, 401, "That email and password don't match an account.");
   if (user.disabled) return fail(c, 403, 'This account has been disabled.');

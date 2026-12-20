@@ -6,5 +6,6 @@
   "compatibility_date": "2026-12-01",
   "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "test" }],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "test" }],
-  "vars": { "ADMIN_EMAIL": "Admin@Example.com", "ADMIN_PASSWORD": "admin-setup-1" }
+  // As pasted into a dashboard: odd capitals, and a line break after the password.
+  "vars": { "ADMIN_EMAIL": "Admin@Example.com", "ADMIN_PASSWORD": "admin-setup-1\n" }
 }

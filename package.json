@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:api": "wrangler dev --port 8787",
+    "prebuild": "node scripts/preview-storage.mjs",
     "build": "tsc --noEmit && tsc --noEmit -p worker && vite build",
     "preview": "npm run build && wrangler dev",
     "test": "vitest run",

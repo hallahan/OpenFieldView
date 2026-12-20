@@ -1,0 +1,8 @@
+// Only for worker/setup.test.ts: a site whose admin secrets were never added.
+{
+  "name": "openfieldview-setup-test",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "test" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "test" }]
+}

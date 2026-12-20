@@ -26,14 +26,19 @@
   // Secrets, set in the dashboard or with `wrangler secret put`, never here:
   //   ADMIN_EMAIL, ADMIN_PASSWORD      the admin account (docs/cloudflare-hosting.md)
   //   TURNSTILE_SITE_KEY, TURNSTILE_SECRET   the signup robot check
+  // A deploy normally wipes anything added in the dashboard as plain Text.
+  // Keep those too, so a value saved with the wrong type isn't lost.
+  "keep_vars": true,
   "observability": { "enabled": true },
   // What a pull request's preview link gets (`npx wrangler preview`, run by
   // Workers Builds on every branch but main). Previews don't share the settings
   // above, and must not: the Worker creates and changes its own tables, so a
   // preview on the live database could alter it before the change is merged.
-  // Empty means previews serve the app with accounts switched off. To give them
-  // accounts, add a database and a bucket of their own here
-  // (docs/cloudflare-hosting.md, "Preview links").
+  // Leave this empty. Before each preview is built, scripts/preview-storage.mjs
+  // finds or creates a database and a bucket named openfieldview-preview and
+  // fills them in here, in the build's own copy of this file
+  // (docs/cloudflare-hosting.md, "Preview links"). Built any other way, an
+  // empty block means a preview with accounts switched off.
   "previews": {},
   // Keep the free <name>.<account>.workers.dev address for checking builds.
   "workers_dev": true,

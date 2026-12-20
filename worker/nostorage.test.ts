@@ -11,4 +11,10 @@ describe('a copy of the site with no database', () => {
     expect(body.noStorage).toBe(true);
     expect(body.error).toMatch(/no database/);
   });
+
+  it('passes on why the preview has no storage', async () => {
+    const env = { PREVIEW_STORAGE_ERROR: 'Authentication error [code: 10000]' };
+    const res = await worker.fetch(new Request('https://preview.example/api/session'), env);
+    expect(((await res.json()) as { error: string }).error).toMatch(/storage failed: Authentication error \[code: 10000\]/);
+  });
 });

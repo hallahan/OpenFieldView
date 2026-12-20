@@ -101,7 +101,10 @@ describe('accounts', () => {
   it("makes the admin from the setup password, and never from a signup", async () => {
     // The address is spelled with capitals in the Worker's settings.
     expect((await client().post('/signup', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(409);
-    expect((await client().post('/signin', { email: 'admin@example.com', password: 'someone-else' })).status).toBe(401);
+    const wrong = await client().post('/signin', { email: 'admin@example.com', password: 'someone-else' });
+    expect(wrong.status).toBe(401);
+    // The secrets are there, so the answer says nothing about setting the site up.
+    expect(wrong.data.error).not.toMatch(/ADMIN_/);
     const admin = client();
     const signedIn = await admin.post('/signin', { email: 'admin@example.com', password: 'admin-setup-1' });
     expect(signedIn.data.user).toMatchObject({ email: 'admin@example.com', isAdmin: true });
@@ -257,7 +260,7 @@ describe('admin', () => {
     expect((await client().get('/admin/overview')).status).toBe(403);
     const overview = await admin.get('/admin/overview');
     expect(overview.data.users.find((u: { id: number }) => u.id === userId)).toMatchObject({ email: 'rodman@example.com', usedBytes: 1000, books: 1, limitBytes: null, disabled: false });
-    expect(overview.data.settings).toEqual({ signupsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 8 * 1024 * 1024 * 1024 });
+    expect(overview.data.settings).toEqual({ signupsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 100 * 1024 * 1024 * 1024 });
     expect(overview.data.turnstile).toBe(false);
   });
 
@@ -273,7 +276,7 @@ describe('admin', () => {
     const used = (await admin.get('/admin/overview')).data.siteBytes;
     await admin.put('/admin/settings', { siteCapBytes: used + 100 });
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(507);
-    await admin.put('/admin/settings', { siteCapBytes: 8 * 1024 * 1024 * 1024 });
+    await admin.put('/admin/settings', { siteCapBytes: 100 * 1024 * 1024 * 1024 });
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(200);
   });
 

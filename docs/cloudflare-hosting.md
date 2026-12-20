@@ -71,7 +71,7 @@ Turnstile is the check that keeps robots from signing up. Usually nobody sees it
 
 ### 5d. Add the secrets
 
-In the Worker, open **Settings → Variables and Secrets → Add**. Add these four, each with the type **Secret** (a plain variable would be wiped by the next deploy), then **Deploy**:
+In the Worker, open **Settings** and find **Runtime variables and secrets**, with its switch on **Production**. Click **Add variable** and add these four, each with the type **Secret**, then **Deploy**:
 
 | Name | Value |
 | --- | --- |
@@ -80,7 +80,9 @@ In the Worker, open **Settings → Variables and Secrets → Add**. Add these fo
 | `TURNSTILE_SITE_KEY` | the Site Key from step 5c |
 | `TURNSTILE_SECRET` | the Secret Key from step 5c |
 
-Without the Turnstile pair, signup still works but has no robot check, and the Admin page says so.
+Further down the same page, the **Builds** section has a list of its own called **Variables and secrets**. That one is the wrong place: only the build can read it, the running site can't. If the secrets end up there, signing in as the admin fails and the sign-in page says the Worker can't see `ADMIN_EMAIL` or `ADMIN_PASSWORD`.
+
+Without the Turnstile pair, signup still works but has no robot check, and the Admin page says so. To check the pair arrived, open `https://openfieldview.org/api/session`: `turnstileSiteKey` should show your Site Key, not `null`.
 
 ### 5e. Deploy and become the admin
 
@@ -93,33 +95,24 @@ Without the Turnstile pair, signup still works but has no robot check, and the A
 
 For every branch but `main`, Workers Builds runs `npx wrangler preview`, and Cloudflare posts the preview's address on the pull request. A preview gets only what the `previews` block in [`wrangler.jsonc`](../wrangler.jsonc) gives it; it doesn't share the live site's database, bucket or secrets. That's deliberate: the Worker creates and changes its own tables, so a preview on the live database could alter it before the change is merged.
 
-The block starts empty, so a preview serves the app and the viewer with accounts switched off, and says so on its front page. To try accounts and field books on previews, give them a database and a bucket of their own:
+The block is empty in the repository and gets filled in during the build, so there's nothing to set up by hand. `npm run build` first runs [`scripts/preview-storage.mjs`](../scripts/preview-storage.mjs). In Cloudflare's build of any branch but `main`, that script finds or creates a D1 database and an R2 bucket, both named `openfieldview-preview`, and writes them into the build's own copy of `wrangler.jsonc`. It uses the build's API token, the same one that made the live site's database and bucket (step 5a), and it does nothing on `main` or on your own computer.
 
-1. **Storage & Databases → D1 SQL Database → Create**, name it `openfieldview-preview`, and copy its **Database ID**.
-2. **Storage & Databases → R2 Object Storage → Create bucket**, name it `openfieldview-preview`.
-3. Put both in `wrangler.jsonc`:
+All previews share that one database and bucket. Everything in them is test data, and it counts toward the same R2 allowance as the live site. You can delete both whenever you like; the next preview build makes them again.
 
-   ```jsonc
-   "previews": {
-     "d1_databases": [{ "binding": "DB", "database_name": "openfieldview-preview", "database_id": "<the Database ID>" }],
-     "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "openfieldview-preview" }]
-   }
-   ```
+If the script can't set them up, the preview is still built, with accounts switched off, and its front page says why.
 
-4. Previews have their own secrets too. To sign in as the admin on a preview, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for previews: in the Worker's **Settings → Variables and Secrets**, switch from **Production** to **Previews Base** and add them there, or run `npx wrangler preview base-config secret put ADMIN_EMAIL` (and the same for `ADMIN_PASSWORD`). A preview picks them up when it's first created, so add them before opening the pull request.
+Previews have their own secrets too. To sign in as the admin on a preview, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for previews: under **Runtime variables and secrets**, switch from **Production** to **Previews Base** and add them there, or run `npx wrangler preview base-config secret put ADMIN_EMAIL` (and the same for `ADMIN_PASSWORD`). A preview picks them up when it's first created, so add them before opening the pull request. Without them a preview still has signup and field books, just no admin.
 
-Everything on a preview is test data. It counts toward the same R2 allowance as the live site.
+## Keeping the bill small
 
-## Keeping the bill at zero
+Everything but file storage fits Cloudflare's free allowances, and the app has limits on the rest:
 
-Everything here fits Cloudflare's free allowances, and the app has limits so it stays there:
-
-- **Storage (R2).** The first 10 GB are free; after that it's about 2 cents per GB a month. The site stops taking uploads at 8 GB in total (changeable on the Admin page), and each account has its own limit, 100 MB by default.
+- **Storage (R2).** The first 10 GB are free; after that it's about 2 cents per GB a month ($0.0185 from January 2027). The site stops taking uploads at 100 GB in total, so the most storage can cost is about $1.70 a month. Change that cap on the Admin page: at 10 GB or less the bill stays at zero. Each account has its own limit, 100 MB by default.
 - **Uploads and downloads (R2 operations).** 1 million writes and 10 million reads a month are free. An account can add at most 3,000 files a day.
 - **Database (D1) and the Worker.** On the free plan these stop for the day when the allowance runs out; they don't bill. The Worker's allowance is 100,000 requests a day, which only counts the API and field book pages, not the app's own files.
 - **Signup.** Turnstile, and ten signups an hour from one network. **Pause signups** on the Admin page closes the door if something gets through.
 
-R2 is the only part that can cost money. To hear about it straight away, set a budget alert: **Manage Account → Billing → Billable Usage → Create budget alert**, with a threshold of 1 dollar and your email. It sends an email when the month's charges pass that amount; it doesn't stop anything.
+R2 is the only part that can cost money. To hear when it starts to, set a budget alert: **Manage Account → Billing → Billable Usage → Create budget alert**, with a threshold of 1 dollar and your email. It sends an email when the month's charges pass that amount; it doesn't stop anything.
 
 Passwords are hashed with PBKDF2 at 10,000 rounds, a light setting chosen to fit the free plan's 10 ms of processor time per request. On the Workers Paid plan (5 dollars a month), raise `ITERATIONS` in [`worker/crypto.ts`](../worker/crypto.ts); each account moves to the stronger hash the next time it signs in.
 
