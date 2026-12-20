@@ -3,6 +3,7 @@
 // the land around a job's surface with them, so the hills don't go flat
 // where the survey stops.
 
+import { canDecodePng, decodePng } from './png';
 import { TERRAIN_MAXZOOM, TERRAIN_TILES } from './topo';
 
 /** Pixels on a side of a terrain tile. */
@@ -85,16 +86,17 @@ export function worldTile(z: number, x: number, y: number): Promise<Float32Array
   return loading;
 }
 
+// The PNG is read byte for byte, never through a canvas: Brave puts noise in
+// what a canvas gives back, and one step of red is 256 m, so the land around
+// a site came up in spikes (Nick, 2026-12-20). A browser too old to read it
+// so gets no land around the survey, as before 3D raised it.
 async function load(url: string): Promise<Float32Array> {
+  if (!canDecodePng()) throw new Error('This browser cannot read terrain tiles safely');
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} for ${url}`);
-  const bitmap = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  const canvas: OffscreenCanvas | HTMLCanvasElement =
-    typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(TILE, TILE) : Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
-  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return terrariumHeights(ctx.getImageData(0, 0, TILE, TILE).data);
+  const png = await decodePng(new Uint8Array(await res.arrayBuffer()));
+  if (png.width !== TILE || png.height !== TILE) throw new Error(`A terrain tile ${png.width} by ${png.height} pixels`);
+  return terrariumHeights(png.data);
 }
 
 /** The ground's height at some places, at the finest zoom there is; NaN where a tile couldn't be had. */

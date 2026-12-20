@@ -16,6 +16,7 @@ import maplibregl from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
 import { contourInterval, contours, colorPixels, hillshade, nearestFill, rasterize, shadePixels, zRange, type Grid, type Plane, type Surface } from './surface';
 import { TERRAIN_MAXZOOM } from './topo';
+import { encodePng } from './png';
 import { median, putTerrarium, sampleTile, TILE, worldHeights, worldTile } from './worldheight';
 
 export interface DtmLayers {
@@ -154,21 +155,8 @@ async function terrainTile(entry: GridEntry, z: number, tx: number, ty: number, 
       putTerrarium(px, py * size + pxx, h);
     }
   }
-  const blob = await toPng(px, size, size);
-  return blob.arrayBuffer();
-}
-
-function toPng(px: Uint8ClampedArray, width: number, height: number): Promise<Blob> {
-  if (typeof OffscreenCanvas !== 'undefined') {
-    const c = new OffscreenCanvas(width, height);
-    c.getContext('2d')!.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
-    return c.convertToBlob({ type: 'image/png' });
-  }
-  const c = document.createElement('canvas');
-  c.width = width;
-  c.height = height;
-  c.getContext('2d')!.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
-  return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('PNG encoding failed'))), 'image/png'));
+  // Written byte for byte, not through a canvas, which may add noise (see png.ts).
+  return encodePng(px, size, size).buffer as ArrayBuffer;
 }
 
 let serial = 0;
@@ -193,8 +181,7 @@ export function initDtm(map: maplibregl.Map, options: DtmOptions) {
   const empty = (): FeatureCollection => ({ type: 'FeatureCollection', features: [] });
 
   async function image(px: Uint8ClampedArray, g: Grid): Promise<string> {
-    const blob = await toPng(px, g.cols, g.rows);
-    return URL.createObjectURL(blob);
+    return URL.createObjectURL(new Blob([encodePng(px, g.cols, g.rows) as Uint8Array<ArrayBuffer>], { type: 'image/png' }));
   }
 
   async function makeShade() {
