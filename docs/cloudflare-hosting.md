@@ -91,6 +91,23 @@ Without the Turnstile pair, signup still works but has no robot check, and the A
 3. Open **Account** and change the password to your real one. The setup password stops working for good once the admin account exists, so you can delete the `ADMIN_PASSWORD` secret.
 4. Open **Admin**. From there: every account and what it uses, a per-account upload limit, set a password for someone who forgot theirs (there's no email, so that's how resets work), keep original photos for an account, disable or delete an account, **Pause signups**, the cap on what the whole site may store, and **Feature libraries for everyone**: add the `.fxl` libraries your crews code with (an agency's, or the one that came with the data collector) and every job coded with one is drawn with it, for anyone who opens it. They go into the bucket, not the repository.
 
+### 5f. Let problem reports become GitHub issues
+
+**Report a problem** in the app files an issue on this repository. For that the Worker needs a GitHub token that may open issues and nothing else:
+
+1. On GitHub, open your **Settings → Developer settings → Personal access tokens → Fine-grained tokens** and click **Generate new token**.
+2. Name it `OpenFieldView problem reports`. Pick an **Expiration**: a token that expires has to be replaced on that day, and until it is, reports are kept on the Admin page instead of becoming issues.
+3. **Repository access → Only select repositories**, and choose `OpenFieldView`.
+4. **Permissions → Repository permissions → Issues → Read and write**. Leave everything else as it is (GitHub adds read-only Metadata by itself).
+5. **Generate token** and copy it.
+6. In the Worker, under **Runtime variables and secrets** (Production, as in step 5d), add `GITHUB_TOKEN` with the type **Secret** and the token as its value, then **Deploy**.
+
+The Admin page's **Problem reports** card says whether the token arrived. The issues are opened by the account that made the token and get the label `user report`.
+
+Without the token nothing is lost: reports are kept on the Admin page, where **File on GitHub** files one later. A fork that wants its issues elsewhere sets `GITHUB_REPO` to `owner/name`. Previews never file issues, even with a token.
+
+A report never carries the reporter's name or email, the file's name or a field book's address, because the issue is public. A file sent with a report stays in the bucket under `reports/` and is downloaded from the Admin page. The limits: five reports an hour from one network, sixty a day for the whole site, 50 MB a file, and the files count toward the site's storage cap. **Switch reports off** on the Admin page closes the form and points people to GitHub instead.
+
 ## Preview links
 
 For every branch but `main`, Workers Builds runs `npx wrangler preview`, and Cloudflare posts the preview's address on the pull request. A preview gets only what the `previews` block in [`wrangler.jsonc`](../wrangler.jsonc) gives it; it doesn't share the live site's database, bucket or secrets. That's deliberate: the Worker creates and changes its own tables, so a preview on the live database could alter it before the change is merged.

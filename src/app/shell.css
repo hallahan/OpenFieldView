@@ -35,6 +35,8 @@ button, input, select, .btn, nav, .badge, .meter-text, label > span, small { fon
 .narrow { max-width: 460px; margin: 0 auto; }
 .loading { color: var(--muted); padding: 24px 0; }
 .foot { padding: 16px; text-align: center; color: var(--muted); font: 13.5px var(--font-sans); border-top: 1px solid var(--border); }
+/* The form's own sheet (src/report.css) arrives with the form, after this is pressed. */
+.foot .report-link { margin-left: 6px; padding: 0; border: none; background: none; cursor: pointer; font: inherit; color: var(--link); text-decoration: underline; }
 
 /* ---------------------------------------------------------------- pieces */
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
@@ -175,6 +177,15 @@ label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; colo
 .library-main p { margin: 2px 0 0; }
 .library-list .user-panel { flex: 1 1 100%; }
 .shared-libraries .ok, .shared-libraries .error { margin-top: 12px; }
+.reports .pause { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 0; margin: 10px 0 0; border-top: 1px solid var(--border); }
+.reports .pause > div { flex: 1 1 260px; }
+.reports .pause p { margin: 3px 0 0; }
+.reports .pause.on strong { color: #b42318; }
+.report-list .library-main { flex: 1 1 260px; min-width: 0; }
+.report-list .library-main strong { overflow-wrap: anywhere; }
+.report-list .row { flex-wrap: wrap; }
+.report-text { margin: 0 0 12px; padding: 12px; max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; font: 13.5px/1.45 var(--font-mono); }
+.reports code { font: 14px var(--font-mono); }
 .admin-users-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 26px 0 10px; }
 .admin-users-head h2 { margin: 0; }
 .admin-users-head input { max-width: 280px; }

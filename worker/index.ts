@@ -6,7 +6,9 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { ToolError } from '../src/pointtable';
 import { checkPassword, hashPassword, hex, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256, sha256Hex } from './crypto';
+import { SOURCE } from '../src/toolspec';
 import { handleMcp, type McpBackend, type McpFile } from './mcp';
+import { fileArrived, readReport, reportBody, reportTitle } from './report';
 import { ensureSchema } from './schema';
 import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
 
@@ -24,6 +26,16 @@ export interface Env {
   PREVIEW?: string;
   /** Only on a preview whose database and bucket couldn't be made. */
   PREVIEW_STORAGE_ERROR?: string;
+  /**
+   * Files problem reports as issues: a GitHub token that may write issues on
+   * GITHUB_REPO and nothing else. A secret. Without it reports are only kept
+   * for the admin page.
+   */
+  GITHUB_TOKEN?: string;
+  /** owner/name of the repository reports are filed on. Left out: the project's own. */
+  GITHUB_REPO?: string;
+  /** Where GitHub's API is. Only the tests set it. */
+  GITHUB_API?: string;
 }
 
 interface UserRow {
@@ -70,6 +82,22 @@ interface FileRow {
   points_size: number | null;
 }
 
+interface ReportRow {
+  id: number;
+  created_at: string;
+  user_id: number | null;
+  kind: string;
+  title: string;
+  body: string;
+  issue_number: number | null;
+  issue_url: string | null;
+  upload_hash: string | null;
+  file_name: string | null;
+  file_wanted: number | null;
+  file_size: number | null;
+  r2_key: string | null;
+}
+
 interface LibraryRow {
   name: string;
   size: number;
@@ -92,10 +120,19 @@ const DEFAULTS = {
    */
   site_cap_bytes: 100 * 1024 * MB,
   signups_paused: 0,
+  /** The admin's switch for the Report a problem form. */
+  reports_paused: 0,
 };
 /** Cloudflare caps a request body at 100 MB on the free and pro plans. */
 const MAX_FILE_BYTES = 95 * MB;
 const MAX_THUMB_BYTES = 400 * 1024;
+/** The file someone sends with a problem report. */
+const MAX_REPORT_FILE_BYTES = 50 * MB;
+/** Reports from one network in an hour, and from everyone in a day: each is an issue on GitHub in the project's name. */
+const MAX_REPORTS_AN_HOUR = 5;
+const MAX_REPORTS_A_DAY = 60;
+/** Where the files sent with problem reports are kept in the bucket. Only the admin can read them. */
+const REPORT_PREFIX = 'reports/';
 /** A survey file's points as a table: about 80 bytes a point. */
 const MAX_POINTS_BYTES = 4 * MB;
 /** The kinds of file that hold points: jobs and points files, and drawings with COGO points. */
@@ -230,10 +267,13 @@ async function usedBytes(db: D1Database, userId: number): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** Everything in the bucket: every account's files and the shared feature libraries. */
+/** Everything in the bucket: every account's files, the shared feature libraries and the files sent with problem reports. */
 async function siteBytes(db: D1Database): Promise<number> {
   const row = await db
-    .prepare('SELECT (SELECT COALESCE(SUM(size + COALESCE(points_size, 0)), 0) FROM files) + (SELECT COALESCE(SUM(size), 0) FROM libraries) AS n')
+    .prepare(
+      `SELECT (SELECT COALESCE(SUM(size + COALESCE(points_size, 0)), 0) FROM files) + (SELECT COALESCE(SUM(size), 0) FROM libraries)
+         + (SELECT COALESCE(SUM(file_size), 0) FROM reports) AS n`,
+    )
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
@@ -413,6 +453,7 @@ app.get('/api/session', async (c) => {
     user: user ? await publicUser(c.env.DB, user) : null,
     signupsPaused: !!(await setting(c.env.DB, 'signups_paused')),
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
+    reportsPaused: !!(await setting(c.env.DB, 'reports_paused')),
   });
 });
 
@@ -593,10 +634,19 @@ app.get('/api/admin/overview', async (c) => {
       signupsPaused: !!(await setting(db, 'signups_paused')),
       defaultLimitBytes: await setting(db, 'default_limit_bytes'),
       siteCapBytes: await setting(db, 'site_cap_bytes'),
+      reportsPaused: !!(await setting(db, 'reports_paused')),
     },
     siteBytes: await siteBytes(db),
     turnstile: !!c.env.TURNSTILE_SECRET && !!c.env.TURNSTILE_SITE_KEY,
     libraries: (await db.prepare('SELECT * FROM libraries ORDER BY name').all<LibraryRow>()).results.map(libraryJson),
+    reports: (
+      await db
+        .prepare('SELECT r.*, u.email FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT ?')
+        .bind(REPORTS_LISTED)
+        .all<ReportRow & { email: string | null }>()
+    ).results.map(reportJson),
+    reportsToGitHub: !!c.env.GITHUB_TOKEN,
+    reportsRepo: reportRepo(c),
   });
 });
 
@@ -607,6 +657,7 @@ app.put('/api/admin/settings', async (c) => {
   const b = await body(c);
   const db = c.env.DB;
   if (typeof b.signupsPaused === 'boolean') await putSetting(db, 'signups_paused', b.signupsPaused ? 1 : 0);
+  if (typeof b.reportsPaused === 'boolean') await putSetting(db, 'reports_paused', b.reportsPaused ? 1 : 0);
   for (const [field, key] of [
     ['defaultLimitBytes', 'default_limit_bytes'],
     ['siteCapBytes', 'site_cap_bytes'],
@@ -747,6 +798,168 @@ app.delete('/api/admin/libraries/:name', async (c) => {
   if (!library) return fail(c, 404, "That feature library isn't here.");
   await c.env.BUCKET.delete(library.r2_key);
   await c.env.DB.prepare('DELETE FROM libraries WHERE name = ?').bind(library.name).run();
+  return c.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ problem reports
+
+const REPORTS_LISTED = 100;
+const REPORT_LABEL = 'user report';
+
+/** owner/name of the repository problem reports are filed on. */
+const reportRepo = (c: Ctx) => c.env.GITHUB_REPO?.trim() || SOURCE.repository.replace('https://github.com/', '');
+
+function reportJson(r: ReportRow & { email?: string | null }) {
+  return {
+    id: r.id,
+    createdAt: r.created_at,
+    kind: r.kind,
+    title: r.title,
+    body: r.body,
+    /** Who sent it, when they were signed in. Never part of the issue. */
+    email: r.email ?? null,
+    issueNumber: r.issue_number,
+    issueUrl: r.issue_url,
+    fileName: r.file_name,
+    /** Null when no file was sent, or it never arrived. */
+    fileSize: r.file_size,
+  };
+}
+
+/** One POST to GitHub's API about the reports repository. Undefined when there is no token to use, or GitHub can't be reached. */
+async function github(c: Ctx, path: string, payload: unknown): Promise<{ status: number; data: Record<string, unknown> } | undefined> {
+  // A pull request's preview is a copy for trying things out: what is reported there stays there.
+  if (!c.env.GITHUB_TOKEN || c.env.PREVIEW) return undefined;
+  const api = (c.env.GITHUB_API ?? 'https://api.github.com').replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${api}/repos/${reportRepo(c)}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${c.env.GITHUB_TOKEN.trim()}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'OpenFieldView',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    let data: Record<string, unknown> = {};
+    try {
+      data = (await res.json()) as Record<string, unknown>;
+    } catch {
+      // Not JSON: the status has to do.
+    }
+    if (res.status >= 400) console.error('GitHub refused', path, res.status, data.message);
+    return { status: res.status, data };
+  } catch (e) {
+    console.error('GitHub unreachable', e);
+    return undefined;
+  }
+}
+
+/** File a report as an issue and remember where it is. Undefined when it couldn't be filed: the report is still kept for the admin. */
+async function fileIssue(c: Ctx, report: Pick<ReportRow, 'id' | 'title' | 'body'>): Promise<{ number: number; url: string } | undefined> {
+  const res = await github(c, '/issues', { title: report.title, body: report.body, labels: [REPORT_LABEL] });
+  if (res?.status !== 201 || typeof res.data.number !== 'number' || typeof res.data.html_url !== 'string') return undefined;
+  const issue = { number: res.data.number, url: res.data.html_url };
+  await c.env.DB.prepare('UPDATE reports SET issue_number = ?, issue_url = ? WHERE id = ?').bind(issue.number, issue.url, report.id).run();
+  return issue;
+}
+
+// Anyone can send a report, signed in or not: the person it matters most to
+// is the one whose file wouldn't open before they had a reason to sign up.
+app.post('/api/reports', async (c) => {
+  const db = c.env.DB;
+  if (await setting(db, 'reports_paused')) return fail(c, 403, 'Reports are switched off just now.', { paused: true });
+  const b = await body(c);
+  let report;
+  try {
+    report = readReport(b);
+  } catch (e) {
+    return fail(c, 400, (e as Error).message);
+  }
+  if (report.file && report.file.size > MAX_REPORT_FILE_BYTES) {
+    return fail(c, 413, `A file sent with a report can be up to ${MAX_REPORT_FILE_BYTES / MB} MB. Send the report without it.`);
+  }
+  const user = c.get('user');
+  // An account was checked when it was made. Anyone else is, here.
+  if (!user && !(await turnstileOk(c, str(b.turnstile, 4000)))) return fail(c, 400, "The check that you're not a robot didn't pass. Reload the page and try again.");
+  if (!(await allow(db, `report:${clientIp(c)}`, MAX_REPORTS_AN_HOUR, 3600))) return fail(c, 429, "That's a lot of reports from one place. Try again in an hour.");
+  if (!(await allow(db, 'report:all', MAX_REPORTS_A_DAY, 86400))) return fail(c, 429, 'OpenFieldView has had as many reports as it takes in a day. Try again tomorrow.');
+
+  const key = report.file ? randomToken() : undefined;
+  const title = reportTitle(report);
+  const row = await db
+    .prepare(`INSERT INTO reports (created_at, user_id, kind, title, body, upload_hash, file_name, file_wanted) VALUES (?, ?, ?, ?, '', ?, ?, ?) RETURNING id`)
+    .bind(now(), user?.id ?? null, report.kind, title, key ? await sha256Hex(key) : null, report.file?.name ?? null, report.file?.size ?? null)
+    .first<{ id: number }>();
+  const id = row!.id;
+  const text = reportBody(report, { id, signedIn: !!user, site: new URL(c.req.url).host });
+  await db.prepare('UPDATE reports SET body = ? WHERE id = ?').bind(text, id).run();
+  const issue = await fileIssue(c, { id, title, body: text });
+  return c.json({ id, issue: issue ?? null, ...(key ? { upload: key } : {}) });
+});
+
+// The file for a report, sent by the browser that made the report, once.
+// It goes into the bucket where only the admin can read it.
+app.put('/api/reports/:id/file', async (c) => {
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const key = c.req.query('key') ?? '';
+  const row = Number.isInteger(id) && id > 0 ? await db.prepare('SELECT * FROM reports WHERE id = ?').bind(id).first<ReportRow>() : null;
+  // The same answer for a wrong number and a wrong key: nothing to learn by guessing.
+  if (!row?.upload_hash || !row.file_name || !key || !(await sameSecret(await sha256Hex(key), row.upload_hash))) return fail(c, 404, "That report isn't waiting for a file.");
+  if (Number(c.req.header('content-length')) !== row.file_wanted || !c.req.raw.body) return fail(c, 400, "That isn't the size the report said the file has.");
+  if ((await siteBytes(db)) + row.file_wanted > (await setting(db, 'site_cap_bytes'))) {
+    return fail(c, 507, "OpenFieldView's storage is full, so the file wasn't kept. The report itself was sent.");
+  }
+  const r2 = `${REPORT_PREFIX}${id}/${row.file_name}`;
+  try {
+    await c.env.BUCKET.put(r2, c.req.raw.body, { customMetadata: { report: String(id) } });
+  } catch (e) {
+    console.error('report file failed', e);
+    return fail(c, 400, "The file didn't arrive intact. The report itself was sent.");
+  }
+  // The key works once.
+  await db.prepare('UPDATE reports SET file_size = ?, r2_key = ?, upload_hash = NULL WHERE id = ?').bind(row.file_wanted, r2, id).run();
+  if (row.issue_number) await github(c, `/issues/${row.issue_number}/comments`, { body: fileArrived(id, row.file_wanted) });
+  return c.json({ ok: true });
+});
+
+app.get('/api/admin/reports/:id/file', async (c) => {
+  const row = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(Number(c.req.param('id'))).first<ReportRow>();
+  const object = row?.r2_key ? await c.env.BUCKET.get(row.r2_key) : null;
+  if (!row || !object) return fail(c, 404, 'That report has no file.');
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(row.file_name ?? `report-${row.id}`)}`,
+      'Content-Length': String(object.size),
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'no-store',
+    },
+  });
+});
+
+// File a report that isn't on GitHub yet: one sent before the token was set, or while GitHub couldn't be reached.
+app.post('/api/admin/reports/:id/issue', async (c) => {
+  const row = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(Number(c.req.param('id'))).first<ReportRow>();
+  if (!row) return fail(c, 404, "That report isn't here.");
+  if (row.issue_url) return c.json({ issue: { number: row.issue_number, url: row.issue_url } });
+  if (!c.env.GITHUB_TOKEN) return fail(c, 400, 'There is no GitHub token on the Worker, so reports are only kept here.');
+  const issue = await fileIssue(c, row);
+  if (!issue) return fail(c, 503, "GitHub didn't take it. Check that the token can write issues on the repository, and try again.");
+  if (row.file_size) await github(c, `/issues/${issue.number}/comments`, { body: fileArrived(row.id, row.file_size) });
+  return c.json({ issue });
+});
+
+// Takes the report and its file off this site. An issue on GitHub is left alone.
+app.delete('/api/admin/reports/:id', async (c) => {
+  const row = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(Number(c.req.param('id'))).first<ReportRow>();
+  if (!row) return fail(c, 404, "That report isn't here.");
+  if (row.r2_key) await c.env.BUCKET.delete(row.r2_key);
+  await c.env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(row.id).run();
   return c.json({ ok: true });
 });
 

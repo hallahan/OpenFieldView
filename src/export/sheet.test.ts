@@ -8,7 +8,7 @@ import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
 import { METRES, US_SURVEY_FEET, type Unit } from '../properties';
 import { buildPlan, type Plan } from './plan';
-import { drawSheet, ink, layoutSheet, plotScale, SHEETS, standardScales } from './sheet';
+import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn } from './sheet';
 
 /** A plan of bare points, for laying out. */
 function planOf(pts: [number, number][], unit: Unit = US_SURVEY_FEET): Plan {
@@ -155,6 +155,38 @@ describe('ink', () => {
   });
 });
 
+describe('the dates of the field data', () => {
+  const at = (stored: string, type = 'GNSS') => ({ stored, type });
+
+  it('are the days the data collector stored the points on, by its own clock', () => {
+    // JobXML and .job times, a Carlson date, a time late in the evening, and what holds no date.
+    expect(fieldDays([at('2026-03-16T08:01:10'), at('2026-03-14T23:59:59'), at('03-15-2026'), at('2026-03-14T07:00:00'), at(''), at('soon')])).toEqual(['2026-03-14', '2026-03-15', '2026-03-16']);
+    // A clock that was never set.
+    expect(fieldDays([at('1980-01-06T00:00:00')])).toEqual([]);
+    expect(fieldDays([])).toEqual([]);
+  });
+
+  it('read as one day, or the first to the last', () => {
+    expect(daySpan([], 'en-US')).toBe('');
+    expect(daySpan(['2026-03-14'], 'en-US')).toBe('March 14, 2026');
+    expect(daySpan(['2026-03-14', '2026-03-15', '2026-03-16'], 'en-US')).toBe('March 14 – 16, 2026');
+    expect(daySpan(['2026-03-30', '2026-03-31', '2026-04-01'], 'en-US')).toBe('March 30 – April 1, 2026');
+    expect(daySpan(['2025-12-31', '2026-01-01'], 'en-US')).toBe('December 31, 2025 – January 1, 2026');
+    // Days that don't run on say how many there were.
+    expect(daySpan(['2026-03-14', '2026-03-18', '2026-04-02'], 'en-US')).toBe('March 14 – April 2, 2026 (3 days)');
+    expect(daySpan(['2026-03-14', '2026-03-16'], 'en-GB')).toBe('14 – 16 March 2026 (2 days)');
+    // Nothing the plan's fonts can't draw.
+    expect(daySpan(['2025-12-31', '2026-01-01'], 'en-US')).toMatch(/^[\x20-\x7e–]+$/);
+  });
+
+  it('leave out the day control was keyed in, unless that is all there is', () => {
+    const keyed = at('2026-03-02T16:20:00', 'Keyed in');
+    expect(surveyedOn([keyed, at('2026-03-14T09:00:00'), at('2026-03-15T09:00:00', 'Total station')], 'en-US')).toBe('March 14 – 15, 2026');
+    expect(surveyedOn([keyed], 'en-US')).toBe('March 2, 2026');
+    expect(surveyedOn([at(''), at('', 'Keyed in')], 'en-US')).toBe('not dated in the file');
+  });
+});
+
 describe('drawing a sheet', () => {
   const now = new Date('2026-12-20T06:00:00Z');
 
@@ -164,6 +196,7 @@ describe('drawing a sheet', () => {
       title: 'Guardrail topo',
       system: 'NAD83(2011) / California zone 3',
       date: '19 December 2026',
+      surveyed: '14 – 16 December 2026',
       labels: { name: true, elevation: true },
       now,
     });
@@ -176,7 +209,9 @@ describe('drawing a sheet', () => {
     expect(page).toContain('(Scale 1 in = 40 ft)');
     expect(page).toContain('(Guardrail topo)');
     expect(page).toContain('(NAD83\\(2011\\) / California zone 3. Grid coordinates in US survey feet.)');
-    expect(page).toContain('(19 December 2026)');
+    // Both dates, each saying which it is.
+    expect(page).toContain('(Prepared: 19 December 2026)');
+    expect(page).toContain('(Field data: 14 \x96 16 December 2026)');
     // Grid lines are named where they meet the edge.
     expect(page).toContain('(N 2,000,100)');
     expect(page).toContain('(E 6,000,200)');
@@ -207,6 +242,29 @@ describe('drawing a sheet', () => {
     const { pdf } = drawSheet(planOf([[0, 0], [300, 200]]), { sheet: 'letter', title: 'Black', color: false, now });
     const page = content(await pdf.bytes());
     for (const m of page.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:rg|RG)/g)) expect(m[1] === m[2] && m[2] === m[3]).toBe(true);
+  });
+
+  it('lays imagery under the plan, says whose it is, and outlines the labels over it', async () => {
+    const image = { jpeg: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), width: 400, height: 250 };
+    const pts: [number, number][] = [[0, 0], [300, 0], [300, 200], [0, 200]];
+    const { pdf, layout } = drawSheet(planOf(pts), { sheet: 'letter', title: 'Over imagery', imagery: { image, credit: 'Imagery © Somebody' }, now });
+    const bytes = await pdf.bytes();
+    const page = content(bytes);
+    const { area } = layout;
+    // The picture fills the drawing area, on a layer of its own, before anything else is drawn.
+    const trim = (v: number) => String(Number(v.toFixed(3)));
+    const placed = `q ${trim(area.w)} 0 0 ${trim(area.h)} ${trim(area.x)} ${trim(area.y)} cm /Im0 Do Q`;
+    expect(page).toContain(placed);
+    expect(page.indexOf(placed)).toBeLessThan(page.indexOf('(100) Tj'));
+    expect(Buffer.from(bytes).toString('latin1')).toMatch(/\/Type \/OCG \/Name \(Imagery\)/);
+    expect(page).toContain('(Imagery \xa9 Somebody) Tj');
+    // Point names are outlined; the title strip, on white paper, is not.
+    expect(page).toMatch(/1 Tr [^\n]*\(100\) Tj/);
+    expect(page).not.toMatch(/1 Tr [^\n]*\(Over imagery\) Tj/);
+    // Without imagery nothing is outlined and there is no picture.
+    const bare = content(await drawSheet(planOf(pts), { sheet: 'letter', title: 'Bare', now }).pdf.bytes());
+    expect(bare).not.toContain('1 Tr');
+    expect(bare).not.toContain('Do Q');
   });
 
   it('draws coded linework: dashes, a fence, a filled building, a curve and symbols', async () => {

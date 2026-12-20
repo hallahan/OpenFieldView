@@ -55,6 +55,26 @@ export const isPointsList = (name: string) => /\.(csv|dwg)$/i.test(name);
 /** True for a file that is read as a list of points: any .csv, and a text file that looks like one. */
 export const isPointsFile = (name: string, text: string) => /\.csv$/i.test(name) || isPointCsv(name, text);
 
+/**
+ * True for a text file that is none of the kinds the app reads: not a raw
+ * file, not a points file, and not XML, which JobXML is. A file named .jxl or
+ * .xml is left to the JobXML reader, which says what is wrong with it.
+ */
+export const isUnknownText = (name: string, text: string) => !/\.(jxl|xml)$/i.test(name) && !/^\uFEFF?\s*</.test(text);
+
+/**
+ * What to say about such a file. Without this it went to the JobXML reader,
+ * whose complaint ("Not valid XML: error on line 1…") tells a surveyor nothing.
+ */
+export function unknownFile(name: string): string {
+  const ext = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase();
+  return (
+    `OpenFieldView doesn't read ${ext ? `.${ext} files` : 'this kind of file'} yet. ` +
+    'It reads Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points files (.csv, .txt), ' +
+    'AutoCAD and Civil 3D drawings (.dwg), and KML or KMZ layers. Report it, with the file if you can, so it can be added.'
+  );
+}
+
 /** Read a .job, .jxl, .vce, .rw5, points .csv or drawing's COGO points and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
   let doc: JxlDocument;
@@ -85,6 +105,7 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
         usual: o.projection?.order,
       });
     } else {
+      if (isUnknownText(name, text)) throw new Error(unknownFile(name));
       doc = parseJxl(text, {});
       // A job with grid coordinates only and no coordinate system of its own.
       if (!doc.crs.projection && doc.gridOnlyCount && o.projection) doc = parseJxl(text, { proj4: o.projection.proj4 });

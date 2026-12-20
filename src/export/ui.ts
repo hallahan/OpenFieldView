@@ -8,8 +8,9 @@ import type { Linework } from '../linework';
 import { unitOf } from '../properties';
 import { planDxf } from './drawing';
 import type { SketchFeature } from '../sketch';
+import { planToWorld, renderBackdrop, type Tie } from './backdrop';
 import { buildPlan, sketchLines } from './plan';
-import { drawSheet, SHEETS, standardScales, type SheetName, type SheetOptions } from './sheet';
+import { drawSheet, layoutSheet, SHEETS, standardScales, surveyedOn, type SheetName, type SheetOptions } from './sheet';
 
 export interface ExportJob {
   doc: JxlDocument;
@@ -30,6 +31,8 @@ export interface ExportHost {
   inView: (p: JxlPoint) => boolean;
   /** Colours as on the map, but for white paper. */
   colorOf: () => (code: string) => string;
+  /** How far the imagery has been moved to line up with the job, as fractions of the Web Mercator world (east, south). */
+  imageryShift: () => [number, number] | undefined;
   readPref: (key: string) => string | null;
   writePref: (key: string, value: string) => void;
 }
@@ -54,6 +57,8 @@ export function initExport(host: ExportHost) {
   const turn = $<HTMLInputElement>('#export-turn');
   const color = $<HTMLInputElement>('#export-color');
   const boxes = { name: $<HTMLInputElement>('#export-names'), elevation: $<HTMLInputElement>('#export-elevations'), code: $<HTMLInputElement>('#export-codes') };
+  const imagery = $<HTMLInputElement>('#export-imagery');
+  const strength = $<HTMLInputElement>('#export-strength');
   const buttons = { pdf: $<HTMLButtonElement>('#export-pdf'), dxf: $<HTMLButtonElement>('#export-dxf') };
   const note = $('#export-note');
 
@@ -78,12 +83,24 @@ export function initExport(host: ExportHost) {
     [boxes.name, 'exportNames'],
     [boxes.elevation, 'exportElevations'],
     [boxes.code, 'exportCodes'],
+    [imagery, 'exportImagery'],
   ];
   for (const [el, key] of checks) {
     const saved = host.readPref(key);
     if (saved) el.checked = saved === 'true';
     el.addEventListener('change', () => host.writePref(key, String(el.checked)));
   }
+  // How strongly the imagery prints: faded, the linework and the labels stand out from it.
+  const savedStrength = Number(host.readPref('exportStrength'));
+  if (savedStrength >= 10 && savedStrength <= 100) strength.value = String(savedStrength);
+  const showStrength = () => {
+    $('#export-strength-row').hidden = !imagery.checked;
+    $('#export-strength-value').textContent = `${strength.value}%`;
+  };
+  imagery.addEventListener('change', showStrength);
+  strength.addEventListener('input', showStrength);
+  strength.addEventListener('change', () => host.writePref('exportStrength', strength.value));
+  showStrength();
 
   let unitLabel = '';
   /** Show the box for the open job, or hide it when there is none. */
@@ -135,6 +152,7 @@ export function initExport(host: ExportHost) {
         title: job.doc.job.jobName || fileBase(job.name),
         system: job.system,
         date: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+        surveyed: surveyedOn(job.doc.points.filter((p) => focus.has(p.index))),
         library: job.library,
         focus,
         // A working area drawn round the job belongs on the sheet with it.
@@ -147,8 +165,41 @@ export function initExport(host: ExportHost) {
         download(new Blob([bytes as BlobPart], { type: 'image/vnd.dxf' }), file);
         const turned = Math.abs(layout.rotation) >= 0.05 ? `, its view turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'} to fit` : '';
         const large = layout.fits ? '' : ' The job is larger than the sheet at this scale: the whole of it is in model space.';
-        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${fitted}`;
+        const noPicture = imagery.checked ? ' The imagery is left out: a DXF holds no pictures.' : '';
+        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${fitted}${noPicture}`;
         return;
+      }
+      // The imagery is laid under the sheet as it will be drawn, lined up by the job's own points.
+      let pictured = '';
+      if (imagery.checked) {
+        const { area: on, toPlan, toSheet } = layoutSheet(plan, options);
+        const where = new Map(job.doc.points.map((p) => [p.index, p.coords]));
+        const ties: Tie[] = [];
+        const onSheet: Tie[] = [];
+        for (const p of plan.points) {
+          const c = where.get(p.index);
+          if (c?.mapLon === undefined || c.mapLat === undefined) continue;
+          const tie = { x: p.x, y: p.y, lon: c.mapLon, lat: c.mapLat };
+          ties.push(tie);
+          const [sx, sy] = toSheet(p.x, p.y);
+          if (sx >= on.x && sx <= on.x + on.w && sy >= on.y && sy <= on.y + on.h) onSheet.push(tie);
+        }
+        // The points on the sheet say best where its imagery goes; a job's far control would pull it off.
+        const toWorld = planToWorld(onSheet) ?? planToWorld(ties);
+        if (!toWorld) {
+          pictured = ties.length ? ' The imagery is left out: it takes two points apart from each other to line it up.' : " The imagery is left out: this job isn't placed on the map.";
+        } else {
+          note.textContent = 'Fetching the imagery…';
+          try {
+            const backdrop = await renderBackdrop(on, toPlan, toWorld, Number(strength.value) / 100, { shift: host.imageryShift() });
+            options.imagery = backdrop;
+            pictured = ` The imagery is a picture under the survey, not part of it, and can be a few ${unitLabel === 'm' ? 'metres' : 'feet'} out of place.`;
+            if (backdrop.missing) pictured += ` ${backdrop.missing} of its tiles didn't arrive and are blank.`;
+          } catch (e) {
+            pictured = ` The imagery is left out: ${(e as Error).message}`;
+          }
+          note.textContent = 'Drawing the plan…';
+        }
       }
       const { pdf, layout, labels } = drawSheet(plan, options);
       const bytes = await pdf.bytes();
@@ -156,7 +207,7 @@ export function initExport(host: ExportHost) {
       const turned = Math.abs(layout.rotation) >= 0.05 ? `, turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'} to fit` : '';
       const dropped = labels.shown < labels.wanted ? ` ${labels.shown} of ${labels.wanted} point labels had room: plot a smaller area or a larger sheet for the rest.` : '';
       const large = layout.fits ? '' : ' The job is larger than the sheet at this scale, so its edges are cut off.';
-      note.textContent = `Saved ${file} at ${layout.scale.text}${turned}.${large}${dropped}${fitted}`;
+      note.textContent = `Saved ${file} at ${layout.scale.text}${turned}.${large}${dropped}${fitted}${pictured}`;
     } catch (e) {
       note.classList.add('error');
       note.textContent = (e as Error).message;

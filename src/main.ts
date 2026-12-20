@@ -38,7 +38,7 @@ import { isPointCsv, METRES, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle } from './localgrid';
 import { mapLinksHtml } from './maplinks';
-import { groundDelta, IMAGERY_TILES, initImagery, isZero, type ImageryOffset } from './imagery';
+import { groundDelta, IMAGERY_TILES, initImagery, isZero, mercatorShift, type ImageryOffset } from './imagery';
 import {
   applyPlacement,
   bearingFromPin,
@@ -56,13 +56,20 @@ import {
 } from './placement';
 import { formatProp, latLonDms, unitOf, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
+import { isUnknownText, unknownFile } from './open';
+import { openReport } from './report';
+import type { ReportKind } from './reportfacts';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
-const BASEMAPS: Record<string, string | StyleSpecification> = {
-  streets: 'https://tiles.openfreemap.org/styles/liberty',
-  satellite: {
+const STREETS = 'https://tiles.openfreemap.org/styles/liberty';
+/**
+ * The satellite imagery, over white. Turned down it fades toward the white,
+ * as it does on a printed plan, and the job stands out from it.
+ */
+function satelliteStyle(opacity: number): StyleSpecification {
+  return {
     version: 8,
     glyphs: GLYPHS,
     sources: {
@@ -74,9 +81,12 @@ const BASEMAPS: Record<string, string | StyleSpecification> = {
         attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
       },
     },
-    layers: [{ id: 'imagery', type: 'raster', source: 'imagery' }],
-  },
-};
+    layers: [
+      { id: 'paper', type: 'background', paint: { 'background-color': '#fbfaf6' } },
+      { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': opacity } },
+    ],
+  };
+}
 
 const PALETTE = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#c2255c', '#5c940d', '#6741d9', '#868e96'];
 
@@ -120,6 +130,11 @@ let showBaselines = readPref('showBaselines') === 'true';
 // The basemap chosen last on this device.
 const savedBasemap = readPref('basemap');
 let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' ? savedBasemap : 'streets';
+// How strongly the satellite imagery shows, from a tenth to all of it. Kept on the device.
+const savedOpacity = Number(readPref('imageryOpacity'));
+let imageryOpacity = savedOpacity >= 0.1 && savedOpacity <= 1 ? savedOpacity : 1;
+/** Under this the imagery is pale enough that the job is drawn as it is on the light street map. */
+const PALE = 0.5;
 /** The open job is in assumed coordinates: off the map until placed by hand. */
 let assumedJob = false;
 /** Showing it in its own coordinates on a plain background rather than on the map. */
@@ -133,6 +148,11 @@ let localView = false;
 let drawingFrame: Placement | undefined;
 /** Whether the map is the plain background with a grid, not streets or imagery. */
 const plainView = () => localView || (!doc && !!drawingFrame);
+/**
+ * What the job's colours are tuned for: the basemap, but imagery turned well
+ * down counts as a light map, where pale linework and white text would be lost.
+ */
+const tone = () => (plainView() || (basemap === 'satellite' && imageryOpacity < PALE) ? 'streets' : basemap);
 let library: FeatureLibrary | undefined;
 /** Resolves once the stored libraries have been listed and the last one opened. */
 let libraryReady: Promise<void> = Promise.resolve();
@@ -173,7 +193,7 @@ const surfaceView = initSurfaceView({
 });
 
 const lineMap = initLineMap(map);
-lineMap.setBasemap(basemap);
+lineMap.setBasemap(tone());
 // Total station shots and GNSS baselines, under the linework and the points.
 const observationLines = initObservationLines(map);
 observationLines.setVisible('shot', showShots);
@@ -183,6 +203,7 @@ const exportBox = initExport({
   job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem, sketch: sketch.drawn() } : undefined),
   inView: (p) => p.coords.mapLat !== undefined && map.getBounds().contains([p.coords.mapLon!, p.coords.mapLat]),
   colorOf: () => codeColorFn(true),
+  imageryShift: () => (imageryOffset ? mercatorShift(imageryOffset) : undefined),
   readPref,
   writePref,
 });
@@ -202,7 +223,7 @@ const overlays = initOverlays({
 const drawings = initDrawingLayers({
   map,
   placing: () => drawingPlacing(),
-  basemap: () => (plainView() ? 'streets' : basemap),
+  basemap: () => tone(),
   removed: () => settleDrawingView(),
   above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
 });
@@ -260,6 +281,7 @@ const fieldBook = initFieldBook({
   epoch: mapEpoch,
   geoid: (name) => findGeoid(name),
   summary: () => bookSummary(),
+  startAt,
   setSheet: (expanded) => setSheet(expanded),
 });
 // What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
@@ -331,7 +353,7 @@ map.on('error', (e) => {
 function addPointLayers() {
   if (map.getSource('points')) return;
   const layout = { visibility: 'visible' } as const;
-  observationLines.addLayers(localView ? 'streets' : basemap);
+  observationLines.addLayers(tone());
   lineMap.addLayers(showLines);
   // Tile the points at full precision: the default (z18) quantises them to
   // about 2 cm, which smears shots that are a few hundredths apart.
@@ -581,14 +603,36 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
   }),
 );
 
+/** The points the map frames when a job opens: what was measured on it. Keyed-in control can be kilometres away. */
+function framedPoints(): JxlPoint[] {
+  const located = (doc?.points ?? []).filter((p) => p.coords.mapLat !== undefined);
+  const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
+  return measured.length ? measured : located;
+}
+
+/**
+ * Go straight to where a field book's data is, as its summary has it, while
+ * its files are still on their way. Without this the map sat on the whole
+ * world until the job had downloaded and been read.
+ */
+function startAt(frame: [number, number, number, number]) {
+  const [west, south, east, north] = frame;
+  if (![west, south, east, north].every(Number.isFinite) || west > east || south > north || south < -90 || north > 90) return;
+  const pad = isSheet() ? 30 : 60;
+  map.fitBounds(
+    [
+      [west, south],
+      [east, north],
+    ],
+    { padding: pad, maxZoom: 18, duration: 0 },
+  );
+}
+
 function refreshMap(fit: boolean) {
   (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
   refreshObservations();
   if (!fit || !doc) return;
-  const located = doc.points.filter((p) => p.coords.mapLat !== undefined);
-  // Frame what was measured on this job: keyed-in control can be kilometres away.
-  const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
-  const framed = measured.length ? measured : located;
+  const framed = framedPoints();
   if (!framed.length) return;
   const bounds = new maplibregl.LngLatBounds();
   for (const p of framed) bounds.extend([p.coords.mapLon!, p.coords.mapLat!]);
@@ -627,7 +671,11 @@ for (const [id, kind] of [
 
 // ---------------------------------------------------------------- loading
 
+/** The file opened last, for a problem report about it. */
+let tried: File | undefined;
+
 async function loadFile(file: File) {
+  tried = file;
   if (isSketchFile(file.name)) return addSketch(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
@@ -787,8 +835,9 @@ async function addGeoid(bytes: Uint8Array, fileName: string) {
 function isLibraryFile(name: string, text: string) {
   if (/\.fxl$/i.test(name)) return true;
   if (/\.(jxl|rw5|csv)$/i.test(name)) return false;
-  // Unknown extension: anything that isn't a JobXML job, RW5 or a list of points is tried as a library.
-  return !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
+  // Unknown extension: XML that isn't a JobXML job is tried as a library. What isn't XML at all is
+  // no kind of file the app reads, and load() says so.
+  return !isUnknownText(name, text) && !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
 }
 
 let loaded: { text: string; name: string; size: number } | undefined;
@@ -854,6 +903,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
             usual: book?.order ?? oneOf(readPref('csv.order'), ORDERS),
           });
     } else {
+      if (isUnknownText(name, text)) throw new Error(unknownFile(name));
       doc = parseJxl(text, { proj4: gridDef?.proj4 });
       if (fromBook && !doc.crs.projection && doc.gridOnlyCount) {
         gridDef = fromBook;
@@ -861,7 +911,8 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
       }
     }
   } catch (e) {
-    setStatus((e as Error).message, true);
+    // Escaped: a reader's complaint can quote the file, such as the tag it found.
+    setStatus(esc((e as Error).message), true);
     return;
   }
   // Reloading the same job (a new coordinate system, say) keeps what was known about it.
@@ -951,7 +1002,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   drawings.refresh();
   sketch.refresh();
   libraryReady.then(() => matchJobLibrary(text));
-  if (projectionError) setStatus(projectionError, true);
+  if (projectionError) setStatus(projectionError, true, 'coordinates');
   // A link to one point (…?point=101), such as the AI connector gives out: open on it, once.
   if (askedPoint !== undefined) {
     const wanted = findPoint(doc.points, askedPoint);
@@ -1005,7 +1056,15 @@ function bookSummary(): BookSummary | undefined {
     bounds = bounds ? [Math.min(bounds[0], x), Math.min(bounds[1], y), Math.max(bounds[2], x), Math.max(bounds[3], y)] : [x, y, x, y];
   }
   const crs = assumedJob ? 'Assumed coordinates' : [doc.crs.zoneName || doc.crs.systemName, doc.crs.referenceFrame].filter(Boolean).join(' · ');
-  return { points: doc.points.filter((p) => !p.deleted).length, bounds, crs: crs || undefined };
+  // Where the map goes when the book is next opened. Not for a job on a plain background: its places aren't on the map.
+  let frame: BookSummary['frame'];
+  if (!plainView()) {
+    for (const p of framedPoints()) {
+      const [x, y] = [p.coords.mapLon!, p.coords.mapLat!];
+      frame = frame ? [Math.min(frame[0], x), Math.min(frame[1], y), Math.max(frame[2], x), Math.max(frame[3], y)] : [x, y, x, y];
+    }
+  }
+  return { points: doc.points.filter((p) => !p.deleted).length, frame, bounds, crs: crs || undefined };
 }
 
 /** The job's grid points don't fit its coordinate system, so they look assumed. */
@@ -1053,7 +1112,9 @@ function renderProjection() {
   } else {
     text = `${n} only have grid coordinates. Choose their coordinate system to place them on the map.`;
   }
-  $('#proj-text').innerHTML = text;
+  // Points that the chosen system doesn't place: something to tell the people who look after the app.
+  const stuck = !localView && !placement && remaining > 0 && (gridAssumed || rw5 || csv || dwg);
+  $('#proj-text').innerHTML = text + (stuck ? ' <button type="button" class="report-link">Report this problem</button>' : '');
   // Two ways to show a job in assumed coordinates: placed on the map, or in
   // its own coordinates on a plain background.
   $('#place-offer').hidden = !assumedJob;
@@ -1096,11 +1157,54 @@ function renderLoadStatus() {
   );
 }
 
-function setStatus(html: string, error = false) {
+/** What the status line's report button is about. */
+let statusKind: ReportKind = 'file';
+
+/** Say something in the status line. An error comes with a way to report it. */
+function setStatus(html: string, error = false, kind: ReportKind = 'file') {
   const el = $('#status');
   el.innerHTML = html;
   el.classList.toggle('error', error);
+  if (!error) return;
+  statusKind = kind;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'report-link';
+  button.textContent = 'Report this problem';
+  el.append(button);
 }
+
+/** What the page knows that helps with a report: nothing that names the job. */
+function reportFacts(): [string, string][] {
+  const facts: [string, string][] = [];
+  if (doc) {
+    facts.push(['Read as', `${doc.format ?? 'JobXML'}, ${doc.points.length} points`]);
+    const system = mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'assumed coordinates' : '');
+    if (system) facts.push(['Coordinate system', system]);
+    if (doc.crs.distanceUnits) facts.push(['Distance unit', doc.crs.distanceUnits]);
+  }
+  const asked = $<HTMLInputElement>('#proj-input').value.trim();
+  if (asked) facts.push(['Coordinate system typed', asked.slice(0, 200)]);
+  return facts;
+}
+
+function report(kind: ReportKind, seen?: string) {
+  const file = tried;
+  void openReport({ kind, seen, file: file && { name: file.name, size: file.size, blob: () => file }, facts: reportFacts() });
+}
+
+$('#status').addEventListener('click', (e) => {
+  const button = (e.target as HTMLElement).closest('.report-link');
+  if (!button) return;
+  // What the status line says, without the button's own words.
+  const said = $('#status').cloneNode(true) as HTMLElement;
+  said.querySelector('.report-link')?.remove();
+  report(statusKind, said.innerText || said.textContent || '');
+});
+$('#projection').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('.report-link')) report('coordinates', $('#proj-text').textContent?.replace(/Report this problem\s*$/, '') ?? '');
+});
+$('#report-open').addEventListener('click', () => report('other'));
 
 $<HTMLInputElement>('#file-input').addEventListener('change', (e) => {
   const input = e.target as HTMLInputElement;
@@ -1333,7 +1437,7 @@ $('#proj-form').addEventListener('submit', async (e) => {
     // The owner's choice becomes the field book's coordinate system.
     fieldBook.projectionChosen(input, def);
   } catch (err) {
-    setStatus(`Couldn't use that coordinate system: ${esc((err as Error).message)}`, true);
+    setStatus(`Couldn't use that coordinate system: ${esc((err as Error).message)}`, true, 'coordinates');
   }
 });
 
@@ -1403,13 +1507,126 @@ function writePref(key: string, value: string) {
 
 // ---------------------------------------------------------------- sidebar
 
-// On narrow screens the sidebar is a panel under the map that can be expanded.
+// On narrow screens the sidebar is a menu under the map, with a bar between
+// the two. The screen is all map (the menu hidden), shared between them, or
+// all menu. The button on the bar steps from one to the next, and dragging
+// the bar sets how the screen is shared.
 const sheet = $('#sidebar');
+const sheetBar = $('#sheet-bar');
+const sheetToggle = $<HTMLButtonElement>('#sheet-toggle');
 const isSheet = () => window.matchMedia('(max-width: 760px)').matches;
-function setSheet(expanded: boolean) {
-  sheet.classList.toggle('expanded', expanded);
+type SheetState = 'hidden' | 'partial' | 'full';
+let sheetState: SheetState = 'partial';
+/** Which way the button steps from the shared screen: on to all menu, or back to all map. */
+let sheetUp = false;
+/** The least of the screen, in pixels, that the map or the menu keeps while they share it. */
+const SHEET_LEAST = 96;
+
+const CHEVRON = (up: boolean) =>
+  `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M3.5 10.5 8 6l4.5 4.5' : 'M3.5 6 8 10.5 12.5 6'}"/></svg>`;
+
+function setSheetState(next: SheetState) {
+  // Coming from all map the button goes on up; coming from all menu, on down.
+  if (sheetState === 'hidden' && next === 'partial') sheetUp = true;
+  if (sheetState === 'full' && next === 'partial') sheetUp = false;
+  sheetState = next;
+  document.body.classList.toggle('sheet-hidden', next === 'hidden');
+  document.body.classList.toggle('sheet-full', next === 'full');
+  // The button says what a tap gives more of.
+  const up = next === 'hidden' || (next === 'partial' && sheetUp);
+  sheetToggle.innerHTML = `${CHEVRON(up)}<span>${up ? 'Menu' : 'Map'}</span>`;
+  sheetToggle.setAttribute('aria-label', next === 'hidden' ? 'Show the menu' : next === 'full' ? 'Show the map' : sheetUp ? 'Make the menu fill the screen' : 'Hide the menu, for all of the map');
+  sheetBar.title = next === 'partial' ? 'Drag to give the map or the menu more of the screen' : '';
 }
-$('#sheet-handle').addEventListener('click', () => setSheet(!sheet.classList.contains('expanded')));
+
+/** One step: all map, shared, all menu, and back again. */
+function stepSheet() {
+  setSheetState(sheetState === 'partial' ? (sheetUp ? 'full' : 'hidden') : 'partial');
+}
+
+/**
+ * What the rest of the page asks for: `true` when the menu holds what the
+ * person needs next, `false` when the map does. Each is one step that way,
+ * and asking for the map never puts the menu away altogether.
+ */
+function setSheet(expanded: boolean) {
+  if (expanded) setSheetState(sheetState === 'hidden' ? 'partial' : 'full');
+  else if (sheetState === 'full') setSheetState('partial');
+}
+
+/** How much of the screen the bar and the menu take when they share it, as a fraction of its height. */
+function setSheetShare(share: number | undefined) {
+  if (share === undefined) document.documentElement.style.removeProperty('--sheet-height');
+  else document.documentElement.style.setProperty('--sheet-height', `${(share * 100).toFixed(2)}dvh`);
+}
+const savedShare = Number(readPref('sheetShare'));
+if (savedShare > 0.1 && savedShare < 0.9) setSheetShare(savedShare);
+setSheetState('partial');
+
+// A drag moves the bar; the bar holds the pointer meanwhile, so a drag begun
+// on the button works too. A tap steps, but on its click and not when the
+// finger lifts: a phone sends the click afterwards to whatever is under the
+// finger by then, which would be the map where the bar had been.
+let sheetDrag: { id: number; from: number; grip: number; moved: boolean } | undefined;
+/** When a drag of the bar last ended, so the click a mouse sends after it isn't taken for a tap. */
+let sheetDragged = 0;
+sheetBar.addEventListener('pointerdown', (e) => {
+  if (!isSheet() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const box = sheetBar.getBoundingClientRect();
+  // From the finger to the top of the menu, which is the bottom of the bar.
+  sheetDrag = { id: e.pointerId, from: e.clientY, grip: box.bottom - e.clientY, moved: false };
+  sheetBar.setPointerCapture(e.pointerId);
+  // With a mouse, a press that starts selecting text or dragging a selection would take the pointer away.
+  e.preventDefault();
+});
+sheetBar.addEventListener('dragstart', (e) => e.preventDefault());
+sheetBar.addEventListener('pointermove', (e) => {
+  if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+  if (!sheetDrag.moved && Math.abs(e.clientY - sheetDrag.from) < 6) return;
+  if (!sheetDrag.moved) {
+    sheetDrag.moved = true;
+    // The button in the map's corner stands in for a bar at the foot of the screen.
+    if (sheetState === 'hidden') sheetDrag.grip = sheetBar.offsetHeight / 2;
+    if (sheetState !== 'partial') setSheetState('partial');
+    document.body.classList.add('sheet-dragging');
+  }
+  const screen = window.innerHeight;
+  const menu = Math.min(screen - 40, Math.max(0, screen - e.clientY - sheetDrag.grip));
+  document.documentElement.style.setProperty('--sheet-height', `${menu + 40}px`);
+});
+const sheetLetGo = (e: PointerEvent) => {
+  if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+  const { moved } = sheetDrag;
+  sheetDrag = undefined;
+  document.body.classList.remove('sheet-dragging');
+  if (!moved) return;
+  sheetDragged = performance.now();
+  if (e.type === 'pointercancel') return setSheetShare(savedShareNow());
+  // Let go near the foot of the screen puts the menu away; near the top, it takes the screen.
+  const screen = window.innerHeight;
+  const taken = sheet.getBoundingClientRect().height + 40;
+  if (taken < SHEET_LEAST) {
+    setSheetShare(savedShareNow());
+    setSheetState('hidden');
+  } else if (screen - taken < SHEET_LEAST) {
+    setSheetShare(savedShareNow());
+    setSheetState('full');
+  } else {
+    writePref('sheetShare', (taken / screen).toFixed(4));
+    setSheetShare(taken / screen);
+  }
+};
+sheetBar.addEventListener('pointerup', sheetLetGo);
+sheetBar.addEventListener('pointercancel', sheetLetGo);
+/** The share last kept on this device, if any. */
+function savedShareNow(): number | undefined {
+  const v = Number(readPref('sheetShare'));
+  return v > 0.1 && v < 0.9 ? v : undefined;
+}
+// A tap anywhere on the bar, or the button pressed from the keyboard.
+sheetBar.addEventListener('click', () => {
+  if (isSheet() && performance.now() - sheetDragged > 400) stepSheet();
+});
 
 document.querySelectorAll<HTMLButtonElement>('#tabs button').forEach((b) =>
   b.addEventListener('click', () => showTab(b.dataset.tab!)),
@@ -1477,7 +1694,8 @@ function showDetail() {
   showingDetail = true;
   showTab('points');
   setSelectedFilter();
-  if (isSheet()) setSheet(false);
+  // The properties are in the menu, and what they are of is on the map: show both.
+  if (isSheet() && sheetState !== 'partial') setSheetState('partial');
   renderTable();
   renderDetail();
   // Bring the properties to the top of the panel.
@@ -1779,19 +1997,38 @@ function contourUnit(): ContourUnit {
 }
 
 function basemapStyle(): string | StyleSpecification {
-  return basemap === 'topo' ? topoStyle(GLYPHS, contourUnit(), terrainUrls()) : BASEMAPS[basemap];
+  return basemap === 'topo' ? topoStyle(GLYPHS, contourUnit(), terrainUrls()) : basemap === 'satellite' ? satelliteStyle(imageryOpacity) : STREETS;
 }
 
-/** Names a basemap style, so that it's only swapped when it would change. */
-const basemapKey = () => (basemap === 'topo' ? `topo-${contourUnit()}` : basemap);
+/**
+ * Names a basemap style, so that it's only swapped when it would change.
+ * Pale imagery is a style of its own: the job over it is drawn in other colours.
+ */
+const basemapKey = () => (basemap === 'topo' ? `topo-${contourUnit()}` : basemap === 'satellite' && imageryOpacity < PALE ? 'satellite-pale' : basemap);
 
 function renderBasemapToggle() {
   document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((b) => {
     b.classList.toggle('active', b.dataset.basemap === basemap);
     if (b.dataset.basemap === 'topo') b.title = `Hill shading and contours (at a site, every ${contourNote(contourUnit())}) from public elevation data, not from the survey`;
   });
+  // The imagery's strength is offered while the imagery is what's shown.
+  $('#imagery-opacity').hidden = basemap !== 'satellite' || plainView();
+  $<HTMLInputElement>('#imagery-opacity-range').value = String(Math.round(imageryOpacity * 100));
+  $('#imagery-opacity-value').textContent = `${Math.round(imageryOpacity * 100)}%`;
 }
 renderBasemapToggle();
+
+// Sliding fades the imagery as it goes. The job's colours follow once the
+// slider is let go, since that redraws the map.
+$<HTMLInputElement>('#imagery-opacity-range').addEventListener('input', (e) => {
+  imageryOpacity = Math.min(1, Math.max(0.1, Number((e.target as HTMLInputElement).value) / 100));
+  $('#imagery-opacity-value').textContent = `${Math.round(imageryOpacity * 100)}%`;
+  if (map.getLayer('imagery')) map.setPaintProperty('imagery', 'raster-opacity', imageryOpacity);
+});
+$<HTMLInputElement>('#imagery-opacity-range').addEventListener('change', () => {
+  writePref('imageryOpacity', String(imageryOpacity));
+  applyStyle();
+});
 
 document.querySelectorAll<HTMLButtonElement>('#basemap-toggle button').forEach((b) =>
   b.addEventListener('click', () => {
@@ -1818,7 +2055,7 @@ function applyStyle() {
   drawings.styleGone();
   sketch.styleGone();
   // Linework colours are tuned for a light background or for imagery.
-  lineMap.setBasemap(local ? 'streets' : basemap);
+  lineMap.setBasemap(tone());
   map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
 }
 

@@ -394,6 +394,7 @@ export const TOOLS: ToolSpec[] = [
         elevations: flag('Label each point with its elevation.'),
         codes: flag('Label each point with its code.'),
         north_up: flag("Keep north up instead of turning the job to fit the sheet."),
+        imagery: flag('Lay the satellite imagery under the plan, at the strength the page has set. A PDF only, and it needs a connection.'),
       },
       ['format'],
     ),

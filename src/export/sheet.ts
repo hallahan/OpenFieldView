@@ -4,7 +4,7 @@
 
 import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
 import type { Unit } from '../properties';
-import { Pdf, textWidth, type Font, type Rgb, type TextOptions } from './pdf';
+import { Pdf, textWidth, type Font, type PdfImage, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
 
 export type SheetName = 'ros' | 'tabloid' | 'letter';
@@ -30,6 +30,51 @@ export const SHEETS: Record<SheetName, Sheet> = {
   tabloid: { name: 'tabloid', label: '11 × 17 in', width: 17 * INCH, height: 11 * INCH, margin: INCH / 2, strip: 19 },
   letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16 },
 };
+
+/**
+ * The days some points were measured on, oldest first, as YYYY-MM-DD: the day
+ * the data collector stored each, by the collector's own clock, so no time
+ * zone is applied. A points file or a drawing holds no times and gives none.
+ */
+export function fieldDays(points: { stored: string }[]): string[] {
+  const days = new Set<string>();
+  for (const p of points) {
+    // JobXML, .job and TBC write the year first; Carlson writes month-day-year.
+    const iso = p.stored.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const us = iso ? null : p.stored.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    const [y, m, d] = iso ? [+iso[1], +iso[2], +iso[3]] : us ? [+us[3], +us[1], +us[2]] : [0, 0, 0];
+    // A clock that was never set reads 1980, the start of GPS time.
+    if (y < 1990 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) continue;
+    days.add(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  }
+  return [...days].sort();
+}
+
+/**
+ * Days of field work in words: one day, or the first to the last, with how
+ * many days there were when they don't run on. Empty when there are none.
+ */
+export function daySpan(days: string[], locale?: string): string {
+  if (!days.length) return '';
+  const at = (day: string) => new Date(`${day}T00:00:00Z`);
+  const format = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const [first, last] = [days[0], days[days.length - 1]];
+  if (first === last) return format.format(at(first));
+  // The spaces a range is written with are ones the plan's fonts don't have.
+  const range = format.formatRange(at(first), at(last)).replace(/[\u2009\u202f\u00a0]/g, ' ');
+  const whole = Math.round((at(last).getTime() - at(first).getTime()) / 86_400_000) + 1;
+  return days.length < whole ? `${range} (${days.length} days)` : range;
+}
+
+/**
+ * When the points on a plan were measured, for its title strip. A point keyed
+ * in carries the day it was typed, which is not field work, so those count
+ * only when nothing else on the plan has a date.
+ */
+export function surveyedOn(points: { stored: string; type: string }[], locale?: string): string {
+  const measured = fieldDays(points.filter((p) => p.type !== 'Keyed in'));
+  return daySpan(measured.length ? measured : fieldDays(points), locale) || 'not dated in the file';
+}
 
 /** A scale a plan is plotted at. */
 export interface PlotScale {
@@ -72,12 +117,21 @@ export interface SheetOptions {
   system?: string;
   /** More lines for the title strip. */
   notes?: string[];
+  /** When the plan was made, as it is to read in the title strip. */
   date?: string;
+  /** When the field data on the plan was measured (`daySpan`), as it is to read in the title strip. */
+  surveyed?: string;
   library?: FeatureLibrary;
   /** The points to frame, by their index in the job. Left out: all of them. */
   focus?: Set<number>;
   /** More places the sheet must hold, whatever the focus: what was drawn round the job by hand. */
   hold?: XY[];
+  /**
+   * A picture of the ground for under the plan, made to fill the drawing
+   * area of this plan on this sheet (export/backdrop.ts), with whose it is.
+   * A PDF only: a CAD drawing holds no pictures.
+   */
+  imagery?: { image: PdfImage; credit: string };
   now?: Date;
 }
 
@@ -295,6 +349,16 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
   const linework = new Taken();
   const inArea = (x: number, y: number, pad = 0) => x >= area.x + pad && x <= area.x + area.w - pad && y >= area.y + pad && y <= area.y + area.h - pad;
 
+  const imagery = options.imagery;
+  if (imagery) {
+    pdf.layer('Imagery', () => pdf.image(area.x, area.y, area.w, area.h, imagery.image));
+    // Whose the imagery is goes in the corner, and labels keep off it.
+    const w = textWidth(imagery.credit, 'Helvetica', CREDIT);
+    taken.add({ x0: area.x + area.w - w - 2.4, y0: area.y, x1: area.x + area.w, y1: area.y + CREDIT + 2 });
+    // Over a picture, text is outlined in white so it can be read.
+    pdf.textHalo = 0.5;
+  }
+
   pdf.layer('Grid', () => pdf.clipped(area.x, area.y, area.w, area.h, () => drawGrid(pdf, plan, layout, taken)));
 
   pdf.layer('Linework', () =>
@@ -338,6 +402,10 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
     });
   }
 
+  if (imagery) {
+    pdf.layer('Imagery', () => pdf.text(area.x + area.w - 1.2, area.y + 1.2, imagery.credit, { size: CREDIT, align: 'right', color: [0.25, 0.25, 0.25] }));
+    pdf.textHalo = 0;
+  }
   pdf.layer('Border and title', () => drawFrame(pdf, plan, layout, options, labels));
   return { pdf, layout, labels };
 }
@@ -345,6 +413,8 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
 /** Text height of point labels and grid values, in millimetres (the size of the type, not of its capitals). */
 const LABEL = 2.1;
 const GRID_LABEL = 1.9;
+/** Text height of the line that says whose the imagery is. */
+const CREDIT = 1.6;
 
 /** The grid ticks and the names of the grid lines, for a drawing that has no labels to keep them clear of. */
 export function drawTicks(canvas: Canvas, plan: Plan, layout: SheetLayout) {
@@ -595,7 +665,7 @@ export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options:
   const t = strip / 8;
   const pad = strip * 0.16;
 
-  // Right: the north arrow in a box of its own, then the date and the sheet.
+  // Right: the north arrow in a box of its own, then the dates and the sheet.
   const arrowBox = strip;
   const ax = x0 + w - arrowBox / 2;
   const ay = y0 + strip / 2;
@@ -607,10 +677,14 @@ export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options:
 
   // Middle: the scale and its bar.
   const barRoom = Math.min(70, w * 0.26);
-  const rightText = [options.date ?? '', sheet.label, 'OpenFieldView'].filter(Boolean);
+  // Two dates, and which is which: when the data was measured, and when this sheet was made from it.
+  const rightText = [options.surveyed ? `Field data: ${options.surveyed}` : '', options.date ? `Prepared: ${options.date}` : '', sheet.label, 'OpenFieldView'].filter(Boolean);
   const rightW = Math.max(...rightText.map((s) => textWidth(s, 'Helvetica', t * 1.1))) + pad;
   const rightX = x0 + w - arrowBox - pad;
-  rightText.forEach((s, i) => pdf.text(rightX, y0 + strip - pad - t * 0.9 - i * t * 1.75, s, { size: t * 1.1, align: 'right', color: i === 2 ? GREY : BLACK }));
+  const rightTop = strip - pad - t * 0.9;
+  // Three lines sit as they always have; a fourth draws them closer, down to just above the border.
+  const rightStep = Math.min(t * 1.75, (rightTop - t * 0.95) / Math.max(1, rightText.length - 1));
+  rightText.forEach((s, i) => pdf.text(rightX, y0 + rightTop - i * rightStep, s, { size: t * 1.1, align: 'right', color: s === 'OpenFieldView' ? GREY : BLACK }));
   const midX = rightX - rightW - barRoom;
   pdf.line([
     [midX - pad, y0],

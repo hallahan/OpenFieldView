@@ -1,23 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- OpenFieldView binoculars on an orange tile. Same drawing as binoculars.svg. -->
-  <defs>
-    <clipPath id="tile"><rect width="64" height="64" rx="14"/></clipPath>
-    <clipPath id="lens"><circle cx="19" cy="42" r="8.5"/><circle cx="45" cy="42" r="8.5"/></clipPath>
-  </defs>
-  <g clip-path="url(#tile)">
-    <rect width="64" height="64" fill="#c2410c"/>
-    <g fill="#404d45">
-      <path d="M13 16Q13 12 17 12H23Q27 12 27 16L29.5 36H8.5Z"/>
-      <path d="M37 16Q37 12 41 12H47Q51 12 51 16L55.5 36H34.5Z"/>
-      <rect x="25" y="21" width="14" height="10" rx="3"/>
-      <circle cx="19" cy="42" r="12.5"/>
-      <circle cx="45" cy="42" r="12.5"/>
-    </g>
-    <rect x="28.5" y="13" width="7" height="7.5" rx="2" fill="#6c8073"/>
-    <g clip-path="url(#lens)">
-      <rect width="64" height="64" fill="#98b3a1"/>
-      <circle cx="15.5" cy="38.5" r="2.4" fill="#fffbf0"/>
-      <circle cx="41.5" cy="38.5" r="2.4" fill="#fffbf0"/>
-    </g>
+  <!-- Drawn without clip paths: Safari on iPhone drew only the lens highlights when the lenses were clipped inside the clipped tile. -->
+  <rect width="64" height="64" rx="14" fill="#c2410c"/>
+  <g fill="#404d45">
+    <path d="M13 16Q13 12 17 12H23Q27 12 27 16L29.5 36H8.5Z"/>
+    <path d="M37 16Q37 12 41 12H47Q51 12 51 16L55.5 36H34.5Z"/>
+    <rect x="25" y="21" width="14" height="10" rx="3"/>
+    <circle cx="19" cy="42" r="12.5"/>
+    <circle cx="45" cy="42" r="12.5"/>
+  </g>
+  <rect x="28.5" y="13" width="7" height="7.5" rx="2" fill="#6c8073"/>
+  <g fill="#98b3a1">
+    <circle cx="19" cy="42" r="8.5"/>
+    <circle cx="45" cy="42" r="8.5"/>
+  </g>
+  <g fill="#fffbf0">
+    <circle cx="15.5" cy="38.5" r="2.4"/>
+    <circle cx="41.5" cy="38.5" r="2.4"/>
   </g>
 </svg>

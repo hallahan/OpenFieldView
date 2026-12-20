@@ -63,6 +63,39 @@ describe('the PDF writer', () => {
     expect(content(bytes).match(/\/OC \/L0 BDC/g)).toHaveLength(2);
   });
 
+  it('holds a picture, as the JPEG it came as', async () => {
+    const pdf = new Pdf(100, 100, { title: 'Picture' });
+    // Not a picture anyone could look at: the writer passes the bytes on untouched.
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 250, 251, 0xff, 0xd9]);
+    pdf.image(10, 20, 60, 40, { jpeg, width: 300, height: 200 });
+    pdf.text(12, 22, 'over it', { size: 2 });
+    const bytes = await pdf.bytes();
+    const s = text(bytes);
+    expect(s).toContain('/Subtype /Image /Width 300 /Height 200 /ColorSpace /DeviceRGB /BitsPerComponent 8');
+    expect(s).toContain(`/Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n${text(jpeg)}\nendstream`);
+    // The page names it, and stretches it over the rectangle.
+    const at = Number(/\/XObject << \/Im0 (\d+) 0 R >>/.exec(s)![1]);
+    expect(s).toContain(`${at} 0 obj\n<< /Type /XObject /Subtype /Image`);
+    expect(content(bytes)).toContain('q 60 0 0 40 10 20 cm /Im0 Do Q');
+    // The table of objects still finds every one of them, past the picture's bytes.
+    const xref = Number(/startxref\n(\d+)/.exec(s)![1]);
+    const offsets = [...s.slice(xref).matchAll(/(\d{10}) 00000 n /g)].map((m) => Number(m[1]));
+    offsets.forEach((o, i) => expect(s.slice(o, o + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`));
+  });
+
+  it('outlines text in white when asked, for reading over a picture', async () => {
+    const pdf = new Pdf(100, 100, { title: 'Outlined' });
+    pdf.text(5, 5, 'plain', { size: 2 });
+    pdf.textHalo = 0.5;
+    pdf.text(5, 15, 'outlined', { size: 2 });
+    pdf.textHalo = 0;
+    pdf.text(5, 25, 'plain again', { size: 2 });
+    const c = content(await pdf.bytes());
+    // The outline is the letters stroked in white, under the letters themselves.
+    expect(c).toMatch(/q BT 1 1 1 RG 0\.5 w \[\] 0 d 1 Tr [^\n]*\(outlined\) Tj ET Q\nBT 0 0 0 rg [^\n]*\(outlined\) Tj ET/);
+    expect(c.match(/1 Tr/g)).toHaveLength(1);
+  });
+
   it('measures text with the font metrics', () => {
     // 556 per digit in Helvetica.
     expect(textWidth('1234', 'Helvetica', 10)).toBeCloseTo(22.24, 6);

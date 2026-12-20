@@ -50,7 +50,7 @@ button.link { background: none; border: none; color: var(--link); padding: 0; al
 /* A job in its own coordinates: no basemaps to switch between, nowhere to locate. */
 #local-badge { display: none; align-items: center; padding: 6px 12px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); background: #404d45; color: #fff; font: 600 14px var(--font-sans); white-space: nowrap; }
 .local-view #local-badge { display: flex; }
-.local-view #basemap-toggle, .local-view #align-imagery, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
+.local-view #basemap-toggle, .local-view #align-imagery, .local-view #imagery-opacity, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
 #proj-form { display: flex; gap: 6px; }
 #units-row, #order-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #units-row[hidden], #order-row[hidden] { display: none; }
@@ -146,6 +146,18 @@ summary { cursor: pointer; color: var(--muted); }
   background: #fffbf0; color: #1e1b4b;
 }
 #align-imagery.active, #place-job.active, #draw-toggle.active { background: var(--accent); color: #fff; }
+/* How strongly the satellite imagery shows: beside the basemap buttons while it is the basemap. */
+#imagery-opacity {
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  background: #fffbf0; color: #1e1b4b; font-size: 13px;
+}
+#imagery-opacity[hidden] { display: none; }
+#imagery-opacity input { width: 96px; margin: 0; accent-color: #404d45; }
+#imagery-opacity output, .strength output { min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
+/* The same for the imagery under a plan. */
+.strength { display: flex; align-items: center; gap: 8px; }
+.strength[hidden] { display: none; }
+.strength input { width: 120px; margin: 0; accent-color: var(--accent); }
 /* A dot when this job's imagery has been moved, or something is drawn on the map. */
 #align-imagery.moved::after, #place-job.moved::after, #draw-toggle.has::after {
   content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
@@ -209,7 +221,7 @@ summary { cursor: pointer; color: var(--muted); }
   background: rgba(232, 89, 12, .15); border: 4px dashed var(--accent); font-size: 24px; color: var(--accent); pointer-events: none;
 }
 #drop-overlay[hidden] { display: none; }
-#sheet-handle { display: none; }
+#sheet-bar { display: none; }
 
 .view { display: flex; flex-direction: column; gap: 12px; }
 select {
@@ -235,6 +247,9 @@ a { color: var(--accent); }
   table.kv th, table.kv td { padding: 7px 6px; }
   #basemap-toggle button, #view-3d button { padding: 10px 14px; }
   #align-imagery, #place-job, #draw-toggle, #local-badge { padding: 10px 14px; }
+  #imagery-opacity { padding: 8px 12px; font-size: 15px; }
+  #imagery-opacity input { width: 120px; height: 24px; }
+  .strength input { width: 150px; height: 24px; }
   #place-offer button { padding: 11px 16px; }
   #align-bar, #place-bar { top: 62px; }
   #place-rotation { font-size: 16px; padding: 9px 10px; }
@@ -265,21 +280,46 @@ a { color: var(--accent); }
 @media (max-width: 760px) {
   #app { flex-direction: column; height: 100dvh; }
   main { order: 1; min-height: 0; }
+  /* The bar and the menu together take --sheet-height of the screen: 42dvh
+     until the bar is dragged somewhere else. */
+  #sheet-bar {
+    order: 2; display: flex; align-items: center; justify-content: center; position: relative; flex: 0 0 auto;
+    box-sizing: border-box; height: 40px; border-top: 1px solid var(--border); background: var(--sage);
+    touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none;
+  }
+  #sheet-bar .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--active); opacity: .5; }
+  #sheet-toggle {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px;
+    padding: 5px 12px 5px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--fg);
+    font: 600 14px var(--font-sans); cursor: pointer;
+  }
+  #sheet-toggle svg { width: 16px; height: 16px; flex: none; }
   #sidebar {
-    order: 2; width: auto; height: 42dvh; flex-shrink: 0;
+    order: 3; width: auto; height: calc(var(--sheet-height, 42dvh) - 40px); flex-shrink: 0;
     padding: 0 14px calc(14px + env(safe-area-inset-bottom));
-    border-right: none; border-top: 1px solid var(--border); transition: height .2s ease;
+    border-right: none;
   }
-  #sidebar.expanded { height: 82dvh; }
-  #sheet-handle {
-    display: flex; justify-content: center; position: sticky; top: 0; z-index: 2;
-    margin: 0 -14px; padding: 10px 0 6px; background: var(--bg); border: none; flex-shrink: 0;
+  /* All map: the menu is put away, and the button waits in the map's corner. */
+  .sheet-hidden #sidebar { display: none; }
+  .sheet-hidden #sheet-bar {
+    /* Above the line that says whose the map is, which runs the width of a phone. */
+    position: fixed; z-index: 4; left: 10px; bottom: calc(46px + env(safe-area-inset-bottom)); height: auto;
+    border: none; background: none; cursor: default;
   }
-  #sheet-handle span { width: 44px; height: 5px; border-radius: 3px; background: var(--border); }
+  .sheet-hidden #sheet-bar .grab { display: none; }
+  .sheet-hidden #sheet-toggle {
+    position: static; transform: none; padding: 10px 16px 10px 12px; font-size: 15px; background: #fffbf0; color: #1e1b4b;
+    border: none; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  }
+  /* All menu: it lies over the map, which keeps its size underneath. */
+  .sheet-full #sheet-bar { position: fixed; z-index: 6; top: 0; left: 0; right: 0; height: calc(40px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-top: none; }
+  .sheet-full #sidebar { position: fixed; z-index: 5; inset: calc(40px + env(safe-area-inset-top)) 0 0 0; height: auto; background: var(--bg); }
+  /* While the bar is dragged, nothing under the finger is selected or scrolled. */
+  .sheet-dragging { user-select: none; -webkit-user-select: none; }
+  .sheet-dragging #sidebar { pointer-events: none; }
   header .sub { display: none; }
-  #points-table th { top: 21px; }
-  .detail-head { top: 21px; margin: 0 -14px; padding: 6px 14px 10px; }
-  #point-detail { scroll-margin-top: 21px; }
+  #points-table th { top: 0; }
+  .detail-head { top: 0; margin: 0 -14px; padding: 6px 14px 10px; }
 }
 
 /* Typography and the theoutpost.io look: serif for reading, sans for
@@ -302,9 +342,7 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #points-table td:nth-child(-n+2), table.kv td, #proj-input { font-size: 16px; font-weight: 500; }
 }
 @media (max-width: 760px) {
-  #sheet-handle { background: var(--sage); }
-  #sheet-handle span { background: var(--active); opacity: .5; }
-  header { margin: -12px -14px 0; padding: 0 14px 10px; }
+  header { margin: 0 -14px; padding: 2px 14px 10px; }
   h1 { font-size: 20px; }
 }
 /* Phones, and the controller upright, where the map is only 420px wide. */
@@ -369,12 +407,12 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 .sk-handle.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--sk, #d6336c); }
 /* Phones: drawing takes the panel's place under the map, so the map stays clear. */
 @media (max-width: 760px) {
-  .drawing #sidebar { display: none; }
+  .drawing #sidebar, .drawing #sheet-bar { display: none; }
   .drawing main { display: flex; flex-direction: column; }
   .drawing #map { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
   #draw-bar {
     /* As tall as the panel it stands in for, whatever it holds, so the map never jumps under a finger. */
-    position: static; flex: 0 0 auto; box-sizing: border-box; height: 42dvh; max-width: none; max-height: none; gap: 7px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    position: static; flex: 0 0 auto; box-sizing: border-box; height: var(--sheet-height, 42dvh); max-width: none; max-height: none; gap: 7px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
     padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
   }
   .draw-tools { flex-wrap: wrap; justify-content: space-between; }
@@ -592,6 +630,12 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 #book-photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
 #book-photo-grid figcaption { display: flex; flex-direction: column; align-items: flex-start; font: 12px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; margin-top: 2px; }
 #book-add { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+/* All of a field book as one zip: a quiet button under its files. */
+#book-zip-row { display: flex; flex-direction: column; gap: 4px; }
+#book-zip-row[hidden] { display: none; }
+#book-zip { align-self: flex-start; }
+#book-zip-note { margin: 0; font-size: 13.5px; }
+#book-zip-note:empty { display: none; }
 .book-add-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .book-add-buttons > * { flex: 1 1 120px; }
 .book-add-buttons #book-add-again { flex-basis: 100%; }

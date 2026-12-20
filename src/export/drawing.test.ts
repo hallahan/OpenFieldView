@@ -29,7 +29,7 @@ function moved(plan: Plan, to: (x: number, y: number) => [number, number]): Plan
   };
 }
 
-const options: SheetOptions = { sheet: 'letter', title: 'Coded job', system: 'NAD83(2011) / California zone 3', date: '19 December 2026', labels: { name: true }, library, rotation: 'fit' };
+const options: SheetOptions = { sheet: 'letter', title: 'Coded job', system: 'NAD83(2011) / California zone 3', date: '19 December 2026', surveyed: '14 – 16 December 2026', labels: { name: true }, library, rotation: 'fit' };
 
 const save = (name: string, bytes: Uint8Array) => {
   if (process.env.DXF_OUT) writeFileSync(`${process.env.DXF_OUT}/${name}.dxf`, bytes);
@@ -188,6 +188,9 @@ describe('a plan as a DXF drawing', () => {
     const texts = sheet.filter((r) => r.type === 'TEXT').map((r) => r.get(1));
     expect(texts).toContain('Coded job');
     expect(texts).toContain('Scale 1 in = 40 ft');
+    // The title strip's two dates: when the data was measured and when the sheet was made.
+    expect(texts).toContain('Prepared: 19 December 2026');
+    expect(texts.some((t) => /^Field data: 14 .+ 16 December 2026$/.test(t ?? ''))).toBe(true);
     expect(texts.some((t) => t?.includes('California zone 3'))).toBe(true);
     // Grid ticks carry their coordinates.
     expect(sheet.filter((r) => r.get(8) === LAYERS.ticks && r.type === 'LINE').length).toBeGreaterThan(8);

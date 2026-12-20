@@ -27,6 +27,8 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
 
+**On a phone** the map is on top and the menu (everything else on the page) is under it, with a bar between them. The button on the bar steps between three ways to share the screen: all map with the menu put away, the two together, and all menu. Its arrow and word say what the next tap gives more of, **Map** or **Menu**; with the menu away it waits in the map's lower left corner. Drag the bar to give the map or the menu more of the screen, and the split is remembered on the device. Let go near the foot of the screen and the menu is put away; near the top, it takes the screen. Picking a point on the map brings the menu back beside the map to show the point's properties.
+
 ## Field books
 
 A field book is a light collection of everything for one job: data collector files, KML and KMZ layers, photos, feature libraries and geoid models. It isn't a project to set up; make one, name it, and drop files in.
@@ -40,6 +42,7 @@ A field book is a light collection of everything for one job: data collector fil
 - **A sketch.** What the owner draws on the map with **Draw** is saved into the book as `Sketch.sketch.json`, a file like any other: everyone who opens the book sees it, each save is a new version, and an earlier day's address shows the sketch as it stood then. See [Drawing on the map](#drawing-on-the-map).
 - **An AI assistant can read it.** Give an assistant the book's address and it can list the days and files, look through the points, measure and say what changed. See [Use with AI](#use-with-ai).
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
+- **All of it as one zip.** **Download all as a zip**, under the list of files, saves every file in the book, earlier versions included, in a folder for each day (`<book name>/2026-12-19/<file>`), with a page that lists what each file is. Anyone who can open the book can take it, and an earlier day's address gives the book as it stood at the end of that day. The zip is put together in the browser from the same downloads the page offers one by one, so a book over 2 GB has to be taken file by file.
 
 Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
 
@@ -51,11 +54,11 @@ Accounts, field books and the list of files are in a Cloudflare D1 database. The
 <email>/<book code>-<book name>/<upload time, UTC>/<file>
 ```
 
-Uploading a file again adds a new folder with a later time; nothing is overwritten. Beside each survey file is its table of points, `<file>.points.tsv` (see [Use with AI](#use-with-ai)), which counts toward the account's limit. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
+Uploading a file again adds a new folder with a later time; nothing is overwritten. Beside each survey file is its table of points, `<file>.points.tsv` (see [Use with AI](#use-with-ai)), which counts toward the account's limit. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. A file sent with a problem report is in `reports/<report>/`, where only the admin can read it. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
 
 ### Running your own
 
-The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, **Pause signups**, and **Feature libraries for everyone** (see "Linework from feature codes" below). Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
+The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, **Pause signups**, **Feature libraries for everyone** (see "Linework from feature codes" below), and **Problem reports**: each report with its issue, the file that came with it, and a switch to stop taking them. Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
 
 ## KML and KMZ map layers
 
@@ -157,10 +160,12 @@ Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20
 - **Coordinates.** The plan is drawn in the job's own grid coordinates and units, not from the map: a point sits exactly where its stored northing and easting put it, whether those are state plane, UTM or assumed. Grid ticks are labelled with their northings and eastings. A point that has only a latitude and longitude is placed on the grid from the points that have both, and the page says how many were.
 - **Sheets.** Letter, 11 × 17 inches, and the California record of survey sheet: 18 × 26 inches with a one inch margin.
 - **Scale.** The largest standard scale the job fits at, or one you pick: engineer's scales for a job in feet (1 in = 20 ft, 30, 40, 50…) and round ratios for one in metres (1:200, 1:250, 1:500…). The scale and a scale bar are in the title strip.
+- **Dates.** The title strip carries two: **Field data**, the day or days the points on the sheet were measured (the first to the last, with how many days there were when they don't run on), and **Prepared**, the day the plan was made. The field days are the ones the data collector stored the points on, by its own clock. Points that were keyed in don't count unless nothing else on the sheet has a date, and a points file or a drawing, which holds no times, reads "not dated in the file".
 - **Turned to fit.** A long job that runs at an angle is turned on the sheet when that lets it plot at a larger scale, and the north arrow turns with it. Untick **Turn to fit the sheet** to keep north up.
 - **Area.** The whole job (framed on what was measured, since keyed-in control can be miles away), or what the map shows: zoom to one part of the job and that part is plotted at the largest scale it fits.
 - **What's drawn.** Linework with the feature library's colours, dash patterns, fills and the marks along a line such as a fence's; points with the library's symbols; and labels with each point's name, and its elevation and code if you tick them. Labels are kept clear of each other and of the points, and of the linework where there is room. A label with no room is left off and the title strip says how many were, so plot a smaller area or a larger sheet to get them all. Untick **Colour** for black ink.
-- **Layers.** Grid, linework, points, labels and the border are separate layers that a PDF reader can switch off.
+- **Satellite imagery.** Tick **Satellite imagery (PDF)** to lay the imagery under the plan, turned and scaled with it, with a **Strength** slider beside it: at half strength or so the linework and the labels stand out from it, and at full strength it prints as it looks on the map. The imagery goes where the map has it under the job's points, including any nudge given with **Align**, and labels over it are outlined in white. It is fetched when the plan is saved (so this part needs a connection), as fine as the sheet can show or as fine as there is. It is a picture under the survey, not part of it, and can be a few feet out of place; the sheet says whose imagery it is. A job in assumed coordinates that hasn't been placed on the map has none.
+- **Layers.** Imagery, grid, linework, points, labels and the border are separate layers that a PDF reader can switch off.
 
 One sheet per file for now: a job too large for the scale you pick is cut off at the border, and the title strip says so.
 
@@ -190,7 +195,7 @@ Not in the drawing yet: a library's fills and the marks along a line such as a f
 - **Where it's kept.** In the viewer a sketch stays on the device, one for each job file by name, and **Download** saves it as a `.sketch.json` file that **Add a map layer** or a field book reads back. In a field book the owner presses **Save to the field book**; until then the change is only on the owner's device, and **Discard changes** goes back to what the book holds. A visitor to a book can draw too, for their own eyes: it stays on their device. An earlier day's address shows the sketch as it stood then and doesn't offer **Draw**.
 - **On plans.** Lines, polygons, rectangles and circles drawn on a job are on its PDF and DXF plans in their colours, on a layer named `SKETCH` in the DXF, and the whole-job sheet is sized to hold them, so a working area drawn round the job plots with it.
 
-On a phone the tools sit under the map while you draw, in place of the panel, so the map stays clear.
+On a phone the tools sit under the map while you draw, in place of the menu and at the height it had, so the map stays clear and doesn't jump.
 
 Not built yet: names and notes on the plans (only the lines are plotted), snapping to the corners of other drawn things, true arcs (a circle is a ring of short chords), rectangles turned off grid north, line styles and widths, and drawing by several people on one book at once (the last save wins, and earlier versions stay in the book).
 
@@ -224,12 +229,24 @@ Both also tell the assistant that OpenFieldView is open source and where this re
 
 Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, linework and photos through the connector, and making a table again when the geoid model a `.job` needs turns up later (a table made without it says its GNSS points have no elevations).
 
+## Reporting a problem
+
+When the app can't read a file or can't place its coordinates, the message has a **Report this problem** button beside it. **Report a problem** is also at the bottom of the map page's panel and in the footer of the other pages, for anything else.
+
+The form asks for a few words about what went wrong and shows everything that will be sent before it goes. A report is filed as a public issue on [GitHub](https://github.com/hallahan/OpenFieldView/issues), so it is kept free of anything that says whose it is:
+
+- **Sent:** what you wrote, what the app said, and a few facts the app adds: the kind of file (its extension, size and first few bytes, enough to tell one format from another), the coordinate system, the browser and the page (as "a field book", not its address).
+- **Never sent:** your name or email, the file's name, a field book's address. Where the app's own message names the file, the name is replaced with "the file".
+- **The file itself** goes only if you tick **Send the file too**, and it isn't put on GitHub: it is kept privately where only the site's admin can download it, and the issue just says a file came with the report. Up to 50 MB.
+
+No account is needed. Someone who isn't signed in gets a robot check, and one network can send five reports an hour. If the site can't file the issue (or reports are switched off), the report is kept for the admin, and the form links to GitHub for writing the issue by hand.
+
 ## Basemaps
 
 **Streets**, **Satellite** and **Topo** at the top of the map choose what the job is drawn over, and the choice is remembered on the device.
 
 - **Streets** is OpenStreetMap, from [OpenFreeMap](https://openfreemap.org/).
-- **Satellite** is Esri World Imagery. Imagery is often a metre or more out: see [Lining up with the basemap](#lining-up-with-the-basemap).
+- **Satellite** is Esri World Imagery. Imagery is often a metre or more out: see [Lining up with the basemap](#lining-up-with-the-basemap). While it is the basemap, an **Imagery** slider beside the buttons turns it down, from all of it to a tenth, fading it toward white so the points and linework stand out; under half, the job is drawn in the darker colours it has on the street map. The setting is remembered on the device. The same imagery can go [under a plan](#plans-pdf).
 - **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet for a job in feet and in metres for one in metres. Once a site fills the screen they are every 10 ft with every 50 ft heavier and labelled (5 m and 25 m), and wider apart further out.
 
 The topo elevations are public data, the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open data set: about a 10 m grid in the United States, from the USGS. They show the lie of the land around a site. They are not the survey, and no substitute for one: the job's own [surface](#surface-dtm) and its contours are drawn over them, darker. The hill shading and the contour lines are worked out in the browser from the elevation tiles (`topo.ts`, `terrain.ts`, with [maplibre-contour](https://github.com/onthegomap/maplibre-contour)).

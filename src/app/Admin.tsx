@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, type AdminOverview, type AdminUser, type SharedLibrary } from '../api';
+import { api, reportFileUrl, type AdminOverview, type AdminUser, type SharedLibrary } from '../api';
 import { parseFxl } from '../fxl';
 import { formatBytes } from '../util';
 import { RequireUser } from './App';
@@ -65,6 +65,7 @@ function AdminPage({ me }: { me: number }) {
       )}
       <SiteSettings data={data} act={act} />
       <SharedLibraries libraries={data.libraries} act={act} reload={load} />
+      <Reports data={data} act={act} />
       <div className="admin-users-head">
         <h2>
           {data.users.length} {data.users.length === 1 ? 'account' : 'accounts'}
@@ -132,6 +133,91 @@ function SiteSettings({ data, act }: { data: AdminOverview; act: Act }) {
           The robot check on the signup page is off, because the Turnstile keys aren't set on the Worker. Signups work, but nothing stops a script from making
           accounts.
         </p>
+      )}
+    </div>
+  );
+}
+
+/** What people sent with Report a problem: each is an issue on GitHub, and here is what GitHub doesn't get. */
+function Reports({ data, act }: { data: AdminOverview; act: Act }) {
+  const { reports, settings } = data;
+  const [open, setOpen] = useState<number>();
+  const repo = `https://github.com/${data.reportsRepo}`;
+  return (
+    <div className="card reports">
+      <h2>Problem reports</h2>
+      <p className="muted small">
+        What people send with <strong>Report a problem</strong>. Each is filed as an issue on{' '}
+        <a href={`${repo}/issues`} target="_blank" rel="noopener">
+          {data.reportsRepo}
+        </a>
+        , without the sender's name or the file's. A file someone chose to send is kept here, where only you can download it.
+      </p>
+      {!data.reportsToGitHub && (
+        <p className="warn">
+          Reports are only kept here, because the Worker has no <code>GITHUB_TOKEN</code> secret. Add one that can write issues on {data.reportsRepo} and they are
+          filed on GitHub as they arrive. Ones already here get a <strong>File on GitHub</strong> button.
+        </p>
+      )}
+      <div className={`pause ${settings.reportsPaused ? 'on' : ''}`}>
+        <div>
+          <strong>{settings.reportsPaused ? 'Reports are switched off' : 'Reports are open'}</strong>
+          <p className="muted small">
+            {settings.reportsPaused
+              ? 'The form sends people to GitHub to write the issue themselves.'
+              : 'Anyone can send one, signed in or not: five an hour from one network, sixty a day in all. Switch it off if it is being misused.'}
+          </p>
+        </div>
+        <button className={`btn ${settings.reportsPaused ? 'primary' : 'danger'}`} onClick={() => act(() => api.adminSettings({ reportsPaused: !settings.reportsPaused }))}>
+          {settings.reportsPaused ? 'Open reports' : 'Switch reports off'}
+        </button>
+      </div>
+      {reports.length ? (
+        <ul className="library-list report-list">
+          {reports.map((r) => (
+            <li key={r.id}>
+              <div className="library-main">
+                <strong>{r.title.replace(/^\[Report\] /, '')}</strong>
+                <p className="muted small">
+                  Report {r.id} · {shortDate(r.createdAt)} · {r.email ?? 'not signed in'}
+                  {r.fileName && ` · ${r.fileSize === null ? `${r.fileName} never arrived` : `${r.fileName}, ${formatBytes(r.fileSize)}`}`}
+                </p>
+              </div>
+              <div className="row">
+                {r.issueUrl ? (
+                  <a className="btn small" href={r.issueUrl} target="_blank" rel="noopener">
+                    Issue {r.issueNumber}
+                  </a>
+                ) : (
+                  <button className="btn small" disabled={!data.reportsToGitHub} onClick={() => act(() => api.adminFileReport(r.id))}>
+                    File on GitHub
+                  </button>
+                )}
+                {r.fileSize !== null && (
+                  <a className="btn small" href={reportFileUrl(r.id)}>
+                    Download file
+                  </a>
+                )}
+                <button className="btn small" onClick={() => setOpen(open === r.id ? undefined : r.id)} aria-expanded={open === r.id}>
+                  {open === r.id ? 'Hide' : 'Read'}
+                </button>
+              </div>
+              {open === r.id && (
+                <div className="user-panel">
+                  <pre className="report-text">{r.body}</pre>
+                  <div className="row">
+                    <button className="btn danger small" onClick={() => act(() => api.adminDeleteReport(r.id)).then(() => setOpen(undefined))}>
+                      Delete from this site
+                    </button>
+                    <span className="muted small">Its file goes too. The issue on GitHub stays.</span>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">None yet.</p>
       )}
     </div>
   );

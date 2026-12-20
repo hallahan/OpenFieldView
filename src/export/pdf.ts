@@ -62,10 +62,24 @@ export interface PdfInfo {
   now?: Date;
 }
 
+/** A picture for the page: a JPEG as it comes from a camera or a canvas. */
+export interface PdfImage {
+  jpeg: Uint8Array;
+  /** Its size in pixels. */
+  width: number;
+  height: number;
+}
+
 export class Pdf {
   private ops: string[] = [];
   private layers: string[] = [];
   private fonts: Font[] = [];
+  private images: PdfImage[] = [];
+  /**
+   * A white outline of this width, in millimetres, behind text drawn from
+   * here on, so it can be read over a picture. 0 for none.
+   */
+  textHalo = 0;
 
   /** A page of this size in millimetres. */
   constructor(
@@ -158,6 +172,14 @@ export class Pdf {
     this.path(pts, close).paint('stroke');
   }
 
+  /** A picture filling a rectangle. What it covers stays under what is drawn after it. */
+  image(x: number, y: number, w: number, h: number, image: PdfImage) {
+    let i = this.images.indexOf(image);
+    if (i < 0) i = this.images.push(image) - 1;
+    // An image fills the unit square, so the square is stretched to the rectangle.
+    this.op(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(y)} cm /Im${i} Do Q`);
+  }
+
   text(x: number, y: number, text: string, o: TextOptions) {
     const font = o.font ?? 'Helvetica';
     let f = this.fonts.indexOf(font);
@@ -169,7 +191,11 @@ export class Pdf {
       .map((b) => (b === 40 || b === 41 || b === 92 ? `\\${String.fromCharCode(b)}` : String.fromCharCode(b)))
       .join('');
     const color = (o.color ?? [0, 0, 0]).map(num).join(' ');
-    this.op(`BT ${color} rg /F${f} ${num(o.size)} Tf ${num(c)} ${num(s)} ${num(-s)} ${num(c)} ${num(x + shift * c)} ${num(y + shift * s)} Tm (${bytes}) Tj ET`);
+    const set = `/F${f} ${num(o.size)} Tf ${num(c)} ${num(s)} ${num(-s)} ${num(c)} ${num(x + shift * c)} ${num(y + shift * s)} Tm (${bytes}) Tj`;
+    // The outline first, drawn as the letters' strokes alone; the letters go over it.
+    // The stroking mode is put back with the rest of the graphics state.
+    if (this.textHalo > 0) this.op(`q BT 1 1 1 RG ${num(this.textHalo)} w [] 0 d 1 Tr ${set} ET Q`);
+    this.op(`BT ${color} rg ${set} ET`);
   }
 
   /** The finished file. */
@@ -183,6 +209,7 @@ export class Pdf {
     const fontAt = 5;
     const layerAt = fontAt + this.fonts.length;
     const stateAt = layerAt + this.layers.length;
+    const imageAt = stateAt + this.alphas.length;
     const layerRefs = this.layers.map((_, i) => `${layerAt + i} 0 R`).join(' ');
 
     add(
@@ -195,6 +222,7 @@ export class Pdf {
       this.fonts.length ? `/Font << ${this.fonts.map((_, i) => `/F${i} ${fontAt + i} 0 R`).join(' ')} >>` : '',
       this.layers.length ? `/Properties << ${this.layers.map((_, i) => `/L${i} ${layerAt + i} 0 R`).join(' ')} >>` : '',
       this.alphas.length ? `/ExtGState << ${this.alphas.map((_, i) => `/A${i} ${stateAt + i} 0 R`).join(' ')} >>` : '',
+      this.images.length ? `/XObject << ${this.images.map((_, i) => `/Im${i} ${imageAt + i} 0 R`).join(' ')} >>` : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -203,6 +231,14 @@ export class Pdf {
     for (const f of this.fonts) add(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`);
     for (const name of this.layers) add(`<< /Type /OCG /Name ${pdfString(name)} >>`);
     for (const a of this.alphas) add(`<< /Type /ExtGState /ca ${num(a)} >>`);
+    // A JPEG goes in as it is: a PDF reader decodes it.
+    for (const im of this.images) {
+      add(
+        `<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true /Filter /DCTDecode /Length ${im.jpeg.length} >>\nstream\n`,
+        im.jpeg,
+        '\nendstream',
+      );
+    }
     const now = this.info.now ?? new Date();
     const stamp = `D:${now.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`;
     add(
