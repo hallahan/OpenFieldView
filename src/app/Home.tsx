@@ -54,6 +54,13 @@ function Welcome({ offline }: { offline: string }) {
           <p>Anyone with the link can open a field book on a controller, a phone or a desktop. Add a simple password when a job calls for it.</p>
         </article>
         <article>
+          <h2>Works with your AI assistant</h2>
+          <p>
+            Give Claude, ChatGPT or another assistant a field book and ask what was shot, how far apart two points are or what moved since yesterday. In your
+            browser it can work the map for you. <Link to="/ai">Use with AI</Link>
+          </p>
+        </article>
+        <article>
           <h2>Free and open source</h2>
           <p>No subscription. Files you open without an account never leave your device. The code is on GitHub under the Apache 2.0 licence.</p>
         </article>

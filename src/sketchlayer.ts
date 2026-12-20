@@ -39,6 +39,7 @@ import {
   sketchGeoJson,
   SKETCH_COLORS,
   LEAST,
+  MAX_LABEL,
   type Frame,
   type PlaceOnMap,
   type Pos,
@@ -1048,7 +1049,8 @@ export function initSketch(host: SketchHost) {
         dirty = false;
         selected = undefined;
         vertex = undefined;
-        const kept = host.readPref(`sketch.${scope}`);
+        // A page that can't be drawn on (an earlier day of a field book) shows what the book held, not this device's unsaved copy.
+        const kept = how.editable ? host.readPref(`sketch.${scope}`) : null;
         if (kept) {
           try {
             own = parseSketch(kept);
@@ -1108,6 +1110,76 @@ export function initSketch(host: SketchHost) {
     /** Drawing is on: taps on the map are for the sketch. */
     active: () => active,
     setActive,
+    /** The sketch can be drawn on here (not an earlier day of a field book). */
+    editable: () => keeping.editable,
+    /** What is drawn in the sketch being drawn on, without the field book's other sketch files. */
+    own: (): SketchFeature[] => own.features,
+    /**
+     * A command line that didn't come from the bar's box, such as one from an
+     * AI working with the page: what it made or took away, and what the bar
+     * said. The bar opens, so the person sees what was done and can undo it.
+     */
+    run(line: string): { made: SketchFeature[]; removed: number; note: string; error: boolean } {
+      if (!keeping.editable) return { made: [], removed: 0, note: "This page's sketch can't be drawn on.", error: true };
+      if (!active) setActive(true);
+      if (!active) return { made: [], removed: 0, note: 'The map is being lined up or placed just now, so nothing can be drawn.', error: true };
+      const before = new Set(own.features.map((f) => f.id));
+      command(line);
+      const now = new Set(own.features.map((f) => f.id));
+      const note = document.querySelector<HTMLElement>('#draw-note');
+      return {
+        made: own.features.filter((f) => !before.has(f.id)),
+        removed: [...before].filter((id) => !now.has(id)).length,
+        note: note?.textContent ?? '',
+        error: !!note?.classList.contains('error-text'),
+      };
+    },
+    /** Give things in the sketch a name or a colour; the ones it found are returned. */
+    restyle(ids: string[], style: { label?: string; color?: string }): SketchFeature[] {
+      if (!keeping.editable) return [];
+      let next = own;
+      const done: SketchFeature[] = [];
+      for (const f of own.features.filter((x) => ids.includes(x.id))) {
+        const g: SketchFeature = { ...f };
+        if (style.label !== undefined) {
+          const label = style.label.trim().slice(0, MAX_LABEL);
+          if (label) g.label = label;
+          else if (f.kind !== 'text') delete g.label;
+        }
+        if (style.color && (SKETCH_COLORS as readonly string[]).includes(style.color)) g.color = style.color;
+        next = replaceFeature(next, g);
+        done.push(g);
+      }
+      if (done.length) change(next);
+      refreshHandles();
+      renderBar();
+      return done;
+    },
+    /** Take things out of the sketch by id; how many went. One step back with Undo. */
+    remove(ids: string[]): number {
+      if (!keeping.editable) return 0;
+      const going = own.features.filter((f) => ids.includes(f.id));
+      if (!going.length) return 0;
+      let next = own;
+      for (const f of going) next = removeFeature(next, f.id);
+      if (selected && ids.includes(selected)) selected = undefined;
+      change(next);
+      refreshHandles();
+      renderBar();
+      return going.length;
+    },
+    /** Move the map to hold everything drawn. */
+    zoomToDrawn: () => zoomTo(),
+    /** What a tool that is part way through a shape is asking for next. */
+    waiting: (): string | undefined => tool?.step().prompt,
+    /** Put away a shape that is part way drawn. */
+    cancel() {
+      if (!tool) return;
+      stopTool();
+      redraw();
+      refreshHandles();
+      renderBar();
+    },
     /** Everything drawn that is showing, the field book's other sketch files included: for a plan. */
     drawn: (): SketchFeature[] => [...[...layers.values()].flatMap((s) => s.features), ...(ownHidden && !active ? [] : own.features)],
     /** The basemap style is on the map: put the sketch's layers back. */

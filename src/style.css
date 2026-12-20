@@ -498,6 +498,10 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decoration: none; }
 #book-hint { margin: 0; font-size: 14px; color: var(--muted); }
 #book-hint a { color: var(--link); }
+/* Where the page says an AI assistant can use it. Pushed to the foot of the panel. */
+#ai-foot { margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--border); font: 13px var(--font-sans); color: var(--muted); }
+#ai-foot a, .ai-note a { color: var(--link); white-space: nowrap; }
+.ai-note { margin: 8px 0 0; font: 13.5px var(--font-sans); color: var(--muted); }
 .book-mode #dropzone, .book-mode .samples, .book-mode header .sub, .book-mode #book-hint { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
 #book-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }

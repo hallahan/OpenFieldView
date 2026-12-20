@@ -39,12 +39,16 @@ import {
   type ChangeKind,
   type DiffPoint,
 } from './bookdiff';
+import { pointTable } from './agenttools';
 import { PRESETS } from './crs';
+import type { GeoidGrid } from './geoid';
+import { encodePoints } from './pointtable';
+import { unitOf } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
-import { resolveProjection } from './projection';
+import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
 import { kindOf, packSignature } from '../worker/versions';
 
@@ -76,6 +80,8 @@ export interface FieldBookHost {
   before(): string | undefined;
   alignToImagery(): boolean;
   epoch: number;
+  /** The geoid model a binary job names, if this device has it. */
+  geoid(name: string): Promise<GeoidGrid | undefined>;
   /** What the open file is, for the book's card. */
   summary(): BookSummary | undefined;
   setSheet(expanded: boolean): void;
@@ -112,6 +118,8 @@ const byAge = (a: BookFile, b: BookFile) => a.day.localeCompare(b.day) || a.stam
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const shortDay = (day: string) => formatDay(day, { month: 'short', day: 'numeric' });
 const weekDay = (day: string) => formatDay(day, { weekday: 'short', month: 'short', day: 'numeric' });
+/** Survey files given a table of points on one visit: reading a large job takes a moment. */
+const TABLES_PER_VISIT = 12;
 /** The changed points listed before "and N more". */
 const CHANGES_LISTED = 300;
 /** The order changes are listed in: the few that need a look ahead of the many that were added. */
@@ -168,6 +176,13 @@ export function initFieldBook(host: FieldBookHost) {
   let changesProblem = '';
   /** Each survey file as read, by file id: comparing two days reads the versions that differ. */
   const read = new Map<number, Promise<JxlDocument | undefined>>();
+  /** The geoid model a job named that this device doesn't have, by file id. */
+  const noGeoid = new Map<number, string>();
+  /** The files a table of points was made for, or tried, on this visit. */
+  const tabled = new Set<number>();
+  let tabling = false;
+  /** The book's coordinate system on its way to the server, which throws the old tables away. */
+  let crsSaved: Promise<unknown> = Promise.resolve();
   let applying = Promise.resolve();
   let busy = false;
   let movedTimer: number | undefined;
@@ -364,6 +379,7 @@ export function initFieldBook(host: FieldBookHost) {
     drawContext();
     renderFiles();
     await compare();
+    void keepPointTables();
   }
 
   // ---------------------------------------------------------------- what changed
@@ -380,7 +396,14 @@ export function initFieldBook(host: FieldBookHost) {
       p = (async () => {
         try {
           const file = await download(f);
-          return await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection, align: host.alignToImagery(), epoch: host.epoch });
+          noGeoid.delete(f.id);
+          return await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, {
+            projection,
+            align: host.alignToImagery(),
+            epoch: host.epoch,
+            geoid: host.geoid,
+            missing: (geoid) => noGeoid.set(f.id, geoid),
+          });
         } catch {
           return undefined;
         }
@@ -388,6 +411,59 @@ export function initFieldBook(host: FieldBookHost) {
       read.set(f.id, p);
     }
     return p;
+  }
+
+  // ---------------------------------------------------------------- points as tables
+
+  /**
+   * Keep a plain table of each survey file's points beside it in the book
+   * (src/pointtable.ts). The connector for AI chat apps answers from those,
+   * because the server can't read a job format. Only the owner's page does
+   * this, quietly, once the map is drawn: every version of every survey
+   * file, newest first, a few on each visit. One that can't be stored (no
+   * room left, no connection) is tried again on the next visit.
+   */
+  async function keepPointTables() {
+    if (tabling || !view || !owner()) return;
+    tabling = true;
+    try {
+      await crsSaved;
+      const book = view.book.id;
+      // Files that turned out to hold no points aren't read again on every visit.
+      const empty = new Set<number>(JSON.parse(pref(`book.${book}.nopoints`) || '[]') as number[]);
+      const waiting = view.files
+        .filter((f) => (f.kind === 'survey' || f.kind === 'drawing') && !f.hasPoints && !tabled.has(f.id) && !empty.has(f.id))
+        .sort((a, b) => byAge(b, a))
+        .slice(0, TABLES_PER_VISIT);
+      for (const f of waiting) {
+        tabled.add(f.id);
+        try {
+          await download(f);
+        } catch {
+          // Not reachable just now, which says nothing about what the file holds.
+          continue;
+        }
+        const doc = await readFile(f);
+        if (!doc?.points.some((p) => !p.deleted)) {
+          empty.add(f.id);
+          setPref(`book.${book}.nopoints`, JSON.stringify([...empty].slice(-200)));
+          continue;
+        }
+        const grid = doc.crs.projection;
+        const system = !grid ? undefined : doc.gridOnlyCount && !gridFitsProjection(doc.points, grid.proj4) ? 'Assumed coordinates' : grid.label;
+        const geoid = noGeoid.get(f.id);
+        const table = pointTable(doc.points, unitOf(doc.crs.distanceUnits), system);
+        if (geoid) table.note = `GNSS points have no elevations here: the job uses the geoid model ${geoid}, which wasn't on the device that made this table.`;
+        try {
+          await api.sendPoints(book, f.id, encodePoints(table));
+          f.hasPoints = true;
+        } catch {
+          // Over the account's limit, or offline: the connector does without this one for now.
+        }
+      }
+    } finally {
+      tabling = false;
+    }
   }
 
   /** Work out what changed in the points between `since` and the day shown, and show it. */
@@ -1270,7 +1346,15 @@ export function initFieldBook(host: FieldBookHost) {
       projection = { ...projection, ...points, input, proj4 };
       read.clear();
       $<HTMLInputElement>('#book-crs').value = input;
-      void api.updateBook(view.book.id, { crs: JSON.stringify(projection) }).catch(() => {});
+      // The server drops the tables of points made with the old system; this page makes them again.
+      const files = view.files;
+      crsSaved = api
+        .updateBook(view.book.id, { crs: JSON.stringify(projection) })
+        .then(() => {
+          for (const f of files) f.hasPoints = false;
+          tabled.clear();
+        })
+        .catch(() => {});
       // The other files drawn behind the open one are read with it too.
       void apply();
     },
@@ -1291,6 +1375,52 @@ export function initFieldBook(host: FieldBookHost) {
       if (!at || !view || !since) return;
       window.clearTimeout(movedTimer);
       movedTimer = window.setTimeout(() => void apply(), 300);
+    },
+    /** What the page is showing of the book, for an AI working with the page. */
+    info() {
+      if (!at || !view) return undefined;
+      const book = view.book;
+      return {
+        id: book.id,
+        name: book.name,
+        owner: owner(),
+        hasPassword: book.hasPassword,
+        /** The day shown, and whether that is the book as it stands now. */
+        day,
+        latest: showingLatest(),
+        days: [...new Set(view.files.map((f) => f.day))].sort(),
+        /** The earlier day the points are compared with, when changes are shown. */
+        since,
+        comparable: earlierDays(),
+        files: entries.map((e) => ({
+          name: e.shown.name,
+          kind: e.shown.kind,
+          size: e.shown.size,
+          day: e.shown.day,
+          uploaded: e.shown.createdAt,
+          versions: e.versions.length,
+          shown: !off.has(e.logicalId),
+          open: e.logicalId === openId && !off.has(e.logicalId),
+          url: fileUrl(book.id, e.shown.id),
+        })),
+      };
+    },
+    /** The points that changed since the day compared with; `changes` is undefined while it is still being worked out. */
+    changes: () => ({ since, changes, problem: changesProblem }),
+    /** Compare with an earlier day, or stop comparing. False when that day has nothing to compare with. */
+    compareWith(earlier: string | undefined): boolean {
+      if (!at || !view) return false;
+      if (earlier !== undefined && !earlierDays().includes(earlier)) return false;
+      if (earlier !== since) setSince(earlier);
+      return true;
+    },
+    /** Switch one of the book's files on or off by its name, as its checkbox does. False when no file has that name or it has no switch. */
+    showFile(name: string, on: boolean): boolean {
+      const e = entries.find((x) => x.shown.name === name) ?? entries.find((x) => x.shown.name.toLowerCase() === name.toLowerCase());
+      const box = e && [...document.querySelectorAll<HTMLElement>('#book-files [data-id]')].find((el) => el.dataset.id === e.logicalId)?.querySelector<HTMLInputElement>('input[data-act="show"]');
+      if (!box) return false;
+      if (box.checked !== on) box.click();
+      return true;
     },
     /** A photo in the book by its file name, as a job's attributes give it. */
     photo(name: string): { name: string; url: string } | undefined {

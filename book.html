@@ -30,6 +30,7 @@
           <div id="book-share-panel" class="book-panel" hidden>
             <p id="book-share-text"></p>
             <div class="row"><input id="book-link" readonly aria-label="Link to this field book" /><button id="book-copy">Copy link</button></div>
+            <p class="ai-note">An AI assistant can take this link too, and tell you what was shot or what changed. <a href="/ai">Use with AI</a></p>
           </div>
           <div id="book-settings" class="book-panel" hidden>
             <form id="book-rename-form">
@@ -242,6 +243,11 @@
           <section id="tab-metadata" class="tab" hidden></section>
         </div>
 
+        <!-- For people, and for an assistant reading the page: where its tools are (src/agent.ts). -->
+        <p id="ai-foot">
+          An AI assistant can read and work this page.
+          <a href="/ai" title="For assistants: this page's tools are at window.openfieldview. Start with openfieldview.help().">Use with AI</a>
+        </p>
       </aside>
       <main>
         <div id="map"></div>

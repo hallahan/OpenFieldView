@@ -22,6 +22,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
 - the linework and text of an AutoCAD or Civil 3D drawing (`.dwg`) drawn under the job as a map layer, see below
 - **Draw**: lines, polygons, rectangles, circles, points and notes drawn on the map by tapping or by typing CAD-style commands, to mark a working area or leave a note for the crew, see [Drawing on the map](#drawing-on-the-map)
+- **Use with AI**: Claude, ChatGPT and other assistants can read a field book through a connector, and an assistant working in the browser can drive the map, see [Use with AI](#use-with-ai)
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
@@ -37,6 +38,7 @@ A field book is a light collection of everything for one job: data collector fil
 - **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files and points files are drawn as grey points around it, and a tap opens them. A job file is opened ahead of a points file.
 - **Photos.** Photos are listed in the book and shown with the point whose attributes name them. To save space they're shrunk to 2000 pixels on the long side before upload, keeping the EXIF and XMP data (time, GPS position, camera). **Keep original photos** on the Account page turns that off.
 - **A sketch.** What the owner draws on the map with **Draw** is saved into the book as `Sketch.sketch.json`, a file like any other: everyone who opens the book sees it, each save is a new version, and an earlier day's address shows the sketch as it stood then. See [Drawing on the map](#drawing-on-the-map).
+- **An AI assistant can read it.** Give an assistant the book's address and it can list the days and files, look through the points, measure and say what changed. See [Use with AI](#use-with-ai).
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
 
 Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
@@ -49,7 +51,7 @@ Accounts, field books and the list of files are in a Cloudflare D1 database. The
 <email>/<book code>-<book name>/<upload time, UTC>/<file>
 ```
 
-Uploading a file again adds a new folder with a later time; nothing is overwritten. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
+Uploading a file again adds a new folder with a later time; nothing is overwritten. Beside each survey file is its table of points, `<file>.points.tsv` (see [Use with AI](#use-with-ai)), which counts toward the account's limit. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
 
 ### Running your own
 
@@ -192,6 +194,34 @@ On a phone the tools sit under the map while you draw, in place of the panel, so
 
 Not built yet: names and notes on the plans (only the lines are plotted), snapping to the corners of other drawn things, true arcs (a circle is a ring of short chords), rectangles turned off grid north, line styles and widths, and drawing by several people on one book at once (the last save wins, and earlier versions stay in the book).
 
+## Use with AI
+
+OpenFieldView has two sets of tools for an AI assistant: a connector that a chat app such as Claude or ChatGPT talks to, and tools on the map page for an assistant that works in the browser. The **Use with AI** page (`/ai`) has the setup steps for people; [`/llms.txt`](public/llms.txt) is the summary for assistants.
+
+### The connector
+
+`https://openfieldview.org/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/) server. Add it to an assistant as a custom connector (in Claude: Customize, Connectors, Add custom connector; in ChatGPT: Developer mode, then a new plugin with no authentication), then paste a field book's address into a chat.
+
+- **What it does.** `get_field_book` lists a book's days and files, `describe_points` sums a survey file up (how many points, the unit and coordinate system, the extent, how many carry each code), `list_points` finds points by name, code, how they were measured, distance from a point or bounds, `measure` gives grid distances, azimuths and an area along points, `what_changed` lists the points added, removed, moved and re-coded between two days of a file, and `read_file` returns a text file (CSV, JobXML, RW5, KML, a sketch) a part at a time.
+- **It only reads**, and it sees what anyone with the book's address sees. It takes no sign-in and reads no cookies, so being signed in to OpenFieldView gives an assistant nothing. For a book with a view password the assistant has to pass the password; the answer carries an `access` value that stands for it afterwards, until the password changes.
+- **Tables of points.** The server can't read a job format, so the owner's page does: when the owner opens a book signed in, the page stores each survey file's points beside the file as tab-separated text (name, northing, easting, elevation, code, latitude, longitude, how it was measured, in the job's unit), for every version, a dozen files a visit. The connector answers from those. Until a file has one, the connector says so and asks for the owner to open the book. A table is thrown away with its file, and all of a book's tables when its coordinate system is changed, to be made again. Anyone who can open the book can download one from `/api/books/<code>/files/<id>/points`.
+- **Limits.** The connector reads tables of up to 1 MB, about 12,000 points, and compares two versions whose tables together are within that: on Cloudflare's free plan a request gets 10 ms of processor time. After sixty addresses that don't exist from one network in ten minutes it stops looking books up for that network, and after twenty wrong passwords for one book it stops checking passwords for that book, until the ten minutes are up.
+- **Protocol.** Streamable HTTP with one JSON answer per request, no sessions and no streams. It speaks revision 2026-07-28 (every request names its version; `server/discover`) and answers `initialize` for 2025-03-26 to 2025-11-25.
+
+### On the map page
+
+On a field book's page and in the viewer, `window.openfieldview` has `help()`, `tools()` and `call(name, input)`, for an assistant that drives the browser for a person (Claude in Chrome, the browser in the Claude desktop app). Where the browser has WebMCP (`document.modelContext`, which Chrome is trying out), the same tools are registered with it.
+
+- **Looking.** `describe` (what is open, the unit, the coordinate system, the book's days and files), `list_points`, `get_point` (everything about one point, with its photos and map links), `measure` (grid, ground and slope distances, as a line's properties give them), `list_lines`, `read_file`, `what_changed`.
+- **Working the map.** `set_view`, `select_point`, `set_basemap`, `set_layer` (linework, shot lines, baselines, contours, elevation colours, hill shading, 3D, the changes, a book's files).
+- **Drawing and plans.** `draw` runs the typed commands of [Drawing on the map](#drawing-on-the-map), `list_drawn` and `remove_drawn` manage what was drawn, and `save_plan` saves the PDF or DXF plan as **Save as PDF** and **Save as DXF** do.
+- **What it can't do.** The tools do what the person at the screen could do with the page open. They don't upload, delete or change anything in a field book, and what an assistant draws stays on the device until the person saves it.
+- **A link to a point.** `…/b/<code>?point=101` opens a book on that point.
+
+Point names, codes, notes and file contents are what people typed in the field. Both sets of tools hand them over marked as data, and tell the assistant not to take them as instructions.
+
+Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, linework and photos through the connector, and making a table again when the geoid model a `.job` needs turns up later (a table made without it says its GNSS points have no elevations).
+
 ## Basemaps
 
 **Streets**, **Satellite** and **Topo** at the top of the map choose what the job is drawn over, and the choice is remembered on the device.
@@ -257,7 +287,7 @@ npm run preview  # the built site and the API together, as deployed
 
 For a local admin account, put `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.dev.vars` file (it's git-ignored) and sign in with them.
 
-The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers.
+The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono) and the connector for AI apps (`worker/mcp.ts`), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers.
 
 ## License
 

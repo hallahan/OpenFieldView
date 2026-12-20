@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
 import { api, ApiError, type Session, type User } from '../api';
 import { Account } from './Account';
@@ -14,6 +14,9 @@ interface SessionState {
   setUser: (user: User | null) => void;
   refresh: () => Promise<void>;
 }
+
+// Its lists of tools come with the code that describes them: fetched only when the page is opened.
+const Ai = lazy(() => import('./Ai').then((m) => ({ default: m.Ai })));
 
 const SessionContext = createContext<SessionState>({ session: undefined, offline: '', setUser: () => {}, refresh: async () => {} });
 export const useSession = () => useContext(SessionContext);
@@ -48,6 +51,14 @@ export function App() {
           <Route path="/signup" element={<SignUp />} />
           <Route path="/account" element={<Account />} />
           <Route path="/admin" element={<Admin />} />
+          <Route
+            path="/ai"
+            element={
+              <Suspense fallback={<p className="loading">Loading…</p>}>
+                <Ai />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -81,6 +92,7 @@ function Header() {
         )}
         {/* The map page is its own page, so this is a plain link. */}
         <a href="/viewer">Viewer</a>
+        <NavLink to="/ai">Use with AI</NavLink>
         {user?.isAdmin && <NavLink to="/admin">Admin</NavLink>}
         {user ? (
           <>

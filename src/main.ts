@@ -21,6 +21,8 @@ import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
 import { initDrawingLayers, type Placing } from './drawinglayer';
 import { isSketchFile } from './sketch';
 import { initSketch } from './sketchlayer';
+import { initAgent } from './agent';
+import { findPoint } from './agenttools';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
 import { initSurfaceView } from './surfaceview';
 import { terrainUrls } from './terrain';
@@ -256,8 +258,27 @@ const fieldBook = initFieldBook({
   },
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
+  geoid: (name) => findGeoid(name),
   summary: () => bookSummary(),
   setSheet: (expanded) => setSheet(expanded),
+});
+// What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
+initAgent({
+  map,
+  doc: () => doc,
+  jobName: () => statusNote.name,
+  unit: () => sketchUnit(),
+  system: () => (doc ? (mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'Assumed coordinates' : undefined)) : undefined),
+  plain: () => plainView(),
+  linework: () => (showLines ? linework : undefined),
+  select: (index) => select(index, true),
+  toMap: (north, east) => {
+    const placing = drawingPlacing();
+    return 'why' in placing ? undefined : placing.toMap(north, east);
+  },
+  openText: () => (doc && loaded ? { name: loaded.name, text: loaded.text } : undefined),
+  book: fieldBook,
+  sketch,
 });
 const localGrid = initLocalGrid(map);
 const imagery = initImagery(map, 'imagery');
@@ -639,22 +660,30 @@ function sketchUnit(): Unit {
 // A binary Trimble Access job is read as the JobXML it translates to. The job
 // stores ellipsoid heights and names a geoid model; elevations need that
 // model's file, which is kept on the device once it has been opened.
+/** The point the page's address asks to open on, until a file with it has been opened. */
+let askedPoint = new URLSearchParams(location.search).get('point') ?? undefined;
 let openJob: { bytes: Uint8Array; name: string; size: number } | undefined;
 /** Set by loadJob for the load() it is about to make. */
 let nextJob: { job: typeof openJob; note: string } | undefined;
 const sessionGeoids = new Map<string, GeoidGrid>();
 
+/** The geoid model of this name, if it was opened this visit or is kept on the device. */
+async function findGeoid(wanted: string): Promise<GeoidGrid | undefined> {
+  let geoid = sessionGeoids.get(geoidKey(wanted));
+  if (!geoid) {
+    const stored = await getGeoid(wanted).catch(() => undefined);
+    if (stored) {
+      geoid = readGgf(stored);
+      sessionGeoids.set(geoidKey(wanted), geoid);
+    }
+  }
+  return geoid;
+}
+
 async function loadJob(bytes: Uint8Array, name: string, size: number) {
   try {
     const wanted = jobGeoidFile(bytes);
-    let geoid = wanted ? sessionGeoids.get(geoidKey(wanted)) : undefined;
-    if (wanted && !geoid) {
-      const stored = await getGeoid(wanted);
-      if (stored) {
-        geoid = readGgf(stored);
-        sessionGeoids.set(geoidKey(wanted), geoid);
-      }
-    }
+    const geoid = wanted ? await findGeoid(wanted) : undefined;
     const note =
       wanted && !geoid
         ? `GNSS points have no elevations yet. This job uses the geoid model ${wanted}: open ${wanted}.ggf from the controller's System Files folder once, and it's kept on this device.`
@@ -923,6 +952,12 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   sketch.refresh();
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true);
+  // A link to one point (…?point=101), such as the AI connector gives out: open on it, once.
+  if (askedPoint !== undefined) {
+    const wanted = findPoint(doc.points, askedPoint);
+    askedPoint = undefined;
+    if (wanted && !wanted.deleted) select(doc.points.indexOf(wanted), true);
+  }
 }
 
 /** Put the page back to how it is with no job open, the map layers left alone. */

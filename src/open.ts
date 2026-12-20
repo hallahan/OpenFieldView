@@ -5,7 +5,8 @@
 import type { FeatureCollection, Point } from 'geojson';
 import { PRESETS } from './crs';
 import { nad83ToWgs84 } from './datum';
-import { isJob, jobToJxl } from './job';
+import type { GeoidGrid } from './geoid';
+import { isJob, jobGeoidFile, jobToJxl } from './job';
 import { parseJxl, type JxlDocument } from './jxl';
 import { gridFitsProjection, projectGrid } from './projection';
 import { isRw5, parseRw5, type Rw5Units } from './rw5';
@@ -22,6 +23,13 @@ export interface ReadOptions {
   /** Shift NAD83 positions to WGS84 at `epoch` so they sit on the imagery. */
   align?: boolean;
   epoch?: number;
+  /**
+   * Finds the geoid model a binary job names ("g18us"), if this device has
+   * it. A JOB stores ellipsoid heights, so without it GNSS points get no
+   * elevation. `missing` is told the name of one that couldn't be found.
+   */
+  geoid?: (name: string) => Promise<GeoidGrid | undefined>;
+  missing?: (geoid: string) => void;
 }
 
 /** What a field book holds for the files that don't describe themselves. */
@@ -50,7 +58,12 @@ export const isPointsFile = (name: string, text: string) => /\.csv$/i.test(name)
 /** Read a .job, .jxl, .vce, .rw5, points .csv or drawing's COGO points and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
   let doc: JxlDocument;
-  if (isJob(bytes)) doc = parseJxl(jobToJxl(bytes), {});
+  if (isJob(bytes)) {
+    const wanted = o.geoid ? jobGeoidFile(bytes) : undefined;
+    const geoid = wanted ? await o.geoid!(wanted) : undefined;
+    if (wanted && !geoid) o.missing?.(wanted);
+    doc = parseJxl(jobToJxl(bytes, { geoid }), {});
+  }
   else if (isDwg(bytes)) {
     const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
     const preset = PRESETS.find((p) => p.id === chosen.input);

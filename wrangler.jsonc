@@ -13,8 +13,9 @@
     "binding": "ASSETS",
     // Unknown paths get index.html, the app shell, which shows its own "not found".
     "not_found_handling": "single-page-application",
-    // The API, and the map page that field books and the local viewer share.
-    "run_worker_first": ["/api/*", "/b/*", "/viewer"]
+    // The API, the map page that field books and the local viewer share, and
+    // the connector for AI chat apps (worker/mcp.ts).
+    "run_worker_first": ["/api/*", "/b/*", "/viewer", "/mcp"]
   },
   // Accounts, field books and the list of uploaded files. No database_id:
   // wrangler creates the database on the first deploy and remembers it. The
