@@ -131,8 +131,9 @@ function Footer() {
       {/* Whose the maps are. A map page says the same of the map it shows, at the foot of its menu. */}
       <span className="credits">
         Maps: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Imagery: <a href="https://www.esri.com/">Powered by Esri</a> © Esri, Maxar,
-        Earthstar Geographics. Terrain: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>.
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Imagery © Esri, Maxar, Earthstar Geographics,{' '}
+        <a href="https://www.esri.com/">Powered by Esri</a>. Terrain:{' '}
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>.
       </span>
     </footer>
   );

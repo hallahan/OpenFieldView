@@ -79,7 +79,7 @@ function satelliteStyle(opacity: number): StyleSpecification {
         tiles: [IMAGERY_TILES],
         tileSize: 256,
         maxzoom: 19,
-        attribution: 'Imagery: <a href="https://www.esri.com/">Powered by Esri</a> © Esri, Maxar, Earthstar Geographics',
+        attribution: 'Imagery © Esri, Maxar, Earthstar Geographics. <a href="https://www.esri.com/">Powered by Esri</a>',
       },
     },
     layers: [
