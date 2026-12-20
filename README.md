@@ -13,6 +13,7 @@ Open a `.jxl`, `.job`, `.rw5` or `.vce` file either way and you get:
 
 - its points on a MapLibre map (streets or satellite basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
+- the measurements behind the points, each with its own switch under **Measurements**: a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
@@ -64,7 +65,7 @@ A job stores what was measured, not the coordinates Trimble Access shows, so Ope
 
 Elevations need the geoid model, which isn't in the job. The job names it (`g18us` for GEOID18), and the file is in the controller's `Trimble Data/System Files` folder. Open or drop that `.ggf` once and it's kept on the device for every job that uses it. Until then, measured points have a position and an ellipsoid height but no elevation.
 
-Total station shots are reduced from the setup, backsight and observations (one setup and face 1 so far). Not read yet: stakeouts, resections, more than one setup, and a GNSS shot's IMU alignment state; the format notes list what's still open. A field book keeps the `.job` file itself, along with the geoid model if you add it.
+Total station shots are reduced from the setup, backsight and observations the way Trimble Access does it: the prism constant and atmospheric correction on the distance, curvature and refraction, each reading turned from the backsight reading on its own face, and the scale factor along the line. Both faces, rounds (mean turned angles), traverses of many setups and adjusted points are read, and where several records share a point name the point is chosen by Trimble Access's own search rules. On a traverse of 26 setups the 36 points agree with Trimble's JobXML to 2 mm (what is left is the geoid height in the elevation factor, which isn't applied to total station shots yet). Jobs from Trimble Access 2024.10 on can be opened. Not read yet: stakeouts, resections, and a GNSS shot's IMU alignment state; the format notes list what's still open. A field book keeps the `.job` file itself, along with the geoid model if you add it.
 
 ## Carlson raw data (RW5)
 
@@ -116,7 +117,7 @@ Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20
 
 Points are placed using, in order of preference, their WGS84 latitude/longitude, their ECEF coordinates, or their grid (north/east) coordinates. Points from the `<Reductions>` section are shown when it exists, otherwise the raw `<FieldBook>` point records.
 
-Jobs can mix GNSS and total station shots. Each point is tagged with how it was measured, and the map can colour by that. Total station shots usually come with reduced grid coordinates in `<Reductions>`. When they don't, OpenFieldView reduces them from the setup, backsight orientation and circle readings. That is a plane reduction with no scale factor or curvature correction.
+Jobs can mix GNSS and total station shots. Each point is tagged with how it was measured, and the map can colour by that. Total station shots usually come with reduced grid coordinates in `<Reductions>`. When they don't, OpenFieldView reduces them from the setup, the backsight and the circle readings as Trimble Access does, with the file's atmospheric correction, curvature and refraction, and scale factors.
 
 NAD83(2011) / California State Plane Zone 3 (EPSG:6419, US-foot variant EPSG:6420) is built in and detected from the job's zone name, so grid-only points are placed automatically. The reference epoch (for example 2017.50 or 2025.00) is read from the file and shown in the metadata.
 

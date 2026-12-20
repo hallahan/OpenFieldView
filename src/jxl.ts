@@ -12,6 +12,7 @@ import { attrEntries, child, children, flatten, num, text_, type Attrs } from '.
 import { reduceTotalStation, type Grid, type TsContext } from './totalstation';
 import { humanize, observationProperties, RecordIndex, type PropGroup } from './properties';
 import type { Placement } from './placement';
+import { jobObservations, type Observation } from './observations';
 
 export type { Attrs } from './xml';
 
@@ -83,6 +84,11 @@ export interface JxlDocument {
   /** Site calibration, checkshots and RTK base connections, when the job has any. */
   calibration?: Calibration;
   /**
+   * Total station shots and GNSS baselines, each from the point the
+   * instrument or base stood on to the point measured, for drawing them.
+   */
+  observations?: Observation[];
+  /**
    * Lines as the office drew them (Trimble Business Center linestrings,
    * edits included). When present they're drawn instead of lines built from
    * the field codes.
@@ -140,20 +146,27 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
   // don't carry their own coordinates. Records are processed in file order so
   // a setup on a previously observed point can use that point's position.
   const ts: TsContext = {
-    fieldBook,
+    records: index,
     gridByName: new Map(),
     scaleAt: gridDef ? (g) => combinedScaleAt(gridDef, crs.adjustment, g.north, g.east, g.height ?? g.elevation) : undefined,
   };
   // Of several records with one name, Reductions has the one that is the
   // point, which is the one a setup on that name uses.
   const reducedGrid = new Map<string, Grid>();
+  // A point that Reductions names without coordinates (a shot in a JOB file,
+  // which stores readings only): the record that is the point, by name.
+  const reducedId = new Map<string, string>();
   for (const p of reductions ? children(reductions, 'Point') : []) {
     const c = coordinates(p);
     if (c.north !== undefined && c.east !== undefined) {
       reducedGrid.set(text_(p, 'Name'), { north: c.north, east: c.east, elevation: c.elevation, height: c.height });
+    } else {
+      reducedId.set(text_(p, 'Name'), text_(p, 'ID'));
     }
   }
   const recordCoords = new Map<Element, Coordinates>();
+  /** Names whose own record has been reached, so later records of the name don't move them. */
+  const settled = new Set<string>();
   for (const r of records) {
     let c = coordinates(r);
     if (c.north === undefined && c.lat === undefined) c = { ...c, ...reduceTotalStation(r, ts) };
@@ -162,7 +175,10 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
     const held = reducedGrid.get(text_(r, 'Name'));
     if (held) {
       ts.gridByName.set(text_(r, 'Name'), held);
+    } else if (settled.has(text_(r, 'Name'))) {
+      continue;
     } else if (c.north !== undefined && c.east !== undefined) {
+      if (reducedId.get(text_(r, 'Name')) === r.getAttribute('ID')) settled.add(text_(r, 'Name'));
       ts.gridByName.set(text_(r, 'Name'), { north: c.north, east: c.east, elevation: c.elevation, height: c.height });
     } else if (toGrid && c.lat !== undefined && c.lon !== undefined) {
       // A GNSS-measured setup or backsight. Its elevation needs a geoid model,
@@ -244,6 +260,11 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
       : undefined,
   });
 
+  const observations = jobObservations(
+    records.filter((r) => !isDeleted(r)),
+    index,
+  );
+
   return {
     points,
     metadata: metadata(root, points, crs),
@@ -251,6 +272,7 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
     crs,
     job: Object.fromEntries(attrEntries(root)),
     ...(calibration && { calibration }),
+    ...(observations.length ? { observations } : {}),
     ...(linestrings.length ? { linestrings } : {}),
   };
 }

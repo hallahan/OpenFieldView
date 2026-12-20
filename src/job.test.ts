@@ -61,10 +61,12 @@ function record(kind: number, parent: number, type: number, id: number, payload:
   return new Bytes().u32(body.length + 2).u8(...body).u16(crc).bytes;
 }
 const NEW = 0x2a30;
+const REPLACE = 0x2a31;
 const CHILD = 0x2a33;
 
-function header() {
-  const b = new Bytes().chars('Trimble General Survey Journal').zeros(12).u8(1, 4, 0, 26, 10, 15);
+/** The file header. It ends with the database version: 26.10.15 is Trimble Access 2026.10. */
+function header(version = [26, 10, 15]) {
+  const b = new Bytes().chars('Trimble General Survey Journal').zeros(12).u8(1, 4, 0, ...version);
   return b.bytes;
 }
 
@@ -75,10 +77,11 @@ interface Feature {
   attrs?: [type: number, name: string, value: string | number | null, index?: number][];
 }
 
-function features(list: Feature[]) {
+/** `older`: as Trimble Access wrote them before 2025.10, a byte shorter after each code. */
+function features(list: Feature[], older = false) {
   const b = new Bytes().u8(0).u32(list.length);
   for (const f of list) {
-    b.str(f.stringNumber ?? '').str(f.name).u8(3).u16(0).u32(f.attrs?.length ?? 0);
+    b.str(f.stringNumber ?? '').str(f.name).u8(3).zeros(older ? 1 : 2).u32(f.attrs?.length ?? 0);
     for (const [type, name, value, index] of f.attrs ?? []) {
       b.u16(type).str(name);
       if (type === 0) b.f64(value as number | null);
@@ -89,8 +92,8 @@ function features(list: Feature[]) {
   return b;
 }
 
-function point(name: string, list: Feature[], source: string, method: number, survey: number, cls: number, description = '') {
-  return features(list).str(description).zeros(7).str(name).chars(source).u16(method).u16(survey).u16(cls).u16(0).u16(1).bytes;
+function point(name: string, list: Feature[], source: string, method: number, survey: number, cls: number, description = '', older = false) {
+  return features(list, older).str(description).zeros(7).str(name).chars(source).u16(method).u16(survey).u16(cls).u16(0).u16(1).bytes;
 }
 
 function wgs84(lat: number, lon: number, h: number) {
@@ -101,8 +104,18 @@ const BASE = [37.3, -121.9, -10] as const;
 const DELTA = [12.5, -3.25, 4] as const;
 const ATTITUDE = { yaw: -30 * RAD, pitch: 5 * RAD, roll: -2 * RAD };
 
-function sampleJob(more?: (add: (r: Uint8Array) => void) => void): Uint8Array {
-  const parts: Uint8Array[] = [header()];
+function join(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+
+function sampleJob(more?: (add: (r: Uint8Array) => void) => void, version?: number[]): Uint8Array {
+  const parts: Uint8Array[] = [header(version)];
   const add = (r: Uint8Array) => parts.push(r);
   // Job created as "Template", renamed to "Synthetic".
   add(record(NEW, 0, 0, 1, new Bytes().u8(0).str('Template').u8(0).str('SN123').str('2026.11 (26.10.313)').str('Trimble Access').u8(0).bytes));
@@ -115,6 +128,11 @@ function sampleJob(more?: (add: (r: Uint8Array) => void) => void): Uint8Array {
   proj.f64(null).f64(null).u8(0, 0).f64((38 + 26 / 60) * RAD).f64((37 + 4 / 60) * RAD).zeros(16).f64(1).f64(null).f64(null).f64(30).zeros(33);
   add(record(NEW, 0, 38, 6, proj.bytes));
   add(record(NEW, 0, 87, 7, new Bytes().u8(0).str('United States/NAD83/CA SRS').str('California Zone 3').str('NAD83').bytes));
+  // An older job gets the coordinate system only: its points are laid out differently.
+  if (version) {
+    more?.(add);
+    return join(parts);
+  }
   // Base: keyed-in point, a null antenna at the base and a reference record.
   add(record(NEW, 0, 2, 10, point('BASE', [], 'SI', 60, 0, 4)));
   add(record(CHILD, 10, 15, 11, wgs84(...BASE)));
@@ -153,15 +171,7 @@ function sampleJob(more?: (add: (r: Uint8Array) => void) => void): Uint8Array {
   add(record(NEW, 0, 2, 40, point('CP1', [{ name: 'CTRLP' }], 'KI', 1, 0, 9)));
   add(record(CHILD, 40, 17, 41, new Bytes().u8(0).f64(600000).f64(1900000).f64(25).bytes));
   more?.(add);
-
-  const total = parts.reduce((n, p) => n + p.length, 0);
-  const out = new Uint8Array(total);
-  let o = 0;
-  for (const p of parts) {
-    out.set(p, o);
-    o += p.length;
-  }
-  return out;
+  return join(parts);
 }
 
 describe('decodePoint', () => {
@@ -258,18 +268,41 @@ describe('parseJob', () => {
   });
 });
 
+/** Mean radius of the earth the reduction uses for the curve of a line of sight. */
+const EARTH = 6_371_000;
+
+/**
+ * A shot's offset from the instrument, the way Trimble Access reduces it: the
+ * atmospheric correction on the slope distance, refraction on the zenith
+ * angle, and the earth curving away under the line.
+ */
+function reduce(slopeDistance: number, zenithDegrees: number, ppm: number, refraction: number) {
+  const slope = slopeDistance * (1 + ppm * 1e-6);
+  const zenith = zenithDegrees * RAD + (refraction * slope * Math.sin(zenithDegrees * RAD)) / (2 * EARTH);
+  const level = slope * Math.sin(zenith);
+  return { level, rise: slope * Math.cos(zenith) + (level * level) / (2 * EARTH) };
+}
+
+const station = (name: string, height: number, atmosphere: number) =>
+  new Bytes().u8(0).str(name).f64(height).zeros(18).u32(0).u32(atmosphere).u32(1).u32(1).zeros(2).f64(1).f64(null).u32(1).f64(null).f64(null).f64(null).bytes;
+/** Pressure (mbar), temperature (°C), ppm, curvature and refraction on, the refraction coefficient. */
+const atmosphere = (ppm: number) => new Bytes().u8(0).f64(1013).f64(20).f64(ppm).u8(1, 1).f64(0.142).u8(1, 0).bytes;
+/** Station, backsight point, then the circle reading to the backsight on face 1 and on face 2. */
+const backsight = (from: string, to: string, face1: number | null, face2: number | null = null) =>
+  new Bytes().u8(0).str(from).str(to).f64(face1 === null ? null : face1 * RAD).f64(face2 === null ? null : face2 * RAD).f64(null).bytes;
+
 // A setup on CP1 backsighting CP2, 100 m due north, with the circle reading
-// 30° on the backsight, and one topo shot.
+// 30° on the backsight, and a topo shot on each face.
 function totalStationJob(): Uint8Array {
   const observation = (ha: number, va: number, sd: number, target: number) =>
     new Bytes().u8(0).f64(ha * RAD).f64(va * RAD).f64(sd).u16(1).f64(1e-5).f64(1e-5).f64(0.002).u16(2).f64(null).u32(50).u32(target).u32(51).u16(0x854).bytes;
   return sampleJob((add) => {
     add(record(NEW, 0, 2, 45, point('CP2', [], 'KI', 1, 0, 4)));
     add(record(CHILD, 45, 17, 46, new Bytes().u8(0).f64(600100).f64(1900000).f64(24).bytes));
-    // Station: name, instrument height, then ids and flags not yet decoded, and the station scale factor.
-    add(record(NEW, 0, 29, 50, new Bytes().u8(0).str('CP1').f64(1.5).zeros(18).u32(0).u32(0).u32(1).u32(1).zeros(2).f64(1).f64(null).u32(1).f64(null).f64(null).f64(null).bytes));
-    // Backsight: station, backsight point and the grid azimuth between them.
-    add(record(NEW, 0, 27, 51, new Bytes().u8(0).str('CP1').str('CP2').f64(0).f64(null).f64(null).bytes));
+    add(record(NEW, 0, 26, 49, atmosphere(10)));
+    // Station: name, instrument height, the instrument's and the atmosphere's records, flags, the station scale factor.
+    add(record(NEW, 0, 29, 50, station('CP1', 1.5, 49)));
+    add(record(NEW, 0, 27, 51, backsight('CP1', 'CP2', 30)));
     // Targets: name, number, height, then the prism constant.
     const target = (name: string, n: number, height: number, pc: number) =>
       new Bytes().u8(0).str(name).u16(n).u8(0).f64(height).zeros(53).f64(pc).zeros(19).bytes;
@@ -280,6 +313,9 @@ function totalStationJob(): Uint8Array {
     add(record(CHILD, 54, 21, 55, observation(30, 90, 100, 52)));
     add(record(NEW, 0, 2, 56, point('200', [{ name: 'TOC' }], 'F1', 39, 3, 4)));
     add(record(CHILD, 56, 21, 57, observation(120, 80, 50, 53)));
+    // The same direction and distance with the telescope plunged.
+    add(record(NEW, 0, 2, 58, point('201', [{ name: 'TOC' }], 'F2', 39, 3, 4)));
+    add(record(CHILD, 58, 21, 59, observation(300, 280, 50, 53)));
   });
 }
 
@@ -287,30 +323,179 @@ describe('a total station setup', () => {
   const doc = parseJob(totalStationJob());
   const xml = jobToJxl(totalStationJob());
 
-  it('writes the setup as JobXML station, backsight and target records', () => {
-    expect(xml).toMatch(/<StationRecord ID="00000032"[^>]*>\s*<StationName>CP1<\/StationName>\s*<TheodoliteHeight>1.5<\/TheodoliteHeight>\s*<ScaleFactor>1<\/ScaleFactor>/);
-    expect(xml).toMatch(/<BackSight>CP2<\/BackSight>\s*<Face1HorizontalCircle>30<\/Face1HorizontalCircle>\s*<OrientationCorrection>330<\/OrientationCorrection>/);
+  it('writes the setup as JobXML station, atmosphere, backsight and target records', () => {
+    expect(xml).toMatch(/<StationRecord ID="00000032"[^>]*>\s*<StationName>CP1<\/StationName>\s*<TheodoliteHeight>1.5<\/TheodoliteHeight>\s*<AtmosphereID>00000031<\/AtmosphereID>\s*<ScaleFactor>1<\/ScaleFactor>/);
+    expect(xml).toMatch(/<AtmosphereRecord ID="00000031"[^>]*>\s*<Pressure>1013<\/Pressure>\s*<Temperature>20<\/Temperature>\s*<PPM>10<\/PPM>\s*<ApplyEarthCurvatureCorrection>true<\/ApplyEarthCurvatureCorrection>\s*<ApplyRefractionCorrection>true<\/ApplyRefractionCorrection>\s*<RefractionCoefficient>0.142<\/RefractionCoefficient>/);
+    // The azimuth to the backsight isn't stored, so neither is an orientation correction.
+    expect(xml).toMatch(/<BackSight>CP2<\/BackSight>\s*<Face1HorizontalCircle>30<\/Face1HorizontalCircle>\s*<\/BackBearingRecord>/);
     expect(xml).toMatch(/<TargetRecord ID="00000035"[^>]*>\s*<TargetHeight>1.8<\/TargetHeight>\s*<PrismConstant>0.01<\/PrismConstant>/);
     expect(xml).toMatch(/<HorizontalCircle>120<\/HorizontalCircle>\s*<VerticalCircle>80<\/VerticalCircle>\s*<EDMDistance>50<\/EDMDistance>\s*<Face>Face1<\/Face>/);
+    expect(xml).toContain('<Method>DirectReading</Method>');
+    expect(xml).toContain('<SurveyMethod>Fix</SurveyMethod>');
   });
 
-  it('reduces the shot from the keyed-in setup, with the prism constant and scale factor', () => {
+  it('reduces the shot from the keyed-in setup the way Trimble Access does', () => {
     const p = doc.points.find((x) => x.name === '200')!;
     expect(p.type).toBe('Total station');
-    const k = combinedScaleAt(doc.crs.projection!.proj4, undefined, 600000, 1900000, 25);
-    const d = 50.01;
-    // Circle 120° less the 30° backsight reading: due east.
+    // The prism constant, then 10 ppm for the atmosphere.
+    const { level, rise } = reduce(50.01, 80, 10, 0.142);
+    // Brought to the grid half way along the line, at the prism's height.
+    const k = combinedScaleAt(doc.crs.projection!.proj4, undefined, 600000, 1900000 + level / 2, 25 + 1.5 + rise);
+    // Circle 120° less the 30° backsight reading, from a backsight due north: due east.
     expect(p.coords.north).toBeCloseTo(600000, 6);
-    expect(p.coords.east).toBeCloseTo(1900000 + d * Math.sin(80 * RAD) * k, 6);
-    expect(p.coords.elevation).toBeCloseTo(25 + 1.5 + d * Math.cos(80 * RAD) - 1.8, 6);
+    expect(p.coords.east).toBeCloseTo(1900000 + level * k, 6);
+    expect(p.coords.elevation).toBeCloseTo(25 + 1.5 + rise - 1.8, 6);
     expect(k).toBeGreaterThan(0.9999);
     expect(k).toBeLessThan(1);
+    // The corrections are small but there: 0.5 mm of distance, 0.25 mm of height.
+    expect(level - 50.01 * Math.sin(80 * RAD)).toBeCloseTo(0.00049, 4);
+    expect(rise - 50.01 * Math.cos(80 * RAD)).toBeCloseTo(0.00025, 4);
+  });
+
+  it('puts a face 2 shot on the same side of the instrument as its face 1 twin', () => {
+    const [a, b] = ['200', '201'].map((name) => doc.points.find((x) => x.name === name)!);
+    expect(b.coords.north).toBeCloseTo(a.coords.north!, 6);
+    expect(b.coords.east).toBeCloseTo(a.coords.east!, 6);
+    expect(b.coords.elevation).toBeCloseTo(a.coords.elevation!, 6);
   });
 
   it('keeps the keyed-in backsight point over its observation', () => {
     const cp2 = doc.points.find((x) => x.name === 'CP2')!;
     expect([cp2.coords.north, cp2.coords.east]).toEqual([600100, 1900000]);
     expect(xml).toContain('<Classification>BackSight</Classification>');
+  });
+});
+
+// A traverse leg measured in rounds by Trimble Access 2024.10, whose records
+// are laid out a little differently (see "Older versions" in the format
+// notes): both faces to the backsight and to a new point, the mean turned
+// angles Trimble Access stores after the round, an edited target height, a
+// second setup that measures the same points again, and a traverse adjustment.
+function roundsJob(): Uint8Array {
+  const [STATION_1, BACKSIGHT_1, STATION_2, BACKSIGHT_2, ATMOSPHERE, TARGET, RAISED] = [111, 112, 140, 141, 110, 113, 119];
+  // No empty double before the record IDs in this version.
+  const observation = (ha: number, va: number, sd: number | null, setup: [number, number]) =>
+    new Bytes().u8(0).f64(ha * RAD).f64(va * RAD).f64(sd).u16(1).f64(1e-5).f64(1e-5).f64(0.002).u16(2).u32(setup[0]).u32(TARGET).u32(setup[1]).u16(0x854).bytes;
+  // The mean angle turned from the backsight, the mean zenith angle and slope
+  // distance, their standard errors, and how many of each went in.
+  const mean = (angle: number, va: number, sd: number | null, counts: [number, number, number], setup: [number, number]) =>
+    new Bytes().u8(0).f64(angle * RAD).f64(va * RAD).f64(sd).f64(2e-6).f64(3e-6).f64(sd === null ? null : 0.0005).u32(counts[0]).u32(counts[1]).u32(counts[2]).u32(setup[0]).u32(TARGET).u32(setup[1]).u16(0x854).bytes;
+  const target = (height: number) => new Bytes().u8(0).str('Target 1').u16(1).u8(0).f64(height).zeros(18).u32(9).f64(-0.03).zeros(9).u8(1, 0).f64(null).bytes;
+  const grid = (n: number, e: number, z: number) => new Bytes().u8(0).f64(n).f64(e).f64(z).bytes;
+  const first: [number, number] = [STATION_1, BACKSIGHT_1];
+  const second: [number, number] = [STATION_2, BACKSIGHT_2];
+  return sampleJob(
+    (add) => {
+      const shot = (id: number, name: string, source: string, method: number, cls: number, child: Uint8Array, type = 21) => {
+        add(record(NEW, 0, 2, id, point(name, [{ name: 'CTRLP', attrs: [[1, 'Desc_1', 'hub']] }], source, method, 3, cls, '', true)));
+        add(record(CHILD, id, type, id + 1, child));
+      };
+      add(record(NEW, 0, 2, 100, point('CP1', [], 'KI', 1, 0, 9, '', true)));
+      add(record(CHILD, 100, 17, 101, grid(600000, 1900000, 25)));
+      // Copied from a control file; the backsight, 100 m due north.
+      add(record(NEW, 0, 2, 102, point('CP2', [{ name: 'CTRLP', attrs: [[1, 'Desc_1', 'hub']] }], 'CC', 59, 0, 4, '', true)));
+      add(record(CHILD, 102, 17, 103, grid(600100, 1900000, 24)));
+      add(record(NEW, 0, 26, ATMOSPHERE, atmosphere(10)));
+      add(record(NEW, 0, 29, STATION_1, station('CP1', 1.5, ATMOSPHERE)));
+      // The circle set to the azimuth on face 1. The face 2 reading arrives as
+      // a replacement of the record, 7" off half a turn.
+      add(record(NEW, 0, 27, BACKSIGHT_1, backsight('CP1', 'CP2', 0)));
+      add(record(REPLACE, BACKSIGHT_1, 27, BACKSIGHT_1, backsight('CP1', 'CP2', 0, 180.002)));
+      add(record(NEW, 0, 135, TARGET, target(1.6)));
+      // The round: backsight on both faces (angles only), then the new point.
+      shot(120, 'CP2', 'F1', 37, 1, observation(0, 90, null, first));
+      shot(122, 'CP2', 'F2', 37, 1, observation(180.002, 270, null, first));
+      shot(124, '300', 'F1', 39, 4, observation(45, 88, 60, first));
+      shot(126, '300', 'F2', 39, 4, observation(225.004, 272, 60.002, first));
+      // Two more points on one face each, in the same direction.
+      shot(128, '301', 'F1', 39, 4, observation(90, 90, 40, first));
+      shot(160, '302', 'F2', 39, 4, observation(270.002, 270, 40, first));
+      shot(130, 'CP2', 'MA', 54, 5, mean(0, 90, null, [1, 1, 0], first), 23);
+      shot(132, '300', 'MA', 54, 5, mean(45.001, 88, 60.001, [1, 1, 2], first), 23);
+      // The target height of that mean was corrected afterwards.
+      add(record(NEW, 0, 135, RAISED, target(1.7)));
+      add(record(CHILD, 132, 1001, 134, new Bytes().u8(0).u32(RAISED).bytes));
+      // A second setup, on CP2 looking back at CP1, measures both points again.
+      add(record(NEW, 0, 29, STATION_2, station('CP2', 1.5, ATMOSPHERE)));
+      add(record(NEW, 0, 27, BACKSIGHT_2, backsight('CP2', 'CP1', 180)));
+      shot(142, 'CP1', 'F1', 39, 1, observation(180, 90, 100, second));
+      shot(144, '300', 'F1', 39, 4, observation(143.6, 90, 71.5, second));
+      shot(146, '300', 'MA', 54, 5, mean(323.6, 90, 71.5, [1, 1, 2], second), 23);
+      shot(148, '301', 'MA', 54, 5, mean(304, 90, 72, [1, 1, 2], second), 23);
+      // A point shot once, then given coordinates by a traverse adjustment.
+      shot(150, 'CP3', 'F1', 39, 4, observation(200, 90, 30, second));
+      add(record(NEW, 0, 2, 152, point('CP3', [], 'AJ', 61, 0, 6, '', true)));
+      add(record(CHILD, 152, 17, 153, grid(600070, 1899990, 24.5)));
+    },
+    [24, 10, 2],
+  );
+}
+
+describe('rounds in a job from Trimble Access 2024.10', () => {
+  const xml = jobToJxl(roundsJob());
+  const doc = parseJob(roundsJob());
+  const byName = new Map(doc.points.map((p) => [p.name, p]));
+  const record = (id: number) => xml.slice(xml.indexOf(`<PointRecord ID="${id.toString(16).padStart(8, '0')}"`)).split('</PointRecord>')[0];
+
+  it('reads points and feature attributes in the older layout', () => {
+    expect(xml).toContain('productVersion="24.10"');
+    expect(doc.points.map((p) => p.name).sort()).toEqual(['300', '301', '302', 'CP1', 'CP2', 'CP3']);
+    expect(byName.get('CP2')!.features).toEqual([{ name: 'CTRLP', attributes: { Desc_1: 'hub' } }]);
+    expect(byName.get('CP2')!.method).toBe('Copied point');
+    expect(record(120)).toContain('<Method>AngleOnly</Method>');
+    expect(record(152)).toMatch(/<Method>TraverseAdjusted<\/Method>\s*<SurveyMethod>KeyedIn<\/SurveyMethod>\s*<Classification>Adjusted<\/Classification>/);
+  });
+
+  it('reads a shot of angles alone, and both faces of the backsight reading', () => {
+    expect(record(122)).toMatch(/<HorizontalCircle>180.002<\/HorizontalCircle>\s*<VerticalCircle>270<\/VerticalCircle>\s*<Face>Face2<\/Face>\s*<\/Circle>\s*<StationID>0000006f<\/StationID>\s*<BackBearingID>00000070<\/BackBearingID>\s*<TargetID>00000071<\/TargetID>/);
+    expect(xml).toMatch(/<BackSight>CP2<\/BackSight>\s*<Face1HorizontalCircle>0<\/Face1HorizontalCircle>\s*<Face2HorizontalCircle>180.002<\/Face2HorizontalCircle>/);
+    expect(xml).toMatch(/<TargetRecord ID="00000071"[^>]*>\s*<TargetHeight>1.6<\/TargetHeight>\s*<PrismConstant>-0.03<\/PrismConstant>/);
+  });
+
+  it('writes a mean turned angle with its counts and its corrected target', () => {
+    const r = record(132);
+    expect(r).toMatch(/<Method>MeanTurnedAngle<\/Method>\s*<SurveyMethod>Fix<\/SurveyMethod>\s*<Classification>MTA<\/Classification>/);
+    expect(r).toMatch(/<MTA>\s*<HorizontalCircle>45.001<\/HorizontalCircle>\s*<VerticalCircle>88<\/VerticalCircle>\s*<EDMDistance>60.001<\/EDMDistance>/);
+    expect(r).toMatch(/<EDMDistanceStandardError>0.0005<\/EDMDistanceStandardError>\s*<NumberOfHorizontalAngles>1<\/NumberOfHorizontalAngles>\s*<NumberOfVerticalAngles>1<\/NumberOfVerticalAngles>\s*<NumberOfDistances>2<\/NumberOfDistances>\s*<\/MTA>/);
+    expect(r).toMatch(/<StationID>0000006f<\/StationID>\s*<BackBearingID>00000070<\/BackBearingID>\s*<TargetID>00000077<\/TargetID>/);
+    const shown = byName.get('300')!.observation.find((g) => g.title === 'Total station')!.props;
+    expect(shown.find((p) => p.label === 'Angle from backsight')?.value).toBeCloseTo(45.001, 9);
+    expect(shown.find((p) => p.label === 'Mean of')?.value).toBe('1 horizontal angle, 1 vertical angle, 2 distances');
+    expect(shown.find((p) => p.label === 'Target height')?.value).toBe(1.7);
+  });
+
+  it('picks the point of each name by the search rules of Trimble Access', () => {
+    const id = (name: string) => parseInt(byName.get(name)!.id, 16);
+    // Stored coordinates before anything measured, whatever came first.
+    expect(id('CP1')).toBe(100);
+    expect(id('CP2')).toBe(102);
+    expect(id('CP3')).toBe(152);
+    expect(byName.get('CP3')!.coords).toMatchObject({ north: 600070, east: 1899990, elevation: 24.5 });
+    // A setup's mean turned angle before its own single shots, and before a later setup's mean.
+    expect(id('300')).toBe(132);
+    expect(byName.get('300')!.classification).toBe('MTA');
+    // A later setup's mean doesn't displace an earlier setup's shot.
+    expect(id('301')).toBe(128);
+  });
+
+  it('reduces a mean turned angle from the azimuth to the backsight', () => {
+    const p = byName.get('300')!;
+    const { level, rise } = reduce(60.001 - 0.03, 88, 10, 0.142);
+    const az = 45.001 * RAD;
+    const k = combinedScaleAt(doc.crs.projection!.proj4, undefined, 600000 + (level * Math.cos(az)) / 2, 1900000 + (level * Math.sin(az)) / 2, 25 + 1.5 + rise);
+    expect(p.coords.north).toBeCloseTo(600000 + level * k * Math.cos(az), 6);
+    expect(p.coords.east).toBeCloseTo(1900000 + level * k * Math.sin(az), 6);
+    // Under the corrected target height.
+    expect(p.coords.elevation).toBeCloseTo(25 + 1.5 + rise - 1.7, 6);
+  });
+
+  it('turns each face from the backsight reading on that face', () => {
+    const [a, b] = [byName.get('301')!, byName.get('302')!];
+    // 90° on face 1 from a backsight at 0°; 270.002° on face 2 from one at 180.002°: both due east.
+    expect(a.coords.north).toBeCloseTo(600000, 6);
+    expect(b.coords.north).toBeCloseTo(600000, 6);
+    expect(b.coords.east).toBeCloseTo(a.coords.east!, 6);
+    expect(a.coords.east! - 1900000).toBeGreaterThan(39.9);
   });
 });
 

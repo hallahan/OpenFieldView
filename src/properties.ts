@@ -189,6 +189,28 @@ function totalStation(r: Element, records: RecordIndex): PropGroup {
     const face = text_(circle, 'Face');
     if (face) props.push({ label: 'Face', value: face.replace('Face', 'Face ') });
   }
+  // The mean of a point's rounds. Its horizontal angle is turned from the
+  // backsight, not read off the circle.
+  const mean = circle ? undefined : child(r, 'MTA');
+  if (mean) {
+    const ha = num(mean, 'HorizontalCircle');
+    const va = num(mean, 'VerticalCircle');
+    const edm = num(mean, 'EDMDistance');
+    const sd = edm === undefined ? undefined : edm + ((target && num(target, 'PrismConstant')) ?? 0);
+    if (ha !== undefined) props.push({ label: 'Angle from backsight', value: ha, kind: 'angle' });
+    if (va !== undefined) props.push({ label: 'Vertical angle', value: va, kind: 'angle' });
+    length(props, 'Slope distance', sd);
+    if (sd !== undefined && va !== undefined) {
+      length(props, 'Horizontal distance', sd * Math.sin((va * Math.PI) / 180));
+      length(props, 'Vertical distance', sd * Math.cos((va * Math.PI) / 180));
+    }
+    const count = (tag: string, what: string) => {
+      const n = num(mean, tag);
+      return n ? [`${n} ${what}${n === 1 ? '' : 's'}`] : [];
+    };
+    const averaged = [...count('NumberOfHorizontalAngles', 'horizontal angle'), ...count('NumberOfVerticalAngles', 'vertical angle'), ...count('NumberOfDistances', 'distance')];
+    if (averaged.length) props.push({ label: 'Mean of', value: averaged.join(', ') });
+  }
   if (target) {
     length(props, 'Target height', num(target, 'TargetHeight'));
     const pc = num(target, 'PrismConstant');

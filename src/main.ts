@@ -9,6 +9,7 @@ import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type Feature
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
 import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
 import { initLineMap, LINE_LAYERS } from './linemap';
+import { initObservationLines, observationFeatures, OBSERVATION_LAYERS } from './observations';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
 import type { BookSummary, SharedLibrary } from './api';
 import { initFieldBook } from './fieldbook';
@@ -98,6 +99,10 @@ let listed: number[] = [];
 let colorBy: 'code' | 'type' = 'code';
 let alignToImagery = readPref('alignToImagery') !== 'false';
 let showLines = readPref('showLines') !== 'false';
+// Shot lines stay inside the site, so they start on. Baselines start off: with
+// a base station miles away they draw a line clean through every point.
+let showShots = readPref('showShots') !== 'false';
+let showBaselines = readPref('showBaselines') === 'true';
 let basemap = 'streets';
 /** The open job is in assumed coordinates: off the map until placed by hand. */
 let assumedJob = false;
@@ -137,18 +142,22 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 const surfaceView = initSurfaceView({
   map,
   font: ['Noto Sans Regular'],
-  before: () => [...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
   readPref,
   writePref,
 });
 
 const lineMap = initLineMap(map);
+// Total station shots and GNSS baselines, under the linework and the points.
+const observationLines = initObservationLines(map);
+observationLines.setVisible('shot', showShots);
+observationLines.setVisible('baseline', showBaselines);
 // KML and KMZ context layers, kept under the job's linework, points and pins.
 const overlays = initOverlays({
   map,
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
-  above: () => ['local-grid-lines', 'book-context', ...LINE_LAYERS, 'points-circle'],
+  above: () => ['local-grid-lines', 'book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
   status: (html, error) => setStatus(html, error),
   readPref,
   writePref,
@@ -160,7 +169,7 @@ const fieldBook = initFieldBook({
   close: () => closeDoc(),
   support: (file) => loadFile(file),
   overlays,
-  before: () => [...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
   summary: () => bookSummary(),
@@ -199,6 +208,7 @@ map.on('error', (e) => {
 function addPointLayers() {
   if (map.getSource('points')) return;
   const layout = { visibility: 'visible' } as const;
+  observationLines.addLayers(localView ? 'streets' : basemap);
   lineMap.addLayers(showLines);
   // Tile the points at full precision: the default (z18) quantises them to
   // about 2 cm, which smears shots that are a few hundredths apart.
@@ -445,6 +455,7 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
 
 function refreshMap(fit: boolean) {
   (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
+  refreshObservations();
   if (!fit || !doc) return;
   const located = doc.points.filter((p) => p.coords.mapLat !== undefined);
   // Frame what was measured on this job: keyed-in control can be kilometres away.
@@ -458,6 +469,32 @@ function refreshMap(fit: boolean) {
   const bar = $('#place-bar');
   const top = bar.hidden ? pad : bar.getBoundingClientRect().bottom - map.getContainer().getBoundingClientRect().top + 50;
   map.fitBounds(bounds, { padding: { top, bottom: pad, left: pad, right: pad }, maxZoom: 18, duration: 600 });
+}
+
+/** The shot lines and baselines between the points as they now sit on the map, and their switches. */
+function refreshObservations() {
+  const { features, counts } = observationFeatures(doc?.observations, doc?.points ?? []);
+  observationLines.update(features);
+  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  $('#shots-row').hidden = !counts.shots;
+  $('#shots-count').textContent = `(${plural(counts.shots, 'line')} from ${plural(counts.setups, 'setup point')})`;
+  $('#baselines-row').hidden = !counts.baselines;
+  $('#baselines-count').textContent = `(${plural(counts.baselines, 'line')} from ${plural(counts.bases, 'base')})`;
+  $('#observations-row').hidden = !counts.shots && !counts.baselines;
+}
+
+for (const [id, kind] of [
+  ['#shots-toggle', 'shot'],
+  ['#baselines-toggle', 'baseline'],
+] as const) {
+  const box = $<HTMLInputElement>(id);
+  box.checked = kind === 'shot' ? showShots : showBaselines;
+  box.addEventListener('change', () => {
+    if (kind === 'shot') showShots = box.checked;
+    else showBaselines = box.checked;
+    writePref(kind === 'shot' ? 'showShots' : 'showBaselines', String(box.checked));
+    observationLines.setVisible(kind, box.checked);
+  });
 }
 
 // ---------------------------------------------------------------- loading
@@ -637,7 +674,9 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   if (localView) showLocal();
   else localGrid.set(undefined, 1);
   applyStyle();
-  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: nextJob?.note ?? (reloaded ? statusNote.geoid : '') };
+  // The geoid only matters to GNSS points: a total station job needs no reminder.
+  const geoidNote = doc.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
+  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote };
   renderLoadStatus();
   $('#align-row').hidden = !doc.crs.nad83;
   alignPoints();
