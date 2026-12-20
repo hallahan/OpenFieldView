@@ -13,7 +13,7 @@ Open a `.jxl`, `.job`, `.rw5` or `.vce` file either way and you get:
 
 - its points on a MapLibre map (streets or satellite basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
-- the measurements behind the points, each with its own switch under **Measurements**: a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
+- the measurements behind the points, each with its own switch under **Measurements** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colours or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds

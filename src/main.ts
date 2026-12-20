@@ -99,9 +99,9 @@ let listed: number[] = [];
 let colorBy: 'code' | 'type' = 'code';
 let alignToImagery = readPref('alignToImagery') !== 'false';
 let showLines = readPref('showLines') !== 'false';
-// Shot lines stay inside the site, so they start on. Baselines start off: with
-// a base station miles away they draw a line clean through every point.
-let showShots = readPref('showShots') !== 'false';
+// Both start off, so a job opens as its points and linework alone. Switched
+// on, each stays on for the next job on this device.
+let showShots = readPref('showShots') === 'true';
 let showBaselines = readPref('showBaselines') === 'true';
 let basemap = 'streets';
 /** The open job is in assumed coordinates: off the map until placed by hand. */
