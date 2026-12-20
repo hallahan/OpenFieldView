@@ -260,7 +260,7 @@ describe('admin', () => {
     expect((await client().get('/admin/overview')).status).toBe(403);
     const overview = await admin.get('/admin/overview');
     expect(overview.data.users.find((u: { id: number }) => u.id === userId)).toMatchObject({ email: 'rodman@example.com', usedBytes: 1000, books: 1, limitBytes: null, disabled: false });
-    expect(overview.data.settings).toEqual({ signupsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 8 * 1024 * 1024 * 1024 });
+    expect(overview.data.settings).toEqual({ signupsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 100 * 1024 * 1024 * 1024 });
     expect(overview.data.turnstile).toBe(false);
   });
 
@@ -276,7 +276,7 @@ describe('admin', () => {
     const used = (await admin.get('/admin/overview')).data.siteBytes;
     await admin.put('/admin/settings', { siteCapBytes: used + 100 });
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(507);
-    await admin.put('/admin/settings', { siteCapBytes: 8 * 1024 * 1024 * 1024 });
+    await admin.put('/admin/settings', { siteCapBytes: 100 * 1024 * 1024 * 1024 });
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(200);
   });
 

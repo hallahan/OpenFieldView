@@ -71,8 +71,11 @@ const MB = 1024 * 1024;
 const DEFAULTS = {
   /** What a new account may store. */
   default_limit_bytes: 100 * MB,
-  /** What the whole site may store: under R2's free 10 GB. */
-  site_cap_bytes: 8 * 1024 * MB,
+  /**
+   * What the whole site may store. R2's first 10 GB are free; filled to this
+   * cap it costs under 2 dollars a month (docs/cloudflare-hosting.md).
+   */
+  site_cap_bytes: 100 * 1024 * MB,
   signups_paused: 0,
 };
 /** Cloudflare caps a request body at 100 MB on the free and pro plans. */

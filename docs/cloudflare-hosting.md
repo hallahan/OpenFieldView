@@ -103,16 +103,16 @@ If the script can't set them up, the preview is still built, with accounts switc
 
 Previews have their own secrets too. To sign in as the admin on a preview, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for previews: under **Runtime variables and secrets**, switch from **Production** to **Previews Base** and add them there, or run `npx wrangler preview base-config secret put ADMIN_EMAIL` (and the same for `ADMIN_PASSWORD`). A preview picks them up when it's first created, so add them before opening the pull request. Without them a preview still has signup and field books, just no admin.
 
-## Keeping the bill at zero
+## Keeping the bill small
 
-Everything here fits Cloudflare's free allowances, and the app has limits so it stays there:
+Everything but file storage fits Cloudflare's free allowances, and the app has limits on the rest:
 
-- **Storage (R2).** The first 10 GB are free; after that it's about 2 cents per GB a month. The site stops taking uploads at 8 GB in total (changeable on the Admin page), and each account has its own limit, 100 MB by default.
+- **Storage (R2).** The first 10 GB are free; after that it's about 2 cents per GB a month ($0.0185 from January 2027). The site stops taking uploads at 100 GB in total, so the most storage can cost is about $1.70 a month. Change that cap on the Admin page: at 10 GB or less the bill stays at zero. Each account has its own limit, 100 MB by default.
 - **Uploads and downloads (R2 operations).** 1 million writes and 10 million reads a month are free. An account can add at most 3,000 files a day.
 - **Database (D1) and the Worker.** On the free plan these stop for the day when the allowance runs out; they don't bill. The Worker's allowance is 100,000 requests a day, which only counts the API and field book pages, not the app's own files.
 - **Signup.** Turnstile, and ten signups an hour from one network. **Pause signups** on the Admin page closes the door if something gets through.
 
-R2 is the only part that can cost money. To hear about it straight away, set a budget alert: **Manage Account → Billing → Billable Usage → Create budget alert**, with a threshold of 1 dollar and your email. It sends an email when the month's charges pass that amount; it doesn't stop anything.
+R2 is the only part that can cost money. To hear when it starts to, set a budget alert: **Manage Account → Billing → Billable Usage → Create budget alert**, with a threshold of 1 dollar and your email. It sends an email when the month's charges pass that amount; it doesn't stop anything.
 
 Passwords are hashed with PBKDF2 at 10,000 rounds, a light setting chosen to fit the free plan's 10 ms of processor time per request. On the Workers Paid plan (5 dollars a month), raise `ITERATIONS` in [`worker/crypto.ts`](../worker/crypto.ts); each account moves to the stronger hash the next time it signs in.
 
