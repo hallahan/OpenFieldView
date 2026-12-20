@@ -13,7 +13,7 @@ export function Home() {
 
 // ------------------------------------------------------------------ signed out
 
-function Welcome({ offline }: { offline: boolean }) {
+function Welcome({ offline }: { offline: string }) {
   return (
     <>
       <section className="hero">
@@ -32,7 +32,7 @@ function Welcome({ offline }: { offline: boolean }) {
             Open a file without an account
           </a>
         </div>
-        {offline && <p className="muted">You're offline, so accounts aren't available. Opening files on this device still works.</p>}
+        {offline && <p className="muted">{offline}</p>}
       </section>
       <section className="features">
         <article>

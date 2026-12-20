@@ -27,6 +27,14 @@
   //   ADMIN_EMAIL, ADMIN_PASSWORD      the admin account (docs/cloudflare-hosting.md)
   //   TURNSTILE_SITE_KEY, TURNSTILE_SECRET   the signup robot check
   "observability": { "enabled": true },
+  // What a pull request's preview link gets (`npx wrangler preview`, run by
+  // Workers Builds on every branch but main). Previews don't share the settings
+  // above, and must not: the Worker creates and changes its own tables, so a
+  // preview on the live database could alter it before the change is merged.
+  // Empty means previews serve the app with accounts switched off. To give them
+  // accounts, add a database and a bucket of their own here
+  // (docs/cloudflare-hosting.md, "Preview links").
+  "previews": {},
   // Keep the free <name>.<account>.workers.dev address for checking builds.
   "workers_dev": true,
   "preview_urls": true

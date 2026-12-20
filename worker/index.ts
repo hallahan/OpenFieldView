@@ -104,7 +104,7 @@ const app = new Hono<App>();
 // ------------------------------------------------------------------ helpers
 
 const now = () => new Date().toISOString();
-const fail = (c: Ctx, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 507, error: string, extra: Record<string, unknown> = {}) =>
+const fail = (c: Ctx, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503 | 507, error: string, extra: Record<string, unknown> = {}) =>
   c.json({ error, ...extra }, status);
 
 async function body(c: Ctx): Promise<Record<string, unknown>> {
@@ -312,6 +312,12 @@ const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jp
 // ------------------------------------------------------------------ every API request
 
 app.use('/api/*', async (c, next) => {
+  // A preview deployed without its own database and bucket (wrangler.jsonc, "previews").
+  if (!c.env.DB || !c.env.BUCKET) {
+    return fail(c, 503, "This copy of OpenFieldView has no database, so accounts and field books are switched off here. Opening files on this device still works.", {
+      noStorage: true,
+    });
+  }
   await ensureSchema(c.env.DB);
   // Changes must come from this site's own pages.
   if (!['GET', 'HEAD'].includes(c.req.method)) {

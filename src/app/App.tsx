@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
-import { api, type Session, type User } from '../api';
+import { api, ApiError, type Session, type User } from '../api';
 import { Account } from './Account';
 import { Admin } from './Admin';
 import { Home } from './Home';
@@ -9,27 +9,29 @@ import { SignIn, SignUp } from './SignIn';
 interface SessionState {
   /** Undefined until the server has said who is signed in. */
   session: Session | undefined;
-  /** Set when the server couldn't be reached at all. */
-  offline: boolean;
+  /** Why accounts aren't available: no connection, or a copy of the site with no database. Empty when they are. */
+  offline: string;
   setUser: (user: User | null) => void;
   refresh: () => Promise<void>;
 }
 
-const SessionContext = createContext<SessionState>({ session: undefined, offline: false, setUser: () => {}, refresh: async () => {} });
+const SessionContext = createContext<SessionState>({ session: undefined, offline: '', setUser: () => {}, refresh: async () => {} });
 export const useSession = () => useContext(SessionContext);
 
 export function App() {
   const [session, setSession] = useState<Session>();
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState('');
 
   const refresh = useCallback(async () => {
     try {
       setSession(await api.session());
-      setOffline(false);
-    } catch {
-      // No server (the page is open offline): the viewer still works.
+      setOffline('');
+    } catch (e) {
+      // No server (the page is open offline), or one without a database: the viewer still works.
       setSession({ user: null, signupsPaused: false, turnstileSiteKey: null });
-      setOffline(true);
+      setOffline(
+        e instanceof ApiError && e.data.noStorage ? e.message : "You're offline, so accounts aren't available. Opening files on this device still works.",
+      );
     }
   }, []);
   useEffect(() => void refresh(), [refresh]);

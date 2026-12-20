@@ -2,7 +2,7 @@
 
 The site is one Cloudflare Worker named `openfieldview` ([`wrangler.jsonc`](../wrangler.jsonc)). It serves the built app from `dist/` and answers `/api` with the code in [`worker/`](../worker). Accounts, field books and the list of files are in a **D1** database, and the uploaded files are in an **R2** bucket, both named `openfieldview`.
 
-Cloudflare's **Workers Builds** watches this repo: every push to `main` (which includes every merged pull request) runs the tests, builds, and deploys to https://openfieldview.org. Other branches and pull requests get a separate preview address and never replace the live site.
+Cloudflare's **Workers Builds** watches this repo: every push to `main` (which includes every merged pull request) runs the tests, builds, and deploys to https://openfieldview.org. Other branches and pull requests get a separate preview address and never replace the live site (see [Preview links](#preview-links)).
 
 Steps 1 to 4 put the site on the domain (about 20 minutes). Step 5 switches on accounts and field books (about 15 minutes). Do them in order.
 
@@ -18,7 +18,7 @@ Steps 1 to 4 put the site on the domain (about 20 minutes). Step 5 switches on a
    | Project name | `openfieldview` (must match `name` in `wrangler.jsonc`, or the build fails) |
    | Build command | `npm test && npm run build` |
    | Deploy command | `npx wrangler deploy` (the default) |
-   | Non-production branch deploy command | leave the default |
+   | Non-production branch deploy command | leave the default (`npx wrangler preview`) |
    | Path / root directory | leave empty (`/`) |
 
 5. Click **Deploy**. The first build takes a few minutes. It fails until step 5 is done, because the Worker needs its database.
@@ -89,6 +89,27 @@ Without the Turnstile pair, signup still works but has no robot check, and the A
 3. Open **Account** and change the password to your real one. The setup password stops working for good once the admin account exists, so you can delete the `ADMIN_PASSWORD` secret.
 4. Open **Admin**. From there: every account and what it uses, a per-account upload limit, set a password for someone who forgot theirs (there's no email, so that's how resets work), keep original photos for an account, disable or delete an account, **Pause signups**, and the cap on what the whole site may store.
 
+## Preview links
+
+For every branch but `main`, Workers Builds runs `npx wrangler preview`, and Cloudflare posts the preview's address on the pull request. A preview gets only what the `previews` block in [`wrangler.jsonc`](../wrangler.jsonc) gives it; it doesn't share the live site's database, bucket or secrets. That's deliberate: the Worker creates and changes its own tables, so a preview on the live database could alter it before the change is merged.
+
+The block starts empty, so a preview serves the app and the viewer with accounts switched off, and says so on its front page. To try accounts and field books on previews, give them a database and a bucket of their own:
+
+1. **Storage & Databases → D1 SQL Database → Create**, name it `openfieldview-preview`, and copy its **Database ID**.
+2. **Storage & Databases → R2 Object Storage → Create bucket**, name it `openfieldview-preview`.
+3. Put both in `wrangler.jsonc`:
+
+   ```jsonc
+   "previews": {
+     "d1_databases": [{ "binding": "DB", "database_name": "openfieldview-preview", "database_id": "<the Database ID>" }],
+     "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "openfieldview-preview" }]
+   }
+   ```
+
+4. Previews have their own secrets too. To sign in as the admin on a preview, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for previews: in the Worker's **Settings → Variables and Secrets**, switch from **Production** to **Previews Base** and add them there, or run `npx wrangler preview base-config secret put ADMIN_EMAIL` (and the same for `ADMIN_PASSWORD`). A preview picks them up when it's first created, so add them before opening the pull request.
+
+Everything on a preview is test data. It counts toward the same R2 allowance as the live site.
+
 ## Keeping the bill at zero
 
 Everything here fits Cloudflare's free allowances, and the app has limits so it stays there:
@@ -107,6 +128,5 @@ Passwords are hashed with PBKDF2 at 10,000 rounds, a light setting chosen to fit
 - Merge a pull request (or push to `main`): Cloudflare builds and deploys in a few minutes. Progress and logs: Worker → **Deployments**.
 - A failed build or failed test leaves the previous version live.
 - Roll back: Worker → **Deployments** → pick an earlier version → **Deploy**… (rollback). The database and the files aren't rolled back.
-- Preview links for pull requests use the same database and bucket as the live site.
 - To look at what's stored: **Storage & Databases → R2 Object Storage → openfieldview** is laid out as `<email>/<book code>-<book name>/<upload time>/<file>`.
 - From a computer, `npm run deploy` deploys by hand (needs `npx wrangler login` once).
