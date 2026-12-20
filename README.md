@@ -4,7 +4,12 @@ A free and open source way to get field data off your data collector, onto a map
 
 Try it at https://openfieldview.org/.
 
-OpenFieldView is a fully client-side web app. Open a `.jxl`, `.job` or `.rw5` file and you get:
+There are two ways to use it:
+
+- **Open a file without an account** at https://openfieldview.org/viewer. The file is read in the browser and never leaves the device.
+- **Keep a job's files in a field book.** With a free account, a field book holds a job's field files, map layers and photos together, day by day, at one address the crew can open. See [Field books](#field-books).
+
+Open a `.jxl`, `.job`, `.rw5` or `.vce` file either way and you get:
 
 - its points on a MapLibre map (streets or satellite basemap), coloured by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
@@ -14,7 +19,34 @@ OpenFieldView is a fully client-side web app. Open a `.jxl`, `.job` or `.rw5` fi
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
-Opening or dropping a file only shows it; it's parsed in the browser. It leaves your machine only if you tap **Upload** to send it to a GitHub repo.
+Files are always parsed in the browser. Only the files you add to a field book are uploaded.
+
+## Field books
+
+A field book is a light collection of everything for one job: data collector files, KML and KMZ layers, photos, feature libraries and geoid models. It isn't a project to set up; make one, name it, and drop files in.
+
+- **One address.** Each book lives at `openfieldview.org/b/<code>`, where the code is six random letters and digits. Anyone with the link can open it on a controller, a phone or a desktop, without an account. The owner can add a simple view password for the crew, and is the only one who can add or remove files.
+- **Day by day.** Every day with uploads has its own address, `…/b/<code>/2026-12-19`, which shows the book as it stood at the end of that day. The plain address is always the latest. Files added or updated on the day you're looking at are marked **New** and **Updated**.
+- **Versions.** A file you upload again becomes a new version of the one before instead of a second file. It's matched by name, and for job files by content: a job saved under a new name that shares most of its points with one in the book is taken as the same job. A file that's byte for byte the same as one already there is skipped. Earlier versions stay in the book and can be downloaded. A wrong guess is put right under the file's versions: split the newest one off as its own file, or say which file it's a newer version of.
+- **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files are drawn as grey points around it, and a tap opens them.
+- **Photos.** Photos are listed in the book and shown with the point whose attributes name them. To save space they're shrunk to 2000 pixels on the long side before upload, keeping the EXIF and XMP data (time, GPS position, camera). **Keep original photos** on the Account page turns that off.
+- **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
+
+Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
+
+### What's stored where
+
+Accounts, field books and the list of files are in a Cloudflare D1 database. The files themselves are in a Cloudflare R2 bucket, laid out to be read by a person:
+
+```
+<email>/<book code>-<book name>/<upload time, UTC>/<file>
+```
+
+Uploading a file again adds a new folder with a later time; nothing is overwritten. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
+
+### Running your own
+
+The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, and **Pause signups**. Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
 
 ## KML and KMZ map layers
 
@@ -22,7 +54,7 @@ Drop one or more `.kml` or `.kmz` files on the page, or tap **Add a KML or KMZ**
 
 KML positions are WGS84 by definition, and are drawn as they are. Many survey KMLs are really NAD83(2011) latitudes and longitudes, though, which sit about 1.5 m off the imagery in California. A layer whose name or description mentions NAD83, or that was exported from Trimble Business Center, is read as NAD83(2011) and shifted to WGS84 the same way as the job's points (and not at all when that shift is switched off). The choice is under each layer and is remembered for the file.
 
-Layers stay for the session; they aren't uploaded or kept on the device yet.
+In a field book, KML and KMZ files are kept with the book's other files. Opened without an account, layers stay for the session.
 
 ## Trimble Access job files (JOB)
 
@@ -32,7 +64,7 @@ A job stores what was measured, not the coordinates Trimble Access shows, so Ope
 
 Elevations need the geoid model, which isn't in the job. The job names it (`g18us` for GEOID18), and the file is in the controller's `Trimble Data/System Files` folder. Open or drop that `.ggf` once and it's kept on the device for every job that uses it. Until then, measured points have a position and an ellipsoid height but no elevation.
 
-Total station shots are reduced from the setup, backsight and observations (one setup and face 1 so far). Not read yet: stakeouts, resections, more than one setup, and a GNSS shot's IMU alignment state; the format notes list what's still open. Uploading a job from the Jobs tab stores its JobXML translation.
+Total station shots are reduced from the setup, backsight and observations (one setup and face 1 so far). Not read yet: stakeouts, resections, more than one setup, and a GNSS shot's IMU alignment state; the format notes list what's still open. A field book keeps the `.job` file itself, along with the geoid model if you add it.
 
 ## Carlson raw data (RW5)
 
@@ -78,23 +110,6 @@ Every job gets a surface as soon as it opens, rebuilt whenever its linework is (
 
 Under **Surface (DTM)**, switch on **Contours** (an interval that gives about 20 lines, every fifth one heavier and labelled), **Elevation colors** (blue low to red high, with a legend) and **Hillshade**. The choice is remembered on the device. **3D** on the map draws the surface as terrain to tilt and turn (right-drag or two fingers), with the heights drawn 1 to 10 times over (3 by default) so the shape of flat sites shows; **2D** goes back to looking straight down. The surface is made in the browser (`surface.ts`, `dtm.ts`, `dtmmap.ts`); nothing is uploaded.
 
-## Uploading jobs to GitHub
-
-The **Jobs** tab keeps jobs in one or more GitHub repos, public or private, and shows them as a list and as pins on the map. From a job you can open it in the viewer, download it, or open any earlier version.
-
-A data repo looks like this:
-
-```
-index.geojson                         one Point per job at its centroid, with upload dates and counts
-jobs/<jobName>/<jobName>.jxl          the latest upload of each job (.rw5 for Carlson jobs)
-```
-
-Uploading the same job again overwrites its file, so every field visit is a commit and git history holds the versions. The JXL and the updated index are written in one commit, and an upload identical to the last one is skipped.
-
-To upload, tap **Sign in with GitHub to upload**, approve OpenFieldView on GitHub, and pick a repo from the list. Nothing is typed. The repo is remembered, so after that it's one **Upload** button (with **Change** to pick another). OpenFieldView signs in through a GitHub App, so it only sees the repos you choose to give it; **Give OpenFieldView access to it on GitHub** under the list adds more. More repos can be shown on the Jobs tab under **GitHub account and repos**. Public repos there can be browsed without signing in.
-
-Sign-in needs a one-time setup by whoever hosts the site: a GitHub App and a small Cloudflare Worker ([`worker/auth.js`](worker/auth.js)) that swaps GitHub's sign-in code for a token, since that step needs a secret a static site can't hold. Step-by-step instructions are in [docs/github-sign-in.md](docs/github-sign-in.md).
-
 ## Positions
 
 Points are placed using, in order of preference, their WGS84 latitude/longitude, their ECEF coordinates, or their grid (north/east) coordinates. Points from the `<Reductions>` section are shown when it exists, otherwise the raw `<FieldBook>` point records.
@@ -119,7 +134,7 @@ A total station job started on an assumed system (say 10000, 10000, with an assu
 
 **Placed on the map.** OpenFieldView offers **Place on the map** for any job whose points all come from grid coordinates. Pan and zoom until the target sits where the job goes and tap **Put it here**. Then drag the job into position and turn the handle (or type the rotation in decimal degrees or DMS) until it lines up with the imagery. Tapping a point makes it the pivot, so you can pin one known point and turn the job about it. On a keyboard, the arrow keys nudge the job and `[` `]` turn it a minute of arc (Shift for ten).
 
-The rotation is the angle added to the job's bearings to give true bearings. The grid is laid on a plane tangent to the ellipsoid at the pin, so distances and angles stay as measured. The placement is kept on the device for each job and is written to the job's entry in `index.geojson` when it's uploaded, so the Jobs map and other devices see it too. **Start over** removes it. The sample link "or one in assumed coordinates" opens a synthetic job to try it on.
+The rotation is the angle added to the job's bearings to give true bearings. The grid is laid on a plane tangent to the ellipsoid at the pin, so distances and angles stay as measured. The placement is kept on the device for each job. **Start over** removes it. The sample link "or one in assumed coordinates" opens a synthetic job to try it on.
 
 ### Site calibration
 
@@ -135,14 +150,20 @@ Grid values are shown in the job's distance units (US survey feet, international
 
 ```sh
 npm install
-npm run dev     # local dev server
-npm test        # parser and storage tests
-npm run build   # production build into dist/
+npm run dev:api  # the API (accounts, field books) on a local database and bucket, port 8787
+npm run dev      # the app with hot reload; it passes /api to the line above
+npm test         # parser, upload and API tests
+npm run build    # type check and production build into dist/
+npm run preview  # the built site and the API together, as deployed
 ```
+
+For a local admin account, put `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.dev.vars` file (it's git-ignored) and sign in with them.
+
+The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute OpenFieldView or build on it, keep the NOTICE file so the project is credited.
 
 ## Deployment
 

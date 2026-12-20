@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#98b3a1" />
+    <title>OpenFieldView · map</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <button id="sheet-handle" aria-label="Expand or collapse panel"><span></span></button>
+        <header>
+          <h1><a href="/" title="Your field books"><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</a></h1>
+          <p class="sub">View Trimble job (.job, .jxl), Trimble Business Center project (.vce) and Carlson raw (.rw5) files in the browser. Files you open here stay on your device.</p>
+        </header>
+
+        <!-- A field book, when the address is one (/b/k7m2xq). Filled in by src/fieldbook.ts. -->
+        <section id="book" hidden>
+          <div id="book-head">
+            <h2 id="book-name"></h2>
+            <div id="book-head-actions">
+              <button id="book-share" class="chip" aria-expanded="false" hidden>Share</button>
+              <button id="book-settings-btn" class="chip" aria-expanded="false" hidden>Settings</button>
+            </div>
+          </div>
+          <div id="book-share-panel" class="book-panel" hidden>
+            <p id="book-share-text"></p>
+            <div class="row"><input id="book-link" readonly aria-label="Link to this field book" /><button id="book-copy">Copy link</button></div>
+          </div>
+          <div id="book-settings" class="book-panel" hidden>
+            <form id="book-rename-form">
+              <label for="book-rename">Name</label>
+              <div class="row"><input id="book-rename" maxlength="120" required /><button>Rename</button></div>
+            </form>
+            <form id="book-password-form">
+              <label for="book-password">Password to view</label>
+              <p id="book-password-state" class="muted"></p>
+              <div class="row"><input id="book-password" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Something simple to tell the crew" /><button>Set</button></div>
+              <button type="button" id="book-password-remove" class="link" hidden>Remove the password</button>
+            </form>
+            <form id="book-crs-form">
+              <label for="book-crs">Coordinate system</label>
+              <p class="muted">For files that don't say their own, such as Carlson RW5. Job files that carry a coordinate system keep using theirs.</p>
+              <div class="row"><input id="book-crs" list="book-crs-presets" placeholder="EPSG:6419 or a proj4 string" autocomplete="off" spellcheck="false" /><button>Apply</button></div>
+              <datalist id="book-crs-presets"></datalist>
+            </form>
+            <button type="button" id="book-delete" class="link danger">Delete this field book…</button>
+          </div>
+          <div id="book-days" hidden></div>
+          <div id="book-flash" role="status"></div>
+          <div id="book-empty" hidden></div>
+          <ul id="book-files"></ul>
+          <details id="book-photos" hidden>
+            <summary>Photos</summary>
+            <div id="book-photo-grid"></div>
+          </details>
+          <div id="book-add" hidden>
+            <div class="book-add-buttons">
+              <button id="book-add-again" class="primary" hidden></button>
+              <button id="book-add-folder">Add a folder</button>
+              <label for="book-file-input" class="button">Add files</label>
+            </div>
+            <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
+            <input id="book-file-input" type="file" multiple hidden />
+            <input id="book-folder-input" type="file" webkitdirectory multiple hidden />
+            <p class="muted book-add-hint">Job files, map layers, drawings and photos. Add the job's folder again each day: only what's new is sent.</p>
+            <div id="book-upload" hidden></div>
+            <div id="book-usage"></div>
+          </div>
+        </section>
+
+        <div id="view-viewer" class="view">
+          <label id="dropzone" for="file-input">
+            <!-- No accept filter: Android pickers grey out unknown extensions like .job, .jxl and .rw5. -->
+            <input id="file-input" type="file" hidden />
+            <strong>Open a .job, .jxl, .vce or .rw5 file</strong>
+            <span class="drop-hint">or drop it anywhere on the page</span>
+          </label>
+          <div class="samples">
+            <button id="sample-btn" class="link">Try a sample file</button>
+            <button id="sample-rw5-btn" class="link">Try an RW5 sample</button>
+            <button id="sample-local-btn" class="link">Try assumed coordinates</button>
+          </div>
+
+          <p id="book-hint">Keeping a job's files together, or sharing them with the crew? <a href="/">Make a field book</a>.</p>
+
+          <div id="status" role="status"></div>
+          <label id="align-row" class="check" hidden>
+            <input id="align-toggle" type="checkbox" checked />
+            <span>Shift NAD83 to WGS84 to line up with the imagery <span id="align-shift" class="muted"></span></span>
+          </label>
+
+          <section id="fxl-row">
+            <input id="fxl-input" type="file" hidden />
+            <div class="fxl-head">
+              <label for="fxl-select">Feature library</label>
+              <select id="fxl-select"></select>
+            </div>
+            <div id="fxl-status"></div>
+            <div class="fxl-actions">
+              <label for="fxl-input" class="link">Add a library (.fxl)</label>
+              <button id="fxl-clear" class="link" hidden>Remove from this device</button>
+            </div>
+            <label id="lines-row" class="check">
+              <input id="lines-toggle" type="checkbox" checked />
+              <span>Draw linework from feature codes <span id="lines-count" class="muted"></span></span>
+            </label>
+          </section>
+
+          <section id="dtm-row" hidden>
+            <div class="fxl-head"><span class="section-label">Surface (DTM)</span></div>
+            <p id="dtm-status"></p>
+            <div id="dtm-controls" hidden>
+              <div class="dtm-toggles">
+                <label class="check"><input type="checkbox" data-dtm="contours" /><span>Contours</span></label>
+                <label class="check"><input type="checkbox" data-dtm="color" /><span>Elevation colors</span></label>
+                <label class="check"><input type="checkbox" data-dtm="hillshade" /><span>Hillshade</span></label>
+              </div>
+              <div id="dtm-ramp" hidden><span class="ramp-bar"></span><span class="ramp-ends"></span></div>
+              <p class="dtm-hint">3D on the map tilts and turns the surface.</p>
+            </div>
+            <div id="dtm-crossings"></div>
+          </section>
+
+          <section id="overlay-row">
+            <!-- No accept filter, as for jobs: Android pickers grey out .kml and .kmz. -->
+            <input id="overlay-input" type="file" multiple hidden />
+            <div class="fxl-head"><span class="section-label">Map layers</span></div>
+            <p class="overlay-empty">Show survey areas, control or limits of work from Google Earth or Trimble Business Center.</p>
+            <ul id="overlay-list"></ul>
+            <div class="fxl-actions">
+              <label for="overlay-input" class="link">Add a KML or KMZ</label>
+            </div>
+          </section>
+
+          <section id="projection" hidden>
+            <p id="proj-text"></p>
+            <label id="units-row" hidden>
+              <span>Distance units</span>
+              <select id="units-select">
+                <option value="usft">US survey feet</option>
+                <option value="ift">International feet</option>
+                <option value="m">Metres</option>
+              </select>
+            </label>
+            <form id="proj-form">
+              <input id="proj-input" list="proj-presets" placeholder="EPSG:6419 or +proj=… string" autocomplete="off" />
+              <datalist id="proj-presets"></datalist>
+              <button type="submit">Apply</button>
+            </form>
+            <div id="place-offer" hidden>
+              <p id="place-offer-text"></p>
+              <div class="place-choices">
+                <button id="place-start" class="primary">Place on the map</button>
+                <button id="local-start">Show in its own coordinates</button>
+              </div>
+            </div>
+          </section>
+
+          <nav id="tabs" hidden>
+            <button data-tab="points" class="active">Points</button>
+            <button data-tab="calibration" hidden>Calibration</button>
+            <button data-tab="metadata">Metadata</button>
+          </nav>
+
+          <section id="tab-points" class="tab" hidden>
+            <div id="point-list" class="tab">
+              <div class="points-tools">
+                <input id="search" type="search" placeholder="Filter by name or code" />
+                <div id="color-by" class="segmented" title="Colour points by">
+                  <button data-color-by="code" class="active">Code</button>
+                  <button data-color-by="type">Type</button>
+                </div>
+              </div>
+              <table id="points-table">
+                <thead><tr><th>Name</th><th>Code</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <!-- Properties of the selected point, shown in place of the list. -->
+            <div id="point-detail" hidden></div>
+          </section>
+
+          <section id="tab-calibration" class="tab" hidden></section>
+
+          <section id="tab-metadata" class="tab" hidden></section>
+        </div>
+
+      </aside>
+      <main>
+        <div id="map"></div>
+        <div id="map-tools">
+          <div id="basemap-toggle">
+            <button data-basemap="streets" class="active">Streets</button>
+            <button data-basemap="satellite">Satellite</button>
+          </div>
+          <div id="view-3d" hidden>
+            <button data-v="2d" class="active" title="Flat, looking straight down">2D</button>
+            <button data-v="3d" title="Tilt and turn the surface">3D</button>
+            <select id="dtm-exaggeration" hidden></select>
+          </div>
+          <button id="align-imagery" title="Drag the imagery to line it up with the survey" hidden>Align</button>
+          <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
+          <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
+        </div>
+        <div id="align-bar" role="status" hidden>
+          <p><strong>Drag the imagery</strong> to line it up with your points and linework. <span id="align-offset" class="muted"></span></p>
+          <div class="align-actions">
+            <button id="align-reset">Reset</button>
+            <button id="align-done" class="primary">Done</button>
+          </div>
+        </div>
+        <div id="place-target" hidden></div>
+        <div id="place-bar" role="status" hidden>
+          <p id="place-help"></p>
+          <div id="place-fields">
+            <label for="place-rotation">Rotation</label>
+            <input id="place-rotation" inputmode="decimal" autocomplete="off" spellcheck="false" title="Degrees added to the job's bearings: 12.5 or 12°30'00&quot;" />
+            <span id="place-pivot" class="muted"></span>
+          </div>
+          <div class="align-actions">
+            <button id="place-here" title="Move the job to the middle of the map"></button>
+            <button id="place-reset">Start over</button>
+            <button id="place-done" class="primary">Done</button>
+          </div>
+        </div>
+        <div id="book-lock" hidden>
+          <form class="lock-card">
+            <img src="/binoculars.svg" alt="" />
+            <h2>This field book needs a password</h2>
+            <p>Ask whoever sent you the link.</p>
+            <input type="password" aria-label="Password" autocomplete="off" required />
+            <p class="error-text" role="alert"></p>
+            <button class="primary">Open the field book</button>
+            <a href="/">OpenFieldView</a>
+          </form>
+        </div>
+        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

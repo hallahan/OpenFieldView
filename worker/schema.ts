@@ -1,0 +1,87 @@
+// The D1 tables. The Worker creates them itself the first time each isolate
+// handles a request, so there is no migration step to run by hand. Add new
+// columns with a new numbered step in MIGRATIONS, never by editing an old one.
+
+export const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      pass_hash TEXT NOT NULL,
+      is_admin INTEGER NOT NULL DEFAULT 0,
+      disabled INTEGER NOT NULL DEFAULT 0,
+      limit_bytes INTEGER,
+      keep_originals INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      last_login_at TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+    `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS books (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      view_pass_hash TEXT,
+      crs TEXT,
+      summary TEXT,
+      has_thumb INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS books_user ON books (user_id)`,
+    // One row per uploaded version of a file. Versions of the same file share
+    // logical_id. ready = 0 until the bytes have arrived in R2. src_size is the
+    // size the file had on the device, when the app shrank it before sending.
+    `CREATE TABLE IF NOT EXISTS files (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_id TEXT NOT NULL,
+      logical_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      src_size INTEGER,
+      sha256 TEXT NOT NULL,
+      r2_key TEXT NOT NULL,
+      stamp TEXT NOT NULL,
+      day TEXT NOT NULL,
+      signature TEXT,
+      ready INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS files_book ON files (book_id)`,
+    `CREATE TABLE IF NOT EXISTS rate (
+      key TEXT PRIMARY KEY,
+      window_start INTEGER NOT NULL,
+      count INTEGER NOT NULL
+    )`,
+  ],
+];
+
+const ready = new WeakMap<D1Database, Promise<void>>();
+
+/** Bring the database up to date, once per isolate. */
+export function ensureSchema(db: D1Database): Promise<void> {
+  let p = ready.get(db);
+  if (!p) {
+    p = (async () => {
+      await db.prepare('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)').run();
+      const row = await db.prepare('SELECT MAX(version) AS v FROM schema_version').first<{ v: number | null }>();
+      for (let i = row?.v ?? 0; i < MIGRATIONS.length; i++) {
+        await db.batch([
+          ...MIGRATIONS[i].map((sql) => db.prepare(sql)),
+          db.prepare('INSERT INTO schema_version (version) VALUES (?)').bind(i + 1),
+        ]);
+      }
+    })();
+    ready.set(db, p);
+    p.catch(() => ready.delete(db));
+  }
+  return p;
+}

@@ -1,0 +1,964 @@
+// The OpenFieldView Worker: accounts, the admin page's API and field books.
+// Accounts and the list of files live in D1; the files themselves live in R2.
+// Everything that isn't under /api is the built app in dist/.
+
+import { Hono, type Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { checkPassword, hashPassword, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256Hex } from './crypto';
+import { ensureSchema } from './schema';
+import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
+
+export interface Env {
+  DB: D1Database;
+  BUCKET: R2Bucket;
+  ASSETS: Fetcher;
+  /** The one account that gets the admin page. Set as a secret, not in the repo. */
+  ADMIN_EMAIL?: string;
+  /** Creates the admin account the first time it signs in with this password. */
+  ADMIN_PASSWORD?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+}
+
+interface UserRow {
+  id: number;
+  email: string;
+  pass_hash: string;
+  is_admin: number;
+  disabled: number;
+  limit_bytes: number | null;
+  keep_originals: number;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+interface BookRow {
+  id: string;
+  user_id: number;
+  name: string;
+  slug: string;
+  view_pass_hash: string | null;
+  crs: string | null;
+  summary: string | null;
+  has_thumb: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface FileRow {
+  id: number;
+  book_id: string;
+  logical_id: string;
+  name: string;
+  kind: string;
+  size: number;
+  src_size: number | null;
+  sha256: string;
+  r2_key: string;
+  stamp: string;
+  day: string;
+  signature: string | null;
+  ready: number;
+  created_at: string;
+}
+
+type App = { Bindings: Env; Variables: { user?: UserRow } };
+type Ctx = Context<App>;
+
+const MB = 1024 * 1024;
+const DEFAULTS = {
+  /** What a new account may store. */
+  default_limit_bytes: 100 * MB,
+  /** What the whole site may store: under R2's free 10 GB. */
+  site_cap_bytes: 8 * 1024 * MB,
+  signups_paused: 0,
+};
+/** Cloudflare caps a request body at 100 MB on the free and pro plans. */
+const MAX_FILE_BYTES = 95 * MB;
+const MAX_THUMB_BYTES = 400 * 1024;
+const MAX_BOOKS = 200;
+/**
+ * Letters in a new field book's code, which is its whole address: /b/k7m2xq.
+ * Books are public unless they have a password, so the code is all that
+ * keeps a stranger from opening one: 6 letters is about 890 million addresses.
+ */
+const BOOK_ID_LENGTH = 6;
+/** Files in one planning call. The app plans a bigger upload in several. */
+const MAX_FILES_PER_UPLOAD = 50;
+/**
+ * Files one account may add in a day. Far more than a crew's photos, and it
+ * keeps a script that uploads and deletes in a loop inside R2's free writes.
+ */
+const MAX_FILES_PER_DAY = 3000;
+/** Point hashes kept per file to recognise a new version of it. */
+const MAX_SIGNATURE = 4000;
+/** Addresses with no book behind them that one network may ask for in ten minutes. */
+const MAX_MISSES = 30;
+const SESSION_COOKIE = 'ofv_session';
+const SESSION_DAYS = 30;
+/** An upload that was planned but never arrived stops counting after this. */
+const PENDING_MINUTES = 60;
+
+const app = new Hono<App>();
+
+// ------------------------------------------------------------------ helpers
+
+const now = () => new Date().toISOString();
+const fail = (c: Ctx, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503 | 507, error: string, extra: Record<string, unknown> = {}) =>
+  c.json({ error, ...extra }, status);
+
+async function body(c: Ctx): Promise<Record<string, unknown>> {
+  try {
+    const v = await c.req.json();
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const str = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.length <= max ? v : undefined);
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function cleanEmail(v: unknown): string | undefined {
+  const s = str(v, 254)?.trim().toLowerCase();
+  // No slashes: the address is the top folder of the account's files in R2.
+  return s && EMAIL.test(s) && !/[/\\]/.test(s) ? s : undefined;
+}
+
+const passwordProblem = (p: string | undefined) =>
+  !p || p.length < 8 ? 'Use a password of at least 8 characters.' : p.length > 200 ? 'That password is too long.' : undefined;
+
+async function setting(db: D1Database, key: keyof typeof DEFAULTS): Promise<number> {
+  const row = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>();
+  const n = row ? Number(row.value) : NaN;
+  return Number.isFinite(n) ? n : DEFAULTS[key];
+}
+
+const putSetting = (db: D1Database, key: string, value: string | number) =>
+  db
+    .prepare('INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2')
+    .bind(key, String(value))
+    .run();
+
+/** The key that signs "this browser knows the book's password" cookies. */
+async function cookieSecret(db: D1Database): Promise<string> {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = 'cookie_secret'").first<{ value: string }>();
+  if (row) return row.value;
+  await db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('cookie_secret', ?)").bind(randomToken()).run();
+  return (await db.prepare("SELECT value FROM settings WHERE key = 'cookie_secret'").first<{ value: string }>())!.value;
+}
+
+/** Count a try (or `by` of them) against a limit. False once there have been too many in the window. */
+async function allow(db: D1Database, key: string, limit: number, windowSeconds: number, by = 1): Promise<boolean> {
+  const t = Math.floor(Date.now() / 1000);
+  const row = await db
+    .prepare(
+      `INSERT INTO rate (key, window_start, count) VALUES (?1, ?2, ?4)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN rate.window_start + ?3 <= ?2 THEN ?4 ELSE rate.count + ?4 END,
+         window_start = CASE WHEN rate.window_start + ?3 <= ?2 THEN ?2 ELSE rate.window_start END
+       RETURNING count`,
+    )
+    .bind(key, t, windowSeconds, by)
+    .first<{ count: number }>();
+  return (row?.count ?? by) <= limit;
+}
+
+/** Whether a limit has already been passed, without counting a try. */
+async function over(db: D1Database, key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const row = await db.prepare('SELECT window_start, count FROM rate WHERE key = ?').bind(key).first<{ window_start: number; count: number }>();
+  return !!row && row.window_start + windowSeconds > Math.floor(Date.now() / 1000) && row.count >= limit;
+}
+
+const clientIp = (c: Ctx) => c.req.header('cf-connecting-ip') ?? 'local';
+const isHttps = (c: Ctx) => new URL(c.req.url).protocol === 'https:';
+
+async function startSession(c: Ctx, userId: number) {
+  const token = randomToken();
+  const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
+  await c.env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256Hex(token), userId, now(), expires.toISOString())
+    .run();
+  setCookie(c, SESSION_COOKIE, token, { httpOnly: true, secure: isHttps(c), sameSite: 'Lax', path: '/', expires });
+}
+
+async function usedBytes(db: D1Database, userId: number): Promise<number> {
+  const row = await db
+    .prepare('SELECT COALESCE(SUM(f.size), 0) AS n FROM files f JOIN books b ON b.id = f.book_id WHERE b.user_id = ?')
+    .bind(userId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+async function siteBytes(db: D1Database): Promise<number> {
+  return (await db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM files').first<{ n: number }>())?.n ?? 0;
+}
+
+async function limitFor(db: D1Database, user: UserRow): Promise<number> {
+  return user.limit_bytes ?? (await setting(db, 'default_limit_bytes'));
+}
+
+async function publicUser(db: D1Database, u: UserRow) {
+  return {
+    id: u.id,
+    email: u.email,
+    isAdmin: !!u.is_admin,
+    keepOriginals: !!u.keep_originals,
+    usedBytes: await usedBytes(db, u.id),
+    limitBytes: await limitFor(db, u),
+  };
+}
+
+/** The top folder of an account's files in the bucket. */
+const userPrefix = (email: string) => `${email.toLowerCase()}/`;
+const bookPrefix = (email: string, book: Pick<BookRow, 'id' | 'slug'>) => `${userPrefix(email)}${book.id}-${book.slug}/`;
+
+async function deletePrefix(bucket: R2Bucket, prefix: string) {
+  let cursor: string | undefined;
+  do {
+    const page = await bucket.list({ prefix, cursor, limit: 1000 });
+    if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+}
+
+async function deleteUser(env: Env, user: UserRow) {
+  await deletePrefix(env.BUCKET, userPrefix(user.email));
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM files WHERE book_id IN (SELECT id FROM books WHERE user_id = ?)').bind(user.id),
+    env.DB.prepare('DELETE FROM books WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
+  ]);
+}
+
+const bookId = (param: string) => param.toLowerCase();
+
+async function findBook(c: Ctx): Promise<BookRow | null> {
+  return c.env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(bookId(c.req.param('book') ?? '')).first<BookRow>();
+}
+
+const unlockCookie = (id: string) => `ofv_book_${id}`;
+const unlockValue = async (db: D1Database, book: BookRow) => hmacHex(await cookieSecret(db), `${book.id}:${book.view_pass_hash}`);
+
+/** Whether this visitor may see the book: its owner, the admin, or anyone who has its password. */
+async function canView(c: Ctx, book: BookRow): Promise<boolean> {
+  const user = c.get('user');
+  if (user && (user.id === book.user_id || user.is_admin)) return true;
+  if (!book.view_pass_hash) return true;
+  const cookie = getCookie(c, unlockCookie(book.id));
+  return !!cookie && (await sameSecret(cookie, await unlockValue(c.env.DB, book)));
+}
+
+const owns = (c: Ctx, book: BookRow) => c.get('user')?.id === book.user_id;
+
+function bookJson(b: BookRow) {
+  let summary: unknown = null;
+  try {
+    summary = b.summary ? JSON.parse(b.summary) : null;
+  } catch {
+    // Leave a summary that doesn't parse out.
+  }
+  return {
+    id: b.id,
+    name: b.name,
+    crs: b.crs,
+    summary,
+    hasPassword: !!b.view_pass_hash,
+    hasThumb: !!b.has_thumb,
+    createdAt: b.created_at,
+    updatedAt: b.updated_at,
+  };
+}
+
+const fileJson = (f: FileRow) => ({
+  id: f.id,
+  logicalId: f.logical_id,
+  name: f.name,
+  kind: f.kind,
+  size: f.size,
+  sourceSize: f.src_size,
+  sha256: f.sha256,
+  day: f.day,
+  stamp: f.stamp,
+  createdAt: f.created_at,
+});
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar date no later than tomorrow (UTC), so any time zone's today fits. */
+function validDay(v: unknown): string | undefined {
+  const s = str(v, 10);
+  if (!s || !DAY.test(s)) return undefined;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s) return undefined;
+  return t <= Date.now() + 86400_000 ? s : undefined;
+}
+
+/** "2026-12-20T01-44-14Z": the folder one upload's files share in the bucket. */
+const stampNow = () => new Date().toISOString().slice(0, 19).replace(/:/g, '-') + 'Z';
+
+const STAMP = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z$/;
+/** An upload folder's name from the app, if it's one this Worker made in the last few hours. */
+function validStamp(v: unknown): string | undefined {
+  const s = str(v, 20);
+  const m = s ? STAMP.exec(s) : null;
+  if (!m) return undefined;
+  const t = Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`);
+  return !Number.isNaN(t) && t <= Date.now() && t > Date.now() - 6 * 3600_000 ? s! : undefined;
+}
+
+const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+
+// ------------------------------------------------------------------ every API request
+
+app.use('/api/*', async (c, next) => {
+  // A preview deployed without its own database and bucket (wrangler.jsonc, "previews").
+  if (!c.env.DB || !c.env.BUCKET) {
+    return fail(c, 503, "This copy of OpenFieldView has no database, so accounts and field books are switched off here. Opening files on this device still works.", {
+      noStorage: true,
+    });
+  }
+  await ensureSchema(c.env.DB);
+  // Changes must come from this site's own pages.
+  if (!['GET', 'HEAD'].includes(c.req.method)) {
+    const origin = c.req.header('origin');
+    let host: string | undefined;
+    try {
+      host = origin ? new URL(origin).host : undefined;
+    } catch {
+      // Not a URL: refused below.
+    }
+    if (!host || host !== (c.req.header('host') ?? new URL(c.req.url).host)) return fail(c, 403, 'That request did not come from this site.');
+  }
+  const token = getCookie(c, SESSION_COOKIE);
+  if (token) {
+    const user = await c.env.DB.prepare(
+      `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled = 0`,
+    )
+      .bind(await sha256Hex(token), now())
+      .first<UserRow>();
+    if (user) c.set('user', user);
+  }
+  // Now and then, clear out what has expired.
+  if (Math.random() < 0.02) {
+    c.executionCtx.waitUntil(
+      c.env.DB.batch([
+        c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now()),
+        c.env.DB.prepare('DELETE FROM rate WHERE window_start < ?').bind(Math.floor(Date.now() / 1000) - 86400),
+      ]),
+    );
+  }
+  c.header('Cache-Control', 'no-store');
+  c.header('X-Content-Type-Options', 'nosniff');
+  await next();
+});
+
+// ------------------------------------------------------------------ accounts
+
+app.get('/api/session', async (c) => {
+  const user = c.get('user');
+  return c.json({
+    user: user ? await publicUser(c.env.DB, user) : null,
+    signupsPaused: !!(await setting(c.env.DB, 'signups_paused')),
+    turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
+  });
+});
+
+async function turnstileOk(c: Ctx, token: string | undefined): Promise<boolean> {
+  // Without a secret (local development) there is no check to make.
+  if (!c.env.TURNSTILE_SECRET) return true;
+  if (!token) return false;
+  const form = new FormData();
+  form.set('secret', c.env.TURNSTILE_SECRET);
+  form.set('response', token);
+  const ip = c.req.header('cf-connecting-ip');
+  if (ip) form.set('remoteip', ip);
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+    return ((await res.json()) as { success?: boolean }).success === true;
+  } catch {
+    return false;
+  }
+}
+
+app.post('/api/signup', async (c) => {
+  const b = await body(c);
+  if (await setting(c.env.DB, 'signups_paused')) return fail(c, 403, 'Signups are paused.', { paused: true });
+  const email = cleanEmail(b.email);
+  if (!email) return fail(c, 400, 'Enter a valid email address.');
+  const password = str(b.password, 1000);
+  const problem = passwordProblem(password);
+  if (problem) return fail(c, 400, problem);
+  if (!(await allow(c.env.DB, `signup:${clientIp(c)}`, 10, 3600))) return fail(c, 429, 'Too many signups from this network. Try again in an hour.');
+  if (!(await turnstileOk(c, str(b.turnstile, 4000)))) return fail(c, 400, "The check that you're not a robot didn't pass. Reload the page and try again.");
+  const taken = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+  // The admin's address is claimed by signing in with the setup password, never by signing up.
+  if (taken || email === c.env.ADMIN_EMAIL?.trim().toLowerCase()) return fail(c, 409, 'That email already has an account. Sign in instead.');
+  const made = await c.env.DB.prepare('INSERT INTO users (email, pass_hash, created_at, last_login_at) VALUES (?, ?, ?, ?) RETURNING *')
+    .bind(email, await hashPassword(password!), now(), now())
+    .first<UserRow>();
+  await startSession(c, made!.id);
+  return c.json({ user: await publicUser(c.env.DB, made!) });
+});
+
+app.post('/api/signin', async (c) => {
+  const b = await body(c);
+  const email = cleanEmail(b.email);
+  const password = str(b.password, 1000);
+  if (!email || !password) return fail(c, 400, 'Enter your email and password.');
+  const db = c.env.DB;
+  if (!(await allow(db, `signin:ip:${clientIp(c)}`, 30, 600)) || !(await allow(db, `signin:email:${email}`, 10, 600))) {
+    return fail(c, 429, 'Too many tries. Wait ten minutes and try again.');
+  }
+  let user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<UserRow>();
+  // The admin account is made, or made admin, the first time the admin's
+  // address signs in with the setup password kept in the Worker's secrets.
+  const adminEmail = c.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (email === adminEmail && c.env.ADMIN_PASSWORD && !user?.is_admin && (await sameSecret(password, c.env.ADMIN_PASSWORD))) {
+    const hash = await hashPassword(password);
+    user = await db
+      .prepare(
+        `INSERT INTO users (email, pass_hash, is_admin, created_at) VALUES (?1, ?2, 1, ?3)
+         ON CONFLICT(email) DO UPDATE SET pass_hash = ?2, is_admin = 1, disabled = 0 RETURNING *`,
+      )
+      .bind(email, hash, now())
+      .first<UserRow>();
+  } else if (!user || !(await checkPassword(password, user.pass_hash))) {
+    return fail(c, 401, "That email and password don't match an account.");
+  }
+  if (!user) return fail(c, 401, "That email and password don't match an account.");
+  if (user.disabled) return fail(c, 403, 'This account has been disabled.');
+  if (needsRehash(user.pass_hash)) {
+    await db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').bind(await hashPassword(password), user.id).run();
+  }
+  await db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now(), user.id).run();
+  await startSession(c, user.id);
+  return c.json({ user: await publicUser(db, user) });
+});
+
+app.post('/api/signout', async (c) => {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
+
+app.post('/api/account/password', async (c) => {
+  const user = c.get('user');
+  if (!user) return fail(c, 401, 'Sign in first.');
+  const b = await body(c);
+  if (!(await allow(c.env.DB, `password:${user.id}`, 10, 600))) return fail(c, 429, 'Too many tries. Wait ten minutes and try again.');
+  if (!(await checkPassword(str(b.current, 1000) ?? '', user.pass_hash))) return fail(c, 403, "That isn't your current password.");
+  const next = str(b.next, 1000);
+  const problem = passwordProblem(next);
+  if (problem) return fail(c, 400, problem);
+  // Everywhere else this account is signed in is signed out.
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').bind(await hashPassword(next!), user.id),
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+  ]);
+  await startSession(c, user.id);
+  return c.json({ ok: true });
+});
+
+// Photos are shrunk in the app before they upload unless the account says to keep them as they are.
+app.post('/api/account/settings', async (c) => {
+  const user = c.get('user');
+  if (!user) return fail(c, 401, 'Sign in first.');
+  const b = await body(c);
+  if (typeof b.keepOriginals === 'boolean') {
+    await c.env.DB.prepare('UPDATE users SET keep_originals = ? WHERE id = ?').bind(b.keepOriginals ? 1 : 0, user.id).run();
+    user.keep_originals = b.keepOriginals ? 1 : 0;
+  }
+  return c.json({ user: await publicUser(c.env.DB, user) });
+});
+
+app.post('/api/account/delete', async (c) => {
+  const user = c.get('user');
+  if (!user) return fail(c, 401, 'Sign in first.');
+  if (user.is_admin) return fail(c, 403, "The admin account can't be deleted.");
+  const b = await body(c);
+  if (!(await checkPassword(str(b.password, 1000) ?? '', user.pass_hash))) return fail(c, 403, "That isn't your password.");
+  await deleteUser(c.env, user);
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ admin
+
+app.use('/api/admin/*', async (c, next) => {
+  if (!c.get('user')?.is_admin) return fail(c, 403, 'Only the admin can do that.');
+  await next();
+});
+
+app.get('/api/admin/overview', async (c) => {
+  const db = c.env.DB;
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.email, u.is_admin, u.disabled, u.limit_bytes, u.keep_originals, u.created_at, u.last_login_at,
+         (SELECT COUNT(*) FROM books b WHERE b.user_id = u.id) AS books,
+         (SELECT COALESCE(SUM(f.size), 0) FROM files f JOIN books b ON b.id = f.book_id WHERE b.user_id = u.id) AS used
+       FROM users u ORDER BY u.created_at DESC`,
+    )
+    .all<UserRow & { books: number; used: number }>();
+  return c.json({
+    users: results.map((u) => ({
+      id: u.id,
+      email: u.email,
+      isAdmin: !!u.is_admin,
+      disabled: !!u.disabled,
+      limitBytes: u.limit_bytes,
+      keepOriginals: !!u.keep_originals,
+      usedBytes: u.used,
+      books: u.books,
+      createdAt: u.created_at,
+      lastLoginAt: u.last_login_at,
+    })),
+    settings: {
+      signupsPaused: !!(await setting(db, 'signups_paused')),
+      defaultLimitBytes: await setting(db, 'default_limit_bytes'),
+      siteCapBytes: await setting(db, 'site_cap_bytes'),
+    },
+    siteBytes: await siteBytes(db),
+    turnstile: !!c.env.TURNSTILE_SECRET && !!c.env.TURNSTILE_SITE_KEY,
+  });
+});
+
+const bytesSetting = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1024 * 1024 * MB ? Math.round(v) : undefined;
+
+app.put('/api/admin/settings', async (c) => {
+  const b = await body(c);
+  const db = c.env.DB;
+  if (typeof b.signupsPaused === 'boolean') await putSetting(db, 'signups_paused', b.signupsPaused ? 1 : 0);
+  for (const [field, key] of [
+    ['defaultLimitBytes', 'default_limit_bytes'],
+    ['siteCapBytes', 'site_cap_bytes'],
+  ] as const) {
+    if (b[field] === undefined) continue;
+    const n = bytesSetting(b[field]);
+    if (n === undefined) return fail(c, 400, 'Enter a size of zero or more.');
+    await putSetting(db, key, n);
+  }
+  return c.json({ ok: true });
+});
+
+app.patch('/api/admin/users/:id', async (c) => {
+  const db = c.env.DB;
+  const target = await db.prepare('SELECT * FROM users WHERE id = ?').bind(Number(c.req.param('id'))).first<UserRow>();
+  if (!target) return fail(c, 404, 'No such user.');
+  const b = await body(c);
+  const self = target.id === c.get('user')!.id;
+  if (typeof b.disabled === 'boolean') {
+    if (self && b.disabled) return fail(c, 400, "You can't disable your own account.");
+    await db.prepare('UPDATE users SET disabled = ? WHERE id = ?').bind(b.disabled ? 1 : 0, target.id).run();
+    if (b.disabled) await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id).run();
+  }
+  if (typeof b.keepOriginals === 'boolean') {
+    await db.prepare('UPDATE users SET keep_originals = ? WHERE id = ?').bind(b.keepOriginals ? 1 : 0, target.id).run();
+  }
+  if (b.limitBytes !== undefined) {
+    // null puts the account back on the site's default.
+    const n = b.limitBytes === null ? null : bytesSetting(b.limitBytes);
+    if (n === undefined) return fail(c, 400, 'Enter a size of zero or more.');
+    await db.prepare('UPDATE users SET limit_bytes = ? WHERE id = ?').bind(n, target.id).run();
+  }
+  if (b.password !== undefined) {
+    const password = str(b.password, 1000);
+    const problem = passwordProblem(password);
+    if (problem) return fail(c, 400, problem);
+    await db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').bind(await hashPassword(password!), target.id).run();
+    // Sign the account out everywhere, except the admin changing their own.
+    if (!self) await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id).run();
+  }
+  return c.json({ ok: true });
+});
+
+app.delete('/api/admin/users/:id', async (c) => {
+  const target = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(Number(c.req.param('id'))).first<UserRow>();
+  if (!target) return fail(c, 404, 'No such user.');
+  if (target.id === c.get('user')!.id) return fail(c, 400, "You can't delete your own account.");
+  await deleteUser(c.env, target);
+  return c.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ field books
+
+app.get('/api/books', async (c) => {
+  const user = c.get('user');
+  if (!user) return fail(c, 401, 'Sign in first.');
+  const { results } = await c.env.DB.prepare(
+    `SELECT b.*,
+       (SELECT COALESCE(SUM(f.size), 0) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS bytes,
+       (SELECT COUNT(DISTINCT f.logical_id) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS file_count,
+       (SELECT COUNT(DISTINCT f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS day_count,
+       (SELECT MAX(f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS last_day
+     FROM books b WHERE b.user_id = ? ORDER BY b.updated_at DESC`,
+  )
+    .bind(user.id)
+    .all<BookRow & { bytes: number; file_count: number; day_count: number; last_day: string | null }>();
+  return c.json({
+    books: results.map((b) => ({ ...bookJson(b), bytes: b.bytes, files: b.file_count, days: b.day_count, lastDay: b.last_day })),
+  });
+});
+
+const bookName = (v: unknown) => str(v, 120)?.replace(/\s+/g, ' ').trim() || undefined;
+
+app.post('/api/books', async (c) => {
+  const user = c.get('user');
+  if (!user) return fail(c, 401, 'Sign in first.');
+  const name = bookName((await body(c)).name);
+  if (!name) return fail(c, 400, 'Give the field book a name.');
+  const count = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM books WHERE user_id = ?').bind(user.id).first<{ n: number }>();
+  if ((count?.n ?? 0) >= MAX_BOOKS) return fail(c, 400, `An account can hold ${MAX_BOOKS} field books. Delete one first.`);
+  // A code that's taken is tried again; if that keeps happening, codes of this
+  // length are running out, so the next ones are a letter longer.
+  let book: BookRow | null = null;
+  for (let length = BOOK_ID_LENGTH, tries = 0; !book; tries++) {
+    if (tries && tries % 4 === 0) length++;
+    book = await c.env.DB.prepare('INSERT OR IGNORE INTO books (id, user_id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+      .bind(randomId(length), user.id, name, slugify(name), now(), now())
+      .first<BookRow>();
+  }
+  return c.json({ book: bookJson(book) });
+});
+
+app.get('/api/books/:book', async (c) => {
+  // Someone asking for one address after another that doesn't exist is
+  // looking for other people's books: make them wait.
+  const misses = `miss:${clientIp(c)}`;
+  if (await over(c.env.DB, misses, MAX_MISSES, 600)) return fail(c, 429, 'Too many tries. Wait ten minutes and try again.');
+  const book = await findBook(c);
+  if (!book) {
+    await allow(c.env.DB, misses, MAX_MISSES, 600);
+    return fail(c, 404, "That field book doesn't exist. It may have been deleted.");
+  }
+  if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
+  const { results } = await c.env.DB.prepare('SELECT * FROM files WHERE book_id = ? AND ready = 1 ORDER BY day, stamp, id').bind(book.id).all<FileRow>();
+  const user = c.get('user');
+  const owner = owns(c, book);
+  return c.json({
+    book: { ...bookJson(book), owner },
+    files: results.map(fileJson),
+    usage: owner && user ? { usedBytes: await usedBytes(c.env.DB, user.id), limitBytes: await limitFor(c.env.DB, user), keepOriginals: !!user.keep_originals } : null,
+  });
+});
+
+app.post('/api/books/:book/unlock', async (c) => {
+  const book = await findBook(c);
+  if (!book) return fail(c, 404, "That field book doesn't exist.");
+  if (!book.view_pass_hash) return c.json({ ok: true });
+  if (!(await allow(c.env.DB, `unlock:${book.id}:${clientIp(c)}`, 20, 600))) return fail(c, 429, 'Too many tries. Wait ten minutes and try again.');
+  const password = str((await body(c)).password, 200) ?? '';
+  if (!(await checkPassword(password, book.view_pass_hash))) return fail(c, 403, "That isn't the password for this field book.");
+  setCookie(c, unlockCookie(book.id), await unlockValue(c.env.DB, book), {
+    httpOnly: true,
+    secure: isHttps(c),
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: 90 * 86400,
+  });
+  return c.json({ ok: true });
+});
+
+app.patch('/api/books/:book', async (c) => {
+  const book = await findBook(c);
+  if (!book || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
+  const b = await body(c);
+  const db = c.env.DB;
+  if (b.name !== undefined) {
+    const name = bookName(b.name);
+    if (!name) return fail(c, 400, 'Give the field book a name.');
+    await db.prepare('UPDATE books SET name = ? WHERE id = ?').bind(name, book.id).run();
+  }
+  if (b.viewPassword !== undefined) {
+    // null or an empty password makes the book public again.
+    const password = b.viewPassword === null ? '' : str(b.viewPassword, 200);
+    if (password === undefined) return fail(c, 400, 'That password is too long.');
+    await db.prepare('UPDATE books SET view_pass_hash = ? WHERE id = ?').bind(password ? await hashPassword(password) : null, book.id).run();
+  }
+  if (b.crs !== undefined) {
+    const crs = b.crs === null ? null : str(b.crs, 2000);
+    if (crs === undefined) return fail(c, 400, 'That coordinate system is too long.');
+    await db.prepare('UPDATE books SET crs = ? WHERE id = ?').bind(crs || null, book.id).run();
+  }
+  if (b.summary !== undefined) {
+    const summary = JSON.stringify(b.summary);
+    if (summary.length > 4000) return fail(c, 400, 'That summary is too long.');
+    await db.prepare('UPDATE books SET summary = ? WHERE id = ?').bind(summary, book.id).run();
+  }
+  await db.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id).run();
+  const updated = await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<BookRow>();
+  return c.json({ book: { ...bookJson(updated!), owner: true } });
+});
+
+/** The email of the account a book belongs to: the top folder of its files. */
+async function ownerEmail(db: D1Database, book: BookRow): Promise<string> {
+  return (await db.prepare('SELECT email FROM users WHERE id = ?').bind(book.user_id).first<{ email: string }>())!.email;
+}
+
+app.delete('/api/books/:book', async (c) => {
+  const book = await findBook(c);
+  if (!book || !(owns(c, book) || c.get('user')?.is_admin)) return fail(c, 404, "That field book isn't yours to delete.");
+  await deletePrefix(c.env.BUCKET, bookPrefix(await ownerEmail(c.env.DB, book), book));
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM files WHERE book_id = ?').bind(book.id),
+    c.env.DB.prepare('DELETE FROM books WHERE id = ?').bind(book.id),
+  ]);
+  return c.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ uploads
+
+interface PlannedFile {
+  name: string;
+  size: number;
+  /** The file's size on the device, when the app shrank it before sending. */
+  sourceSize?: number;
+  sha256: string;
+  signature?: number[];
+}
+
+function plannedFile(v: unknown): PlannedFile | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const f = v as Record<string, unknown>;
+  const name = str(f.name, 300);
+  const sha = str(f.sha256, 64)?.toLowerCase();
+  if (!name || !sha || !/^[0-9a-f]{64}$/.test(sha)) return undefined;
+  if (typeof f.size !== 'number' || !Number.isInteger(f.size) || f.size < 0) return undefined;
+  const signature = unpackSignature(str(f.signature, MAX_SIGNATURE * 6))?.slice(0, MAX_SIGNATURE);
+  const sourceSize = typeof f.sourceSize === 'number' && Number.isInteger(f.sourceSize) && f.sourceSize > 0 ? f.sourceSize : undefined;
+  return { name: safeFileName(name), size: f.size, sourceSize, sha256: sha, signature };
+}
+
+/** The newest version of each of a book's files. */
+async function latestVersions(db: D1Database, book: string): Promise<Existing[]> {
+  const { results } = await db.prepare('SELECT * FROM files WHERE book_id = ? ORDER BY day, stamp, id').bind(book).all<FileRow>();
+  const latest = new Map<string, FileRow>();
+  for (const f of results) latest.set(f.logical_id, f);
+  return [...latest.values()].map((f) => ({
+    logicalId: f.logical_id,
+    name: f.name,
+    kind: kindOf(f.name),
+    sha256: f.sha256,
+    signature: unpackSignature(f.signature),
+  }));
+}
+
+// Step one of an upload: say what is coming. The answer says, file by file,
+// whether the book already has it, it's a newer version of a file, or it's
+// new, and gives an id to send the bytes to.
+app.post('/api/books/:book/uploads', async (c) => {
+  const book = await findBook(c);
+  const user = c.get('user');
+  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to add to.");
+  const b = await body(c);
+  const day = validDay(b.day);
+  if (!day) return fail(c, 400, "That isn't a date files can be filed under.");
+  if (!Array.isArray(b.files) || !b.files.length || b.files.length > MAX_FILES_PER_UPLOAD) {
+    return fail(c, 400, `Send between 1 and ${MAX_FILES_PER_UPLOAD} files at a time.`);
+  }
+  const files = b.files.map(plannedFile);
+  if (files.some((f) => !f)) return fail(c, 400, "One of those files couldn't be described.");
+  const db = c.env.DB;
+  // Uploads that were planned but never arrived stop counting.
+  await db
+    .prepare('DELETE FROM files WHERE ready = 0 AND created_at < ? AND book_id IN (SELECT id FROM books WHERE user_id = ?)')
+    .bind(new Date(Date.now() - PENDING_MINUTES * 60_000).toISOString(), user.id)
+    .run();
+
+  const existing = await latestVersions(db, book.id);
+  // A big upload is planned in several calls: the later ones name the first one's folder.
+  const stamp = validStamp(b.stamp) ?? stampNow();
+  const prefix = `${bookPrefix(user.email, book)}${stamp}/`;
+  const plan: { file: PlannedFile; action: string; of?: string; reason?: string; logicalId: string; key?: string }[] = [];
+  const names = new Set<string>();
+  for (const file of files as PlannedFile[]) {
+    const d = decide(existing, file);
+    if (d.action === 'duplicate') {
+      plan.push({ file, action: 'duplicate', of: d.of, logicalId: d.logicalId });
+      continue;
+    }
+    // Two files of the same name in one upload share a folder: keep both.
+    let keyName = file.name;
+    for (let n = 2; names.has(keyName.toLowerCase()); n++) keyName = file.name.replace(/(\.[^.]*)?$/, ` (${n})$1`);
+    names.add(keyName.toLowerCase());
+    const logicalId = d.action === 'version' ? d.logicalId : randomId(10);
+    plan.push({ file, action: d.action, of: d.action === 'version' ? d.of : undefined, reason: d.action === 'version' ? d.reason : undefined, logicalId, key: prefix + keyName });
+    // Later files in the same upload are compared with this one too.
+    const at = existing.findIndex((e) => e.logicalId === logicalId);
+    const entry: Existing = { logicalId, name: file.name, kind: kindOf(file.name), sha256: file.sha256, signature: file.signature };
+    if (at >= 0) existing[at] = entry;
+    else existing.push(entry);
+  }
+
+  const incoming = plan.filter((p) => p.key);
+  const tooBig = incoming.find((p) => p.file.size > MAX_FILE_BYTES);
+  if (tooBig) return fail(c, 413, `${tooBig.file.name} is over the ${MAX_FILE_BYTES / MB} MB a single file can be.`);
+  const adding = incoming.reduce((n, p) => n + p.file.size, 0);
+  const [used, limit] = [await usedBytes(db, user.id), await limitFor(db, user)];
+  if (used + adding > limit) {
+    return fail(c, 413, "That would go over your account's upload limit.", { quota: true, usedBytes: used, limitBytes: limit, addingBytes: adding });
+  }
+  if ((await siteBytes(db)) + adding > (await setting(db, 'site_cap_bytes'))) {
+    return fail(c, 507, 'OpenFieldView is out of storage space for now. Your files are still on your device.', { siteFull: true });
+  }
+  if (incoming.length && !(await allow(db, `files:${user.id}`, MAX_FILES_PER_DAY, 86_400, incoming.length))) {
+    return fail(c, 429, `An account can add ${MAX_FILES_PER_DAY} files in a day, and this would go over. Try again tomorrow.`);
+  }
+
+  const created = now();
+  // One batch, so a big upload is still a single call to the database.
+  const rows = incoming.length
+    ? await db.batch<{ id: number }>(
+        incoming.map((p) =>
+          db
+            .prepare(
+              `INSERT INTO files (book_id, logical_id, name, kind, size, src_size, sha256, r2_key, stamp, day, signature, ready, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?) RETURNING id`,
+            )
+            .bind(book.id, p.logicalId, p.file.name, kindOf(p.file.name), p.file.size, p.file.sourceSize ?? null, p.file.sha256, p.key!, stamp, day, p.file.signature?.length ? packSignature(p.file.signature) : null, created),
+        ),
+      )
+    : [];
+  const ids = plan.map((p) => (p.key ? rows[incoming.indexOf(p)].results[0].id : undefined));
+  return c.json({
+    stamp,
+    day,
+    files: plan.map((p, i) => ({ name: p.file.name, action: p.action, of: p.of ?? null, reason: p.reason ?? null, logicalId: p.logicalId, fileId: ids[i] ?? null })),
+  });
+});
+
+async function findFile(c: Ctx, book: BookRow): Promise<FileRow | null> {
+  return c.env.DB.prepare('SELECT * FROM files WHERE id = ? AND book_id = ?').bind(Number(c.req.param('file')), book.id).first<FileRow>();
+}
+
+// Step two: the bytes of one planned file.
+app.put('/api/books/:book/files/:file', async (c) => {
+  const book = await findBook(c);
+  const user = c.get('user');
+  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to add to.");
+  const file = await findFile(c, book);
+  if (!file) return fail(c, 404, "That upload wasn't planned, or it took too long. Try again.");
+  if (file.ready) return c.json({ file: fileJson(file) });
+  if (Number(c.req.header('content-length')) !== file.size || !c.req.raw.body) return fail(c, 400, "That isn't the size the upload was planned as.");
+  try {
+    // R2 checks the bytes against the hash the app computed, and refuses a mismatch.
+    await c.env.BUCKET.put(file.r2_key, c.req.raw.body, {
+      sha256: file.sha256,
+      customMetadata: { book: book.name, day: file.day },
+    });
+  } catch (e) {
+    console.error('upload failed', e);
+    return fail(c, 400, "The file didn't arrive intact. Try again.");
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE files SET ready = 1 WHERE id = ?').bind(file.id),
+    c.env.DB.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id),
+  ]);
+  return c.json({ file: fileJson({ ...file, ready: 1 }) });
+});
+
+app.get('/api/books/:book/files/:file', async (c) => {
+  const book = await findBook(c);
+  if (!book) return fail(c, 404, "That field book doesn't exist.");
+  if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
+  const file = await findFile(c, book);
+  const object = file?.ready ? await c.env.BUCKET.get(file.r2_key) : null;
+  if (!file || !object) return fail(c, 404, "That file isn't in this field book.");
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const image = IMAGE_TYPES[ext];
+  return new Response(object.body, {
+    headers: {
+      // Only pictures are shown in the page; everything else is a download.
+      'Content-Type': image ?? 'application/octet-stream',
+      'Content-Disposition': `${image ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      'Content-Length': String(object.size),
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      // A version's bytes never change. Private, because a book can be behind a password.
+      'Cache-Control': 'private, max-age=31536000, immutable',
+    },
+  });
+});
+
+app.delete('/api/books/:book/files/:file', async (c) => {
+  const book = await findBook(c);
+  if (!book || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
+  const file = await findFile(c, book);
+  if (!file) return fail(c, 404, "That file isn't in this field book.");
+  // ?versions=all removes every version of the file, not only this one.
+  const all = c.req.query('versions') === 'all';
+  const { results } = all
+    ? await c.env.DB.prepare('SELECT * FROM files WHERE book_id = ? AND logical_id = ?').bind(book.id, file.logical_id).all<FileRow>()
+    : { results: [file] };
+  await c.env.BUCKET.delete(results.map((f) => f.r2_key));
+  await c.env.DB.batch([
+    ...results.map((f) => c.env.DB.prepare('DELETE FROM files WHERE id = ?').bind(f.id)),
+    c.env.DB.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id),
+  ]);
+  return c.json({ ok: true, deleted: results.length });
+});
+
+// Correct a guess: make a version its own file, or a file a version of another.
+app.patch('/api/books/:book/files/:file', async (c) => {
+  const book = await findBook(c);
+  if (!book || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
+  const file = await findFile(c, book);
+  if (!file) return fail(c, 404, "That file isn't in this field book.");
+  const target = str((await body(c)).versionOf, 20);
+  let logicalId: string;
+  if (target === 'none') logicalId = randomId(10);
+  else {
+    const other = target ? await c.env.DB.prepare('SELECT logical_id FROM files WHERE book_id = ? AND logical_id = ? LIMIT 1').bind(book.id, target).first() : null;
+    if (!other) return fail(c, 400, "That file isn't in this field book.");
+    logicalId = target!;
+  }
+  await c.env.DB.prepare('UPDATE files SET logical_id = ? WHERE id = ?').bind(logicalId, file.id).run();
+  return c.json({ file: fileJson({ ...file, logical_id: logicalId }) });
+});
+
+// ------------------------------------------------------------------ thumbnails
+
+const thumbKey = (email: string, book: BookRow) => `${bookPrefix(email, book)}thumbnail.jpg`;
+
+app.put('/api/books/:book/thumbnail', async (c) => {
+  const book = await findBook(c);
+  const user = c.get('user');
+  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  // A JPEG starts FF D8 FF.
+  if (bytes.length > MAX_THUMB_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail(c, 400, 'Send a small JPEG.');
+  await c.env.BUCKET.put(thumbKey(user.email, book), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  await c.env.DB.prepare('UPDATE books SET has_thumb = 1 WHERE id = ?').bind(book.id).run();
+  return c.json({ ok: true });
+});
+
+app.get('/api/books/:book/thumbnail', async (c) => {
+  const book = await findBook(c);
+  if (!book || !(await canView(c, book))) return fail(c, 404, 'No picture.');
+  const object = book.has_thumb ? await c.env.BUCKET.get(thumbKey(await ownerEmail(c.env.DB, book), book)) : null;
+  if (!object) return fail(c, 404, 'No picture.');
+  return new Response(object.body, {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' },
+  });
+});
+
+// ------------------------------------------------------------------ pages
+
+app.all('/api/*', (c) => fail(c, 404, 'No such API.'));
+
+// A field book's page and the local viewer are the map page; every other
+// address is the app shell (sign in, your field books, admin).
+const mapPage = (c: Ctx) => c.env.ASSETS.fetch(new Request(new URL('/book', c.req.url), { headers: c.req.raw.headers }));
+app.get('/b/*', mapPage);
+app.get('/viewer', mapPage);
+app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+app.onError((e, c) => {
+  console.error(e);
+  return c.json({ error: 'Something went wrong on the server. Try again.' }, 500);
+});
+
+export default app;

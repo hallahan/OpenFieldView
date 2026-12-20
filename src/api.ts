@@ -1,0 +1,216 @@
+// Talking to the OpenFieldView Worker (worker/index.ts): accounts and field books.
+
+export interface User {
+  id: number;
+  email: string;
+  isAdmin: boolean;
+  /** Photos upload as they are, instead of being shrunk first. */
+  keepOriginals: boolean;
+  usedBytes: number;
+  limitBytes: number;
+}
+
+export interface Session {
+  user: User | null;
+  signupsPaused: boolean;
+  turnstileSiteKey: string | null;
+}
+
+/** What the map page works out about a book, kept with it for its card. */
+export interface BookSummary {
+  points?: number;
+  /** [west, south, east, north] in degrees. */
+  bounds?: [number, number, number, number];
+  /** Short description of the coordinate system the data is in. */
+  crs?: string;
+}
+
+export interface Book {
+  id: string;
+  name: string;
+  /** Coordinate system for files that don't say theirs: an EPSG code or proj4 string. */
+  crs: string | null;
+  summary: BookSummary | null;
+  hasPassword: boolean;
+  hasThumb: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookCard extends Book {
+  bytes: number;
+  files: number;
+  days: number;
+  lastDay: string | null;
+}
+
+export type FileKind = 'survey' | 'overlay' | 'drawing' | 'library' | 'geoid' | 'photo' | 'other';
+
+/** One uploaded version of a file. Versions of the same file share logicalId. */
+export interface BookFile {
+  id: number;
+  logicalId: string;
+  name: string;
+  kind: FileKind;
+  size: number;
+  /** Its size on the device, when it was shrunk before upload (photos). */
+  sourceSize: number | null;
+  sha256: string;
+  /** The day it was filed under, YYYY-MM-DD, in the uploader's own time zone. */
+  day: string;
+  /** When it was uploaded, UTC: also its folder in storage. */
+  stamp: string;
+  createdAt: string;
+}
+
+export interface BookView {
+  book: Book & { owner: boolean };
+  files: BookFile[];
+  usage: { usedBytes: number; limitBytes: number; keepOriginals: boolean } | null;
+}
+
+export interface PlannedUpload {
+  name: string;
+  /** duplicate: the book already has these exact bytes. */
+  action: 'duplicate' | 'version' | 'new';
+  /** The file it duplicates or is a newer version of. */
+  of: string | null;
+  reason: 'name' | 'content' | null;
+  logicalId: string;
+  fileId: number | null;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  isAdmin: boolean;
+  disabled: boolean;
+  /** null: the site's default. */
+  limitBytes: number | null;
+  keepOriginals: boolean;
+  usedBytes: number;
+  books: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AdminOverview {
+  users: AdminUser[];
+  settings: { signupsPaused: boolean; defaultLimitBytes: number; siteCapBytes: number };
+  siteBytes: number;
+  turnstile: boolean;
+}
+
+/** An answer from the API that isn't a success, with what it said. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly data: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Couldn't reach OpenFieldView. Check your connection and try again.", 0);
+  }
+  let data: Record<string, unknown> = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Not JSON: the status has to do.
+  }
+  if (!res.ok) throw new ApiError(typeof data.error === 'string' ? data.error : `The server answered ${res.status}.`, res.status, data);
+  return data as T;
+}
+
+export const api = {
+  session: () => call<Session>('GET', '/session'),
+  signUp: (email: string, password: string, turnstile?: string) => call<{ user: User }>('POST', '/signup', { email, password, turnstile }),
+  signIn: (email: string, password: string) => call<{ user: User }>('POST', '/signin', { email, password }),
+  signOut: () => call<{ ok: true }>('POST', '/signout', {}),
+  changePassword: (current: string, next: string) => call<{ ok: true }>('POST', '/account/password', { current, next }),
+  accountSettings: (change: { keepOriginals?: boolean }) => call<{ user: User }>('POST', '/account/settings', change),
+  deleteAccount: (password: string) => call<{ ok: true }>('POST', '/account/delete', { password }),
+
+  books: () => call<{ books: BookCard[] }>('GET', '/books'),
+  createBook: (name: string) => call<{ book: Book }>('POST', '/books', { name }),
+  book: (id: string) => call<BookView>('GET', `/books/${id}`),
+  unlockBook: (id: string, password: string) => call<{ ok: true }>('POST', `/books/${id}/unlock`, { password }),
+  updateBook: (id: string, change: { name?: string; viewPassword?: string | null; crs?: string | null; summary?: BookSummary }) =>
+    call<{ book: Book & { owner: boolean } }>('PATCH', `/books/${id}`, change),
+  deleteBook: (id: string) => call<{ ok: true }>('DELETE', `/books/${id}`),
+  /** Up to PLAN_SIZE files at a time. `stamp` puts a later call's files in the first call's folder. */
+  planUpload: (id: string, day: string, files: { name: string; size: number; sourceSize?: number; sha256: string; signature?: string }[], stamp?: string) =>
+    call<{ stamp: string; day: string; files: PlannedUpload[] }>('POST', `/books/${id}/uploads`, { day, files, stamp }),
+  deleteFile: (id: string, file: number, allVersions = false) =>
+    call<{ ok: true; deleted: number }>('DELETE', `/books/${id}/files/${file}${allVersions ? '?versions=all' : ''}`),
+  /** Make a version its own file ('none'), or a version of another file. */
+  setVersionOf: (id: string, file: number, versionOf: string) => call<{ file: BookFile }>('PATCH', `/books/${id}/files/${file}`, { versionOf }),
+
+  admin: () => call<AdminOverview>('GET', '/admin/overview'),
+  adminSettings: (change: Partial<AdminOverview['settings']>) => call<{ ok: true }>('PUT', '/admin/settings', change),
+  adminUser: (id: number, change: { disabled?: boolean; limitBytes?: number | null; password?: string; keepOriginals?: boolean }) =>
+    call<{ ok: true }>('PATCH', `/admin/users/${id}`, change),
+  adminDeleteUser: (id: number) => call<{ ok: true }>('DELETE', `/admin/users/${id}`),
+};
+
+/** The most files the server plans in one call. */
+export const PLAN_SIZE = 50;
+
+export const fileUrl = (book: string, file: number) => `/api/books/${book}/files/${file}`;
+export const thumbUrl = (book: Book) => `/api/books/${book.id}/thumbnail?v=${encodeURIComponent(book.updatedAt)}`;
+
+/** Send one planned file's bytes. `progress` gets the fraction sent so far. */
+export function sendFile(book: string, fileId: number, bytes: Blob, progress?: (fraction: number) => void): Promise<BookFile> {
+  // XMLHttpRequest, because fetch can't report upload progress.
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', fileUrl(book, fileId));
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = (e) => e.lengthComputable && progress?.(e.loaded / e.total);
+    xhr.onerror = () => reject(new ApiError("Couldn't reach OpenFieldView. Check your connection and try again.", 0));
+    xhr.onload = () => {
+      const data = (xhr.response ?? {}) as Record<string, unknown>;
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data.file as BookFile);
+      else reject(new ApiError(typeof data.error === 'string' ? data.error : `The server answered ${xhr.status}.`, xhr.status, data));
+    };
+    xhr.send(bytes);
+  });
+}
+
+export async function sendThumbnail(book: string, jpeg: Blob): Promise<void> {
+  await fetch(`/api/books/${book}/thumbnail`, { method: 'PUT', body: jpeg, credentials: 'same-origin' });
+}
+
+/** A book's address, /b/k7m2xq, or one day of it, /b/k7m2xq/2026-12-19. */
+export function bookPath(book: Pick<Book, 'id'>, day?: string): string {
+  return `/b/${book.id}${day ? `/${day}` : ''}`;
+}
+
+/** The book id and day in an address like /b/k7m2xq/2026-12-19. */
+export function parseBookPath(path: string): { id: string; day?: string } | undefined {
+  const m = /^\/b\/([a-z0-9]+)(?:\/(\d{4}-\d{2}-\d{2}))?\/?$/i.exec(path);
+  return m ? { id: m[1].toLowerCase(), day: m[2] } : undefined;
+}
+
+/** Today's date where the person is, YYYY-MM-DD. */
+export function localDay(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** "Sat, Dec 19, 2026" for a YYYY-MM-DD day. */
+export function formatDay(day: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, opts);
+}

@@ -1,0 +1,932 @@
+// A field book on the map page: its days, its files and what's drawn from
+// them, and (for its owner) uploading, settings and sharing.
+//
+// The address says which book and which day: /b/k7m2xq is the book as it
+// stands now, /b/k7m2xq/2026-12-19 is the book as it stood on that day. A
+// day is a page of its own, so moving between days loads the page again.
+
+import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
+import type { Feature, FeatureCollection, Point } from 'geojson';
+import {
+  api,
+  ApiError,
+  bookPath,
+  fileUrl,
+  formatDay,
+  localDay,
+  parseBookPath,
+  PLAN_SIZE,
+  sendFile,
+  sendThumbnail,
+  type BookFile,
+  type BookSummary,
+  type BookView,
+  type PlannedUpload,
+} from './api';
+import { PRESETS } from './crs';
+import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
+import { contextFeatures, readSurvey, signatureOf, SURVEY_FILE } from './open';
+import { shrinkPhoto } from './photo';
+import { resolveProjection } from './projection';
+import { esc, formatBytes } from './util';
+import { kindOf, packSignature } from '../worker/versions';
+
+export interface FieldBookHost {
+  map: maplibregl.Map;
+  /** Open a survey file in the viewer, in full. */
+  open(file: File): Promise<void>;
+  /** Close the open survey file. */
+  close(): void;
+  /** Hand a feature library or geoid model to the viewer. */
+  support(file: File): Promise<void>;
+  overlays: { addFile(file: File): Promise<void>; removeFile(name: string): void };
+  /** The layer the other files' points are drawn beneath. */
+  before(): string | undefined;
+  alignToImagery(): boolean;
+  epoch: number;
+  /** What the open file is, for the book's card. */
+  summary(): BookSummary | undefined;
+  setSheet(expanded: boolean): void;
+}
+
+/** One file of the book: every version of it, and the one in force on the day shown. */
+interface Entry {
+  logicalId: string;
+  versions: BookFile[];
+  shown: BookFile;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+const KIND_LABEL: Record<string, string> = {
+  survey: 'Job file',
+  overlay: 'Map layer',
+  drawing: 'Drawing',
+  library: 'Feature library',
+  geoid: 'Geoid model',
+  photo: 'Photo',
+  other: 'File',
+};
+const FLASH = 'openfieldview.flash';
+const byAge = (a: BookFile, b: BookFile) => a.day.localeCompare(b.day) || a.stamp.localeCompare(b.stamp) || a.id - b.id;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const shortDay = (day: string) => formatDay(day, { month: 'short', day: 'numeric' });
+
+function pref(key: string): string | null {
+  try {
+    return localStorage.getItem(`openfieldview.${key}`);
+  } catch {
+    return null;
+  }
+}
+function setPref(key: string, value: string) {
+  try {
+    localStorage.setItem(`openfieldview.${key}`, value);
+  } catch {
+    // Private mode: the choice lasts until the page is closed.
+  }
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function initFieldBook(host: FieldBookHost) {
+  const { map } = host;
+  const at = parseBookPath(location.pathname);
+  let view: BookView | undefined;
+  /** The day shown: the address's, or the latest day anything was uploaded. */
+  let day = at?.day ?? localDay();
+  let entries: Entry[] = [];
+  let off = new Set<string>();
+  let openId: string | undefined;
+  /** Coordinate system for files that don't give their own. */
+  let projection: { input: string; proj4: string } | undefined;
+  let context: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
+  const downloads = new Map<number, Promise<File>>();
+  const overlaysShown = new Map<string, string>();
+  const supported = new Set<number>();
+  let opened: number | undefined;
+  let applying = Promise.resolve();
+  let busy = false;
+  let popup: maplibregl.Popup | undefined;
+
+  const owner = () => !!view?.book.owner;
+  const latestDay = () => view?.files.reduce((d, f) => (f.day > d ? f.day : d), '') || undefined;
+  /** The page shows the book as it stands now, not an earlier day. */
+  const showingLatest = () => !at?.day || at.day >= (latestDay() ?? '');
+
+  // ---------------------------------------------------------------- start
+
+  async function start() {
+    if (!at) return;
+    document.body.classList.add('book-mode');
+    $('#book').hidden = false;
+    $('#book-name').textContent = 'Opening the field book…';
+    try {
+      view = await api.book(at.id);
+    } catch (e) {
+      if (e instanceof ApiError && e.data.locked) return showLock();
+      $('#book-name').textContent = 'Field book not found';
+      $('#book-flash').innerHTML = `<p class="error-text">${esc((e as Error).message)}</p><p><a href="/">Back to your field books</a></p>`;
+      host.setSheet(true);
+      return;
+    }
+    const { book } = view;
+    document.title = `${book.name} · OpenFieldView`;
+    document.body.classList.toggle('book-owner', book.owner);
+    try {
+      projection = book.crs ? JSON.parse(book.crs) : undefined;
+    } catch {
+      projection = undefined;
+    }
+    day = at.day ?? latestDay() ?? localDay();
+    off = new Set(JSON.parse(pref(`book.${book.id}.off`) || '[]') as string[]);
+    entries = entriesOn(day);
+    const surveys = entries.filter((e) => SURVEY_FILE.test(e.shown.name));
+    const remembered = pref(`book.${book.id}.open`);
+    // The job file opened last time, or the one from the latest day: the biggest, if there are several.
+    openId =
+      surveys.find((e) => e.logicalId === remembered && !off.has(e.logicalId))?.logicalId ??
+      surveys.filter((e) => !off.has(e.logicalId)).sort((a, b) => b.shown.day.localeCompare(a.shown.day) || b.shown.size - a.shown.size)[0]?.logicalId;
+    const flash = sessionStorage.getItem(FLASH);
+    sessionStorage.removeItem(FLASH);
+    if (flash) $('#book-flash').innerHTML = flash;
+    render();
+    if (!entries.length) host.setSheet(true);
+    await apply();
+    void renderFolderButton();
+    if (owner() && showingLatest()) void keepCard();
+  }
+
+  /** The book's files as they stood at the end of `on`. */
+  function entriesOn(on: string): Entry[] {
+    const groups = new Map<string, BookFile[]>();
+    for (const f of view?.files ?? []) groups.set(f.logicalId, [...(groups.get(f.logicalId) ?? []), f]);
+    const out: Entry[] = [];
+    for (const [logicalId, versions] of groups) {
+      versions.sort(byAge);
+      const shown = versions.filter((v) => v.day <= on).pop();
+      if (shown) out.push({ logicalId, versions, shown });
+    }
+    const order = ['survey', 'overlay', 'drawing', 'other', 'library', 'geoid', 'photo'];
+    return out.sort((a, b) => order.indexOf(a.shown.kind) - order.indexOf(b.shown.kind) || a.shown.name.localeCompare(b.shown.name, undefined, { numeric: true }));
+  }
+
+  function download(f: BookFile): Promise<File> {
+    let p = downloads.get(f.id);
+    if (!p) {
+      p = fetch(fileUrl(view!.book.id, f.id), { credentials: 'same-origin' }).then(async (res) => {
+        if (!res.ok) throw new Error(`${f.name} couldn't be downloaded (${res.status}).`);
+        return new File([await res.blob()], f.name);
+      });
+      downloads.set(f.id, p);
+      p.catch(() => downloads.delete(f.id));
+    }
+    return p;
+  }
+
+  // ---------------------------------------------------------------- what's drawn
+
+  /** Bring the map in line with the ticks in the file list. One run at a time. */
+  function apply(): Promise<void> {
+    applying = applying.then(applyNow).catch((e) => note((e as Error).message, true));
+    return applying;
+  }
+
+  async function applyNow() {
+    const on = (e: Entry) => !off.has(e.logicalId);
+    // Feature libraries and geoid models first: the job files are read with them.
+    for (const e of entries) {
+      if ((e.shown.kind === 'library' || e.shown.kind === 'geoid') && !supported.has(e.shown.id)) {
+        supported.add(e.shown.id);
+        await host.support(await download(e.shown));
+      }
+    }
+    for (const e of entries.filter((x) => x.shown.kind === 'overlay')) {
+      const shown = overlaysShown.get(e.logicalId);
+      if (on(e) && !shown) {
+        overlaysShown.set(e.logicalId, e.shown.name);
+        await host.overlays.addFile(await download(e.shown));
+      } else if (!on(e) && shown) {
+        host.overlays.removeFile(shown);
+        overlaysShown.delete(e.logicalId);
+      }
+    }
+    const surveys = entries.filter((e) => SURVEY_FILE.test(e.shown.name) && on(e));
+    if (!surveys.some((e) => e.logicalId === openId)) openId = surveys[0]?.logicalId;
+    const open = surveys.find((e) => e.logicalId === openId);
+    if (!open && opened !== undefined) {
+      host.close();
+      opened = undefined;
+    } else if (open && opened !== open.shown.id) {
+      opened = open.shown.id;
+      await host.open(await download(open.shown));
+    }
+    // The other job files, as plain points behind the open one.
+    const features: Feature<Point>[] = [];
+    for (const e of surveys) {
+      if (e === open) continue;
+      try {
+        const file = await download(e.shown);
+        const doc = await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection, align: host.alignToImagery(), epoch: host.epoch });
+        features.push(...contextFeatures(doc, e.logicalId).features);
+      } catch (err) {
+        note(`${e.shown.name}: ${(err as Error).message}`, true);
+      }
+    }
+    context = { type: 'FeatureCollection', features };
+    drawContext();
+    renderFiles();
+  }
+
+  function drawContext() {
+    if (!at || !map.getStyle()) return;
+    const source = map.getSource('book-context') as GeoJSONSource | undefined;
+    if (source) return source.setData(context);
+    map.addSource('book-context', { type: 'geojson', data: context, maxzoom: 24 });
+    const before = host.before();
+    map.addLayer(
+      {
+        id: 'book-context',
+        type: 'circle',
+        source: 'book-context',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 16, 3.5, 24, 3],
+          'circle-color': '#475569',
+          'circle-stroke-color': '#fff',
+          'circle-stroke-width': 1,
+          'circle-opacity': 0.9,
+        },
+      },
+      before,
+    );
+    map.addLayer(
+      {
+        id: 'book-context-label',
+        type: 'symbol',
+        source: 'book-context',
+        minzoom: 17,
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 0.7], 'text-anchor': 'top' },
+        paint: { 'text-color': '#475569', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+      },
+      before,
+    );
+  }
+
+  /** A tap on a point of a file that isn't the open one: say which file, and offer to open it. */
+  function handleClick(point: maplibregl.Point, tolerance: number): boolean {
+    if (!map.getLayer('book-context')) return false;
+    const hit = map.queryRenderedFeatures(
+      [
+        [point.x - tolerance, point.y - tolerance],
+        [point.x + tolerance, point.y + tolerance],
+      ],
+      { layers: ['book-context'] },
+    )[0];
+    if (!hit) return false;
+    const entry = entries.find((e) => e.logicalId === hit.properties.file);
+    const el = document.createElement('div');
+    el.className = 'context-popup';
+    el.innerHTML = `<strong>${esc(String(hit.properties.name || '(unnamed)'))}</strong>${hit.properties.code ? ` <span class="muted">${esc(String(hit.properties.code))}</span>` : ''}
+      <div class="muted">${esc(entry?.shown.name ?? '')}</div>
+      <button class="link" type="button">Open this file for its details</button>`;
+    el.querySelector('button')!.addEventListener('click', () => {
+      popup?.remove();
+      if (entry) setOpen(entry.logicalId);
+    });
+    popup?.remove();
+    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat((hit.geometry as Point).coordinates as [number, number]).setDOMContent(el).addTo(map);
+    return true;
+  }
+
+  function setOpen(id: string) {
+    openId = id;
+    off.delete(id);
+    if (view) {
+      setPref(`book.${view.book.id}.open`, id);
+      setPref(`book.${view.book.id}.off`, JSON.stringify([...off]));
+    }
+    renderFiles();
+    void apply();
+  }
+
+  // ---------------------------------------------------------------- the panel
+
+  function note(text: string, error = false) {
+    $('#book-flash').innerHTML = text ? `<p class="${error ? 'error-text' : ''}">${esc(text)}</p>` : '';
+  }
+
+  function render() {
+    if (!view) return;
+    const { book } = view;
+    $('#book-name').textContent = book.name;
+    renderDays();
+    renderFiles();
+    renderAdd();
+    renderSettings();
+  }
+
+  function renderDays() {
+    const days = [...new Set(view!.files.map((f) => f.day))].sort().reverse();
+    const el = $('#book-days');
+    if (!days.length) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    const latest = days[0];
+    // A day from the address with no uploads of its own still shows the book as it stood then.
+    const listed = at?.day && !days.includes(at.day) ? [...days, at.day].sort().reverse() : days;
+    const older = listed.filter((d) => d < day)[0];
+    const newer = listed.filter((d) => d > day).pop();
+    el.innerHTML = `
+      <button class="icon-btn" data-day="${older ?? ''}" ${older ? '' : 'disabled'} title="The day before" aria-label="The day before">‹</button>
+      <select id="book-day" aria-label="Day shown">
+        <option value="" ${at?.day ? '' : 'selected'}>Latest (${esc(formatDay(latest))})</option>
+        ${listed.map((d) => `<option value="${d}" ${at?.day === d ? 'selected' : ''}>${esc(formatDay(d))}</option>`).join('')}
+      </select>
+      <button class="icon-btn" data-day="${newer ?? ''}" ${newer && at?.day ? '' : 'disabled'} title="The day after" aria-label="The day after">›</button>`;
+  }
+
+  /** What changed on the day shown: a file first uploaded then, or a new version of one. */
+  function changeOn(e: Entry): 'new' | 'updated' | undefined {
+    if (e.shown.day !== day) return undefined;
+    return e.versions[0].day === day && e.versions.filter((v) => v.day < day).length === 0 && e.versions.indexOf(e.shown) >= 0 && e.versions.findIndex((v) => v.day === day) === 0 ? 'new' : 'updated';
+  }
+
+  function renderFiles() {
+    if (!view) return;
+    const list = $('#book-files');
+    const mapped = entries.filter((e) => e.shown.kind !== 'photo');
+    const photos = entries.filter((e) => e.shown.kind === 'photo');
+    $('#book-empty').hidden = entries.length > 0;
+    $('#book-empty').innerHTML = owner()
+      ? '<strong>This field book is empty.</strong><span>Add the day\'s job files, map layers and photos below. On a controller, add the job\'s whole folder in one go.</span>'
+      : at?.day && view.files.length
+        ? `<strong>Nothing had been uploaded by ${esc(formatDay(day))}.</strong>`
+        : '<strong>Nothing has been uploaded to this field book yet.</strong>';
+    list.innerHTML = mapped.map(fileHtml).join('');
+    const box = $<HTMLDetailsElement>('#book-photos');
+    box.hidden = !photos.length;
+    if (photos.length) {
+      const fresh = photos.filter((e) => changeOn(e)).length;
+      box.querySelector('summary')!.innerHTML = `Photos (${photos.length})${fresh ? ` <span class="bf-badge new">${fresh} new</span>` : ''}`;
+      // Pictures are only fetched once the section is opened.
+      if (box.open) fillPhotos();
+    }
+  }
+
+  function fillPhotos() {
+    const photos = entries.filter((e) => e.shown.kind === 'photo');
+    $('#book-photo-grid').innerHTML = photos
+      .map(
+        (e) => `<figure data-id="${e.logicalId}">
+          <a href="${fileUrl(view!.book.id, e.shown.id)}" target="_blank" rel="noopener"><img src="${fileUrl(view!.book.id, e.shown.id)}" alt="${esc(e.shown.name)}" loading="lazy" /></a>
+          <figcaption><span>${esc(e.shown.name)}</span>${owner() ? `<button class="link" data-act="delete-all" title="Delete ${esc(e.shown.name)}">Delete</button>` : ''}</figcaption>
+        </figure>`,
+      )
+      .join('');
+  }
+
+  function fileHtml(e: Entry): string {
+    const f = e.shown;
+    const drawable = SURVEY_FILE.test(f.name);
+    const toggles = drawable || f.kind === 'overlay';
+    const isOpen = drawable && e.logicalId === openId && !off.has(e.logicalId);
+    const change = changeOn(e);
+    const n = e.versions.indexOf(f) + 1;
+    const meta = [
+      KIND_LABEL[f.kind] ?? 'File',
+      e.versions.length > 1 ? `version ${n} of ${e.versions.length}` : '',
+      formatBytes(f.size),
+      `uploaded ${shortDay(f.day)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const stored =
+      f.kind === 'library' || f.kind === 'geoid'
+        ? 'Used for the job files in this field book.'
+        : !toggles
+          ? f.kind === 'drawing' || /\.csv$/i.test(f.name)
+            ? "Kept with the field book. Drawing it on the map isn't built yet."
+            : 'Kept with the field book.'
+          : '';
+    const others = entries.filter((o) => o !== e && o.shown.kind === f.kind && o.shown.kind !== 'photo');
+    return `<li class="book-file${isOpen ? ' open' : ''}" data-id="${e.logicalId}">
+      <div class="bf-row">
+        ${
+          toggles
+            ? `<label class="check"><input type="checkbox" data-act="show" ${off.has(e.logicalId) ? '' : 'checked'} /><span class="bf-name">${esc(f.name)}</span></label>`
+            : `<span class="bf-name plain">${esc(f.name)}</span>`
+        }
+        ${change ? `<span class="bf-badge ${change}">${change === 'new' ? 'New' : 'Updated'}</span>` : ''}
+        ${isOpen ? '<span class="bf-badge open">Open</span>' : ''}
+      </div>
+      <div class="bf-meta">${esc(meta)}</div>
+      ${stored ? `<div class="bf-meta">${stored}</div>` : ''}
+      <div class="bf-actions">
+        ${drawable && !isOpen ? '<button class="link" data-act="open">Open for details</button>' : ''}
+        <a class="link" href="${fileUrl(view!.book.id, f.id)}" download="${esc(f.name)}">Download</a>
+        <details class="bf-more">
+          <summary>${e.versions.length > 1 ? `${e.versions.length} versions` : owner() ? 'More' : 'Details'}</summary>
+          <ul class="bf-versions">
+            ${[...e.versions]
+              .reverse()
+              .map(
+                (v, i) => `<li data-file="${v.id}">
+                  <span>${v === f ? '<strong>' : ''}Version ${e.versions.length - i} · ${esc(formatDay(v.day))} · ${formatBytes(v.size)}${v === f ? '</strong>' : ''}</span>
+                  <a class="link" href="${fileUrl(view!.book.id, v.id)}" download="${esc(v.name)}">Download</a>
+                  ${owner() && e.versions.length > 1 ? '<button class="link" data-act="delete-version">Delete</button>' : ''}
+                </li>`,
+              )
+              .join('')}
+          </ul>
+          ${
+            owner()
+              ? `<div class="bf-owner">
+                  ${e.versions.length > 1 ? `<button class="link" data-act="split" data-file="${e.versions[e.versions.length - 1].id}">The newest version is a different file: split it off</button>` : ''}
+                  ${
+                    others.length
+                      ? `<label class="bf-merge"><span>This is a newer version of</span>
+                          <select data-act="merge"><option value="">Choose a file…</option>${others.map((o) => `<option value="${o.logicalId}">${esc(o.shown.name)}</option>`).join('')}</select></label>`
+                      : ''
+                  }
+                  <button class="link danger" data-act="delete-all">Delete this file${e.versions.length > 1 ? ' and all its versions' : ''}</button>
+                </div>`
+              : ''
+          }
+        </details>
+      </div>
+    </li>`;
+  }
+
+  function renderAdd() {
+    const el = $('#book-add');
+    el.hidden = !owner();
+    if (!owner() || !view?.usage) return;
+    const { usedBytes, limitBytes } = view.usage;
+    const share = limitBytes ? Math.min(1, usedBytes / limitBytes) : 1;
+    $('#book-usage').innerHTML = `<span class="usage-bar${share >= 0.95 ? ' full' : share >= 0.8 ? ' high' : ''}"><span style="width:${Math.max(share * 100, usedBytes ? 2 : 0)}%"></span></span>
+      <span>${formatBytes(usedBytes)} of ${formatBytes(limitBytes)} used across your field books</span>`;
+    $('#book-add-folder').hidden = !folderSupport();
+  }
+
+  const folderSupport = () => 'showDirectoryPicker' in window || 'webkitdirectory' in HTMLInputElement.prototype;
+
+  /** "Add what's new from <folder>": shown once a folder has been picked for this book. */
+  async function renderFolderButton() {
+    const button = $<HTMLButtonElement>('#book-add-again');
+    const name = owner() && view ? await rememberedFolder(view.book.id) : undefined;
+    button.hidden = !name;
+    if (name) button.textContent = `Add what's new from “${name}”`;
+    $('#book-add-folder').textContent = name ? 'Add a different folder' : 'Add a folder';
+  }
+
+  function renderSettings() {
+    if (!view) return;
+    const { book } = view;
+    const link = `${location.origin}${bookPath(book)}`;
+    $('#book-share-text').innerHTML = book.hasPassword
+      ? 'Anyone with this link <strong>and the password</strong> can view this field book.'
+      : 'Anyone with this link can view this field book. Add a password below to keep it to the crew.';
+    $<HTMLInputElement>('#book-link').value = link;
+    $('#book-share').hidden = false;
+    $('#book-settings-btn').hidden = !book.owner;
+    if (!book.owner) return;
+    $<HTMLInputElement>('#book-rename').value = book.name;
+    $<HTMLInputElement>('#book-crs').value = projection?.input ?? '';
+    $('#book-crs-presets').innerHTML = PRESETS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('');
+    $('#book-password-state').textContent = book.hasPassword ? 'A password is set. Type a new one to change it.' : 'No password: the link is all anyone needs.';
+    $('#book-password-remove').hidden = !book.hasPassword;
+  }
+
+  // ---------------------------------------------------------------- the locked page
+
+  function showLock() {
+    $('#book').hidden = true;
+    const lock = $('#book-lock');
+    lock.hidden = false;
+    const form = lock.querySelector('form')!;
+    const input = lock.querySelector('input')!;
+    input.focus();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const error = lock.querySelector<HTMLElement>('.error-text')!;
+      error.textContent = '';
+      try {
+        await api.unlockBook(at!.id, input.value);
+        location.reload();
+      } catch (err) {
+        error.textContent = (err as Error).message;
+        input.select();
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- uploading
+
+  type Candidate = PickedFile & { sha256?: string; signature?: number[]; sourceSize?: number };
+
+  function progress(html: string) {
+    const el = $('#book-upload');
+    el.hidden = !html;
+    el.innerHTML = html;
+  }
+
+  /**
+   * Add files to the book. From a folder, only the kinds of file a field book
+   * uses are taken, and the person sees what will be sent before it goes.
+   */
+  async function addFiles(picked: PickedFile[], from?: { folder: string }) {
+    if (!view || !owner() || busy) return;
+    busy = true;
+    document.body.classList.add('book-busy');
+    note('');
+    host.setSheet(true);
+    try {
+      const book = view.book;
+      let files: Candidate[] = picked.filter((p) => p.file.size > 0 && !p.file.name.startsWith('.'));
+      if (from) files = files.filter((p) => kindOf(p.file.name) !== 'other');
+      if (!files.length) {
+        note(from ? `Nothing in “${from.folder}” is a kind of file a field book keeps: job files, map layers, drawings, CSVs or photos.` : 'Those files are empty.', true);
+        return;
+      }
+      // A photo of the same name and size is the same photo: no need to read it
+      // again. A photo that was shrunk is known by the size it had on the device.
+      const known = new Set(view.files.map((f) => `${f.name.toLowerCase()}|${f.sourceSize ?? f.size}`));
+      const shrink = !view.usage?.keepOriginals;
+      let shrunk = 0;
+      const hashes = new Set(view.files.map((f) => f.sha256));
+      let already = 0;
+      const fresh: Candidate[] = [];
+      for (const [i, c] of files.entries()) {
+        progress(`<p>Checking ${i + 1} of ${files.length}: ${esc(c.file.name)}</p>${bar((i + 1) / files.length)}`);
+        if (kindOf(c.file.name) === 'photo' && known.has(`${c.file.name.toLowerCase()}|${c.file.size}`)) {
+          already++;
+          continue;
+        }
+        if (shrink && kindOf(c.file.name) === 'photo') {
+          const small = await shrinkPhoto(c.file);
+          if (small !== c.file) {
+            c.sourceSize = c.file.size;
+            c.file = small;
+            shrunk++;
+          }
+        }
+        const bytes = await c.file.arrayBuffer();
+        c.sha256 = await sha256Hex(bytes);
+        if (hashes.has(c.sha256)) {
+          already++;
+          continue;
+        }
+        hashes.add(c.sha256);
+        if (SURVEY_FILE.test(c.file.name)) {
+          try {
+            c.signature = signatureOf(await readSurvey(new Uint8Array(bytes), c.file.name, { projection }));
+          } catch {
+            // Not readable as a job: it's still kept, and matched by name.
+          }
+        }
+        fresh.push(c);
+      }
+      if (!fresh.length) {
+        progress('');
+        note(`Nothing new: ${already === 1 ? 'that file is' : `all ${already} files are`} already in this field book.`);
+        return;
+      }
+      progress('<p>Working out what is new…</p>');
+      const planned: PlannedUpload[] = [];
+      let stamp: string | undefined;
+      try {
+        // A folder of photos is planned a batch at a time, all into one upload folder.
+        for (let i = 0; i < fresh.length; i += PLAN_SIZE) {
+          const plan = await api.planUpload(
+            book.id,
+            localDay(),
+            fresh.slice(i, i + PLAN_SIZE).map((c) => ({ name: c.file.name, size: c.file.size, sourceSize: c.sourceSize, sha256: c.sha256!, signature: c.signature?.length ? packSignature(c.signature) : undefined })),
+            stamp,
+          );
+          stamp = plan.stamp;
+          planned.push(...plan.files);
+        }
+      } catch (e) {
+        // Over the limit part-way: give back what the earlier batches were holding.
+        await Promise.all(planned.filter((p) => p.fileId !== null).map((p) => api.deleteFile(book.id, p.fileId!).catch(() => {})));
+        throw e;
+      }
+      const sending = planned.map((p, i) => ({ plan: p, file: fresh[i].file })).filter((s) => s.plan.fileId !== null);
+      already += planned.length - sending.length;
+      if (!sending.length) {
+        progress('');
+        note('Nothing new: those files are already in this field book.');
+        return;
+      }
+      const total = sending.reduce((n, s) => n + s.file.size, 0);
+      if (from && !(await confirmUpload(sending, total, already, from.folder, shrunk))) {
+        // Give back the space the plan was holding.
+        await Promise.all(sending.map((s) => api.deleteFile(book.id, s.plan.fileId!).catch(() => {})));
+        progress('');
+        return;
+      }
+      let sent = 0;
+      for (const [i, s] of sending.entries()) {
+        const label = `<p>Uploading ${i + 1} of ${sending.length}: ${esc(s.file.name)}</p>`;
+        progress(label + bar(sent / total));
+        await sendFile(book.id, s.plan.fileId!, s.file, (f) => progress(label + bar((sent + f * s.file.size) / total)));
+        sent += s.file.size;
+      }
+      sessionStorage.setItem(FLASH, uploadSummary(sending.map((s) => s.plan), already));
+      // Start again from what the server now has, on the book's latest day.
+      location.assign(bookPath(book));
+    } catch (e) {
+      progress('');
+      const err = e as ApiError;
+      if (err instanceof ApiError && err.data.quota) {
+        const { usedBytes, limitBytes, addingBytes } = err.data as { usedBytes: number; limitBytes: number; addingBytes: number };
+        note(`That's ${formatBytes(addingBytes)} of new files, but your account has ${formatBytes(Math.max(0, limitBytes - usedBytes))} left of its ${formatBytes(limitBytes)}. Delete files or old versions you don't need, or ask for a bigger limit.`, true);
+      } else note(err.message, true);
+    } finally {
+      busy = false;
+      document.body.classList.remove('book-busy');
+    }
+  }
+
+  const bar = (fraction: number) => `<div class="upload-bar"><span style="width:${Math.round(Math.min(1, fraction) * 100)}%"></span></div>`;
+
+  function counts(plans: PlannedUpload[]): string {
+    const news = plans.filter((p) => p.action === 'new');
+    const versions = plans.filter((p) => p.action === 'version');
+    const photos = news.filter((p) => kindOf(p.name) === 'photo').length;
+    const parts = [];
+    if (news.length - photos) parts.push(plural(news.length - photos, 'new file'));
+    if (photos) parts.push(plural(photos, 'new photo'));
+    if (versions.length) parts.push(plural(versions.length, 'new version'));
+    return parts.join(', ');
+  }
+
+  const versionNotes = (plans: PlannedUpload[]) =>
+    plans
+      .filter((p) => p.action === 'version')
+      .map((p) => `<li><strong>${esc(p.name)}</strong> is a newer version of ${p.reason === 'content' && p.of !== p.name ? `<strong>${esc(p.of ?? '')}</strong> (it has the same points)` : 'the file already here'}.</li>`)
+      .join('');
+
+  function confirmUpload(sending: { plan: PlannedUpload; file: File }[], total: number, already: number, folder: string, shrunk: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const plans = sending.map((s) => s.plan);
+      progress(`<p><strong>From “${esc(folder)}”:</strong> ${counts(plans)}, ${formatBytes(total)} in all.${already ? ` ${plural(already, 'file')} already here ${already === 1 ? 'is' : 'are'} skipped.` : ''}</p>
+        <ul class="upload-notes">${versionNotes(plans)}</ul>
+        ${shrunk ? `<p class="muted">${shrunk === 1 ? 'The photo has' : 'Photos have'} been made smaller for upload, with the camera's time and position kept. The originals stay on this device.</p>` : ''}
+        <div class="row"><button class="primary" data-go="1">Upload ${plural(sending.length, 'file')}</button><button data-go="">Cancel</button></div>`);
+      $('#book-upload')
+        .querySelectorAll<HTMLButtonElement>('button')
+        .forEach((b) => b.addEventListener('click', () => resolve(!!b.dataset.go)));
+    });
+  }
+
+  function uploadSummary(plans: PlannedUpload[], already: number): string {
+    return `<p><strong>Added ${counts(plans)}.</strong>${already ? ` ${plural(already, 'file')} already here ${already === 1 ? 'was' : 'were'} skipped.` : ''}</p><ul class="upload-notes">${versionNotes(plans)}</ul>`;
+  }
+
+  // ---------------------------------------------------------------- the card
+
+  /** Keep the book's card current: a picture of the map and a line about the data. */
+  async function keepCard() {
+    if (!view) return;
+    const book = view.book;
+    // Only when the files have changed since the last picture.
+    const state = entries.map((e) => e.shown.id).join(',');
+    if (!state || pref(`book.${book.id}.card`) === state) return;
+    await new Promise<void>((resolve) => (map.loaded() ? resolve() : map.once('idle', () => resolve())));
+    // Let the fit to the job finish.
+    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise<void>((resolve) => (map.loaded() && !map.isMoving() ? resolve() : map.once('idle', () => resolve())));
+    const summary = host.summary();
+    // The card counts every job file drawn, not only the open one.
+    if (summary) await api.updateBook(book.id, { summary: { ...summary, points: (summary.points ?? 0) + context.features.length } }).catch(() => {});
+    const jpeg = await snapshot();
+    if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
+    setPref(`book.${book.id}.card`, state);
+  }
+
+  /** The map as a small JPEG. Copied during a draw, the only time the canvas still holds the picture. */
+  function snapshot(): Promise<Blob | null> {
+    return new Promise((resolve) => {
+      map.once('render', () => {
+        try {
+          const from = map.getCanvas();
+          const w = 640;
+          const h = 360;
+          const to = document.createElement('canvas');
+          to.width = w;
+          to.height = h;
+          // Fill the card's shape from the middle of the map.
+          const scale = Math.max(w / from.width, h / from.height);
+          const [sw, sh] = [w / scale, h / scale];
+          to.getContext('2d')!.drawImage(from, (from.width - sw) / 2, (from.height - sh) / 2, sw, sh, 0, 0, w, h);
+          to.toBlob((b) => resolve(b), 'image/jpeg', 0.8);
+        } catch {
+          resolve(null);
+        }
+      });
+      map.triggerRepaint();
+    });
+  }
+
+  // ---------------------------------------------------------------- events
+
+  const entryOf = (el: Element) => entries.find((e) => e.logicalId === el.closest<HTMLElement>('[data-id]')?.dataset.id);
+
+  /** Run a change to the book, then load the page again from what the server has. */
+  async function change(run: () => Promise<unknown>, done = '') {
+    try {
+      await run();
+      if (done) sessionStorage.setItem(FLASH, `<p>${esc(done)}</p>`);
+      location.reload();
+    } catch (e) {
+      note((e as Error).message, true);
+    }
+  }
+
+  /** Ask before a delete, in the page rather than a browser dialog. */
+  function confirmIn(el: HTMLElement, question: string, yes: string, run: () => void) {
+    const box = document.createElement('div');
+    box.className = 'confirm';
+    box.innerHTML = `<p>${esc(question)}</p><div class="row"><button class="danger" data-yes="1">${esc(yes)}</button><button>Cancel</button></div>`;
+    box.querySelectorAll('button').forEach((b) =>
+      b.addEventListener('click', () => {
+        box.remove();
+        if (b.dataset.yes) run();
+      }),
+    );
+    el.querySelector('.confirm')?.remove();
+    el.append(box);
+  }
+
+  function wire() {
+    $('#book-days').addEventListener('change', (e) => {
+      const select = e.target as HTMLSelectElement;
+      if (select.id === 'book-day' && view) location.assign(bookPath(view.book, select.value || undefined));
+    });
+    $('#book-days').addEventListener('click', (e) => {
+      const d = (e.target as HTMLElement).closest<HTMLElement>('[data-day]')?.dataset.day;
+      if (d && view) location.assign(bookPath(view.book, d >= (latestDay() ?? '') ? undefined : d));
+    });
+
+    const filesClick = (e: Event) => {
+      const target = e.target as HTMLElement;
+      const act = target.closest<HTMLElement>('[data-act]')?.dataset.act;
+      const entry = entryOf(target);
+      if (!act || !entry || !view) return;
+      const book = view.book.id;
+      const row = target.closest<HTMLElement>('[data-id]')!;
+      if (act === 'open') setOpen(entry.logicalId);
+      else if (act === 'delete-all') {
+        e.preventDefault();
+        confirmIn(row, `Delete ${entry.shown.name}${entry.versions.length > 1 ? ` and all ${entry.versions.length} of its versions` : ''} from this field book? This can't be undone.`, 'Delete', () =>
+          change(() => api.deleteFile(book, entry.shown.id, true), `Deleted ${entry.shown.name}.`),
+        );
+      } else if (act === 'delete-version') {
+        const id = Number(target.closest<HTMLElement>('[data-file]')!.dataset.file);
+        const v = entry.versions.find((x) => x.id === id)!;
+        confirmIn(row, `Delete the version of ${v.name} from ${formatDay(v.day)}? This can't be undone.`, 'Delete version', () => change(() => api.deleteFile(book, id), 'Deleted that version.'));
+      } else if (act === 'split') {
+        void change(() => api.setVersionOf(book, Number(target.dataset.file), 'none'), 'Split into two files.');
+      }
+    };
+    $('#book-files').addEventListener('click', filesClick);
+    $('#book-photo-grid').addEventListener('click', filesClick);
+    $('#book-files').addEventListener('change', (e) => {
+      const target = e.target as HTMLInputElement | HTMLSelectElement;
+      const entry = entryOf(target);
+      if (!entry || !view) return;
+      if (target.dataset.act === 'show') {
+        if ((target as HTMLInputElement).checked) off.delete(entry.logicalId);
+        else off.add(entry.logicalId);
+        setPref(`book.${view.book.id}.off`, JSON.stringify([...off]));
+        void apply();
+      } else if (target.dataset.act === 'merge' && target.value) {
+        const newest = entry.versions[entry.versions.length - 1];
+        const other = entries.find((o) => o.logicalId === target.value);
+        void change(() => api.setVersionOf(view!.book.id, newest.id, target.value), `${newest.name} is now a version of ${other?.shown.name ?? 'that file'}.`);
+      }
+    });
+    $<HTMLDetailsElement>('#book-photos').addEventListener('toggle', (e) => {
+      if ((e.target as HTMLDetailsElement).open) fillPhotos();
+    });
+
+    // Adding files.
+    $<HTMLInputElement>('#book-file-input').addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      const files = Array.from(input.files ?? []).map((file) => ({ file, path: file.name }));
+      input.value = '';
+      if (files.length) void addFiles(files);
+    });
+    const fromFolder = async (get: () => Promise<{ name: string; files: PickedFile[] } | undefined>) => {
+      if (busy || !view) return;
+      progress('<p>Reading the folder…</p>');
+      try {
+        const folder = await get();
+        progress('');
+        if (!folder) return;
+        await renderFolderButton();
+        await addFiles(folder.files, { folder: folder.name });
+      } catch (e) {
+        progress('');
+        note((e as Error).message, true);
+      }
+    };
+    $('#book-add-folder').addEventListener('click', () => fromFolder(() => pickFolder(view!.book.id, $<HTMLInputElement>('#book-folder-input'))));
+    $('#book-add-again').addEventListener('click', () =>
+      fromFolder(async () => {
+        const folder = await reopenFolder(view!.book.id);
+        if (folder) return folder;
+        // The folder has gone or Android no longer lets the page in: pick it again.
+        await forgetFolder(view!.book.id);
+        return pickFolder(view!.book.id, $<HTMLInputElement>('#book-folder-input'));
+      }),
+    );
+
+    // Sharing and settings.
+    const toggle = (panel: string, button: string) => {
+      const el = $(panel);
+      el.hidden = !el.hidden;
+      $(button).setAttribute('aria-expanded', String(!el.hidden));
+      if (!el.hidden) host.setSheet(true);
+    };
+    $('#book-share').addEventListener('click', () => toggle('#book-share-panel', '#book-share'));
+    $('#book-settings-btn').addEventListener('click', () => toggle('#book-settings', '#book-settings-btn'));
+    $('#book-copy').addEventListener('click', async () => {
+      const input = $<HTMLInputElement>('#book-link');
+      try {
+        await navigator.clipboard.writeText(input.value);
+        $('#book-copy').textContent = 'Copied';
+      } catch {
+        input.select();
+      }
+    });
+    $('#book-rename-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      void change(() => api.updateBook(view!.book.id, { name: $<HTMLInputElement>('#book-rename').value }), 'Renamed.');
+    });
+    $('#book-password-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const password = $<HTMLInputElement>('#book-password').value;
+      if (password) void change(() => api.updateBook(view!.book.id, { viewPassword: password }), 'Password set. Tell the crew: they need it to open this field book.');
+    });
+    $('#book-password-remove').addEventListener('click', () => change(() => api.updateBook(view!.book.id, { viewPassword: null }), 'Password removed. Anyone with the link can view this field book.'));
+    $('#book-crs-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = $<HTMLInputElement>('#book-crs').value.trim();
+      try {
+        const crs = input ? JSON.stringify({ input, proj4: await resolveProjection(input) }) : null;
+        await change(() => api.updateBook(view!.book.id, { crs }), input ? 'Coordinate system set for this field book.' : 'Coordinate system cleared: each file uses its own.');
+      } catch (err) {
+        note(`Couldn't use that coordinate system: ${(err as Error).message}`, true);
+      }
+    });
+    $('#book-delete').addEventListener('click', () =>
+      confirmIn($('#book-settings'), `Delete the field book “${view!.book.name}” and every file in it? This can't be undone.`, 'Delete field book', async () => {
+        try {
+          await api.deleteBook(view!.book.id);
+          location.assign('/');
+        } catch (e) {
+          note((e as Error).message, true);
+        }
+      }),
+    );
+  }
+  wire();
+
+  return {
+    start,
+    /** Whether the page is showing a field book rather than the plain viewer. */
+    active: () => !!at,
+    /** Files dropped on the page go into the book when it's the owner's. */
+    canAdd: () => owner(),
+    /** `folder`: they all came from one dropped folder, so only a field book's kinds of file are taken. */
+    addFiles: (files: PickedFile[], folder?: string) => addFiles(files, folder ? { folder } : undefined),
+    /** The book's coordinate system, for a file that doesn't give its own. */
+    projection: () => projection,
+    /** The owner applied a coordinate system to a file: the book keeps it for the rest. */
+    projectionChosen(input: string, proj4: string) {
+      if (!view || !owner()) return;
+      projection = { input, proj4 };
+      $<HTMLInputElement>('#book-crs').value = input;
+      void api.updateBook(view.book.id, { crs: JSON.stringify(projection) }).catch(() => {});
+    },
+    /** The basemap style was swapped: draw the other files' points again. */
+    styleLoaded: drawContext,
+    handleClick,
+    /** The imagery alignment changed: the other files' points move with it. */
+    realign() {
+      if (!at || !view) return;
+      void apply();
+    },
+    /** A photo in the book by its file name, as a job's attributes give it. */
+    photo(name: string): { name: string; url: string } | undefined {
+      const base = name.split(/[\\/]/).pop()!.toLowerCase();
+      const e = entries.find((x) => x.shown.kind === 'photo' && x.shown.name.toLowerCase() === base);
+      return e && view ? { name: e.shown.name, url: fileUrl(view.book.id, e.shown.id) } : undefined;
+    },
+  };
+}

@@ -1,9 +1,36 @@
-import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+import react from '@vitejs/plugin-react';
+import { defineConfig, type Plugin } from 'vite';
 
-// Relative base so the build works at https://<user>.github.io/<repo>/ without
-// hard-coding the repository name.
+// The Worker serves book.html for a field book's address and for the local
+// viewer. Do the same in `npm run dev`.
+const mapPage = (): Plugin => ({
+  name: 'openfieldview-map-page',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      const path = req.url?.split('?')[0] ?? '';
+      if (path === '/viewer' || path.startsWith('/b/')) req.url = '/book.html';
+      next();
+    });
+  },
+});
+
 export default defineConfig({
-  base: './',
-  // MapLibre alone is ~1 MB minified.
-  build: { chunkSizeWarningLimit: 1500 },
+  plugins: [react(), mapPage()],
+  build: {
+    // MapLibre alone is ~1 MB minified.
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      input: {
+        // The app shell: sign in, your field books, admin.
+        index: resolve(import.meta.dirname, 'index.html'),
+        // The map page.
+        book: resolve(import.meta.dirname, 'book.html'),
+      },
+    },
+  },
+  server: {
+    // `npm run dev:api` runs the Worker here.
+    proxy: { '/api': 'http://localhost:8787' },
+  },
 });

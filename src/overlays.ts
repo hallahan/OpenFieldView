@@ -585,6 +585,11 @@ export function initOverlays(opts: OverlayOptions) {
       for (const o of overlays) if (o.datum === 'nad83') refresh(o);
     },
     count: () => overlays.length,
+    /** Take a layer off the map by the name of the file it came from. */
+    removeFile(fileName: string) {
+      const o = overlays.find((x) => x.fileName === fileName);
+      if (o) remove(o);
+    },
   };
 }
 
