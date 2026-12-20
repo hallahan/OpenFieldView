@@ -7,6 +7,7 @@
 
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Point } from 'geojson';
+import type { JxlDocument } from './jxl';
 import {
   api,
   ApiError,
@@ -23,6 +24,21 @@ import {
   type BookView,
   type PlannedUpload,
 } from './api';
+import {
+  CHANGE_LABELS,
+  changeFeatures,
+  changeStyleLayers,
+  changeSummary,
+  countChanges,
+  describeChange,
+  diffPoints,
+  diffPointsOf,
+  pointOf,
+  zoomToSee,
+  type Change,
+  type ChangeKind,
+  type DiffPoint,
+} from './bookdiff';
 import { PRESETS } from './crs';
 import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
@@ -52,6 +68,12 @@ export interface FieldBookHost {
   /** What the open file is, for the book's card. */
   summary(): BookSummary | undefined;
   setSheet(expanded: boolean): void;
+  /**
+   * Where a grid position in metres goes on the map when the open job is
+   * shown in its own coordinates or was placed by hand; undefined when the
+   * map is placing points by their coordinate system.
+   */
+  gridPlacer(): ((north: number, east: number) => [number, number] | undefined) | undefined;
 }
 
 /** One file of the book: every version of it, and the one in force on the day shown. */
@@ -78,6 +100,12 @@ const FLASH = 'openfieldview.flash';
 const byAge = (a: BookFile, b: BookFile) => a.day.localeCompare(b.day) || a.stamp.localeCompare(b.stamp) || a.id - b.id;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const shortDay = (day: string) => formatDay(day, { month: 'short', day: 'numeric' });
+const weekDay = (day: string) => formatDay(day, { weekday: 'short', month: 'short', day: 'numeric' });
+/** The changed points listed before "and N more". */
+const CHANGES_LISTED = 300;
+/** The order changes are listed in: the few that need a look ahead of the many that were added. */
+const CHANGE_ORDER: ChangeKind[] = ['removed', 'moved', 'recoded', 'added'];
+const CHANGE_LAYERS = ['book-changes-halo', 'book-changes-track', 'book-changes-was', 'book-changes-removed'];
 
 function pref(key: string): string | null {
   try {
@@ -119,8 +147,16 @@ export function initFieldBook(host: FieldBookHost) {
   const drawingsRead = new Map<number, { points: number; drawn: boolean; unreadable?: string }>();
   const supported = new Set<number>();
   let opened: number | undefined;
+  /** The earlier day the points are set against, when changes are shown. */
+  let since: string | undefined;
+  /** What changed in the points since then; undefined until it's worked out. */
+  let changes: Change[] | undefined;
+  let changesProblem = '';
+  /** Each survey file as read, by file id: comparing two days reads the versions that differ. */
+  const read = new Map<number, Promise<JxlDocument | undefined>>();
   let applying = Promise.resolve();
   let busy = false;
+  let movedTimer: number | undefined;
   let popup: maplibregl.Popup | undefined;
 
   const owner = () => !!view?.book.owner;
@@ -155,6 +191,9 @@ export function initFieldBook(host: FieldBookHost) {
     day = at.day ?? latestDay() ?? localDay();
     off = new Set(JSON.parse(pref(`book.${book.id}.off`) || '[]') as string[]);
     entries = entriesOn(day);
+    // A link can carry the day to compare with; otherwise changes are shown if they were last time.
+    const asked = new URLSearchParams(location.search).get('since') ?? '';
+    since = earlierDays().includes(asked) ? asked : pref(`book.${book.id}.changes`) === '1' ? earlierDays()[0] : undefined;
     const surveys = entries.filter((e) => SURVEY_FILE.test(e.shown.name));
     const remembered = pref(`book.${book.id}.open`);
     // The job file opened last time, or the one from the latest day: the biggest, if there are several.
@@ -293,6 +332,163 @@ export function initFieldBook(host: FieldBookHost) {
     context = { type: 'FeatureCollection', features };
     drawContext();
     renderFiles();
+    await compare();
+  }
+
+  // ---------------------------------------------------------------- what changed
+
+  /** The days before the one shown on which something was uploaded, latest first. */
+  function earlierDays(): string[] {
+    return [...new Set((view?.files ?? []).map((f) => f.day))].filter((d) => d < day).sort().reverse();
+  }
+
+  /** A survey file as read, or undefined for one that can't be: a spreadsheet saved as .csv, a drawing with no COGO points. */
+  function readFile(f: BookFile): Promise<JxlDocument | undefined> {
+    let p = read.get(f.id);
+    if (!p) {
+      p = (async () => {
+        try {
+          const file = await download(f);
+          return await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection, align: host.alignToImagery(), epoch: host.epoch });
+        } catch {
+          return undefined;
+        }
+      })();
+      read.set(f.id, p);
+    }
+    return p;
+  }
+
+  /** Work out what changed in the points between `since` and the day shown, and show it. */
+  async function compare() {
+    if (!since || !view) {
+      changes = undefined;
+      changesProblem = '';
+      drawChanges();
+      renderChanges();
+      return;
+    }
+    const wanted = since;
+    const surveyOn = (e: Entry) => SURVEY_FILE.test(e.shown.name) && !off.has(e.logicalId);
+    const now = new Map(entries.filter(surveyOn).map((e) => [e.logicalId, e.shown]));
+    const before = new Map(entriesOn(wanted).filter(surveyOn).map((e) => [e.logicalId, e.shown]));
+    const place = host.gridPlacer();
+    const points = async (f: BookFile | undefined, logicalId: string): Promise<DiffPoint[]> => {
+      const doc = f && (await readFile(f));
+      return doc ? diffPointsOf(doc, logicalId, place) : [];
+    };
+    const found: Change[] = [];
+    try {
+      for (const id of new Set([...before.keys(), ...now.keys()])) {
+        // The same version on both days: nothing in it changed, and there's no need to read it.
+        if (before.get(id)?.id === now.get(id)?.id) continue;
+        found.push(...diffPoints(await points(before.get(id), id), await points(now.get(id), id)));
+      }
+      changesProblem = '';
+    } catch (err) {
+      changesProblem = (err as Error).message;
+    }
+    // The day to compare with was changed while this was being worked out.
+    if (since !== wanted) return;
+    const rank = (c: Change) => CHANGE_ORDER.indexOf(c.kind);
+    changes = found.sort((a, b) => rank(a) - rank(b) || pointOf(a).name.localeCompare(pointOf(b).name, undefined, { numeric: true }));
+    drawChanges();
+    renderChanges();
+  }
+
+  function drawChanges() {
+    if (!at || !map.getStyle()) return;
+    const data = changeFeatures(changes ?? []);
+    const source = map.getSource('book-changes') as GeoJSONSource | undefined;
+    if (source) return source.setData(data);
+    if (!changes) return;
+    map.addSource('book-changes', { type: 'geojson', data, maxzoom: 24 });
+    const before = host.before();
+    for (const layer of changeStyleLayers('book-changes')) map.addLayer(layer, before);
+  }
+
+  function renderChanges() {
+    const el = $('#book-changes');
+    const days = earlierDays();
+    // Nothing to compare the book's first day with.
+    el.hidden = !view || !days.length;
+    if (el.hidden) return;
+    const n = countChanges(changes ?? []);
+    const chips = CHANGE_ORDER.filter((k) => n[k])
+      .map((k) => `<span class="chg-chip"><span class="chg-dot ${k}"></span>${n[k].toLocaleString('en-US')} ${CHANGE_LABELS[k].toLowerCase()}</span>`)
+      .join('');
+    const listed = (changes ?? []).slice(0, CHANGES_LISTED);
+    const severalFiles = new Set((changes ?? []).map((c) => pointOf(c).file)).size > 1;
+    const fileName = (id: string) => view?.files.filter((f) => f.logicalId === id).pop()?.name ?? '';
+    const unplaced = (changes ?? []).filter((c) => pointOf(c).lon === undefined).length;
+    // The list stays open across a redraw, such as after the job is placed on the map.
+    const open = el.querySelector<HTMLDetailsElement>('.chg-list')?.open;
+    el.innerHTML = `
+      <div class="chg-head">
+        <label class="check"><input type="checkbox" id="book-changes-on" ${since ? 'checked' : ''} /><span>Show what changed since</span></label>
+        <select id="book-since" aria-label="The day to compare with">${days.map((d) => `<option value="${d}" ${d === (since ?? days[0]) ? 'selected' : ''}>${esc(weekDay(d))}</option>`).join('')}</select>
+      </div>
+      ${
+        !since
+          ? ''
+          : changesProblem
+            ? `<p class="error-text">${esc(changesProblem)}</p>`
+            : !changes
+              ? '<p class="muted">Comparing the two days…</p>'
+              : `<p class="chg-summary" title="${esc(changeSummary(changes))}">${chips || '<span class="muted">No points changed. Files added or replaced are marked in the list below.</span>'}</p>
+                 ${unplaced ? `<p class="muted">${plural(unplaced, 'changed point has', 'changed points have')} no place on the map, so ${unplaced === 1 ? "it's" : "they're"} only in the list.</p>` : ''}
+                 ${
+                   listed.length
+                     ? `<details class="chg-list" ${open ? 'open' : ''}><summary>${plural(changes.length, 'changed point')}</summary><ul>${listed
+                         .map(
+                           (c, i) => `<li><button type="button" class="chg-row" data-change="${i}">
+                             <span class="chg-dot ${c.kind}"></span><strong>${esc(pointOf(c).name || '(unnamed)')}</strong>
+                             <span class="muted">${esc(pointOf(c).code)}</span>
+                             <span class="chg-what">${esc(describeChange(c))}${severalFiles ? ` · ${esc(fileName(pointOf(c).file))}` : ''}</span></button></li>`,
+                         )
+                         .join('')}</ul>${changes.length > listed.length ? `<p class="muted">and ${(changes.length - listed.length).toLocaleString('en-US')} more, all on the map.</p>` : ''}</details>`
+                     : ''
+                 }`
+      }`;
+  }
+
+  /** Show one change on the map: go to it and say what happened. */
+  function showChange(c: Change, fly: boolean) {
+    const p = pointOf(c);
+    if (p.lon === undefined || p.lat === undefined) return;
+    const el = document.createElement('div');
+    el.className = 'context-popup';
+    el.innerHTML = `<strong>${esc(p.name || '(unnamed)')}</strong>${p.code ? ` <span class="muted">${esc(p.code)}</span>` : ''}
+      <div><span class="chg-dot ${c.kind}"></span>${esc(describeChange(c))}</div>
+      <div class="muted">since ${esc(weekDay(since ?? ''))} · ${esc(view?.files.filter((f) => f.logicalId === p.file).pop()?.name ?? '')}</div>`;
+    popup?.remove();
+    // A moved point: keep the note on the far side from where the point was, so it doesn't cover the way it went.
+    const was = c.kind === 'moved' && c.before.lon !== undefined && c.before.lat !== undefined ? ([c.before.lon, c.before.lat] as [number, number]) : undefined;
+    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '280px', focusAfterOpen: false, offset: 12, ...(was ? { anchor: was[1] > p.lat ? 'top' : 'bottom' } : {}) })
+      .setLngLat([p.lon, p.lat])
+      .setDOMContent(el)
+      .addTo(map);
+    if (!fly) return;
+    // Close enough to see it; for a move, close enough (or far enough) that both ends show.
+    if (was && c.kind === 'moved' && c.horizontal > 0.001) {
+      const zoom = Math.min(Math.max(zoomToSee(c.horizontal, p.lat), 12), map.getMaxZoom() - 1);
+      map.easeTo({ center: [(p.lon + was[0]) / 2, (p.lat + was[1]) / 2], zoom, duration: 600 });
+    } else map.easeTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 19), duration: 600 });
+  }
+
+  /** Turn the comparison on or off, or change the day compared with; the address keeps up, so a link shares it. */
+  function setSince(next: string | undefined) {
+    if (!view) return;
+    since = next;
+    changes = undefined;
+    setPref(`book.${view.book.id}.changes`, next ? '1' : '');
+    const url = new URL(location.href);
+    if (next) url.searchParams.set('since', next);
+    else url.searchParams.delete('since');
+    history.replaceState(null, '', url);
+    popup?.remove();
+    renderChanges();
+    void apply();
   }
 
   function drawContext() {
@@ -331,14 +527,18 @@ export function initFieldBook(host: FieldBookHost) {
 
   /** A tap on a point of a file that isn't the open one: say which file, and offer to open it. */
   function handleClick(point: maplibregl.Point, tolerance: number): boolean {
+    const box: [[number, number], [number, number]] = [
+      [point.x - tolerance, point.y - tolerance],
+      [point.x + tolerance, point.y + tolerance],
+    ];
+    const changed = map.queryRenderedFeatures(box, { layers: CHANGE_LAYERS.filter((id) => map.getLayer(id)) })[0];
+    const change = changed && changes?.[Number(changed.properties.index)];
+    if (change) {
+      showChange(change, false);
+      return true;
+    }
     if (!map.getLayer('book-context')) return false;
-    const hit = map.queryRenderedFeatures(
-      [
-        [point.x - tolerance, point.y - tolerance],
-        [point.x + tolerance, point.y + tolerance],
-      ],
-      { layers: ['book-context'] },
-    )[0];
+    const hit = map.queryRenderedFeatures(box, { layers: ['book-context'] })[0];
     if (!hit) return false;
     const entry = entries.find((e) => e.logicalId === hit.properties.file);
     const el = document.createElement('div');
@@ -377,6 +577,8 @@ export function initFieldBook(host: FieldBookHost) {
     const { book } = view;
     $('#book-name').textContent = book.name;
     renderDays();
+    // Offered at once; what changed is filled in when the files have been read.
+    renderChanges();
     renderFiles();
     renderAdd();
     renderSettings();
@@ -842,6 +1044,20 @@ export function initFieldBook(host: FieldBookHost) {
       const d = (e.target as HTMLElement).closest<HTMLElement>('[data-day]')?.dataset.day;
       if (d && view) location.assign(bookPath(view.book, d >= (latestDay() ?? '') ? undefined : d));
     });
+    $('#book-changes').addEventListener('change', (e) => {
+      const target = e.target as HTMLInputElement | HTMLSelectElement;
+      if (target.id === 'book-changes-on') setSince((target as HTMLInputElement).checked ? $<HTMLSelectElement>('#book-since').value : undefined);
+      // Picking a day is asking to see the changes since it.
+      else if (target.id === 'book-since') setSince(target.value);
+    });
+    $('#book-changes').addEventListener('click', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('[data-change]');
+      const c = row && changes?.[Number(row.dataset.change)];
+      if (!c) return;
+      // On a phone the list covers the map: get it out of the way.
+      if (window.matchMedia('(max-width: 700px)').matches) host.setSheet(false);
+      showChange(c, true);
+    });
 
     const filesClick = (e: Event) => {
       const target = e.target as HTMLElement;
@@ -986,18 +1202,29 @@ export function initFieldBook(host: FieldBookHost) {
     projectionChosen(input: string, proj4: string, points: Pick<FileProjection, 'units' | 'order'> = {}) {
       if (!view || !owner()) return;
       projection = { ...projection, ...points, input, proj4 };
+      read.clear();
       $<HTMLInputElement>('#book-crs').value = input;
       void api.updateBook(view.book.id, { crs: JSON.stringify(projection) }).catch(() => {});
       // The other files drawn behind the open one are read with it too.
       void apply();
     },
-    /** The basemap style was swapped: draw the other files' points again. */
-    styleLoaded: drawContext,
+    /** The basemap style was swapped: draw the other files' points and the changes again. */
+    styleLoaded() {
+      drawContext();
+      drawChanges();
+    },
     handleClick,
     /** The imagery alignment changed: the other files' points move with it. */
     realign() {
       if (!at || !view) return;
+      read.clear();
       void apply();
+    },
+    /** The open job was put somewhere else on the map (its own coordinates, or placed by hand): the changes go with it. */
+    moved() {
+      if (!at || !view || !since) return;
+      window.clearTimeout(movedTimer);
+      movedTimer = window.setTimeout(() => void apply(), 300);
     },
     /** A photo in the book by its file name, as a job's attributes give it. */
     photo(name: string): { name: string; url: string } | undefined {

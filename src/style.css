@@ -448,6 +448,27 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 #book-days select { flex: 1; min-width: 0; max-width: none; font-weight: 600; }
 #book-days .icon-btn { font-size: 22px; line-height: 1; width: 34px; height: 34px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
 #book-days .icon-btn:disabled { opacity: .35; }
+/* What changed between two days of a field book. */
+#book-changes { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 14.5px; }
+#book-changes p { margin: 0; }
+.chg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.chg-head .check { flex: 1 1 auto; font-weight: 600; }
+.chg-head select { flex: 1 1 130px; min-width: 0; max-width: none; }
+.chg-summary { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.chg-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.chg-dot { display: inline-block; flex-shrink: 0; width: 11px; height: 11px; border-radius: 50%; border: 2px solid; margin-right: 2px; vertical-align: -1px; }
+.chg-dot.added { border-color: #2f9e44; background: rgba(47, 158, 68, .35); }
+.chg-dot.moved { border-color: #e8590c; background: rgba(232, 89, 12, .35); }
+.chg-dot.recoded { border-color: #1c7ed6; background: rgba(28, 126, 214, .35); }
+.chg-dot.removed { border: 0; width: 13px; height: 13px; border-radius: 0; background: linear-gradient(45deg, transparent 42%, #c92a2a 42%, #c92a2a 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #c92a2a 42%, #c92a2a 58%, transparent 58%); }
+.chg-list summary { cursor: pointer; color: var(--accent); }
+.chg-list ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 300px; overflow-y: auto; border-top: 1px solid var(--border); }
+.chg-list li { border-bottom: 1px solid var(--border); }
+#book #book-changes .chg-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; width: 100%; min-height: 40px; padding: 7px 4px; border: 0; border-radius: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+#book #book-changes .chg-row:hover { background: var(--panel); }
+.chg-row strong { font-family: var(--font-mono, monospace); }
+.chg-what { flex-basis: 100%; color: var(--muted); font-size: 13.5px; }
+.context-popup .chg-dot { margin-right: 6px; }
 #book-flash:empty { display: none; }
 #book-flash { padding: 8px 10px; border-radius: 6px; background: var(--panel); font-size: 14.5px; }
 #book-flash p { margin: 0; }

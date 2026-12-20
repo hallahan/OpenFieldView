@@ -218,6 +218,11 @@ const fieldBook = initFieldBook({
     removeFile: (name) => drawings.removeFile(name),
   },
   before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  gridPlacer: () => {
+    // Only a job in its own coordinates or placed by hand: otherwise each file's own coordinate system places its points.
+    const placing = drawingPlacing();
+    return 'why' in placing || placing.fits ? undefined : placing.toMap;
+  },
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
   summary: () => bookSummary(),
@@ -226,10 +231,26 @@ const fieldBook = initFieldBook({
 const localGrid = initLocalGrid(map);
 const imagery = initImagery(map, 'imagery');
 
+/**
+ * The street map repeats its one-way arrows along every road. Zoomed in as
+ * far as a survey needs (a tenth of a foot across the screen), one map tile
+ * holds more of them than MapLibre can keep track of, and it logs an error
+ * on every pass over the labels. They say nothing at that scale, so they
+ * stop a few zoom levels short of it.
+ */
+const ARROWS_STOP = 21;
+function thinBasemap() {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type !== 'symbol' || layer.layout?.['symbol-placement'] !== 'line' || layer.layout['icon-image'] === undefined) continue;
+    if ((layer.maxzoom ?? 99) > ARROWS_STOP) map.setLayerZoomRange(layer.id, layer.minzoom ?? 0, ARROWS_STOP);
+  }
+}
+
 // Layers are re-added whenever the basemap style is swapped.
 let styleReady = false;
 map.on('style.load', () => {
   styleReady = true;
+  thinBasemap();
   imagery.styleLoaded();
   localGrid.addLayers();
   overlays.styleLoaded();
@@ -1898,6 +1919,8 @@ function redrawPlaced() {
   refreshMap(false);
   rebuildLinework();
   drawings.refresh(true);
+  // What changed between a field book's days is marked where the job's points are.
+  fieldBook.moved();
   updatePin();
   renderPlaceFields();
 }
@@ -2244,6 +2267,7 @@ function setLocalView(on: boolean) {
   renderDetail();
   renderMetadata();
   renderCalibration();
+  fieldBook.moved();
 }
 
 // Everything above is in place: open the field book the address names, if it names one.
