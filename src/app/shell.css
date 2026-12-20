@@ -54,6 +54,8 @@ button, input, select, .btn, nav, .badge, .meter-text, label > span, small { fon
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 form { display: flex; flex-direction: column; gap: 14px; }
+/* The sign-in and signup boxes sit in a wrapper of their own (SignIn.tsx); lay them out as if they didn't. */
+form > .fields { display: contents; }
 label { display: flex; flex-direction: column; gap: 5px; }
 label > span { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 input {

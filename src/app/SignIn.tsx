@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, ApiError } from '../api';
 import { useSession } from './App';
@@ -17,11 +17,40 @@ function leave(navigate: (to: string) => void) {
   else navigate(next);
 }
 
+/**
+ * The email and password boxes of both forms, as plain HTML that React never
+ * touches again. React rewrites the `name` and `type` attributes of any input
+ * it manages at every keystroke, and browser autofill and password manager
+ * extensions watch those attributes on a new-account form: Brave closed
+ * outright while someone typed their email here. So the browser owns these
+ * boxes, and the forms read them when they are sent.
+ */
+const fieldsHtml = (signup: boolean) => `
+  <label>
+    <span>Email</span>
+    <input id="email" name="email" type="email" autocomplete="${signup ? 'email' : 'username'}" required>
+  </label>
+  <label>
+    <span>Password</span>
+    <input id="password" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required${signup ? ' minlength="8"' : ''}>
+    ${signup ? '<small class="muted">At least 8 characters.</small>' : ''}
+  </label>`;
+
+const Credentials = memo(function Credentials({ signup }: { signup: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector('input')?.focus(), []);
+  return <div ref={box} className="fields" dangerouslySetInnerHTML={{ __html: fieldsHtml(signup) }} />;
+});
+
+/** What was typed into the form's email and password boxes. */
+function credentials(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return { email: String(data.get('email') ?? ''), password: String(data.get('password') ?? '') };
+}
+
 export function SignIn() {
   const { session, setUser } = useSession();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -31,8 +60,9 @@ export function SignIn() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const { email, password } = credentials(e.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -47,14 +77,7 @@ export function SignIn() {
     <section className="narrow card">
       <h1>Sign in</h1>
       <form onSubmit={submit}>
-        <label>
-          <span>Email</span>
-          <input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          <span>Password</span>
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
+        <Credentials signup={false} />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -109,8 +132,6 @@ function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: str
 export function SignUp() {
   const { session, setUser } = useSession();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -146,8 +167,9 @@ export function SignUp() {
     );
   }
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const { email, password } = credentials(e.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -169,15 +191,7 @@ export function SignUp() {
       <h1>Create your account</h1>
       <p className="muted">Free. Your email and a password are all it takes.</p>
       <form onSubmit={submit}>
-        <label>
-          <span>Email</span>
-          <input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          <span>Password</span>
-          <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <small className="muted">At least 8 characters.</small>
-        </label>
+        <Credentials signup />
         {session.turnstileSiteKey && <Turnstile siteKey={session.turnstileSiteKey} onToken={setToken} />}
         {error && (
           <p className="error" role="alert">
