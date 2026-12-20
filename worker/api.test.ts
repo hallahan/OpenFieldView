@@ -278,7 +278,7 @@ describe('admin', () => {
     expect((await client().get('/admin/overview')).status).toBe(403);
     const overview = await admin.get('/admin/overview');
     expect(overview.data.users.find((u: { id: number }) => u.id === userId)).toMatchObject({ email: 'rodman@example.com', usedBytes: 1000, books: 1, limitBytes: null, disabled: false });
-    expect(overview.data.settings).toEqual({ signupsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 100 * 1024 * 1024 * 1024 });
+    expect(overview.data.settings).toEqual({ signupsPaused: false, reportsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 100 * 1024 * 1024 * 1024 });
     expect(overview.data.turnstile).toBe(false);
   });
 

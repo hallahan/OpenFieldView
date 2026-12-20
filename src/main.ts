@@ -56,6 +56,9 @@ import {
 } from './placement';
 import { formatProp, latLonDms, unitOf, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
+import { isUnknownText, unknownFile } from './open';
+import { openReport } from './report';
+import type { ReportKind } from './reportfacts';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -260,10 +263,10 @@ const fieldBook = initFieldBook({
   epoch: mapEpoch,
   geoid: (name) => findGeoid(name),
   summary: () => bookSummary(),
+  startAt,
   setSheet: (expanded) => setSheet(expanded),
 });
 // What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
-  startAt,
 initAgent({
   map,
   doc: () => doc,
@@ -582,9 +585,6 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
   }),
 );
 
-function refreshMap(fit: boolean) {
-  (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
-  refreshObservations();
 /** The points the map frames when a job opens: what was measured on it. Keyed-in control can be kilometres away. */
 function framedPoints(): JxlPoint[] {
   const located = (doc?.points ?? []).filter((p) => p.coords.mapLat !== undefined);
@@ -610,6 +610,9 @@ function startAt(frame: [number, number, number, number]) {
   );
 }
 
+function refreshMap(fit: boolean) {
+  (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
+  refreshObservations();
   if (!fit || !doc) return;
   const framed = framedPoints();
   if (!framed.length) return;
@@ -650,7 +653,11 @@ for (const [id, kind] of [
 
 // ---------------------------------------------------------------- loading
 
+/** The file opened last, for a problem report about it. */
+let tried: File | undefined;
+
 async function loadFile(file: File) {
+  tried = file;
   if (isSketchFile(file.name)) return addSketch(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
@@ -810,8 +817,9 @@ async function addGeoid(bytes: Uint8Array, fileName: string) {
 function isLibraryFile(name: string, text: string) {
   if (/\.fxl$/i.test(name)) return true;
   if (/\.(jxl|rw5|csv)$/i.test(name)) return false;
-  // Unknown extension: anything that isn't a JobXML job, RW5 or a list of points is tried as a library.
-  return !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
+  // Unknown extension: XML that isn't a JobXML job is tried as a library. What isn't XML at all is
+  // no kind of file the app reads, and load() says so.
+  return !isUnknownText(name, text) && !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
 }
 
 let loaded: { text: string; name: string; size: number } | undefined;
@@ -877,6 +885,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
             usual: book?.order ?? oneOf(readPref('csv.order'), ORDERS),
           });
     } else {
+      if (isUnknownText(name, text)) throw new Error(unknownFile(name));
       doc = parseJxl(text, { proj4: gridDef?.proj4 });
       if (fromBook && !doc.crs.projection && doc.gridOnlyCount) {
         gridDef = fromBook;
@@ -884,7 +893,8 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
       }
     }
   } catch (e) {
-    setStatus((e as Error).message, true);
+    // Escaped: a reader's complaint can quote the file, such as the tag it found.
+    setStatus(esc((e as Error).message), true);
     return;
   }
   // Reloading the same job (a new coordinate system, say) keeps what was known about it.
@@ -974,7 +984,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   drawings.refresh();
   sketch.refresh();
   libraryReady.then(() => matchJobLibrary(text));
-  if (projectionError) setStatus(projectionError, true);
+  if (projectionError) setStatus(projectionError, true, 'coordinates');
   // A link to one point (…?point=101), such as the AI connector gives out: open on it, once.
   if (askedPoint !== undefined) {
     const wanted = findPoint(doc.points, askedPoint);
@@ -1084,7 +1094,9 @@ function renderProjection() {
   } else {
     text = `${n} only have grid coordinates. Choose their coordinate system to place them on the map.`;
   }
-  $('#proj-text').innerHTML = text;
+  // Points that the chosen system doesn't place: something to tell the people who look after the app.
+  const stuck = !localView && !placement && remaining > 0 && (gridAssumed || rw5 || csv || dwg);
+  $('#proj-text').innerHTML = text + (stuck ? ' <button type="button" class="report-link">Report this problem</button>' : '');
   // Two ways to show a job in assumed coordinates: placed on the map, or in
   // its own coordinates on a plain background.
   $('#place-offer').hidden = !assumedJob;
@@ -1127,11 +1139,54 @@ function renderLoadStatus() {
   );
 }
 
-function setStatus(html: string, error = false) {
+/** What the status line's report button is about. */
+let statusKind: ReportKind = 'file';
+
+/** Say something in the status line. An error comes with a way to report it. */
+function setStatus(html: string, error = false, kind: ReportKind = 'file') {
   const el = $('#status');
   el.innerHTML = html;
   el.classList.toggle('error', error);
+  if (!error) return;
+  statusKind = kind;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'report-link';
+  button.textContent = 'Report this problem';
+  el.append(button);
 }
+
+/** What the page knows that helps with a report: nothing that names the job. */
+function reportFacts(): [string, string][] {
+  const facts: [string, string][] = [];
+  if (doc) {
+    facts.push(['Read as', `${doc.format ?? 'JobXML'}, ${doc.points.length} points`]);
+    const system = mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'assumed coordinates' : '');
+    if (system) facts.push(['Coordinate system', system]);
+    if (doc.crs.distanceUnits) facts.push(['Distance unit', doc.crs.distanceUnits]);
+  }
+  const asked = $<HTMLInputElement>('#proj-input').value.trim();
+  if (asked) facts.push(['Coordinate system typed', asked.slice(0, 200)]);
+  return facts;
+}
+
+function report(kind: ReportKind, seen?: string) {
+  const file = tried;
+  void openReport({ kind, seen, file: file && { name: file.name, size: file.size, blob: () => file }, facts: reportFacts() });
+}
+
+$('#status').addEventListener('click', (e) => {
+  const button = (e.target as HTMLElement).closest('.report-link');
+  if (!button) return;
+  // What the status line says, without the button's own words.
+  const said = $('#status').cloneNode(true) as HTMLElement;
+  said.querySelector('.report-link')?.remove();
+  report(statusKind, said.innerText || said.textContent || '');
+});
+$('#projection').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('.report-link')) report('coordinates', $('#proj-text').textContent?.replace(/Report this problem\s*$/, '') ?? '');
+});
+$('#report-open').addEventListener('click', () => report('other'));
 
 $<HTMLInputElement>('#file-input').addEventListener('change', (e) => {
   const input = e.target as HTMLInputElement;
@@ -1364,7 +1419,7 @@ $('#proj-form').addEventListener('submit', async (e) => {
     // The owner's choice becomes the field book's coordinate system.
     fieldBook.projectionChosen(input, def);
   } catch (err) {
-    setStatus(`Couldn't use that coordinate system: ${esc((err as Error).message)}`, true);
+    setStatus(`Couldn't use that coordinate system: ${esc((err as Error).message)}`, true, 'coordinates');
   }
 });
 

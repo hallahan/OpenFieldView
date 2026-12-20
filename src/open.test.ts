@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bookPath, formatDay, localDay, parseBookPath } from './api';
-import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE } from './open';
+import { contextFeatures, isPointsList, isUnknownText, readSurvey, signatureOf, SURVEY_FILE, unknownFile } from './open';
 import { decide, overlap, SAME_JOB } from '../worker/versions';
 
 const bytes = (path: string) => new Uint8Array(readFileSync(resolve(__dirname, path)));
@@ -127,5 +127,26 @@ describe('field book addresses', () => {
     expect(localDay(new Date(2026, 11, 9, 23, 59))).toBe('2026-12-09');
     expect(localDay(new Date(2026, 0, 1, 0, 0))).toBe('2026-01-01');
     expect(formatDay('2026-12-19', { year: 'numeric', month: '2-digit', day: '2-digit' })).toContain('19');
+  });
+});
+
+describe('a file of a kind the app does not read', () => {
+  const GSI = '*110001+0000000000000101 81..10+0000000006000000 82..10+0000000002000000\n';
+
+  it('is told from JobXML, and from a job file that is merely broken', () => {
+    expect(isUnknownText('traverse.gsi', GSI)).toBe(true);
+    expect(isUnknownText('notes', 'Set 2 nails.')).toBe(true);
+    // XML goes to the JobXML reader, whatever it is called, and so does anything named for one.
+    expect(isUnknownText('export.dat', '\uFEFF  <?xml version="1.0"?><JOBFile/>')).toBe(false);
+    expect(isUnknownText('broken.jxl', 'not xml at all')).toBe(false);
+  });
+
+  it('is named for what it is, with what the app does read and what to do', async () => {
+    expect(unknownFile('Traverse.GSI')).toContain("doesn't read .gsi files yet");
+    expect(unknownFile('notes')).toContain("doesn't read this kind of file yet");
+    expect(unknownFile('a.gsi')).toContain('Report it');
+    await expect(readSurvey(new TextEncoder().encode(GSI), 'traverse.gsi')).rejects.toThrow("doesn't read .gsi files yet");
+    // A broken job still gets the reader's own account of what is wrong with it.
+    await expect(readSurvey(new TextEncoder().encode('not xml at all'), 'broken.jxl')).rejects.toThrow('Not valid XML');
   });
 });

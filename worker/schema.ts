@@ -81,6 +81,28 @@ export const MIGRATIONS: string[][] = [
     // from it (worker/mcp.ts). Null until the table has been sent.
     `ALTER TABLE files ADD COLUMN points_size INTEGER`,
   ],
+  [
+    // Problem reports sent from the app (worker/report.ts). title and body are
+    // the issue as filed on GitHub, or as it would have been when GitHub
+    // couldn't be reached. upload_hash is the hash of the key that lets the
+    // reporter's browser send the file once, file_wanted the size it said the
+    // file has, and file_size is null until the file has arrived.
+    `CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT NOT NULL,
+      user_id INTEGER,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      issue_number INTEGER,
+      issue_url TEXT,
+      upload_hash TEXT,
+      file_name TEXT,
+      file_wanted INTEGER,
+      file_size INTEGER,
+      r2_key TEXT
+    )`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

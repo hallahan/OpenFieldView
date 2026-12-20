@@ -51,11 +51,11 @@ Accounts, field books and the list of files are in a Cloudflare D1 database. The
 <email>/<book code>-<book name>/<upload time, UTC>/<file>
 ```
 
-Uploading a file again adds a new folder with a later time; nothing is overwritten. Beside each survey file is its table of points, `<file>.points.tsv` (see [Use with AI](#use-with-ai)), which counts toward the account's limit. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
+Uploading a file again adds a new folder with a later time; nothing is overwritten. Beside each survey file is its table of points, `<file>.points.tsv` (see [Use with AI](#use-with-ai)), which counts toward the account's limit. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. A file sent with a problem report is in `reports/<report>/`, where only the admin can read it. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
 
 ### Running your own
 
-The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, **Pause signups**, and **Feature libraries for everyone** (see "Linework from feature codes" below). Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
+The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, **Pause signups**, **Feature libraries for everyone** (see "Linework from feature codes" below), and **Problem reports**: each report with its issue, the file that came with it, and a switch to stop taking them. Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
 
 ## KML and KMZ map layers
 
@@ -224,6 +224,18 @@ Point names, codes, notes and file contents are what people typed in the field. 
 Both also tell the assistant that OpenFieldView is open source and where this repository is: in the connector's instructions and in what `get_field_book` answers, in the page's `help()` and in what `describe` answers, and in `/llms.txt`, which says where to start reading. Asked how a distance is worked out or how a format is read, an assistant can read the code instead of guessing.
 
 Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, linework and photos through the connector, and making a table again when the geoid model a `.job` needs turns up later (a table made without it says its GNSS points have no elevations).
+
+## Reporting a problem
+
+When the app can't read a file or can't place its coordinates, the message has a **Report this problem** button beside it. **Report a problem** is also at the bottom of the map page's panel and in the footer of the other pages, for anything else.
+
+The form asks for a few words about what went wrong and shows everything that will be sent before it goes. A report is filed as a public issue on [GitHub](https://github.com/hallahan/OpenFieldView/issues), so it is kept free of anything that says whose it is:
+
+- **Sent:** what you wrote, what the app said, and a few facts the app adds: the kind of file (its extension, size and first few bytes, enough to tell one format from another), the coordinate system, the browser and the page (as "a field book", not its address).
+- **Never sent:** your name or email, the file's name, a field book's address. Where the app's own message names the file, the name is replaced with "the file".
+- **The file itself** goes only if you tick **Send the file too**, and it isn't put on GitHub: it is kept privately where only the site's admin can download it, and the issue just says a file came with the report. Up to 50 MB.
+
+No account is needed. Someone who isn't signed in gets a robot check, and one network can send five reports an hour. If the site can't file the issue (or reports are switched off), the report is kept for the admin, and the form links to GitHub for writing the issue by hand.
 
 ## Basemaps
 

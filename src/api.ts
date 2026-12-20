@@ -14,19 +14,21 @@ export interface Session {
   user: User | null;
   signupsPaused: boolean;
   turnstileSiteKey: string | null;
+  /** The admin has switched the Report a problem form off. */
+  reportsPaused?: boolean;
 }
 
 /** What the map page works out about a book, kept with it for its card. */
 export interface BookSummary {
   points?: number;
-  /** [west, south, east, north] in degrees. */
-  bounds?: [number, number, number, number];
   /**
    * What the map shows when the book is opened, [west, south, east, north] in
    * degrees: the points measured on the job, without keyed-in control miles
    * away. The page goes there at once, before the files have arrived.
    */
   frame?: [number, number, number, number];
+  /** [west, south, east, north] in degrees. */
+  bounds?: [number, number, number, number];
   /** Short description of the coordinate system the data is in. */
   crs?: string;
 }
@@ -113,12 +115,35 @@ export interface SharedLibrary {
   updatedAt: string;
 }
 
+/** A problem someone reported from the app (worker/report.ts). */
+export interface ProblemReport {
+  id: number;
+  createdAt: string;
+  kind: string;
+  /** The issue as filed on GitHub, or as it would have been. */
+  title: string;
+  body: string;
+  /** Who sent it, when they were signed in. Never part of the issue. */
+  email: string | null;
+  issueNumber: number | null;
+  issueUrl: string | null;
+  fileName: string | null;
+  /** Null when no file was sent, or it never arrived. */
+  fileSize: number | null;
+}
+
 export interface AdminOverview {
   users: AdminUser[];
-  settings: { signupsPaused: boolean; defaultLimitBytes: number; siteCapBytes: number };
+  settings: { signupsPaused: boolean; defaultLimitBytes: number; siteCapBytes: number; reportsPaused: boolean };
   siteBytes: number;
   turnstile: boolean;
   libraries: SharedLibrary[];
+  /** The newest hundred. */
+  reports: ProblemReport[];
+  /** Whether the Worker has a GitHub token to file reports with. */
+  reportsToGitHub: boolean;
+  /** owner/name of the repository they are filed on. */
+  reportsRepo: string;
 }
 
 /** An answer from the API that isn't a success, with what it said. */
@@ -195,7 +220,15 @@ export const api = {
   adminAddLibrary: (name: string, file: Blob, features: number) =>
     call<{ library: SharedLibrary; replaced: boolean }>('PUT', `/admin/libraries/${encodeURIComponent(name)}?features=${features}`, file),
   adminDeleteLibrary: (name: string) => call<{ ok: true }>('DELETE', `/admin/libraries/${encodeURIComponent(name)}`),
+
+  /** File a report on GitHub that isn't there yet. */
+  adminFileReport: (id: number) => call<{ issue: { number: number; url: string } }>('POST', `/admin/reports/${id}/issue`, {}),
+  /** Take a report and its file off this site. Its issue on GitHub stays. */
+  adminDeleteReport: (id: number) => call<{ ok: true }>('DELETE', `/admin/reports/${id}`),
 };
+
+/** Where the admin downloads the file sent with a report. */
+export const reportFileUrl = (id: number) => `/api/admin/reports/${id}/file`;
 
 /** The most files the server plans in one call. */
 export const PLAN_SIZE = 50;
