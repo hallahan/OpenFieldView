@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, type AdminOverview, type AdminUser } from '../api';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, type AdminOverview, type AdminUser, type SharedLibrary } from '../api';
+import { parseFxl } from '../fxl';
 import { formatBytes } from '../util';
 import { RequireUser } from './App';
 import { fromMb, Meter, shortDate, toMb } from './parts';
@@ -63,6 +64,7 @@ function AdminPage({ me }: { me: number }) {
         </p>
       )}
       <SiteSettings data={data} act={act} />
+      <SharedLibraries libraries={data.libraries} act={act} reload={load} />
       <div className="admin-users-head">
         <h2>
           {data.users.length} {data.users.length === 1 ? 'account' : 'accounts'}
@@ -131,6 +133,109 @@ function SiteSettings({ data, act }: { data: AdminOverview; act: Act }) {
           accounts.
         </p>
       )}
+    </div>
+  );
+}
+
+/** Feature libraries (.fxl) kept in the site's storage and offered to everyone on the map page. */
+function SharedLibraries({ libraries, act, reload }: { libraries: SharedLibrary[]; act: Act; reload: () => Promise<void> }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState('');
+  const [added, setAdded] = useState<string[]>([]);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [removing, setRemoving] = useState<string>();
+
+  async function add(files: File[]) {
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const file of files) {
+      setBusy(`Adding ${file.name}…`);
+      try {
+        // Read it the way the map page will, so a file it can't use is never shared.
+        const library = parseFxl(await file.text(), file.name);
+        const { replaced } = await api.adminAddLibrary(library.name, file, library.features.size);
+        done.push(`${replaced ? 'Replaced' : 'Added'} ${library.name}.`);
+      } catch (e) {
+        failed.push(`${file.name}: ${(e as Error).message}`);
+      }
+    }
+    setBusy('');
+    setAdded(done);
+    setProblems(failed);
+    await reload();
+  }
+
+  return (
+    <div className="card shared-libraries">
+      <h2>Feature libraries for everyone</h2>
+      <p className="muted small">
+        Trimble feature libraries (.fxl) added here are offered to everyone on the map page, signed in or not, and a job that was coded with one is drawn with
+        it without anyone having to add it. They are kept in the site's storage, not in the app's code. Adding a file with the same name replaces the one here.
+      </p>
+      {libraries.length ? (
+        <ul className="library-list">
+          {libraries.map((l) => (
+            <li key={l.name}>
+              <div className="library-main">
+                <strong>{l.name}</strong>
+                <p className="muted small">
+                  {l.features === null ? '' : `${l.features.toLocaleString()} feature ${l.features === 1 ? 'code' : 'codes'} · `}
+                  {formatBytes(l.size)} · Added {shortDate(l.updatedAt)}
+                </p>
+              </div>
+              <button className="btn small danger" onClick={() => setRemoving(removing === l.name ? undefined : l.name)} aria-expanded={removing === l.name}>
+                Remove
+              </button>
+              {removing === l.name && (
+                <div className="user-panel">
+                  <p>
+                    Remove <strong>{l.name}</strong> for everyone? Jobs coded with it are drawn without its line styles and symbols until someone adds it
+                    again.
+                  </p>
+                  <div className="row">
+                    <button className="btn danger small" onClick={() => act(() => api.adminDeleteLibrary(l.name)).then(() => setRemoving(undefined))}>
+                      Remove this library
+                    </button>
+                    <button className="btn small" onClick={() => setRemoving(undefined)}>
+                      Keep it
+                    </button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">None yet.</p>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        accept=".fxl"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = '';
+          if (files.length) void add(files);
+        }}
+      />
+      <div className="row">
+        <button className="btn" disabled={!!busy} onClick={() => picker.current?.click()}>
+          Add libraries (.fxl)
+        </button>
+        {busy && <span className="muted small">{busy}</span>}
+      </div>
+      {added.length > 0 && (
+        <p className="ok" role="status">
+          {added.join(' ')}
+        </p>
+      )}
+      {problems.map((problem) => (
+        <p className="error" role="alert" key={problem}>
+          {problem}
+        </p>
+      ))}
     </div>
   );
 }

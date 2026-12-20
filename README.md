@@ -42,11 +42,11 @@ Accounts, field books and the list of files are in a Cloudflare D1 database. The
 <email>/<book code>-<book name>/<upload time, UTC>/<file>
 ```
 
-Uploading a file again adds a new folder with a later time; nothing is overwritten. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
+Uploading a file again adds a new folder with a later time; nothing is overwritten. The feature libraries the admin shares with everyone sit beside the accounts' folders, in `shared/feature-libraries/`. Passwords are stored as salted PBKDF2 hashes, and a signed-in session is a cookie.
 
 ### Running your own
 
-The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, and **Pause signups**. Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
+The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, **Pause signups**, and **Feature libraries for everyone** (see "Linework from feature codes" below). Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
 
 ## KML and KMZ map layers
 
@@ -87,6 +87,8 @@ Without a feature library the Caltrans control codes are used, and any code that
 - point symbols, polygon fills, and parallel offset lines such as a curb's back
 
 Libraries are kept in the browser (IndexedDB), so each one is added once per device. When a job names the library it was coded with (`FeatureCodingRecord`), that library is picked automatically if it's on the device.
+
+A site can also share libraries with everyone. On the **Admin** page, **Feature libraries for everyone** takes `.fxl` files and keeps them in the site's storage, never in this repository, so an agency's or a vendor's library is only ever published by whoever runs the site. The map page lists them as "(shared)" beside the device's own, for anyone who opens a job, signed in or not, and a job coded with one is drawn with it without anyone adding it. A library on the device wins over a shared one of the same name. A shared library can be up to 20 MB and counts toward the site's storage.
 
 Tap a line or polygon to see its properties, as for a point:
 

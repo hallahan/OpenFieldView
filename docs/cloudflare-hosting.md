@@ -89,7 +89,7 @@ Without the Turnstile pair, signup still works but has no robot check, and the A
 1. Start a build: merge the pull request, or in the Worker open **Deployments** and retry the last build.
 2. Open https://openfieldview.org, tap **Sign in**, and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. That makes the admin account. Nobody else can sign up with that email.
 3. Open **Account** and change the password to your real one. The setup password stops working for good once the admin account exists, so you can delete the `ADMIN_PASSWORD` secret.
-4. Open **Admin**. From there: every account and what it uses, a per-account upload limit, set a password for someone who forgot theirs (there's no email, so that's how resets work), keep original photos for an account, disable or delete an account, **Pause signups**, and the cap on what the whole site may store.
+4. Open **Admin**. From there: every account and what it uses, a per-account upload limit, set a password for someone who forgot theirs (there's no email, so that's how resets work), keep original photos for an account, disable or delete an account, **Pause signups**, the cap on what the whole site may store, and **Feature libraries for everyone**: add the `.fxl` libraries your crews code with (an agency's, or the one that came with the data collector) and every job coded with one is drawn with it, for anyone who opens it. They go into the bucket, not the repository.
 
 ## Preview links
 
@@ -121,5 +121,5 @@ Passwords are hashed with PBKDF2 at 10,000 rounds, a light setting chosen to fit
 - Merge a pull request (or push to `main`): Cloudflare builds and deploys in a few minutes. Progress and logs: Worker → **Deployments**.
 - A failed build or failed test leaves the previous version live.
 - Roll back: Worker → **Deployments** → pick an earlier version → **Deploy**… (rollback). The database and the files aren't rolled back.
-- To look at what's stored: **Storage & Databases → R2 Object Storage → openfieldview** is laid out as `<email>/<book code>-<book name>/<upload time>/<file>`.
+- To look at what's stored: **Storage & Databases → R2 Object Storage → openfieldview** is laid out as `<email>/<book code>-<book name>/<upload time>/<file>`, with the shared feature libraries in `shared/feature-libraries/`.
 - From a computer, `npm run deploy` deploys by hand (needs `npx wrangler login` once).
