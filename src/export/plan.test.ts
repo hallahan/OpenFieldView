@@ -1,7 +1,8 @@
 import proj4 from 'proj4';
 import { describe, expect, it } from 'vitest';
 import type { JxlDocument, JxlPoint } from '../jxl';
-import { buildPlan, similarity } from './plan';
+import type { SketchFeature } from '../sketch';
+import { buildPlan, SKETCH_LAYER, sketchLines, similarity } from './plan';
 import { fileBase } from './ui';
 
 // NAD83(2011) / California zone 3, in metres.
@@ -113,6 +114,51 @@ describe('a job as a plan', () => {
     // The base itself is still at its stored coordinates.
     const base = plan.points.find((p) => p.name === 'BASE')!;
     expect(base.x).toBeCloseTo(1874000 / FOOT, 4);
+  });
+});
+
+describe('what was drawn on the map, on a plan', () => {
+  const feet: Parameters<typeof sketchLines>[1] = { unit: { label: 'sft', metres: FOOT }, frame: 'grid' };
+  const drawn = (f: Partial<SketchFeature>): SketchFeature => ({ id: 'a', kind: 'line', frame: 'grid', coords: [], ...f }) as SketchFeature;
+
+  it('draws a line in the plan\'s unit on its own layer, in its colour and under its name', () => {
+    const [line] = sketchLines([drawn({ coords: [[1860000, 620000], [1860030.48, 620000]], label: 'Fence to stay', color: '#2f9e44' })], feet);
+    expect(line.layer).toBe(SKETCH_LAYER);
+    expect(line.description).toBe('Fence to stay');
+    expect(line.color).toBe('#2f9e44');
+    expect(line.polygon).toBe(false);
+    expect(line.pts).toHaveLength(2);
+    expect(line.pts[0][0]).toBeCloseTo(1860000 / FOOT, 6);
+    expect(line.pts[1][0] - line.pts[0][0]).toBeCloseTo(30.48 / FOOT, 6);
+  });
+
+  it('closes a polygon and draws a circle as a ring of its radius', () => {
+    const [area, circle] = sketchLines(
+      [
+        drawn({ kind: 'polygon', coords: [[0, 0], [10, 0], [10, 10]] }),
+        drawn({ id: 'b', kind: 'circle', coords: [[100, 200]], radius: 5 }),
+      ],
+      { ...feet, unit: { label: 'm', metres: 1 } },
+    );
+    expect(area.polygon).toBe(true);
+    expect(area.pts[area.pts.length - 1]).toEqual(area.pts[0]);
+    expect(circle.polygon).toBe(true);
+    expect(circle.pts.length).toBeGreaterThan(32);
+    for (const [x, y] of circle.pts) expect(Math.hypot(x - 100, y - 200)).toBeCloseTo(5, 6);
+  });
+
+  it('leaves out notes, single points, and anything drawn in latitude and longitude', () => {
+    const things = [
+      drawn({ kind: 'point', coords: [[5, 5]] }),
+      drawn({ kind: 'text', coords: [[5, 5]], label: 'Park here' }),
+      drawn({ frame: 'map', coords: [[-121.5, 38.5], [-121.4, 38.5]] }),
+    ];
+    expect(sketchLines(things, feet)).toEqual([]);
+  });
+
+  it('draws nothing on a plan that has no grid to put it on', () => {
+    const line = drawn({ coords: [[0, 0], [10, 0]] });
+    expect(sketchLines([line], { ...feet, frame: 'plane' })).toEqual([]);
   });
 });
 

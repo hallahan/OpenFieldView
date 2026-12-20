@@ -5,7 +5,7 @@ import type { FeatureCollection, Point } from 'geojson';
 import { calibrationHtml } from './calibrationview';
 import { PRESETS } from './crs';
 import proj4 from 'proj4';
-import { currentEpoch, nad83ToWgs84, NAD83_TO_ITRF2020, removePlaneAdjustment, type Helmert, type PlaneAdjustment } from './datum';
+import { applyPlaneAdjustment, currentEpoch, nad83ToWgs84, NAD83_TO_ITRF2020, removePlaneAdjustment, type Helmert, type PlaneAdjustment } from './datum';
 import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type FeatureLibrary } from './fxl';
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
 import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
@@ -13,12 +13,14 @@ import { initLineMap, LINE_LAYERS } from './linemap';
 import { initObservationLines, observationFeatures, OBSERVATION_LAYERS } from './observations';
 import { initExport } from './export/ui';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
-import type { BookSummary, SharedLibrary } from './api';
+import { parseBookPath, type BookSummary, type SharedLibrary } from './api';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
 import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
 import { initDrawingLayers, type Placing } from './drawinglayer';
+import { isSketchFile } from './sketch';
+import { initSketch } from './sketchlayer';
 import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
 import { initSurfaceView } from './surfaceview';
 import { terrainUrls } from './terrain';
@@ -47,6 +49,7 @@ import {
   placeGrid,
   removePlacement,
   repin,
+  toGrid,
   type Placement,
 } from './placement';
 import { formatProp, latLonDms, unitOf, type Prop, type PropGroup, type Unit } from './properties';
@@ -175,7 +178,7 @@ observationLines.setVisible('shot', showShots);
 observationLines.setVisible('baseline', showBaselines);
 // The open job as a PDF plan, drawn in its own coordinates.
 const exportBox = initExport({
-  job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem } : undefined),
+  job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem, sketch: sketch.drawn() } : undefined),
   inView: (p) => p.coords.mapLat !== undefined && map.getBounds().contains([p.coords.mapLon!, p.coords.mapLat]),
   colorOf: () => codeColorFn(true),
   readPref,
@@ -190,8 +193,8 @@ const overlays = initOverlays({
   status: (html, error) => setStatus(html, error),
   readPref,
   writePref,
-  // "Add a map layer" takes a drawing too, which is read here.
-  other: (file) => (/\.dwg$/i.test(file.name) ? loadFile(file) : undefined),
+  // "Add a map layer" takes a drawing or a sketch too, which are read here.
+  other: (file) => (/\.dwg$/i.test(file.name) || isSketchFile(file.name) ? loadFile(file) : undefined),
 });
 // The linework of AutoCAD and Civil 3D drawings, above the KML layers and under the job.
 const drawings = initDrawingLayers({
@@ -200,6 +203,33 @@ const drawings = initDrawingLayers({
   basemap: () => (plainView() ? 'streets' : basemap),
   removed: () => settleDrawingView(),
   above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
+});
+/** The page is a field book's, which keeps what is drawn on it. */
+const inBook = !!parseBookPath(location.pathname);
+// What is drawn on the map by hand, above the drawings and under the job.
+const sketch = initSketch({
+  map,
+  placing: () => drawingPlacing(),
+  hasGrid: () => !!doc || !!drawingFrame || !!fieldBook.projection(),
+  plain: () => plainView(),
+  unit: () => sketchUnit(),
+  system: () => (doc ? (mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'Assumed coordinates' : undefined)) : noJobSystem().label),
+  pointAt: (at) => {
+    const near = doc && nearestPoint(at);
+    const p = near && near.d <= SNAP_REACH ? doc!.points[near.index] : undefined;
+    return p && p.coords.north !== undefined && p.coords.east !== undefined ? { name: p.name, north: p.coords.north, east: p.coords.east } : undefined;
+  },
+  pointNamed: (name) => {
+    const live = doc?.points.filter((p) => !p.deleted) ?? [];
+    const p = live.find((x) => x.name === name) ?? live.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    return p && { north: p.coords.north, east: p.coords.east, lon: p.coords.mapLon, lat: p.coords.mapLat };
+  },
+  above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
+  busy: () => aligning || placing,
+  isSheet: () => isSheet(),
+  setSheet: (expanded) => setSheet(expanded),
+  readPref,
+  writePref,
 });
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
@@ -217,6 +247,7 @@ const fieldBook = initFieldBook({
     },
     removeFile: (name) => drawings.removeFile(name),
   },
+  sketches: sketch,
   before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
   gridPlacer: () => {
     // Only a job in its own coordinates or placed by hand: otherwise each file's own coordinate system places its points.
@@ -255,6 +286,7 @@ map.on('style.load', () => {
   localGrid.addLayers();
   overlays.styleLoaded();
   drawings.styleLoaded();
+  sketch.styleLoaded();
   addPointLayers();
   refreshLines();
   surfaceView.refresh();
@@ -397,14 +429,18 @@ const TAP_TOLERANCE = 14;
 // Further out, a line that's nearer wins, so lines can be picked between
 // closely spaced vertices.
 const POINT_HIT = window.matchMedia('(pointer: coarse)').matches ? 10 : 7;
+/** How near a survey point a tap has to be, while drawing, to use the point's own position. */
+const SNAP_REACH = 12;
 map.on('click', (e) => {
   if (aligning) return;
   if (placing) return pivotAt(e.point);
+  // While drawing, every tap is for the sketch.
+  if (sketch.active()) return void sketch.handleClick(e);
   const point = nearestPoint(e.point);
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
   if (line && (!point || line.d < point.d)) selectLine(line.fid, false);
   else if (point) select(point.index, false);
-  else if (!overlays.handleClick(e.point, TAP_TOLERANCE) && !drawings.handleClick(e.point, TAP_TOLERANCE)) fieldBook.handleClick(e.point, TAP_TOLERANCE);
+  else if (!sketch.handleClick(e) && !overlays.handleClick(e.point, TAP_TOLERANCE) && !drawings.handleClick(e.point, TAP_TOLERANCE)) fieldBook.handleClick(e.point, TAP_TOLERANCE);
 });
 // Layers the cursor shows as tappable; the highlight is under the line itself.
 const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected');
@@ -571,6 +607,7 @@ for (const [id, kind] of [
 // ---------------------------------------------------------------- loading
 
 async function loadFile(file: File) {
+  if (isSketchFile(file.name)) return addSketch(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
@@ -580,6 +617,23 @@ async function loadFile(file: File) {
   const text = new TextDecoder().decode(bytes);
   if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
   else load(text, file.name, file.size);
+}
+
+/** A sketch file dropped on the map: what is in it joins what is drawn here. */
+async function addSketch(file: File) {
+  try {
+    const n = await sketch.importFile(file);
+    setStatus(`<strong>${esc(file.name)}</strong>: ${n === 1 ? '1 thing' : `${n} things`} drawn on the map. <strong>Draw</strong> changes them.`);
+  } catch (e) {
+    setStatus(esc((e as Error).message), true);
+  }
+}
+
+/** The unit lengths in a sketch are typed and shown in: the job's, or the one points files are read in. */
+function sketchUnit(): Unit {
+  if (doc) return jobUnit();
+  const metres = noJobSystem().metres;
+  return { label: metres === 1 ? 'm' : Math.abs(metres - 0.3048) < 1e-9 ? 'ift' : 'sft', metres };
 }
 
 // A binary Trimble Access job is read as the JobXML it translates to. The job
@@ -784,6 +838,8 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // Reloading the same job (a new coordinate system, say) keeps what was known about it.
   const reloaded = loaded?.text === text;
   loaded = { text, name, size };
+  // Outside a field book each job has its own sketch on the device: one job's grid means nothing on another's.
+  if (!inBook) sketch.open(`viewer.${name}`, { editable: true });
   openJob = nextJob?.job ?? (reloaded ? openJob : undefined);
   openDrawing = drawing;
   selected = undefined;
@@ -864,6 +920,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   refreshLines();
   // Drawings sit where the job's grid does, which may just have changed.
   drawings.refresh();
+  sketch.refresh();
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true);
 }
@@ -874,6 +931,7 @@ function closeDoc() {
   setAligning(false);
   doc = undefined;
   loaded = undefined;
+  if (!inBook) sketch.open('viewer', { editable: true });
   openJob = undefined;
   openDrawing = undefined;
   mapProjection = undefined;
@@ -899,6 +957,7 @@ function closeDoc() {
   renderPlace();
   settleDrawingView();
   drawings.refresh();
+  sketch.refresh();
 }
 
 /** What the open job is, for its field book's card. */
@@ -1286,6 +1345,7 @@ $<HTMLInputElement>('#align-toggle').addEventListener('change', (e) => {
   renderDetail();
   overlays.realign();
   drawings.refresh();
+  sketch.refresh();
   fieldBook.realign();
 });
 
@@ -1721,6 +1781,7 @@ function applyStyle() {
   styleShown = want;
   styleReady = false;
   drawings.styleGone();
+  sketch.styleGone();
   // Linework colours are tuned for a light background or for imagery.
   lineMap.setBasemap(local ? 'streets' : basemap);
   map.setStyle(local ? localStyle(GLYPHS) : basemapStyle());
@@ -1762,6 +1823,7 @@ function setImageryOffset(o: ImageryOffset | undefined, save: boolean) {
 
 function setAligning(on: boolean) {
   if (on) setPlacing(false);
+  if (on) sketch.setActive(false);
   aligning = on;
   dragFrom = undefined;
   syncMapLock();
@@ -1919,6 +1981,7 @@ function redrawPlaced() {
   refreshMap(false);
   rebuildLinework();
   drawings.refresh(true);
+  sketch.refresh();
   // What changed between a field book's days is marked where the job's points are.
   fieldBook.moved();
   updatePin();
@@ -1928,6 +1991,7 @@ function redrawPlaced() {
 function setPlacing(on: boolean) {
   if (on && !doc) return;
   if (on) setAligning(false);
+  if (on) sketch.setActive(false);
   if (on && localView) setLocalView(false);
   placing = on;
   placeDrag = undefined;
@@ -2165,6 +2229,7 @@ function drawingPlacing(): Placing {
           const [lat, lon] = placeGrid(pl, north, east);
           return [lon, lat];
         },
+        toGrid: (lon, lat) => toGrid(pl, lat, lon),
       };
     }
     if (assumedJob || gridAssumed) return { why: "the open job is in assumed coordinates and hasn't been placed on the map" };
@@ -2180,6 +2245,7 @@ function drawingPlacing(): Placing {
         const [lat, lon] = placeGrid(frame, north, east);
         return [lon, lat];
       },
+      toGrid: (lon, lat) => toGrid(frame, lat, lon),
     };
   }
   const nad83 = /ellps=GRS80|NAD83/i.test(system.proj4);
@@ -2212,6 +2278,7 @@ function settleDrawingView() {
   localGrid.set(drawingFrame, drawingFrame ? noJobSystem().metres : 1);
   applyStyle();
   drawings.refresh();
+  sketch.refresh();
 }
 
 function projectedPlacing(system: { proj4: string; label: string; adjustment?: PlaneAdjustment }, metres: number, chain: Helmert[] | undefined): Placing {
@@ -2237,6 +2304,16 @@ function projectedPlacing(system: { proj4: string; label: string; adjustment?: P
         shift = [w.lon - lon, w.lat - lat];
       }
       return [lon + shift[0], lat + shift[1]];
+    },
+    toGrid: (lon, lat) => {
+      if (chain && !shift) {
+        // A metre and a half either way doesn't change the shift.
+        const w = nad83ToWgs84(lat, lon, 0, mapEpoch, chain);
+        shift = [w.lon - lon, w.lat - lat];
+      }
+      const [x, y] = transform.inverse([lon - (shift?.[0] ?? 0), lat - (shift?.[1] ?? 0)]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+      return system.adjustment ? applyPlaneAdjustment(system.adjustment, y * scale, x * scale) : [y * scale, x * scale];
     },
     fits: (north, east) => gridFitsProjection([{ coords: { north, east } } as JxlPoint], system.proj4),
     system: system.label,
@@ -2272,3 +2349,5 @@ function setLocalView(on: boolean) {
 
 // Everything above is in place: open the field book the address names, if it names one.
 void fieldBook.start();
+// Outside a field book, what is drawn is kept on this device.
+if (!inBook) sketch.open('viewer', { editable: true });

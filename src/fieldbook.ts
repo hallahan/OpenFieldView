@@ -40,6 +40,7 @@ import {
   type DiffPoint,
 } from './bookdiff';
 import { PRESETS } from './crs';
+import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
@@ -61,6 +62,16 @@ export interface FieldBookHost {
    * it has and whether it had anything to draw.
    */
   drawings: { addFile(file: File): Promise<{ points: number; drawn: boolean }>; removeFile(name: string): void };
+  /**
+   * What is drawn on the map by hand: where the sketch drawn here is kept,
+   * and the book's sketch files. The book's own sketch is the one its owner
+   * draws on; any other is a layer to look at.
+   */
+  sketches: {
+    open(scope: string, how: { editable: boolean; save?: (file: File) => Promise<void> }): void;
+    addFile(file: File, asOwn?: boolean): Promise<{ features: number }>;
+    removeFile(name: string): void;
+  };
   /** The layer the other files' points are drawn beneath. */
   before(): string | undefined;
   alignToImagery(): boolean;
@@ -145,6 +156,9 @@ export function initFieldBook(host: FieldBookHost) {
   const drawingsShown = new Map<string, string>();
   /** What reading each drawing found, by file id: its COGO points, or why it couldn't be read. */
   const drawingsRead = new Map<number, { points: number; drawn: boolean; unreadable?: string }>();
+  const sketchesShown = new Map<string, string>();
+  /** What reading each sketch found, by file id: how much is drawn in it, or why it couldn't be read. */
+  const sketchesRead = new Map<number, { features: number; unreadable?: string }>();
   const supported = new Set<number>();
   let opened: number | undefined;
   /** The earlier day the points are set against, when changes are shown. */
@@ -191,6 +205,8 @@ export function initFieldBook(host: FieldBookHost) {
     day = at.day ?? latestDay() ?? localDay();
     off = new Set(JSON.parse(pref(`book.${book.id}.off`) || '[]') as string[]);
     entries = entriesOn(day);
+    // Drawing is on the book as it stands now; its owner saves what's drawn into the book, anyone else keeps theirs on the device.
+    host.sketches.open(`book.${book.id}`, { editable: showingLatest(), save: owner() && showingLatest() ? saveSketch : undefined });
     // A link can carry the day to compare with; otherwise changes are shown if they were last time.
     const asked = new URLSearchParams(location.search).get('since') ?? '';
     since = earlierDays().includes(asked) ? asked : pref(`book.${book.id}.changes`) === '1' ? earlierDays()[0] : undefined;
@@ -296,6 +312,21 @@ export function initFieldBook(host: FieldBookHost) {
       } else if (!on(e) && shown) {
         host.drawings.removeFile(shown);
         drawingsShown.delete(e.logicalId);
+      }
+    }
+    // What was drawn on the map by hand. The book's own sketch is the one its owner goes on drawing.
+    for (const e of entries.filter((x) => isSketchFile(x.shown.name))) {
+      const shown = sketchesShown.get(e.logicalId);
+      if (on(e) && !shown) {
+        sketchesShown.set(e.logicalId, e.shown.name);
+        try {
+          sketchesRead.set(e.shown.id, await host.sketches.addFile(await download(e.shown), e.shown.name === BOOK_SKETCH && owner() && showingLatest()));
+        } catch (err) {
+          sketchesRead.set(e.shown.id, { features: 0, unreadable: (err as Error).message });
+        }
+      } else if (!on(e) && shown) {
+        host.sketches.removeFile(shown);
+        sketchesShown.delete(e.logicalId);
       }
     }
     const surveys: Entry[] = [];
@@ -650,15 +681,17 @@ export function initFieldBook(host: FieldBookHost) {
     const f = e.shown;
     const dwg = isDwg(f.name);
     const read = drawingsRead.get(f.id);
-    const unread = csvProblems.get(f.id) || read?.unreadable;
+    const sketch = isSketchFile(f.name);
+    const drawn = sketchesRead.get(f.id);
+    const unread = csvProblems.get(f.id) || read?.unreadable || drawn?.unreadable;
     // What can be opened for its points: a drawing only once it's been read and has some.
     const drawable = SURVEY_FILE.test(f.name) && !unread && (!dwg || !!read?.points);
-    const toggles = drawable || f.kind === 'overlay' || (dwg && !unread);
+    const toggles = drawable || f.kind === 'overlay' || ((dwg || sketch) && !unread);
     const isOpen = drawable && e.logicalId === openId && !off.has(e.logicalId);
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
     const meta = [
-      unread ? 'File' : /\.csv$/i.test(f.name) ? 'Points file' : (KIND_LABEL[f.kind] ?? 'File'),
+      unread ? 'File' : /\.csv$/i.test(f.name) ? 'Points file' : sketch ? 'Sketch' : (KIND_LABEL[f.kind] ?? 'File'),
       e.versions.length > 1 ? `version ${n} of ${e.versions.length}` : '',
       formatBytes(f.size),
       `uploaded ${shortDay(f.day)}`,
@@ -674,7 +707,9 @@ export function initFieldBook(host: FieldBookHost) {
             : f.kind === 'drawing'
               ? "Kept with the field book. Drawing a DXF on the map isn't built yet."
               : 'Kept with the field book.'
-          : dwg && read
+          : sketch
+            ? `Drawn on the map${drawn ? `: ${plural(drawn.features, 'thing')}` : ''}.${f.name === BOOK_SKETCH && owner() && showingLatest() ? ' <strong>Draw</strong> on the map changes it.' : ''}`
+            : dwg && read
             ? // Where the linework sits, or why it's off the map, is said under Map layers, which keeps up as jobs open.
               [
                 read.drawn ? 'Its linework is under Map layers.' : '',
@@ -922,6 +957,37 @@ export function initFieldBook(host: FieldBookHost) {
       busy = false;
       document.body.classList.remove('book-busy');
     }
+  }
+
+  /**
+   * Save what was drawn on the map into the book, as a new version of the
+   * book's sketch file. The page stays as it is: what is on the map is what
+   * was saved.
+   */
+  async function saveSketch(file: File): Promise<void> {
+    if (!view || !owner()) throw new Error('Only the owner of a field book can save into it.');
+    const book = view.book;
+    try {
+      const plan = await api.planUpload(book.id, localDay(), [{ name: file.name, size: file.size, sha256: await sha256Hex(await file.arrayBuffer()) }]);
+      const fileId = plan.files[0]?.fileId;
+      if (fileId != null) await sendFile(book.id, fileId, file);
+    } catch (e) {
+      if (e instanceof ApiError && e.data.quota) throw new Error("There isn't room left in your account's upload limit.");
+      throw e;
+    }
+    view = await api.book(book.id);
+    day = at?.day ?? latestDay() ?? localDay();
+    entries = entriesOn(day);
+    const saved = entries.find((x) => x.shown.name === file.name);
+    if (saved) {
+      sketchesShown.set(saved.logicalId, saved.shown.name);
+      sketchesRead.set(saved.shown.id, { features: parseSketch(await file.text()).features.length });
+      downloads.set(saved.shown.id, Promise.resolve(file));
+    }
+    renderDays();
+    renderChanges();
+    renderFiles();
+    renderAdd();
   }
 
   const bar = (fraction: number) => `<div class="upload-bar"><span style="width:${Math.round(Math.min(1, fraction) * 100)}%"></span></div>`;

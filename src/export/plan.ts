@@ -7,6 +7,7 @@ import { lookupFeature, type FeatureLibrary, type LineStyle } from '../fxl';
 import type { JxlDocument, JxlPoint } from '../jxl';
 import { figureOutline, localPlane, offsetPolyline, type LineFigure, type LineProps, type Linework } from '../linework';
 import { unitOf, type Unit } from '../properties';
+import { DEFAULT_COLOR, isClosed, KIND_NAMES, outline as sketchOutline, type SketchFeature } from '../sketch';
 
 export interface PlanPoint {
   /** Its index in the job. */
@@ -184,6 +185,27 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
   }
 
   return { unit, frame, points, lines, fitted: { count: fittedCount, worst: fittedCount ? worst / unit.metres : 0 } };
+}
+
+/** The layer a CAD drawing puts what was drawn on the map by hand on. */
+export const SKETCH_LAYER = 'SKETCH';
+
+/**
+ * What was drawn on the map by hand, as lines of the plan: lines, polygons
+ * and circles drawn on the job's grid. Notes and single points aren't lines,
+ * and something drawn in latitude and longitude has no place on a grid plan.
+ */
+export function sketchLines(features: SketchFeature[], plan: Pick<Plan, 'unit' | 'frame'>): PlanLine[] {
+  if (plan.frame !== 'grid') return [];
+  const lines: PlanLine[] = [];
+  for (const f of features) {
+    if (f.frame !== 'grid' || (f.kind !== 'line' && !isClosed(f))) continue;
+    const pts = sketchOutline(f).map(([e, n]): [number, number] => [e / plan.unit.metres, n / plan.unit.metres]);
+    if (pts.length < 2) continue;
+    if (isClosed(f)) pts.push(pts[0]);
+    lines.push({ code: '', description: f.label ?? KIND_NAMES[f.kind], color: f.color ?? DEFAULT_COLOR, polygon: isClosed(f), styleScale: 1, layer: SKETCH_LAYER, pts });
+  }
+  return lines;
 }
 
 /** Metres east and north of the middle of some points, on the GRS80 ellipsoid. */

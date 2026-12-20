@@ -21,6 +21,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
 - the linework and text of an AutoCAD or Civil 3D drawing (`.dwg`) drawn under the job as a map layer, see below
+- **Draw**: lines, polygons, rectangles, circles, points and notes drawn on the map by tapping or by typing CAD-style commands, to mark a working area or leave a note for the crew, see [Drawing on the map](#drawing-on-the-map)
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
@@ -35,6 +36,7 @@ A field book is a light collection of everything for one job: data collector fil
 - **Versions.** A file you upload again becomes a new version of the one before instead of a second file. It's matched by name, and for job files by content: a job saved under a new name that shares most of its points with one in the book is taken as the same job. A file that's byte for byte the same as one already there is skipped. Earlier versions stay in the book and can be downloaded. A wrong guess is put right under the file's versions: split the newest one off as its own file, or say which file it's a newer version of.
 - **Layers.** Every file has a checkbox to switch it on and off. One job file is open in full at a time (points, linework, surface, calibration); the book's other job files and points files are drawn as grey points around it, and a tap opens them. A job file is opened ahead of a points file.
 - **Photos.** Photos are listed in the book and shown with the point whose attributes name them. To save space they're shrunk to 2000 pixels on the long side before upload, keeping the EXIF and XMP data (time, GPS position, camera). **Keep original photos** on the Account page turns that off.
+- **A sketch.** What the owner draws on the map with **Draw** is saved into the book as `Sketch.sketch.json`, a file like any other: everyone who opens the book sees it, each save is a new version, and an earlier day's address shows the sketch as it stood then. See [Drawing on the map](#drawing-on-the-map).
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
 
 Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
@@ -171,6 +173,24 @@ One sheet per file for now: a job too large for the scale you pick is cut off at
 - **Format.** AutoCAD 2004 DXF, in text, which current CAD programs read. Labels aren't thinned or moved clear of each other as they are on the PDF: they are text to move as you draft.
 
 Not in the drawing yet: a library's fills and the marks along a line such as a fence's, true arcs (a curve is short chords through the shots), 3D polylines and the surface.
+
+## Drawing on the map
+
+**Draw**, beside the basemap buttons, opens a bar of tools for marking up the map: the limits of the working area, a route in, where to park, a note for the crew that works there tomorrow. It isn't survey data. Nothing drawn is added to the job's points or linework.
+
+- **Tools.** Point, line, polygon, rectangle, circle and note. Tap the map for each point, then **Done** (or **Close shape**, which joins a line back to its start as a polygon). A rectangle is two opposite corners and is square to grid north; a circle is its centre and a point on its rim, or a typed radius. The bar says what the tool wants next, and once a thing is drawn it shows its length, or its area and the distance round it, in the job's units.
+- **Snapping.** A tap on or beside one of the job's points takes that point's exact coordinates, not the spot the finger landed on.
+- **Typed commands.** The command box under the tools takes the commands a CAD or TBC user would type, with or without a tool running. `LINE` (`L`), `POLYGON` (`POL`), `RECTANGLE` (`REC`), `CIRCLE` (`C`), `POINT` (`PO`) and `TEXT` (`T`) start a tool; `REVERSE` (`REV`), `ERASE` (`E`), `UNDO` (`U`), `REDO` and `ZOOM` (`Z`) act on what's drawn; `?` lists them. A whole shape can go on one line: `L 101 102 103` draws through three of the job's points, `REC 5000,5000 @100,50` a rectangle 100 north by 50 east from a corner, `C 101 25` a circle of radius 25 about point 101, `T 101 Stay off the fresh concrete` a note. A `C` at the end of a line closes it.
+- **Where a point is wanted**, type `northing,easting` in the job's units, the name of one of the job's points, `@north,east` for a step from the last point, or `@distance<azimuth` for a distance and direction from it. The azimuth is from grid north, as decimal degrees (`45.5`), degrees-minutes-seconds (`45-30-00`) or a bearing (`N45-30E`). On a bare map with no job open, coordinates are `latitude,longitude`.
+- **Changing it.** With **Select**, tap something to pick it. Drag a round handle to move a corner, a small handle between two corners to add one, or the shape itself to move all of it; tap a corner and **Remove corner** takes it out. A picked thing can be given a name or a note, which is written beside it, and one of seven colours. **Delete** removes it. **Undo** and **Redo** (Ctrl+Z, Ctrl+Y) step through every change.
+- **Reverse direction.** A picked line or shape shows arrows along it and a filled handle at its start. **Reverse direction** (or `REV`) turns a line end for end, and sends a polygon or rectangle the other way round its corners, keeping its first corner. A circle, a point and a note have no direction.
+- **Where it sits.** With a job open, a sketch is in the job's grid coordinates, so it follows the job: under its coordinate system, where a job in assumed coordinates has been placed by hand, and onto its plans. With no job open it's in latitude and longitude.
+- **Where it's kept.** In the viewer a sketch stays on the device, one for each job file by name, and **Download** saves it as a `.sketch.json` file that **Add a map layer** or a field book reads back. In a field book the owner presses **Save to the field book**; until then the change is only on the owner's device, and **Discard changes** goes back to what the book holds. A visitor to a book can draw too, for their own eyes: it stays on their device. An earlier day's address shows the sketch as it stood then and doesn't offer **Draw**.
+- **On plans.** Lines, polygons, rectangles and circles drawn on a job are on its PDF and DXF plans in their colours, on a layer named `SKETCH` in the DXF, and the whole-job sheet is sized to hold them, so a working area drawn round the job plots with it.
+
+On a phone the tools sit under the map while you draw, in place of the panel, so the map stays clear.
+
+Not built yet: names and notes on the plans (only the lines are plotted), snapping to the corners of other drawn things, true arcs (a circle is a ring of short chords), rectangles turned off grid north, line styles and widths, and drawing by several people on one book at once (the last save wins, and earlier versions stay in the book).
 
 ## Basemaps
 

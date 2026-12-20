@@ -128,6 +128,16 @@ describe('laying a plan out on a sheet', () => {
     expect(layoutSheet(far, { sheet: 'letter', title: 'Far', focus: new Set([0, 1, 2, 3]) }).scale.text).toBe('1 in = 40 ft');
   });
 
+  it('makes room for what it is told to hold, such as a working area drawn round the job', () => {
+    const far = planOf([...box, [6050000, 2050000]]);
+    const focus = new Set([0, 1, 2, 3]);
+    const tight = layoutSheet(far, { sheet: 'letter', title: 'Far', focus });
+    const wide = layoutSheet(far, { sheet: 'letter', title: 'Far', focus, hold: [[6000000 - 2000, 2000000 - 2000], [6000000 + 2000, 2000000 + 2000]] });
+    expect(wide.scale.value).toBeGreaterThan(tight.scale.value);
+    // Still not the control miles away.
+    expect(wide.scale.value).toBeLessThan(layoutSheet(far, { sheet: 'letter', title: 'Far' }).scale.value);
+  });
+
   it('works in metres', () => {
     const layout = layoutSheet(planOf([[500000, 4000000], [500100, 4000060]], METRES), { sheet: 'tabloid', title: 'Metric' });
     expect(layout.scale.text).toBe('1:500');

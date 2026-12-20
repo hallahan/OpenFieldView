@@ -141,16 +141,16 @@ details { margin-top: 12px; }
 summary { cursor: pointer; color: var(--muted); }
 #map-tools { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 70px); }
 #basemap-toggle { display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.3); border-radius: 6px; overflow: hidden; }
-#align-imagery, #place-job {
+#align-imagery, #place-job, #draw-toggle {
   position: relative; padding: 6px 12px; border: none; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
   background: #fffbf0; color: #1e1b4b;
 }
-#align-imagery.active, #place-job.active { background: var(--accent); color: #fff; }
-/* A dot when this job's imagery has been moved. */
-#align-imagery.moved::after, #place-job.moved::after {
+#align-imagery.active, #place-job.active, #draw-toggle.active { background: var(--accent); color: #fff; }
+/* A dot when this job's imagery has been moved, or something is drawn on the map. */
+#align-imagery.moved::after, #place-job.moved::after, #draw-toggle.has::after {
   content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
 }
-#align-imagery.active.moved::after, #place-job.active.moved::after { background: #fff; }
+#align-imagery.active.moved::after, #place-job.active.moved::after, #draw-toggle.active.has::after { background: #fff; }
 .maplibregl-canvas-container.aligning { touch-action: none !important; }
 #align-bar, #place-bar {
   position: absolute; left: 10px; right: 60px; top: 52px; max-width: 460px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
@@ -234,7 +234,7 @@ a { color: var(--accent); }
   #points-table td { padding: 11px 6px; }
   table.kv th, table.kv td { padding: 7px 6px; }
   #basemap-toggle button, #view-3d button { padding: 10px 14px; }
-  #align-imagery, #place-job, #local-badge { padding: 10px 14px; }
+  #align-imagery, #place-job, #draw-toggle, #local-badge { padding: 10px 14px; }
   #place-offer button { padding: 11px 16px; }
   #align-bar, #place-bar { top: 62px; }
   #place-rotation { font-size: 16px; padding: 9px 10px; }
@@ -316,6 +316,83 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #place-bar .align-actions button { flex: 1 1 auto; padding: 9px 6px; white-space: nowrap; }
 }
 
+/* Drawing on the map: the bar of tools, and the handles of what is being changed. */
+#draw-bar {
+  position: absolute; left: 10px; right: 60px; top: 52px; max-width: 540px; display: flex; flex-direction: column; gap: 8px;
+  padding: 8px 10px 10px; border-radius: 8px; background: var(--bg); color: var(--fg); box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  font: 14.5px var(--font-sans); max-height: calc(100% - 70px); overflow-y: auto;
+}
+#draw-bar[hidden] { display: none; }
+#draw-bar p { margin: 0; }
+.draw-tools { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.draw-tools button {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 0 auto; min-width: 50px;
+  padding: 6px 5px 4px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: 500 12px var(--font-sans);
+}
+.draw-tools button:hover { background: var(--panel); }
+.draw-tools button.active { background: var(--active); color: var(--bg); }
+.draw-tools button[data-act] { min-width: 34px; font-size: 19px; line-height: 1; }
+.draw-tools button:disabled { opacity: .35; }
+.draw-gap { flex: 1 1 6px; }
+.draw-prompt { font-weight: 500; }
+.draw-prompt.muted { font-weight: 400; }
+.draw-what { font-weight: 600; font-variant-numeric: tabular-nums; }
+.draw-hint { font-size: 12.5px; margin-top: 6px !important; }
+.draw-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.draw-actions button, #draw-keep button:not(.link) {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 600 14px var(--font-sans);
+}
+.draw-actions button.primary, #draw-keep button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.draw-actions button.danger { color: #b42318; }
+.draw-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
+#draw-label, #draw-cmd {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg);
+}
+#draw-label { flex: 1 1 160px; width: auto; font: 15px var(--font-sans); }
+#draw-cmd { font: 500 14px var(--font-mono); }
+.draw-colors { display: inline-flex; gap: 5px; }
+.draw-colors button { width: 24px; height: 24px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--sk); box-shadow: 0 0 0 1px var(--border); }
+.draw-colors button.on { box-shadow: 0 0 0 2px var(--fg); }
+#draw-note, #draw-keep p { font-size: 13.5px; }
+#draw-keep { display: flex; flex-direction: column; gap: 4px; }
+#draw-keep:empty { display: none; }
+.draw-unsaved { font-weight: 600; color: var(--accent); margin-right: 4px; }
+.sk-handle {
+  width: 16px; height: 16px; padding: 0; box-sizing: border-box; border: 3px solid var(--sk, #d6336c); border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.55); cursor: grab; touch-action: none;
+}
+/* A target a finger can find. */
+.sk-handle::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
+.sk-handle.start { background: var(--sk, #d6336c); border-color: #fff; }
+.sk-handle.mid { width: 11px; height: 11px; border-width: 2px; opacity: .8; }
+.sk-handle.mid::after { inset: -8px; }
+.sk-handle.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--sk, #d6336c); }
+/* Phones: drawing takes the panel's place under the map, so the map stays clear. */
+@media (max-width: 760px) {
+  .drawing #sidebar { display: none; }
+  .drawing main { display: flex; flex-direction: column; }
+  .drawing #map { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
+  #draw-bar {
+    /* As tall as the panel it stands in for, whatever it holds, so the map never jumps under a finger. */
+    position: static; flex: 0 0 auto; box-sizing: border-box; height: 42dvh; max-width: none; max-height: none; gap: 7px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .draw-tools { flex-wrap: wrap; justify-content: space-between; }
+  .draw-tools button[data-tool] { flex: 1 1 0; min-width: 44px; }
+  .draw-gap { flex-basis: 100%; height: 0; }
+  .draw-tools button[data-act] { flex: 0 0 44px; margin-left: auto; }
+  .draw-tools button[data-act] ~ button[data-act] { margin-left: 0; }
+  .draw-hint { display: none; }
+}
+@media (pointer: coarse) {
+  #draw-bar { top: 62px; }
+  .draw-tools button { min-width: 56px; padding: 8px 6px 6px; }
+  .draw-actions button, #draw-keep button:not(.link) { padding: 10px 14px; }
+  #draw-label, #draw-cmd { font-size: 16px; padding: 9px 10px; }
+  .draw-colors button { width: 30px; height: 30px; }
+  .sk-handle { width: 22px; height: 22px; }
+  .sk-handle.mid { width: 15px; height: 15px; }
+}
 /* The surface (DTM) of the open job. */
 #dtm-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 #observations-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }

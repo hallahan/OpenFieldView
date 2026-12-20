@@ -28,6 +28,8 @@ export type Placing =
       fits?: (north: number, east: number) => boolean;
       /** The coordinate system's name, for saying a drawing doesn't fit it. */
       system?: string;
+      /** The other way: the grid position [north, east] in metres of a place on the map, for drawing on it. */
+      toGrid?: (lon: number, lat: number) => [number, number] | undefined;
     }
   | { why: string };
 

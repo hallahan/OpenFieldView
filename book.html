@@ -259,6 +259,7 @@
           <button id="align-imagery" title="Drag the imagery to line it up with the survey" hidden>Align</button>
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
           <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
+          <button id="draw-toggle" class="map-tool" title="Draw on the map: lines, shapes and notes for the crew" aria-pressed="false" hidden>Draw</button>
         </div>
         <div id="align-bar" role="status" hidden>
           <p><strong>Drag the imagery</strong> to line it up with your points and linework. <span id="align-offset" class="muted"></span></p>
@@ -281,6 +282,7 @@
             <button id="place-done" class="primary">Done</button>
           </div>
         </div>
+        <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
         <div id="book-lock" hidden>
           <form class="lock-card">
             <img src="/field-book.svg" alt="" />

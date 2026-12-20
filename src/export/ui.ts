@@ -7,7 +7,8 @@ import type { JxlDocument, JxlPoint } from '../jxl';
 import type { Linework } from '../linework';
 import { unitOf } from '../properties';
 import { planDxf } from './drawing';
-import { buildPlan } from './plan';
+import type { SketchFeature } from '../sketch';
+import { buildPlan, sketchLines } from './plan';
 import { drawSheet, SHEETS, standardScales, type SheetName, type SheetOptions } from './sheet';
 
 export interface ExportJob {
@@ -19,6 +20,8 @@ export interface ExportJob {
   name: string;
   /** What the coordinates are, for the title strip. */
   system?: string;
+  /** What is drawn on the map by hand; its lines and shapes go on the plan. */
+  sketch?: SketchFeature[];
 }
 
 export interface ExportHost {
@@ -110,6 +113,8 @@ export function initExport(host: ExportHost) {
         line: (code, libraryColor) => libraryColor ?? colorOf(code),
       });
       if (!plan.points.length) throw new Error('This job has no points with coordinates to draw.');
+      const drawn = sketchLines(job.sketch ?? [], plan);
+      plan.lines.push(...drawn);
       const on = new Set(plan.points.map((p) => p.index));
       let focus: Set<number>;
       if (area.value === 'view') {
@@ -132,6 +137,8 @@ export function initExport(host: ExportHost) {
         date: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
         library: job.library,
         focus,
+        // A working area drawn round the job belongs on the sheet with it.
+        hold: area.value === 'view' ? undefined : drawn.flatMap((l) => l.pts),
       };
       const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.${kind}`;
       const fitted = plan.fitted.count ? ` ${plan.fitted.count} points had only a latitude and longitude and were placed on the grid from the others.` : '';

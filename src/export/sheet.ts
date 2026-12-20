@@ -76,6 +76,8 @@ export interface SheetOptions {
   library?: FeatureLibrary;
   /** The points to frame, by their index in the job. Left out: all of them. */
   focus?: Set<number>;
+  /** More places the sheet must hold, whatever the focus: what was drawn round the job by hand. */
+  hold?: XY[];
   now?: Date;
 }
 
@@ -139,6 +141,7 @@ export function layoutSheet(plan: Plan, options: SheetOptions): SheetLayout {
   // Lines belong to the frame only when it is the whole plan: a line can run
   // well outside the points that were asked for.
   if (!options.focus) for (const l of plan.lines) for (const q of l.pts) framed.push(q);
+  for (const q of options.hold ?? []) framed.push(q);
   if (!framed.length) for (const p of plan.points) framed.push([p.x, p.y]);
   if (!framed.length) framed.push([0, 0]);
   const outline = hull(framed);
