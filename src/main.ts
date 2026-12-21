@@ -41,6 +41,7 @@ import { isPointCsv, METERS, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle, type GridFrame } from './localgrid';
 import { mapLinksHtml } from './maplinks';
+import { photoKey, photoPoints, photosOf } from './photolinks';
 import { groundDelta, IMAGERY_TILES, initImagery, isZero, mercatorShift, type ImageryOffset } from './imagery';
 import {
   applyPlacement,
@@ -130,10 +131,11 @@ let selectedLine: number | undefined;
 /** Whether the properties panel is showing in place of the point list. */
 let showingDetail = false;
 /**
- * The line or point the panel was opened from, which its back button returns
- * to; otherwise it goes back to the list.
+ * The line, point or field book photo the panel was opened from, which its
+ * back button returns to; otherwise it goes back to the list. A photo is
+ * known by its file's id in the book.
  */
-let back: { point: number } | { line: number } | undefined;
+let back: { point: number } | { line: number } | { photo: string } | undefined;
 /** The line a point's panel was opened from. */
 const backLine = () => (back && 'line' in back ? back.line : undefined);
 /** Point indices in list order, after the filter, for stepping through them. */
@@ -228,6 +230,23 @@ function fitMap() {
   const box = map.getContainer();
   const canvas = map.getCanvas();
   if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight) map.resize();
+  mapLeft = box.getBoundingClientRect().left;
+}
+/** Where the map's left edge was last seen (holdMapStill). */
+let mapLeft = NaN;
+/**
+ * The menu beside the map came or went, so the map's left edge moved. Left
+ * to itself the map keeps its middle still and everything on it slides
+ * sideways by half the menu; instead keep the job where it was on the screen,
+ * and only show more or less of the map at its left.
+ */
+function holdMapStill() {
+  const left = map.getContainer().getBoundingClientRect().left;
+  const moved = left - mapLeft;
+  mapLeft = left;
+  if (!moved || isSheet()) return;
+  map.resize();
+  map.panBy([moved / 2, 0], { animate: false });
 }
 let fitFrame = 0;
 const fitSoon = () => {
@@ -353,7 +372,12 @@ const sketch = initSketch({
   setSheet: (expanded) => setSheet(expanded),
   readPref,
   writePref,
-  changed: (on) => on && measure.setActive(false),
+  changed: (on) => {
+    if (on) measure.setActive(false);
+    // The drawing tools take the menu's place while drawing, even where it was put away.
+    menuToggle.disabled = on;
+    holdMapStill();
+  },
 });
 // Measuring between places on the map: the bearing, and the distance on the grid and on the ground.
 const measure = initMeasure({
@@ -417,7 +441,18 @@ const fieldBook = initFieldBook({
   startAt,
   setSheet: (expanded) => setSheet(expanded),
   shownUnit: (own) => shownFor(units, own),
+  photoPoint: (name) => {
+    const p = doc && photoIndex(doc).get(photoKey(name));
+    return p && { name: p.name, show: (photo) => select(p.index, true, { photo }) };
+  },
 });
+/** Which point on the map each photo belongs to, worked out once for each set of files shown. */
+const photoIndexes = new WeakMap<JxlDocument, Map<string, JxlPoint>>();
+function photoIndex(of: JxlDocument): Map<string, JxlPoint> {
+  let index = photoIndexes.get(of);
+  if (!index) photoIndexes.set(of, (index = photoPoints(of.points)));
+  return index;
+}
 // What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
 initAgent({
   map,
@@ -1797,6 +1832,30 @@ renderPane();
 
 document.querySelectorAll<HTMLButtonElement>('#side-tabs button').forEach((b) => b.addEventListener('click', () => setPane(b.dataset.pane as Pane)));
 
+// On screens wider than a phone the menu (Files, Layers, and Features where
+// there's no room for it on the right) sits beside the map. The Menu button,
+// first in the map's row of buttons, puts it away, tabs and all, for all of
+// the map, and brings it back. Each device remembers which. On a controller
+// the map is only some 600px wide beside it.
+const menuToggle = $<HTMLButtonElement>('#menu-toggle');
+let menuOpen = readPref('menuClosed') !== '1';
+
+function renderMenu() {
+  document.body.classList.toggle('menu-closed', !menuOpen);
+  menuToggle.setAttribute('aria-expanded', String(menuOpen));
+  menuToggle.title = menuOpen ? 'Hide the menu, for more of the map' : 'Show the menu';
+}
+
+function setMenuOpen(open: boolean) {
+  if (open === menuOpen) return;
+  menuOpen = open;
+  writePref('menuClosed', open ? '0' : '1');
+  renderMenu();
+  holdMapStill();
+}
+menuToggle.addEventListener('click', () => setMenuOpen(!menuOpen));
+renderMenu();
+
 // On narrow screens the panel is a menu under the map, with a bar between
 // the two that carries the field book's name; the top bar stays at the top.
 // The screen is all map (the menu hidden), shared between them, or all menu.
@@ -1851,6 +1910,8 @@ function stepSheet(up: boolean) {
  * and asking for the map never puts the menu away altogether.
  */
 function setSheet(expanded: boolean) {
+  // Beside the map, the menu is only ever brought back, never put away for the person.
+  if (expanded && !isSheet()) setMenuOpen(true);
   if (expanded) setSheetState(sheetState === 'hidden' ? 'partial' : 'full');
   else if (sheetState === 'full') setSheetState('partial');
 }
@@ -1951,9 +2012,9 @@ sheetDownButton.addEventListener('click', () => {
   if (isSheet() && !justDragged()) stepSheet(false);
 });
 
-// A phone has a row of its own for the map's buttons, so none float over the
-// map there: MapLibre's zoom, compass and location buttons are hidden
-// (style.css) and these stand in for them.
+// The map's buttons have a row of their own, so none float over the map:
+// MapLibre's zoom, compass and location buttons are hidden (style.css) and
+// these stand in for them.
 $('#zoom-in').addEventListener('click', () => map.zoomIn());
 $('#zoom-out').addEventListener('click', () => map.zoomOut());
 $('#north-up').addEventListener('click', () => map.resetNorth());
@@ -2075,8 +2136,8 @@ $('#points-table tbody').addEventListener('click', (e) => {
   if (row) select(Number(row.dataset.index), true);
 });
 
-/** Show a point's properties. `from` is the line it was opened from, for the back button. */
-function select(index: number, fly: boolean, from?: { line: number }) {
+/** Show a point's properties. `from` is the line or photo it was opened from, for the back button. */
+function select(index: number, fly: boolean, from?: { line: number } | { photo: string }) {
   if (!doc) return;
   selected = index;
   selectedLine = undefined;
@@ -2108,6 +2169,8 @@ function showDetail() {
   setSelectedFilter();
   // The properties are in the menu, and what they are of is on the map: show both.
   if (isSheet() && sheetState !== 'partial') setSheetState('partial');
+  // Where Features is the menu's third tab, bring the menu back if it was put away.
+  else if (!isSheet() && !wideQuery.matches) setMenuOpen(true);
   renderTable();
   renderDetail();
   // Bring the properties to the top of the panel.
@@ -2115,7 +2178,7 @@ function showDetail() {
 }
 
 /**
- * Back to the line or point the panel was opened from, or else to the list,
+ * Back to the line, point or photo the panel was opened from, or else to the list,
  * keeping the selection highlighted and the list where it was.
  */
 function goBack() {
@@ -2123,6 +2186,14 @@ function goBack() {
   if (back && 'point' in back) return select(back.point, false);
   showingDetail = false;
   renderDetail();
+  // To the field book's photos, where the next one is a tap away.
+  if (back && 'photo' in back) {
+    const photo = back.photo;
+    back = undefined;
+    setPane('files');
+    document.querySelector(`#book-photo-grid figure[data-id="${CSS.escape(photo)}"]`)?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   document.querySelector(`#points-table tr[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -2190,6 +2261,7 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
   const order = stepOrder();
   const at = order.indexOf(p.index);
   const from = linework?.figures[backLine() ?? -1];
+  const fromPhoto = back && 'photo' in back;
   const groups: PropGroup[] = [
     coordinateGroup(p),
     ...featureGroups(p, library),
@@ -2199,8 +2271,8 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
   ];
   el.innerHTML = `
     ${detailHead({
-      back: from ? `‹ ${from.code}` : '‹ Points',
-      backTitle: from ? `Back to ${from.code}` : 'Back to the point list',
+      back: from ? `‹ ${from.code}` : fromPhoto ? '‹ Photos' : '‹ Points',
+      backTitle: from ? `Back to ${from.code}` : fromPhoto ? "Back to the field book's photos" : 'Back to the point list',
       position: at >= 0 ? `${at + 1} of ${order.length}${from ? ` on ${from.code}` : ''}` : '',
       prev: at > 0,
       next: at >= 0 && at < order.length - 1,
@@ -2216,11 +2288,9 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
 
 /** Photos in the field book that the point's attributes name, such as "IMG_0042.jpg". */
 function photosHtml(p: JxlPoint): string {
-  const values = [...Object.values(p.attributes), ...p.features.flatMap((f) => Object.values(f.attributes))];
   const photos = new Map<string, string>();
-  for (const v of values) {
-    if (!/\.(jpe?g|png|webp|gif|heic)$/i.test(v.trim())) continue;
-    const photo = fieldBook.photo(v.trim());
+  for (const name of photosOf(p)) {
+    const photo = fieldBook.photo(name);
     if (photo) photos.set(photo.url, photo.name);
   }
   if (!photos.size) return '';

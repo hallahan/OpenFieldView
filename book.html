@@ -10,13 +10,16 @@
   </head>
   <body data-pane="files">
     <!--
-      The map page. Wide screens: the bar across the top, Files and Layers on
-      the left, the map, and the open job's features on the right. Narrower
-      screens put Features in the left panel as a third tab. Phones: the top
-      bar, the map's buttons in a row under it, the map, then the menu as a
-      drawer under the map (Files starting with the book's name and day),
-      with Files, Layers and Features pinned to the bottom. While drawing,
-      the drawing tools take the left panel's place (on a phone, the menu's).
+      The map page. Wide screens: the bar across the top, then a row of
+      buttons: the left panel's tabs, and the map's own buttons over the map.
+      Under it Files and Layers on the left (the menu, which the Menu button
+      puts away for all of the map), the map, and the open job's features on
+      the right. Narrower screens put Features in the left panel as a third
+      tab. Phones: the top bar, the map's buttons in a row under it, the map,
+      then the menu as a drawer under the map (Files starting with the book's
+      name and day), with Files, Layers and Features pinned to the bottom.
+      While drawing, the drawing tools take the left panel's place (on a
+      phone, the menu's).
     -->
     <div id="app">
       <header id="topbar">
@@ -306,41 +309,53 @@
         </div>
       </aside>
 
+      <!--
+        The map's buttons, in a row of their own under the top bar, so nothing
+        floats over the map but its scale. On screens wider than a phone the
+        row runs on from the menu's tabs, and starts with the button that puts
+        the menu away for all of the map, and brings it back.
+      -->
+      <div id="map-tools">
+        <button id="menu-toggle" class="map-tool wide-only" type="button" aria-controls="sidebar" aria-expanded="true">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="M9 4.5v15" /><path class="menu-hide" d="m16.5 9.5-2.5 2.5 2.5 2.5" /><path class="menu-show" d="m13 9.5 2.5 2.5-2.5 2.5" /></svg><span>Menu</span>
+        </button>
+        <button id="basemap-open" class="map-tool" type="button" aria-controls="basemap-panel" aria-expanded="false" title="The map under the job, how strongly it shows, and lining it up">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></svg><span>Basemap</span>
+        </button>
+        <button id="measure-toggle" class="map-tool" type="button" title="Measure between points or any places on the map: bearing, grid and ground distance" aria-pressed="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21l-4-4Z" /><path d="m7 13 2 2m1-5 2 2m1-5 2 2" /></svg><span>Measure</span>
+        </button>
+        <button id="draw-toggle" class="map-tool" type="button" title="Draw on the map: lines, shapes and notes for the crew" aria-pressed="false" hidden>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg><span>Draw</span>
+        </button>
+        <div id="view-3d" hidden>
+          <button id="toggle-3d" class="map-tool" type="button" aria-pressed="false" title="See the land in 3D. Press again to lay the map flat, north up">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7L12 2.5Z" /><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10" /></svg><span>3D</span>
+          </button>
+          <select id="dtm-exaggeration" hidden></select>
+        </div>
+        <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
+        <button id="place-job" class="map-tool" type="button" title="Move and rotate a job in assumed coordinates into place" hidden>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9 6m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3" /></svg><span>Place</span>
+        </button>
+        <!-- The map's own buttons, here rather than over the map. -->
+        <span class="tool-gap"></span>
+        <button id="zoom-out" class="map-tool icon-tool" type="button" aria-label="Zoom out" title="Zoom out">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+        </button>
+        <button id="zoom-in" class="map-tool icon-tool" type="button" aria-label="Zoom in" title="Zoom in">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+        <button id="north-up" class="map-tool icon-tool" type="button" aria-label="Turn north up" title="Turn north up">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 4.5 9h-9L12 3Z" fill="currentColor" /><path d="m12 21-4.5-9h9L12 21Z" /></svg>
+        </button>
+        <button id="locate-me" class="map-tool icon-tool" type="button" aria-label="Find my location" title="Find my location">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" /></svg>
+        </button>
+      </div>
+
       <main>
         <div id="map"></div>
-        <div id="map-tools">
-          <button id="basemap-open" class="map-tool" type="button" aria-controls="basemap-panel" aria-expanded="false" title="The map under the job, how strongly it shows, and lining it up">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></svg><span>Basemap</span>
-          </button>
-          <button id="measure-toggle" class="map-tool" type="button" title="Measure between points or any places on the map: bearing, grid and ground distance" aria-pressed="false">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21l-4-4Z" /><path d="m7 13 2 2m1-5 2 2m1-5 2 2" /></svg><span>Measure</span>
-          </button>
-          <button id="draw-toggle" class="map-tool" type="button" title="Draw on the map: lines, shapes and notes for the crew" aria-pressed="false" hidden>
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg><span>Draw</span>
-          </button>
-          <div id="view-3d" hidden>
-            <button id="toggle-3d" class="map-tool" type="button" aria-pressed="false" title="See the land in 3D. Press again to lay the map flat, north up">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7L12 2.5Z" /><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10" /></svg><span>3D</span>
-            </button>
-            <select id="dtm-exaggeration" hidden></select>
-          </div>
-          <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
-          <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
-          <!-- Phones only: the map's own buttons, in this bar rather than over the map. -->
-          <span class="tool-gap phone-only"></span>
-          <button id="zoom-out" class="map-tool icon-tool phone-only" type="button" aria-label="Zoom out" title="Zoom out">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
-          </button>
-          <button id="zoom-in" class="map-tool icon-tool phone-only" type="button" aria-label="Zoom in" title="Zoom in">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-          <button id="north-up" class="map-tool icon-tool phone-only" type="button" aria-label="Turn north up" title="Turn north up">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 4.5 9h-9L12 3Z" fill="currentColor" /><path d="m12 21-4.5-9h9L12 21Z" /></svg>
-          </button>
-          <button id="locate-me" class="map-tool icon-tool phone-only" type="button" aria-label="Find my location" title="Find my location">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" /></svg>
-          </button>
-        </div>
 
         <section id="basemap-panel" aria-label="Basemap" hidden>
           <div class="pop-head">

@@ -35,6 +35,7 @@ import type { JxlDocument, JxlPoint } from './jxl';
 import type { Linework } from './linework';
 import { linesAtPoint, measureFigure, shapeName } from './lineprops';
 import { mapLinks } from './maplinks';
+import { photosOf } from './photolinks';
 import { formatProp, type PropGroup, type Unit } from './properties';
 import { areaOf, isClosed, lengthOf, type SketchFeature } from './sketch';
 
@@ -246,8 +247,8 @@ export function initAgent(host: AgentHost) {
       const attributes = Object.entries(p.attributes);
       if (attributes.length) out.attributes = Object.fromEntries(attributes.slice(0, 120));
       const photos = new Map<string, string>();
-      for (const v of [...Object.values(p.attributes), ...p.features.flatMap((f) => Object.values(f.attributes))]) {
-        const photo = /\.(jpe?g|png|webp|gif|heic)$/i.test(v.trim()) ? host.book.photo(v.trim()) : undefined;
+      for (const name of photosOf(p)) {
+        const photo = host.book.photo(name);
         if (photo) photos.set(absolute(photo.url), photo.name);
       }
       if (photos.size) out.photos = [...photos].map(([url, name]) => ({ name, url }));

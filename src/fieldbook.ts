@@ -48,6 +48,7 @@ import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFold
 import { isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import type { ShownFile } from './together';
 import { shrinkPhoto } from './photo';
+import { photoKey } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
 import { latestVersions, planBookZip, STORED } from './bookzip';
@@ -108,6 +109,12 @@ export interface FieldBookHost {
    * map is placing points by their coordinate system.
    */
   gridPlacer(): ((north: number, east: number) => [number, number] | undefined) | undefined;
+  /**
+   * The point a photo belongs to, in any file on the map, by the photo's
+   * file name, and a way to show it. `photo` is the photo's id in the book, so the panel
+   * can come back to it.
+   */
+  photoPoint(name: string): { name: string; show(photo: string): void } | undefined;
 }
 
 /** One file of the book: every version of it, and the one in force on the day shown. */
@@ -865,15 +872,23 @@ export function initFieldBook(host: FieldBookHost) {
     return drawable || f.kind === 'overlay' || ((dwg || sketch) && !unread);
   }
 
+  /**
+   * The book's photos. A photo that belongs to a point of a file on the map
+   * opens the point, which shows the photo; one that doesn't opens the picture.
+   */
   function fillPhotos() {
     const photos = entries.filter((e) => e.shown.kind === 'photo');
     $('#book-photo-grid').innerHTML = photos
-      .map(
-        (e) => `<figure data-id="${e.logicalId}">
-          <a href="${fileUrl(view!.book.id, e.shown.id)}" target="_blank" rel="noopener"><img src="${fileUrl(view!.book.id, e.shown.id)}" alt="${esc(e.shown.name)}" loading="lazy" /></a>
-          <figcaption><span>${esc(e.shown.name)}</span>${owner() ? `<button class="link" data-act="delete-all" title="Delete ${esc(e.shown.name)}">Delete</button>` : ''}</figcaption>
-        </figure>`,
-      )
+      .map((e) => {
+        const url = fileUrl(view!.book.id, e.shown.id);
+        const link = host.photoPoint(e.shown.name);
+        return `<figure data-id="${e.logicalId}">
+          <a href="${url}" target="_blank" rel="noopener"${link ? ` data-act="photo" title="Show point ${esc(link.name)}"` : ''}><img src="${url}" alt="${esc(e.shown.name)}" loading="lazy" /></a>
+          <figcaption><span>${esc(e.shown.name)}</span>${
+            link ? `<button type="button" class="link bf-photo-point" data-act="photo">Point ${esc(link.name)}</button>` : ''
+          }${owner() ? `<button class="link" data-act="delete-all" title="Delete ${esc(e.shown.name)}">Delete</button>` : ''}</figcaption>
+        </figure>`;
+      })
       .join('');
   }
 
@@ -1333,7 +1348,13 @@ export function initFieldBook(host: FieldBookHost) {
       if (!act || !entry || !view) return;
       const book = view.book.id;
       const row = target.closest<HTMLElement>('[data-id]')!;
-      if (act === 'delete-all') {
+      if (act === 'photo') {
+        // With a key held, the picture opens in a tab of its own, as any link would.
+        const click = e as MouseEvent;
+        if (click.ctrlKey || click.metaKey || click.shiftKey) return;
+        e.preventDefault();
+        host.photoPoint(entry.shown.name)?.show(entry.logicalId);
+      } else if (act === 'delete-all') {
         e.preventDefault();
         confirmIn(row, `Delete ${entry.shown.name}${entry.versions.length > 1 ? ` and all ${entry.versions.length} of its versions` : ''} from this field book? This can't be undone.`, 'Delete', () =>
           change(() => api.deleteFile(book, entry.shown.id, true), `Deleted ${entry.shown.name}.`),
@@ -1553,7 +1574,7 @@ export function initFieldBook(host: FieldBookHost) {
     },
     /** A photo in the book by its file name, as a job's attributes give it. */
     photo(name: string): { name: string; url: string } | undefined {
-      const base = name.split(/[\\/]/).pop()!.toLowerCase();
+      const base = photoKey(name);
       const e = entries.find((x) => x.shown.kind === 'photo' && x.shown.name.toLowerCase() === base);
       return e && view ? { name: e.shown.name, url: fileUrl(view.book.id, e.shown.id) } : undefined;
     },
