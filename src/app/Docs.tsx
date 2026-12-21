@@ -251,11 +251,17 @@ const SECTIONS: Section[] = [
             <strong>Features</strong>, on the right, lists the open job's points. Tap one, there or on the map, and its details open in the same place.
           </li>
           <li>
-            <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>3D</strong> sit over the map's top left corner, and the
-            zoom buttons and <strong>Find my location</strong> at its top right.
+            <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>3D</strong> are in a row of their own under the top bar, with
+            zoom out and in, north up and <strong>Find my location</strong> at its far end, so nothing floats over the map.
+          </li>
+          <li>
+            <strong>Menu</strong>, first in that row, puts the left panel away for all of the map, and brings it back. The device remembers which.
           </li>
         </ul>
-        <p>On a narrower screen, such as the controller held upright, Features becomes the left panel's third tab.</p>
+        <p>
+          On a narrower screen, such as the controller, Features becomes the left panel's third tab. With the panel put away, tapping a point brings it back to
+          show the point's details.
+        </p>
         <h3>On a phone</h3>
         <p>
           The top bar has the book's buttons as icons. Under it, one row holds everything for the map: <strong>Basemap</strong>, <strong>Measure</strong>,{' '}
@@ -382,7 +388,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>
-          <strong>Basemap</strong>, over the map's top left (in the row under the top bar on a phone), opens a card to choose what the job is drawn over. The
+          <strong>Basemap</strong>, in the row of buttons over the map, opens a card to choose what the job is drawn over. The
           choice is remembered on the device.
         </p>
         <ul>

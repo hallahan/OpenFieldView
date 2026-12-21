@@ -216,6 +216,23 @@ function fitMap() {
   const box = map.getContainer();
   const canvas = map.getCanvas();
   if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight) map.resize();
+  mapLeft = box.getBoundingClientRect().left;
+}
+/** Where the map's left edge was last seen (holdMapStill). */
+let mapLeft = NaN;
+/**
+ * The menu beside the map came or went, so the map's left edge moved. Left
+ * to itself the map keeps its middle still and everything on it slides
+ * sideways by half the menu; instead keep the job where it was on the screen,
+ * and only show more or less of the map at its left.
+ */
+function holdMapStill() {
+  const left = map.getContainer().getBoundingClientRect().left;
+  const moved = left - mapLeft;
+  mapLeft = left;
+  if (!moved || isSheet()) return;
+  map.resize();
+  map.panBy([moved / 2, 0], { animate: false });
 }
 let fitFrame = 0;
 const fitSoon = () => {
@@ -341,7 +358,12 @@ const sketch = initSketch({
   setSheet: (expanded) => setSheet(expanded),
   readPref,
   writePref,
-  changed: (on) => on && measure.setActive(false),
+  changed: (on) => {
+    if (on) measure.setActive(false);
+    // The drawing tools take the menu's place while drawing, even where it was put away.
+    menuToggle.disabled = on;
+    holdMapStill();
+  },
 });
 // Measuring between places on the map: the bearing, and the distance on the grid and on the ground.
 const measure = initMeasure({
@@ -1659,6 +1681,30 @@ renderPane();
 
 document.querySelectorAll<HTMLButtonElement>('#side-tabs button').forEach((b) => b.addEventListener('click', () => setPane(b.dataset.pane as Pane)));
 
+// On screens wider than a phone the menu (Files, Layers, and Features where
+// there's no room for it on the right) sits beside the map. The Menu button,
+// first in the map's row of buttons, puts it away, tabs and all, for all of
+// the map, and brings it back. Each device remembers which. On a controller
+// the map is only some 600px wide beside it.
+const menuToggle = $<HTMLButtonElement>('#menu-toggle');
+let menuOpen = readPref('menuClosed') !== '1';
+
+function renderMenu() {
+  document.body.classList.toggle('menu-closed', !menuOpen);
+  menuToggle.setAttribute('aria-expanded', String(menuOpen));
+  menuToggle.title = menuOpen ? 'Hide the menu, for more of the map' : 'Show the menu';
+}
+
+function setMenuOpen(open: boolean) {
+  if (open === menuOpen) return;
+  menuOpen = open;
+  writePref('menuClosed', open ? '0' : '1');
+  renderMenu();
+  holdMapStill();
+}
+menuToggle.addEventListener('click', () => setMenuOpen(!menuOpen));
+renderMenu();
+
 // On narrow screens the panel is a menu under the map, with a bar between
 // the two that carries the field book's name; the top bar stays at the top.
 // The screen is all map (the menu hidden), shared between them, or all menu.
@@ -1713,6 +1759,8 @@ function stepSheet(up: boolean) {
  * and asking for the map never puts the menu away altogether.
  */
 function setSheet(expanded: boolean) {
+  // Beside the map, the menu is only ever brought back, never put away for the person.
+  if (expanded && !isSheet()) setMenuOpen(true);
   if (expanded) setSheetState(sheetState === 'hidden' ? 'partial' : 'full');
   else if (sheetState === 'full') setSheetState('partial');
 }
@@ -1813,9 +1861,9 @@ sheetDownButton.addEventListener('click', () => {
   if (isSheet() && !justDragged()) stepSheet(false);
 });
 
-// A phone has a row of its own for the map's buttons, so none float over the
-// map there: MapLibre's zoom, compass and location buttons are hidden
-// (style.css) and these stand in for them.
+// The map's buttons have a row of their own, so none float over the map:
+// MapLibre's zoom, compass and location buttons are hidden (style.css) and
+// these stand in for them.
 $('#zoom-in').addEventListener('click', () => map.zoomIn());
 $('#zoom-out').addEventListener('click', () => map.zoomOut());
 $('#north-up').addEventListener('click', () => map.resetNorth());
@@ -1964,6 +2012,8 @@ function showDetail() {
   setSelectedFilter();
   // The properties are in the menu, and what they are of is on the map: show both.
   if (isSheet() && sheetState !== 'partial') setSheetState('partial');
+  // Where Features is the menu's third tab, bring the menu back if it was put away.
+  else if (!isSheet() && !wideQuery.matches) setMenuOpen(true);
   renderTable();
   renderDetail();
   // Bring the properties to the top of the panel.
