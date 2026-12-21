@@ -15,7 +15,8 @@
       screens put Features in the left panel as a third tab. Phones: the top
       bar, the map's buttons in a row under it, the map, then the menu as a
       drawer under the map (Files starting with the book's name and day),
-      with Files, Layers and Features pinned to the bottom.
+      with Files, Layers and Features pinned to the bottom. While drawing,
+      the drawing tools take the left panel's place (on a phone, the menu's).
     -->
     <div id="app">
       <header id="topbar">
@@ -394,7 +395,6 @@
             <button id="place-done" class="primary">Done</button>
           </div>
         </div>
-        <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
         <div id="measure-bar" role="region" aria-label="Measuring" hidden></div>
         <div id="book-lock" hidden>
           <form class="lock-card">
@@ -440,6 +440,9 @@
           <section id="tab-metadata" class="tab" hidden></section>
         </div>
       </aside>
+
+      <!-- Drawing: the tools take the left panel's place while drawing (under the map on a phone), so the whole map is clear to draw on. Filled in by src/sketchlayer.ts. -->
+      <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
 
       <!-- Phones: the panels, always at the foot of the screen. Each opens the menu on itself, or puts it away. -->
       <nav id="dock" aria-label="Panels">

@@ -218,6 +218,19 @@ export class Tool {
     this.picked.pop();
   }
 
+  /**
+   * How far a line or polygon has got, so each tap is seen to land: "3 points
+   * · 152.400 sft", "4 corners · 12,500.00 sq ft". Nothing for the other tools,
+   * whose prompt moves on at their first tap.
+   */
+  progress(unit: Unit): string | undefined {
+    const n = this.picked.length;
+    if (!n || (this.name !== 'line' && this.name !== 'polygon')) return undefined;
+    const so: SketchFeature = { id: '', kind: this.name, frame: this.ctx.frame, coords: this.picked };
+    if (this.name === 'line') return n === 1 ? '1 point' : `${n} points · ${formatLength(lengthOf(so), unit)}`;
+    return n < 3 ? `${n} ${n === 1 ? 'corner' : 'corners'}` : `${n} corners · ${formatArea(areaOf(so), unit)}`;
+  }
+
   /** What is drawn so far, with the pointer at `hover`: for showing the shape as it grows. */
   preview(hover?: Pos): { line: Pos[]; ring: Pos[]; points: Pos[] } {
     const pts = [...this.picked];

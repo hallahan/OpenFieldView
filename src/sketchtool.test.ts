@@ -198,6 +198,29 @@ describe('the drawing tools', () => {
     p.point([1, 0]);
     expect(p.preview([1, 1]).ring).toHaveLength(3);
   });
+
+  it('says how far a line or polygon has got, so each tap is seen to land', () => {
+    const l = new Tool('line', grid);
+    expect(l.progress(METERS)).toBeUndefined();
+    l.point([0, 0]);
+    expect(l.progress(METERS)).toBe('1 point');
+    l.point([3, 0]);
+    l.point([3, 4]);
+    expect(l.progress(METERS)).toBe('3 points · 7.000 m');
+    const p = new Tool('polygon', grid);
+    p.point([0, 0]);
+    expect(p.progress(US_SURVEY_FEET)).toBe('1 corner');
+    p.point([100 * FT, 0]);
+    expect(p.progress(US_SURVEY_FEET)).toBe('2 corners');
+    p.point([100 * FT, 50 * FT]);
+    p.point([0, 50 * FT]);
+    expect(p.progress(US_SURVEY_FEET)).toBe('4 corners · 5,000.00 sq ft');
+    p.undo();
+    expect(p.progress(US_SURVEY_FEET)).toBe('3 corners · 2,500.00 sq ft');
+    const r = new Tool('rectangle', grid);
+    r.point([0, 0]);
+    expect(r.progress(METERS)).toBeUndefined();
+  });
 });
 
 describe('the command box', () => {

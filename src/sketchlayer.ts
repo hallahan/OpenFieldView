@@ -1,6 +1,7 @@
 // The sketch on the map: drawing it, changing it and keeping it.
 //
-// Draw opens a bar of tools over the map. A tool takes taps on the map and
+// Draw opens a bar of tools in the left panel's place (under the map on a
+// phone), so the whole map is clear to draw on. A tool takes taps on the map and
 // lines typed at the command box alike (see sketchtool.ts). A tap on a survey
 // point uses the point's own coordinates, so a line drawn from point to point
 // is exact. Something already drawn is changed by tapping it: its corners
@@ -148,13 +149,28 @@ export function sketchStyleLayers(): LayerSpecification[] {
   ];
 }
 
-/** The layers of a shape as it is being drawn. */
+/**
+ * The layers of a shape as it is being drawn, kept above everything else on
+ * the map so a corner tapped on a survey point isn't hidden under it. Each
+ * corner is a dot, the first one filled, and the one just tapped has a ring
+ * around it: on a touch screen there is no pointer to follow, so the dots are
+ * how a tap is seen to land.
+ */
 export function draftStyleLayers(): LayerSpecification[] {
+  const corner: maplibregl.FilterSpecification = ['==', ['geometry-type'], 'Point'];
+  const first: maplibregl.ExpressionSpecification = ['==', ['get', 'at'], 'first'];
   return [
     { id: 'sketch-draft-fill', type: 'fill', source: DRAFT, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.1 } },
     { id: 'sketch-draft-casing', type: 'line', source: DRAFT, filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#fff', 'line-width': 4.5, 'line-opacity': 0.8 } },
     { id: 'sketch-draft-line', type: 'line', source: DRAFT, filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [2, 1.5] } },
-    { id: 'sketch-draft-point', type: 'circle', source: DRAFT, filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4.5, 'circle-color': '#fff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } },
+    { id: 'sketch-draft-ring', type: 'circle', source: DRAFT, filter: ['all', corner, ['==', ['get', 'last'], true]], paint: { 'circle-radius': 16, 'circle-color': ['get', 'color'], 'circle-opacity': 0.22, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.5, 'circle-stroke-opacity': 0.6 } },
+    {
+      id: 'sketch-draft-point',
+      type: 'circle',
+      source: DRAFT,
+      filter: corner,
+      paint: { 'circle-radius': ['case', first, 7, 6], 'circle-color': ['case', first, ['get', 'color'], '#fff'], 'circle-stroke-color': ['case', first, '#fff', ['get', 'color']], 'circle-stroke-width': 3 },
+    },
   ];
 }
 
@@ -207,6 +223,8 @@ export function initSketch(host: SketchHost) {
   let active = false;
   let tool: Tool | undefined;
   let toolFrame: Frame = 'map';
+  /** The survey point the last tap took, to say so. */
+  let snapped: string | undefined;
   let hover: Pos | undefined;
   let selected: string | undefined;
   let vertex: number | undefined;
@@ -243,14 +261,15 @@ export function initSketch(host: SketchHost) {
     return g ? [g[1], g[0]] : undefined;
   }
 
-  /** A place on screen as a position to draw at: the survey point there, else the spot itself. */
-  function pick(point: maplibregl.Point, at: { lng: number; lat: number }, f: Frame): Pos | undefined {
+  /** A place on screen as a position to draw at: the survey point there (and its name), else the spot itself. */
+  function pickNamed(point: maplibregl.Point, at: { lng: number; lat: number }, f: Frame): { pos?: Pos; name?: string } {
     if (f === 'grid') {
       const p = host.pointAt(point);
-      if (p) return [p.east, p.north];
+      if (p) return { pos: [p.east, p.north], name: p.name };
     }
-    return unplace(at, f);
+    return { pos: unplace(at, f) };
   }
+  const pick = (point: maplibregl.Point, at: { lng: number; lat: number }, f: Frame) => pickNamed(point, at, f).pos;
 
   function named(name: string, f: Frame): Pos | undefined {
     const p = host.pointNamed(name);
@@ -269,8 +288,14 @@ export function initSketch(host: SketchHost) {
     map.addSource(SOURCE, { type: 'geojson', data: EMPTY, maxzoom: 24 });
     map.addSource(DRAFT, { type: 'geojson', data: EMPTY, maxzoom: 24 });
     const before = host.above().find((id) => map.getLayer(id));
-    for (const layer of [...sketchStyleLayers(), ...draftStyleLayers()]) map.addLayer(layer, before);
+    for (const layer of sketchStyleLayers()) map.addLayer(layer, before);
+    for (const layer of draftStyleLayers()) map.addLayer(layer);
     return true;
+  }
+
+  /** The shape being drawn goes over everything, whatever was added to the map since. */
+  function raiseDraft() {
+    for (const layer of draftStyleLayers()) if (map.getLayer(layer.id)) map.moveLayer(layer.id);
   }
 
   function addArrow() {
@@ -293,7 +318,7 @@ export function initSketch(host: SketchHost) {
     };
     for (const [name, s] of layers) add(s, name);
     if (!ownHidden || active) add(own, 'own');
-    if (!features.length && !map.getSource(SOURCE)) return;
+    if (!features.length && !active && !map.getSource(SOURCE)) return;
     if (!ensureLayers()) return;
     (map.getSource(SOURCE) as GeoJSONSource).setData({ type: 'FeatureCollection', features });
     const picked: maplibregl.FilterSpecification = ['all', ['==', ['get', 'id'], active && selected ? selected : ''], ['==', ['get', 'layer'], 'own'], ['!=', ['get', 'draw'], 'label']];
@@ -303,6 +328,8 @@ export function initSketch(host: SketchHost) {
   }
 
   function redrawDraft() {
+    // The first shape on an empty sketch is shown as it grows too.
+    if (tool) ensureLayers();
     const source = map.getSource(DRAFT) as GeoJSONSource | undefined;
     if (!source) return;
     const features: Feature[] = [];
@@ -313,7 +340,8 @@ export function initSketch(host: SketchHost) {
       const line = on(shape.line);
       if (ring.length >= 3) features.push({ type: 'Feature', properties: { color }, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
       if (line.length >= 2) features.push({ type: 'Feature', properties: { color }, geometry: { type: 'LineString', coordinates: line } });
-      for (const p of on(shape.points)) features.push({ type: 'Feature', properties: { color }, geometry: { type: 'Point', coordinates: p } });
+      const corners = on(shape.points);
+      corners.forEach((p, i) => features.push({ type: 'Feature', properties: { color, at: i === 0 && corners.length > 1 ? 'first' : 'corner', last: i === corners.length - 1 }, geometry: { type: 'Point', coordinates: p } }));
     }
     source.setData({ type: 'FeatureCollection', features });
   }
@@ -529,8 +557,11 @@ export function initSketch(host: SketchHost) {
     selected = undefined;
     vertex = undefined;
     hover = undefined;
+    snapped = undefined;
     popup?.remove();
     say('');
+    ensureLayers();
+    raiseDraft();
     map.getCanvas().style.cursor = 'crosshair';
     map.doubleClickZoom.disable();
     refreshHandles();
@@ -645,17 +676,14 @@ export function initSketch(host: SketchHost) {
   function zoomTo(s: Sketch = own) {
     const b = bounds(s);
     if (!b) return say('Nothing drawn is on this map.');
-    // Clear of the bar where it lies over the top of the map (on a phone it
-    // sits under the map, and only the map's own buttons are in the way).
-    const [m, r] = [map.getContainer().getBoundingClientRect(), bar.getBoundingClientRect()];
-    const over = active && r.height > 0 && r.top < m.bottom && r.bottom > m.top ? r.bottom - m.top : 0;
-    const top = over ? Math.min(over + 24, m.height * 0.6) : host.isSheet() ? 116 : 60;
-    map.fitBounds(b, { padding: { top, bottom: 64, left: 50, right: 50 }, maxZoom: 20, duration: 600 });
+    // The bar is beside the map or under it, never over it: only the map's own buttons are in the way.
+    map.fitBounds(b, { padding: { top: host.isSheet() ? 116 : 60, bottom: 64, left: 50, right: 50 }, maxZoom: 20, duration: 600 });
   }
 
   /** A line typed at the command box. */
   function command(line: string) {
     say('');
+    snapped = undefined;
     if (tool) return took(tool.typed(line));
     const c = parseCommand(line);
     if ('error' in c) return say(c.error, !!c.error);
@@ -694,6 +722,20 @@ export function initSketch(host: SketchHost) {
   async function saveNow() {
     if (!keeping.save) return download();
     if (saving) return;
+    const problem = await saveToBook();
+    if (problem) say(problem, true);
+    else say('');
+  }
+
+  /** Save the sketch into the field book; why it wasn't, if it wasn't. One save at a time, each with the sketch as it is when its turn comes. */
+  let saves: Promise<unknown> = Promise.resolve();
+  function saveToBook(): Promise<string | undefined> {
+    const next = saves.then(saveOnce);
+    saves = next;
+    return next;
+  }
+  async function saveOnce(): Promise<string | undefined> {
+    if (!keeping.save) return undefined;
     saving = true;
     renderKeep();
     try {
@@ -702,9 +744,9 @@ export function initSketch(host: SketchHost) {
       dirty = false;
       ownHidden = false;
       persist();
-      say('');
+      return undefined;
     } catch (e) {
-      say(`It wasn't saved: ${(e as Error).message} It is still kept on this device.`, true);
+      return `It wasn't saved: ${(e as Error).message} It is still kept on this device.`;
     } finally {
       saving = false;
       renderKeep();
@@ -747,15 +789,16 @@ export function initSketch(host: SketchHost) {
     renderKeep();
     const cmd = $<HTMLInputElement>('#draw-cmd');
     const step = tool?.step();
+    // Short enough for the box in the left panel and on a phone; the prompt above says more.
     cmd.placeholder = !step
-      ? 'Command: LINE, REC, CIRCLE… or ? for the list'
+      ? 'Command, or ? for the list'
       : step.expects === 'text'
         ? 'The note'
         : step.expects === 'radius'
           ? `Radius in ${host.unit().label}, or a point`
           : toolFrame === 'grid'
-            ? 'northing,easting · point name · @dist<azimuth'
-            : 'latitude,longitude · @dist<azimuth';
+            ? 'N,E · point name · @dist<az'
+            : 'lat,long · @dist<az';
     // Words and a radius are typed: put the cursor where they go.
     if (step && step.expects !== 'point' && document.activeElement !== cmd) cmd.focus();
   }
@@ -769,7 +812,9 @@ export function initSketch(host: SketchHost) {
     const picked = !step ? current() : undefined;
     $('#draw-swatches').innerHTML = swatches(picked ? (picked.color ?? DEFAULT_COLOR) : color);
     if (tool && step) {
-      el.innerHTML = `<p class="draw-prompt">${esc(step.prompt)}</p>
+      // How far it has got, and the survey point the last tap took, so each tap is seen to land.
+      const progress = [tool.progress(host.unit()), snapped && tool.picked.length ? `snapped to point ${snapped}` : ''].filter(Boolean).join(' · ');
+      el.innerHTML = `${progress ? `<p class="draw-progress">${esc(progress[0].toUpperCase() + progress.slice(1))}</p>` : ''}<p class="draw-prompt">${esc(step.prompt)}</p>
         <div class="draw-actions">
           ${step.canFinish ? '<button type="button" data-act="finish" class="primary">Done</button>' : ''}
           ${step.canClose && tool.name === 'line' ? '<button type="button" data-act="closeshape" title="Join the last point back to the first">Close shape</button>' : ''}
@@ -812,6 +857,7 @@ export function initSketch(host: SketchHost) {
 
   function buildBar() {
     bar.innerHTML = `
+      <h2 class="draw-title">Draw</h2>
       <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
         ${TOOLS.map((t) => `<button type="button" data-tool="${t.name}" title="${esc(t.title)}"><svg viewBox="0 0 18 18" width="18" height="18" fill="currentColor" aria-hidden="true">${t.icon}</svg><span>${t.label}</span></button>`).join('')}
       </div>
@@ -857,6 +903,7 @@ export function initSketch(host: SketchHost) {
           return tool && took(tool.close());
         case 'unpick':
           tool?.undo();
+          snapped = undefined;
           redrawDraft();
           return renderBar();
         case 'cancel':
@@ -930,8 +977,9 @@ export function initSketch(host: SketchHost) {
   function handleClick(e: { point: maplibregl.Point; lngLat: maplibregl.LngLat }): boolean {
     if (active) {
       if (tool) {
-        const at = pick(e.point, e.lngLat, toolFrame);
-        if (at) took(tool.point(at));
+        const at = pickNamed(e.point, e.lngLat, toolFrame);
+        snapped = at.name;
+        if (at.pos) took(tool.point(at.pos));
         else say("That spot can't be turned into a position here.", true);
         return true;
       }
@@ -946,10 +994,53 @@ export function initSketch(host: SketchHost) {
     if (!f) return false;
     const el = document.createElement('div');
     el.className = 'context-popup';
-    el.innerHTML = `${f.label ? `<strong>${esc(f.label)}</strong>` : ''}<div>${esc(describeFeature(f, host.unit()))}</div><div class="muted">Drawn on the map${hit.properties.layer === 'own' ? '' : ` · ${esc(String(hit.properties.layer))}`}</div>`;
+    // What is drawn here can be deleted without opening Draw: not another sketch file's, nor on an earlier day's page.
+    const mine = hit.properties.layer === 'own' && keeping.editable;
+    el.innerHTML = `${f.label ? `<strong>${esc(f.label)}</strong>` : ''}<div>${esc(describeFeature(f, host.unit()))}</div><div class="muted">Drawn on the map${hit.properties.layer === 'own' ? '' : ` · ${esc(String(hit.properties.layer))}`}</div>${
+      mine ? '<div class="popup-actions"><button type="button" class="danger" data-act="delete">Delete</button></div>' : ''
+    }`;
+    el.querySelector('[data-act="delete"]')?.addEventListener('click', () => void deleteOnMap(f, el));
     popup?.remove();
-    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '280px', focusAfterOpen: false }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
+    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '280px', focusAfterOpen: false, anchor: anchorFor(e.point) }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
     return true;
+  }
+
+  /** Where a pop-up hangs from a tap: toward the middle of the map, clear of the buttons over its top. */
+  function anchorFor(p: maplibregl.Point): maplibregl.PositionAnchor {
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const side = p.x < 150 ? '-left' : p.x > w - 150 ? '-right' : '';
+    return `${p.y < h / 2 ? 'top' : 'bottom'}${side}` as maplibregl.PositionAnchor;
+  }
+
+  /**
+   * Delete a thing tapped on the map with Draw closed, from its pop-up. In a
+   * field book the owner's sketch is saved at once, there being no Save button
+   * in sight; the book keeps the version before, and Undo puts it back.
+   */
+  async function deleteOnMap(f: SketchFeature, el: HTMLElement) {
+    if (!own.features.some((x) => x.id === f.id)) return;
+    const what = f.label ? `“${esc(f.label)}”` : `The ${KIND_NAMES[f.kind].toLowerCase()}`;
+    change(removeFeature(own, f.id));
+    showToggle();
+    el.innerHTML = `<div>${what} was deleted.</div><div class="popup-actions"><button type="button" data-act="undo">Undo</button></div><p class="popup-note muted" role="status"></p>`;
+    el.querySelector('[data-act="undo"]')!.addEventListener('click', () => {
+      if (own.features.some((x) => x.id === f.id)) return;
+      change(addFeature(own, f));
+      showToggle();
+      el.innerHTML = `<div>${what} is back.</div><p class="popup-note muted" role="status"></p>`;
+      void keepInBook(el);
+    });
+    await keepInBook(el);
+  }
+
+  /** In a field book, save a change made from a pop-up, and say how that went in it. */
+  async function keepInBook(el: HTMLElement) {
+    const note = el.querySelector<HTMLElement>('.popup-note');
+    if (!keeping.save || !note) return;
+    note.textContent = 'Saving to the field book…';
+    const problem = await saveToBook();
+    note.textContent = problem ?? 'Saved to the field book.';
+    note.classList.toggle('error-text', !!problem);
   }
 
   let frameRequest = 0;
@@ -1004,6 +1095,7 @@ export function initSketch(host: SketchHost) {
     if (e.key === 'Backspace' && tool) {
       e.preventDefault();
       tool.undo();
+      snapped = undefined;
       redrawDraft();
       return renderBar();
     }
