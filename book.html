@@ -25,8 +25,8 @@
         <div id="book-days" hidden></div>
         <span class="top-gap"></span>
         <div id="top-actions">
-          <button id="plan-open" class="top-btn primary" type="button" aria-controls="plan-pop" aria-expanded="false" title="Save the job as a plan: a PDF to print, or a DXF for CAD" hidden>
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6V3Z" /><path d="M14 3v5h5M9 13h7M9 17h5" /></svg><span>Save a plan</span>
+          <button id="plan-open" class="top-btn primary" type="button" aria-controls="plan-pop" aria-expanded="false" title="Draft the job as a plan: a PDF to print, or a DXF for CAD" hidden>
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11a2 2 0 0 1 0 4h-1v10a2 2 0 0 1-2 2H5a2 2 0 0 1 0-4h1V6a2 2 0 0 1 2-2Z" /><path d="M5 16h11v2a2 2 0 0 0 2 2M18 8V6a2 2 0 0 0-2-2M10 9h5M10 12h5" /></svg><span>Draft a plan</span>
           </button>
           <button id="book-share" class="top-btn" type="button" aria-controls="book-share-panel" aria-expanded="false" hidden>
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" /></svg><span>Share</span>
@@ -47,15 +47,15 @@
 
         <!-- What the top bar's buttons open, under the bar at the right. -->
         <section id="more-pop" class="pop menu-pop" aria-label="More" hidden>
-          <button type="button" data-forward="#plan-open">Save a plan</button>
+          <button type="button" data-forward="#plan-open">Draft a plan</button>
           <button type="button" data-forward="#book-share">Share</button>
           <button type="button" data-forward="#book-settings-btn">Field book settings</button>
           <button type="button" data-forward="#you-open">Lengths and storage</button>
           <button type="button" data-forward="#help-open">Help</button>
         </section>
-        <section id="plan-pop" class="pop" aria-label="Save a plan" hidden>
+        <section id="plan-pop" class="pop" aria-label="Draft a plan" hidden>
           <section id="export-row" hidden>
-            <div class="pop-head"><h2>Save a plan</h2></div>
+            <div class="pop-head"><h2>Draft a plan</h2></div>
             <div class="export-fields">
               <label for="export-sheet">Sheet</label>
               <select id="export-sheet"></select>
@@ -335,7 +335,6 @@
             <button data-basemap="streets" class="active"><span class="bm-swatch streets"></span>Streets</button>
             <button data-basemap="satellite"><span class="bm-swatch satellite"></span>Satellite</button>
             <button data-basemap="topo"><span class="bm-swatch topo"></span>Topo</button>
-            <button data-basemap="usgs" title="The USGS topographic map from The National Map: contours, names, roads and water as on a USGS quad"><span class="bm-swatch usgs"></span>USGS</button>
             <button data-basemap="grid" title="A blank sheet with the grid lines of the job's coordinate system: state plane, or its own assumed coordinates"><span class="bm-swatch grid"></span>Grid Lines</button>
           </div>
           <label id="imagery-opacity" title="How strongly the basemap shows. Turned down, the job stands out from it."

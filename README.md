@@ -2,7 +2,7 @@
 
 A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file (`.csv`, PNEZD or PENZD) and AutoCAD or Civil 3D drawings (`.dwg`), and will grow to cover other data collector formats.
 
-Try it at https://openfieldview.org/.
+Try it at https://openfieldview.org/. The [docs](https://openfieldview.org/docs) explain every part of the app for the people who use it, and [Getting Started](https://openfieldview.org/docs/getting-started) walks through it in ten steps; this README is the longer version, with how things work.
 
 There are two ways to use it:
 
@@ -11,7 +11,7 @@ There are two ways to use it:
 
 Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with COGO points in it, either way and you get:
 
-- its points on a MapLibre map (streets, satellite, topo or USGS basemap), colored by code
+- its points on a MapLibre map (streets, satellite, topo or grid lines basemap), colored by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Field measurements** in **Layers** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colors or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
@@ -29,7 +29,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
 
-**The map page** has a bar across the top with the field book's name and day, **Save a plan**, **Share**, **Settings**, Help and You (lengths in feet or meters, storage). On the left, **Files** is the one place files go in, whatever they are (jobs, points files, drawings, map layers, photos), and **Layers** switches on and off what is drawn: each file, the linework, the surface (made only when you press **Make a surface**), and the field measurements. The open job's points and lines are listed on the right under **Features**; tap one, there or on the map, for its details in the same place. **Basemap**, **Measure** and **Draw** sit over the map's top left corner. Where the screen is narrower (the controller upright, a small laptop), Features becomes the left panel's third tab.
+**The map page** has a bar across the top with the field book's name and day, **Draft a plan**, **Share**, **Settings**, Help and You (lengths in feet or meters, storage). On the left, **Files** is the one place files go in, whatever they are (jobs, points files, drawings, map layers, photos), and **Layers** switches on and off what is drawn: each file, the linework, the surface (made only when you press **Make a surface**), and the field measurements. The open job's points and lines are listed on the right under **Features**; tap one, there or on the map, for its details in the same place. **Basemap**, **Measure** and **Draw** sit over the map's top left corner. Where the screen is narrower (the controller upright, a small laptop), Features becomes the left panel's third tab.
 
 **On a phone** the map is on top and the menu is a drawer under it, with a bar between them that carries the OpenFieldView name, then the field book's name and day with a ⋯ menu for everything the wide top bar holds. **Files**, **Layers** and **Features** are pinned to the foot of the screen: each opens the drawer on itself, and tapping the one that is showing puts the drawer away for all of the map. There are three ways to share the screen: all map, the two together, and all menu. The bar's **up arrow** gives the menu more of the screen and its **down arrow** the map, a step at a time, and the scale bar is in the map's bottom left. Drag the bar to give the map or the menu more of the screen, and the split is remembered on the device. Let go near the foot of the screen and the drawer is put away; near the top, it takes the screen. Picking a point on the map opens Features beside the map to show the point's properties.
 
@@ -111,7 +111,7 @@ A `.dwg` is read in the browser, with no AutoCAD or Civil 3D and nothing sent an
 - **Its COGO points are a list of points.** A Civil 3D drawing's COGO points open like a points file: number, northing, easting, elevation and raw description, with the description as the point's code, so linework from codes, the surface and the plans work as for a job. A point's panel adds what the drawing says about it: its full description and description format, layer, point and label style, and rotations. As with a points file the coordinate system and units are chosen under the point list (the reader doesn't take them from the drawing), and points in assumed coordinates open on a plain grid and can be placed by hand.
 - **Its model space is a map layer.** Lines, arcs, circles, ellipses, polylines, splines, solid fills, hatches (as a light fill inside their boundary), text, AutoCAD points and blocks are drawn under the job in the drawing's colors, darkened where they'd vanish on the street map. Text is its true size on the ground: it reads when you zoom in, and is a faint stroke where it would be too small to read. Each drawing is listed under the **Layers** tab with a switch, zoom and remove, and a **Layers** list that switches its CAD layers on and off. Tap anything to see what it is and which layer it's on. Layers that are off, frozen or set not to plot in the drawing aren't shown.
 
-Open one from the page's **Open** box, **Add a KML, KMZ or DWG**, or by dropping it on the page; in a field book, add it like any other file. A drawing with no COGO points is a map layer only.
+Open one with **Open files** or by dropping it on the page; in a field book, add it like any other file. A drawing with no COGO points is a map layer only.
 
 **Where it goes on the map.** A drawing is in grid coordinates, so it sits where the open job's grid does: through the job's coordinate system, in the job's own coordinates on the plain grid, or wherever a job in assumed coordinates was placed by hand. It's taken to be in the job's units. With no job open it uses the field book's coordinate system, or the one chosen last on the device; if its coordinates fall outside that system (assumed coordinates do), it is shown on the plain grid instead. A drawing that can't be put where the open job is says so in its row.
 
@@ -159,7 +159,7 @@ Under **Surface** in **Layers**, switch on **Contours** (an interval that gives 
 
 ## Plans (PDF)
 
-**Save as PDF** under **Save a plan** in the top bar saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
+**Save as PDF** under **Draft a plan** in the top bar saves the open job as a drawing on one sheet. The file is made in the browser, so it works on a controller with no signal, and it is a vector PDF: lines stay sharp at any zoom and the text can be searched.
 
 - **Coordinates.** The plan is drawn in the job's own grid coordinates and units, not from the map: a point sits exactly where its stored northing and easting put it, whether those are state plane, UTM or assumed. Grid ticks are labeled with their northings and eastings. A point that has only a latitude and longitude is placed on the grid from the points that have both, and the page says how many were.
 - **Sheets.** Letter, 11 × 17 inches, and the California record of survey sheet: 18 × 26 inches with a one inch margin.
@@ -276,15 +276,14 @@ No account is needed. Someone who isn't signed in gets a robot check, and one ne
 
 ## Basemaps
 
-The **Basemap** button at the top left of the map opens a card to choose what the job is drawn over: **Streets**, **Satellite**, **Topo**, **USGS** or **Grid Lines**. The choice is remembered on the device. The card's **Opacity** slider turns the basemap down, from all of it to a tenth, fading it toward white so the points and linework stand out; each basemap keeps its own setting.
+The **Basemap** button at the top left of the map opens a card to choose what the job is drawn over: **Streets**, **Satellite**, **Topo** or **Grid Lines**. The choice is remembered on the device. The card's **Opacity** slider turns the basemap down, from all of it to a tenth, fading it toward white so the points and linework stand out; each basemap keeps its own setting.
 
 - **Streets** is OpenStreetMap, from [OpenFreeMap](https://openfreemap.org/).
 - **Satellite** is Esri World Imagery. Imagery is often a meter or more out: see [Lining up with the basemap](#lining-up-with-the-basemap). Turned under half with **Opacity**, the job is drawn in the darker colors it has on the street map. The same imagery can go [under a plan](#plans-pdf).
 - **Topo** is drawn like a printed topographic map: hill shading and brown contour lines under OpenStreetMap's water, roads, buildings and names. Contours are in feet or in meters, whichever lengths are [shown in](#units). Once a site fills the screen they are every 10 ft with every 50 ft heavier and labeled (5 m and 25 m), and wider apart further out.
-- **USGS** is the USGS topographic map from [The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map) (its USGS Topo base map service): contours, names, roads, water and land cover in the symbols of a USGS quad, with shaded relief further out. It is public domain and needs no key. It covers the United States only, and its tiles stop at about 1:9,000, so closer in they are enlarged. Its contours are the USGS's own, not the ones **Topo** draws.
 - **Grid Lines** is a blank sheet with the grid of the job's coordinate system drawn on it, labeled in northings and eastings: State Plane (or whatever the job is in), or the job's own assumed coordinates. The lines are straight on the grid, so on the map they lean by the grid's convergence.
 
-Whose each map is doesn't take room on the map. The credits its sources ask for (OpenFreeMap, OpenMapTiles and OpenStreetMap for the street and topo maps, Esri and its imagery providers for the satellite, the terrain's sources for the topo, USGS The National Map for the USGS map) are in small print for the basemap on show, at the foot of the Basemap card. The other pages name them in their footer, and a plan with imagery carries its credit on the sheet.
+Whose each map is doesn't take room on the map. The credits its sources ask for (OpenFreeMap, OpenMapTiles and OpenStreetMap for the street and topo maps, Esri and its imagery providers for the satellite, the terrain's sources for the topo) are in small print for the basemap on show, at the foot of the Basemap card. The other pages name them in their footer, and a plan with imagery carries its credit on the sheet.
 
 The topo elevations are public data, the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open data set: about a 10 m grid in the United States, from the USGS. They show the lie of the land around a site. They are not the survey, and no substitute for one: the job's own [surface](#surface-dtm) and its contours are drawn over them, darker. The hill shading and the contour lines are worked out in the browser from the elevation tiles (`topo.ts`, `terrain.ts`, with [maplibre-contour](https://github.com/onthegomap/maplibre-contour)).
 

@@ -1,0 +1,798 @@
+// The docs: what every part of OpenFieldView does (/docs), and a first
+// walk through it with pictures (/docs/getting-started). Written for the
+// crew and the office, not for developers: the README has the rest.
+
+import { useEffect, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
+import { Icon } from './icons';
+
+/** A picture from the walk-through, with what it shows. */
+function Shot({ src, alt, wide = false }: { src: string; alt: string; wide?: boolean }) {
+  return (
+    <figure className={wide ? 'shot wide' : 'shot'}>
+      <img src={src} alt={alt} loading="lazy" />
+    </figure>
+  );
+}
+
+/** A key on the keyboard or a word to type. */
+const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
+
+/** The tab's title while the page is open, and the site's again after. */
+function useTitle(title: string) {
+  useEffect(() => {
+    const before = document.title;
+    document.title = title;
+    return () => {
+      document.title = before;
+    };
+  }, [title]);
+}
+
+/** Scroll to the section the address names, once the page has drawn. */
+function useHashScroll() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash]);
+}
+
+interface Section {
+  id: string;
+  icon: string;
+  title: string;
+  body: ReactNode;
+}
+
+const SECTIONS: Section[] = [
+  {
+    id: 'start',
+    icon: 'arrow',
+    title: 'Start here',
+    body: (
+      <>
+        <p>
+          OpenFieldView puts a survey crew's field files on a map: Trimble Access jobs, Carlson raw files, points files, Civil 3D drawings and Google Earth layers,
+          on the controller, a phone or the office desktop. There are two ways to use it.
+        </p>
+        <ul>
+          <li>
+            <strong>Open a file without an account</strong> in the <a href="/viewer">Viewer</a>. The file is read in your browser and never leaves the device.
+          </li>
+          <li>
+            <strong>Keep a job's files in a field book.</strong> With a free account, a field book holds a job's files, layers and photos together, day by day, at
+            one link the crew can open.
+          </li>
+        </ul>
+        <p>
+          New to it? The <Link to="/docs/getting-started">Getting Started tour</Link> walks through a job from the first file to a plan, in about five minutes.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'field-books',
+    icon: 'books',
+    title: 'Field books',
+    body: (
+      <>
+        <p>
+          A field book is everything for one job: data collector files, drawings, map layers, photos, feature libraries and geoid models. There is nothing to set
+          up. Make one from <strong>Your field books</strong> with <strong>New field book</strong>, give it a name (the job number and a few words is plenty), and
+          add files.
+        </p>
+        <h3>Adding files</h3>
+        <ul>
+          <li>
+            <strong>Add a folder</strong> takes the job's whole folder from the controller, photos included, and sends only what the book doesn't have yet. Chrome,
+            on Android too, remembers the folder, so the next day it's one tap on <strong>Add what's new from</strong> and the folder's name. On a desktop you can also drop a folder or files anywhere
+            on the page.
+          </li>
+          <li>
+            <strong>Add files</strong> picks single files. Everything goes in the same way, whatever it is: Files is the one place files go in.
+          </li>
+          <li>
+            A file you add again becomes a <strong>new version</strong> of the one before, not a second copy. It's matched by name, and a job file also by its
+            points, so a job saved under a new name is still recognized. A file that hasn't changed is skipped. Earlier versions stay in the book under{' '}
+            <strong>More</strong>, where a wrong guess can be put right.
+          </li>
+          <li>
+            Each account can hold 100 MB unless the site's admin says otherwise, and one file can be up to 95 MB. Photos are shrunk to 2000 pixels on the long side
+            before they're sent, keeping their time and GPS position; <strong>Keep original photos</strong> on your Account page turns that off.
+          </li>
+        </ul>
+        <h3>Days</h3>
+        <p>
+          Every day with uploads has its own page. The day picker in the top bar shows the book as it stood at the end of that day, and the plain link is always
+          the latest. Files added or changed on the day you're looking at are marked <strong>New</strong> and <strong>Updated</strong>. See{' '}
+          <a href="#what-changed">What changed</a> for comparing two days.
+        </p>
+        <h3>Sharing</h3>
+        <p>
+          A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
+          it from <strong>Share</strong> in the top bar. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
+          <strong>Settings</strong> and tell them what it is. Only you, the owner, can add or remove files, save a sketch or change the settings.
+        </p>
+        <h3>Settings</h3>
+        <ul>
+          <li>
+            <strong>Name</strong>: rename the book at any time; the link stays the same.
+          </li>
+          <li>
+            <strong>Password to view</strong>: set, change or remove it.
+          </li>
+          <li>
+            <strong>Coordinate system</strong>: for files that don't say their own, such as Carlson RW5 and points files. Job files that carry a coordinate system
+            keep using theirs.
+          </li>
+          <li>
+            <strong>Delete this field book</strong>: removes it and every file in it, for good.
+          </li>
+        </ul>
+        <p>
+          <strong>Download all as a zip</strong>, under the files, saves every file in the book, earlier versions included, in a folder for each day.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'files',
+    icon: 'file',
+    title: 'Files it reads',
+    body: (
+      <>
+        <table className="doc-table">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>What you get</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                Trimble Access job <code>.job</code>
+              </td>
+              <td>
+                Straight off the controller, no export needed: points, codes and attributes, GNSS and total station shots, the site calibration and the RTK bases.
+                Elevations need the job's geoid model: add its <code>.ggf</code> file from the controller's <code>Trimble Data/System Files</code> once.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                JobXML <code>.jxl</code>
+              </td>
+              <td>The same as a job file, exported from Trimble Access or Business Center.</td>
+            </tr>
+            <tr>
+              <td>
+                Trimble Business Center <code>.vce</code>
+              </td>
+              <td>The project's points with TBC's own coordinates, and its hand-edited linework.</td>
+            </tr>
+            <tr>
+              <td>
+                Carlson SurvCE / SurvPC <code>.rw5</code>
+              </td>
+              <td>Side shots, traverses, angle sets and GPS points, reduced from the raw observations. Pick its coordinate system under Files.</td>
+            </tr>
+            <tr>
+              <td>
+                Points file <code>.csv</code>
+              </td>
+              <td>
+                One point to a line: point, northing, easting, elevation, description (PNEZD) or easting first (PENZD). Pick its coordinate system, units and
+                column order under Files.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                AutoCAD and Civil 3D <code>.dwg</code>
+              </td>
+              <td>COGO points as a list of points, and the drawing's lines, text and blocks as a map layer with its CAD layers. Drawings saved as 2004 to 2018 and later.</td>
+            </tr>
+            <tr>
+              <td>
+                Google Earth <code>.kml</code> <code>.kmz</code>
+              </td>
+              <td>Survey areas, control, limits of work: drawn under the job in their own styles, with their folders.</td>
+            </tr>
+            <tr>
+              <td>
+                Feature library <code>.fxl</code>
+              </td>
+              <td>Trimble's feature definitions: colors, line styles, symbols and control codes for the linework.</td>
+            </tr>
+            <tr>
+              <td>
+                Photos <code>.jpg</code> <code>.png</code>
+              </td>
+              <td>Kept in the book, and shown with the point whose attributes name them.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>Every file is read in the browser. In the Viewer nothing is sent anywhere; in a field book, the files you add are stored with the book.</p>
+      </>
+    ),
+  },
+  {
+    id: 'map-page',
+    icon: 'map',
+    title: 'Finding your way around the map',
+    body: (
+      <>
+        <ul>
+          <li>
+            <strong>The top bar</strong> has the book's name and the day it shows, then <strong>Draft a plan</strong>, <strong>Share</strong>,{' '}
+            <strong>Settings</strong>, Help <Icon name="help" /> and You (feet or meters, your storage, your field books).
+          </li>
+          <li>
+            <strong>Files</strong>, on the left, is where files go in and where the book's files are listed, each with Download and More.
+          </li>
+          <li>
+            <strong>Layers</strong>, beside it, switches on and off what is drawn: each file, the linework, the surface and the field measurements. Nothing is
+            added here.
+          </li>
+          <li>
+            <strong>Features</strong>, on the right, lists the open job's points. Tap one, there or on the map, and its details open in the same place.
+          </li>
+          <li>
+            <strong>Basemap</strong>, <strong>Measure</strong> and <strong>Draw</strong> sit over the map's top left corner, and the zoom buttons and{' '}
+            <strong>Find my location</strong> at its top right.
+          </li>
+        </ul>
+        <p>On a narrower screen, such as the controller held upright, Features becomes the left panel's third tab.</p>
+        <h3>On a phone</h3>
+        <p>
+          The map is on top and the menu is a drawer under it. <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> stay at the foot of
+          the screen: each opens the drawer on itself, and tapping the one that's showing puts the drawer away for all of the map. Drag the bar with the
+          OpenFieldView name to share the screen your way, or use its arrows: up gives the menu more, down gives the map more. The top bar's buttons are under{' '}
+          <strong>⋯</strong>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'features',
+    icon: 'points',
+    title: 'Points and lines',
+    body: (
+      <>
+        <p>
+          <strong>Features</strong> lists every point of the open job. Type in <strong>Filter by name or code</strong> to narrow it, and color the points on the
+          map by their <strong>Code</strong> or by their <strong>Type</strong> (how they were measured: GNSS, total station, keyed in).
+        </p>
+        <p>A point's details, from a tap on it or on its row:</p>
+        <ul>
+          <li>its coordinates in the job's units, latitude and longitude, ellipsoid height, and the combined scale factor at the point</li>
+          <li>links that open it in Google Maps, Apple Maps or Organic Maps, to drive to a control point</li>
+          <li>how it was measured, with GNSS precisions and satellites, or the total station setup and observation</li>
+          <li>the feature attributes the crew recorded, and any photos they name</li>
+          <li>the lines through it; ↑ and ↓ step along them</li>
+        </ul>
+        <p>
+          A tap on a line gives its <strong>grid and ground distance</strong> (or perimeter and area), slope distance, radius and elevation range, the feature's
+          definition and its attributes along the line, and its points. <strong>Calibration</strong> shows a GNSS job's site calibration and its residuals, and{' '}
+          <strong>Job info</strong> the job's properties, coordinate system and units.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'linework',
+    icon: 'draw',
+    title: 'Linework and feature libraries',
+    body: (
+      <>
+        <p>
+          Points with the same line code are joined in the order they were shot, the way Trimble Access and Business Center do it. Control codes after the feature
+          code shape the line. Without a library the Caltrans control codes are used:
+        </p>
+        <table className="doc-table compact">
+          <tbody>
+            <tr>
+              <td>
+                <K>BL</K> <K>EL</K>
+              </td>
+              <td>begin and end a line</td>
+            </tr>
+            <tr>
+              <td>
+                <K>BC</K> <K>EC</K>
+              </td>
+              <td>begin and end a smooth curve</td>
+            </tr>
+            <tr>
+              <td>
+                <K>CL</K>
+              </td>
+              <td>close the line</td>
+            </tr>
+            <tr>
+              <td>
+                <K>JP 1001</K>
+              </td>
+              <td>join to point 1001</td>
+            </tr>
+            <tr>
+              <td>
+                <K>R3</K> <K>C3</K> <K>C2 1.5</K>
+              </td>
+              <td>a rectangle from three shots, a circle through three points, a circle of radius 1.5</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Add a Trimble feature library (<code>.fxl</code>) under <strong>Layers › Linework › Feature library</strong> to use its own control codes and draw each
+          feature as it defines it: colors, dashes, guardrail posts and fence crosses, symbols, fills and offset lines. A library is kept on the device, and a job
+          that names the library it was coded with picks it up by itself. The site's admin can also share libraries with everyone; they're listed as "(shared)".
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'layers',
+    icon: 'layers',
+    title: 'Layers',
+    body: (
+      <>
+        <ul>
+          <li>
+            <strong>Files</strong>: a switch for each file the book draws. One job is open in full at a time; the book's other jobs and points files are drawn as
+            gray points, and a tap opens one.
+          </li>
+          <li>
+            <strong>Linework</strong>: the lines from feature codes, and the feature library they're drawn with.
+          </li>
+          <li>
+            <strong>Surface</strong>: see <a href="#surface">Surface</a>.
+          </li>
+          <li>
+            <strong>Field measurements</strong>: a line from each total station setup to every point shot from it, and each GNSS baseline from the base. Both start
+            off.
+          </li>
+          <li>
+            <strong>Map layers and drawings</strong>: each KML layer and drawing with its folders or CAD layers to switch on and off, a zoom button, and for KML
+            whether its coordinates are WGS84 or NAD83.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'basemaps',
+    icon: 'map',
+    title: 'Basemaps',
+    body: (
+      <>
+        <p>
+          <strong>Basemap</strong>, over the map's top left, opens a card to choose what the job is drawn over. The choice is remembered on the device.
+        </p>
+        <ul>
+          <li>
+            <strong>Streets</strong>: OpenStreetMap.
+          </li>
+          <li>
+            <strong>Satellite</strong>: Esri World Imagery.
+          </li>
+          <li>
+            <strong>Topo</strong>: hill shading and contours from public elevation data, under the streets. Not the survey: the job's own{' '}
+            <a href="#surface">surface</a> is drawn over it.
+          </li>
+          <li>
+            <strong>Grid Lines</strong>: a blank sheet with the grid of the job's coordinate system, labeled in northings and eastings.
+          </li>
+        </ul>
+        <p>
+          <strong>Opacity</strong> turns the basemap down so the points and linework stand out. <strong>Line up with the job</strong> has the NAD83 to WGS84 shift
+          (about 1.5 m in California, on unless you switch it off) and <strong>Drag the imagery to align</strong>, for imagery that's a meter or more out: drag it
+          under the survey, and the offset is kept for the job. Whose each map is is in small print at the foot of the card.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'what-changed',
+    icon: 'changes',
+    title: 'What changed',
+    body: (
+      <>
+        <p>
+          From a book's second day on, <strong>Show what changed since</strong> at the top of Files marks the day's work on the map: a green ring around each new
+          point, orange for one that moved (with a line back to where it was), blue for one that was recoded, and a red cross where a point used to be. The list
+          under it says how far each point moved, and a tap goes to it. It compares with the day before unless you pick an earlier day, and the comparison is part
+          of the link, so whoever you send it to sees the same thing.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'measure',
+    icon: 'measure',
+    title: 'Measure',
+    body: (
+      <>
+        <p>
+          <strong>Measure</strong> gives the bearing and distances between places you tap. Tap one, then another; each tap after that adds a leg, with a total.{' '}
+          <strong>Undo</strong> takes the last back, <strong>Clear</strong> starts again and <strong>Done</strong> puts it away.
+        </p>
+        <ul>
+          <li>A tap on or beside a point takes the point's own coordinates. Otherwise it takes the nearest corner of anything drawn, or the place tapped.</li>
+          <li>
+            The bearing is a grid bearing written the surveyor's way, <code>N 45°13'57" E</code>.
+          </li>
+          <li>
+            <strong>Grid</strong> and <strong>ground</strong> distance are the largest numbers. Ground is grid divided by the combined scale factor, worked out
+            along the line from the projection and the ellipsoid heights, with its two parts shown so it can be checked by hand.
+          </li>
+          <li>Also shown: the change in northing and easting, and between two points with elevations, the change in elevation and the slope distance.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'draw',
+    icon: 'draw',
+    title: 'Draw',
+    body: (
+      <>
+        <p>
+          <strong>Draw</strong> marks up the map for the crew: the limits of tomorrow's work, a route in, where to park, a note. It isn't survey data and never
+          changes the job's points.
+        </p>
+        <ul>
+          <li>
+            <strong>Tools</strong>: point, line, polygon, rectangle, circle and note. Tap the map for each point, then <strong>Done</strong>. A tap beside one of the
+            job's points takes its exact coordinates.
+          </li>
+          <li>
+            <strong>Select</strong> to pick something: drag its handles to reshape it, give it a name and one of seven colors, <strong>Reverse direction</strong>,
+            or <strong>Delete</strong> it. Undo and Redo (<K>Ctrl</K> <K>Z</K>, <K>Ctrl</K> <K>Y</K>) step through every change.
+          </li>
+          <li>
+            In a field book, the owner presses <strong>Save to the field book</strong> and everyone who opens it sees the sketch. A visitor can draw for their own
+            eyes; it stays on their device. Lines, shapes and circles go on the job's plans.
+          </li>
+        </ul>
+        <h3>Typed commands</h3>
+        <p>The box under the tools takes the commands a CAD or TBC user would type. Type ? for the list.</p>
+        <table className="doc-table compact">
+          <tbody>
+            <tr>
+              <td>
+                <K>L 101 102 103</K>
+              </td>
+              <td>a line through three of the job's points</td>
+            </tr>
+            <tr>
+              <td>
+                <K>REC 5000,5000 @100,50</K>
+              </td>
+              <td>a rectangle 100 north by 50 east from a corner</td>
+            </tr>
+            <tr>
+              <td>
+                <K>C 101 25</K>
+              </td>
+              <td>a circle of radius 25 about point 101</td>
+            </tr>
+            <tr>
+              <td>
+                <K>T 101 Stay off the fresh concrete</K>
+              </td>
+              <td>a note at point 101</td>
+            </tr>
+            <tr>
+              <td>
+                <K>@150&lt;N45-30E</K>
+              </td>
+              <td>a point 150 away on a bearing from the last one (also an azimuth, 45.5 or 45-30-00)</td>
+            </tr>
+            <tr>
+              <td>
+                <K>REV</K> <K>E</K> <K>U</K> <K>Z</K>
+              </td>
+              <td>reverse, erase, undo, zoom</td>
+            </tr>
+          </tbody>
+        </table>
+      </>
+    ),
+  },
+  {
+    id: 'plans',
+    icon: 'plan',
+    title: 'Draft a plan',
+    body: (
+      <>
+        <p>
+          <strong>Draft a plan</strong>, in the top bar, saves the open job as a drawing on one sheet, made in the browser so it works with no signal.
+        </p>
+        <ul>
+          <li>
+            <strong>Sheet</strong>: letter, 11 × 17, or the 18 × 26 record of survey sheet.
+          </li>
+          <li>
+            <strong>Area</strong>: the whole job, or what the map shows.
+          </li>
+          <li>
+            <strong>Scale</strong>: the largest engineer's scale the job fits at (1" = 20', 30', 40'…), or one you pick.
+          </li>
+          <li>Point names, and if you like elevations and codes, kept clear of each other; a long job turned to fit the sheet, with the north arrow turned too.</li>
+          <li>Satellite imagery under the plan, at a strength you choose (PDF only).</li>
+          <li>The title strip gives the days the field data was measured and the day the plan was prepared.</li>
+        </ul>
+        <p>
+          <strong>Save as PDF</strong> gives a vector PDF with layers. <strong>Save as DXF</strong> gives the job in its own grid coordinates for AutoCAD, Civil 3D
+          or BricsCAD, on the feature library's layers, with the same sheet as a layout.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'surface',
+    icon: 'surface',
+    title: 'Surface',
+    body: (
+      <>
+        <p>
+          A surface isn't made until you ask: press <strong>Make a surface</strong> under <strong>Layers › Surface</strong>. It's a TIN of the job's ground shots
+          (the ones the crew coded as ground, or all coded shots when nothing says), with the lines through them as breaklines. Then switch on{' '}
+          <strong>Contours</strong>, <strong>Elevation colors</strong> and <strong>Hillshade</strong>.
+        </p>
+        <p>
+          <strong>3D</strong> on the map tilts the surface to turn it with two fingers or a right-drag, its heights drawn up to ten times over so a flat site
+          shows its shape. Breaklines that cross are ringed in pink and listed, so they can be fixed in the field.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'coordinates',
+    icon: 'points',
+    title: 'Coordinate systems',
+    body: (
+      <>
+        <p>
+          Trimble jobs carry their coordinate system, and NAD83(2011) California State Plane zones are recognized from the zone name. Files that don't say theirs
+          (RW5, points files, drawings) get one from the box under <strong>Files</strong>: pick a California zone or UTM zone, or type an EPSG code or a proj4
+          string. In a field book, the owner's choice is kept with the book, so everyone sees the points in the same place.
+        </p>
+        <h3>Jobs in assumed coordinates</h3>
+        <p>
+          A job on an assumed grid (say N 5000, E 5000) isn't anywhere on the earth yet. It opens on a plain grid in its own coordinates. To see it over the map,{' '}
+          <strong>Place on the map</strong>: drag it into place, turn it with the knob or type a rotation, and press Done.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'units',
+    icon: 'measure',
+    title: 'Feet or meters',
+    body: (
+      <p>
+        Lengths are shown in US survey feet unless you choose meters, under <strong>Show lengths in</strong> in the You menu on the map, in the Measure bar, or on
+        your Account page. It's your own choice, kept on the device and on your account. A job recorded in international feet keeps its own foot.
+      </p>
+    ),
+  },
+  {
+    id: 'ai',
+    icon: 'ai',
+    title: 'Use with AI',
+    body: (
+      <p>
+        Claude, ChatGPT and other assistants can read a field book: give one the link and ask what was shot, how far apart two points are, or what moved since
+        yesterday. An assistant that works in your browser can drive the map too: look, measure, draw and draft a plan while you watch. It can't upload, delete or
+        change a field book. <Link to="/ai">How to set it up</Link>.
+      </p>
+    ),
+  },
+  {
+    id: 'account',
+    icon: 'account',
+    title: 'Your account',
+    body: (
+      <ul>
+        <li>The Account page shows how much of your storage is used across all your field books, each version of each file included.</li>
+        <li>Choose feet or meters, keep original photos, change your password, or delete your account and everything in it.</li>
+        <li>Without an account, the Viewer still opens any file on the device, and nothing is sent anywhere.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'help',
+    icon: 'help',
+    title: 'When something goes wrong',
+    body: (
+      <p>
+        <strong>Report a problem</strong>, under Help <Icon name="help" /> on the map and at the foot of every page, sends a note to whoever runs the site, with the
+        file if you choose to attach it. OpenFieldView is open source: the code, and what's planned, are on{' '}
+        <a href="https://github.com/hallahan/OpenFieldView">GitHub</a>.
+      </p>
+    ),
+  },
+];
+
+export function Docs() {
+  useHashScroll();
+  useTitle('Docs · OpenFieldView');
+  return (
+    <div className="docs">
+      <nav className="docs-toc" aria-label="On this page">
+        <Link className="toc-tour" to="/docs/getting-started">
+          <Icon name="arrow" />
+          Getting Started tour
+        </Link>
+        <ul>
+          {SECTIONS.map((s) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`}>
+                <Icon name={s.icon} />
+                {s.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <article className="docs-body">
+        <h1>OpenFieldView docs</h1>
+        <p className="lede">What every part of OpenFieldView does, and where to find it.</p>
+        {SECTIONS.map((s) => (
+          <section key={s.id} id={s.id}>
+            <h2>
+              <Icon name={s.icon} />
+              {s.title}
+            </h2>
+            {s.body}
+          </section>
+        ))}
+      </article>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ the tour
+
+interface Step {
+  title: string;
+  body: ReactNode;
+  /** A picture of the page; `tall` for one of a phone. */
+  shot?: { src: string; alt: string; tall?: boolean };
+}
+
+const STEPS: Step[] = [
+  {
+    title: 'Look around with the sample job',
+    body: (
+      <p>
+        No account needed. Open the <a href="/viewer">Viewer</a> and press <strong>Look around with a sample job</strong>: a small topo survey in Walnut Creek,
+        with GNSS and total station shots. Or press <strong>Open files</strong> and pick a job of your own; it's read on your device and goes nowhere.
+      </p>
+    ),
+    shot: { src: '/docs/tour-viewer.jpg', alt: 'The Viewer with the sample job open: points on the street map, the point list on the right' },
+  },
+  {
+    title: 'Make an account and a field book',
+    body: (
+      <p>
+        <Link to="/signup">Sign up</Link> with an email and a password. On <strong>Your field books</strong>, press <strong>New field book</strong> and name it,
+        say "12-345 Main Street topo". It opens on the map, ready for files.
+      </p>
+    ),
+    shot: { src: '/docs/tour-new-book.jpg', alt: 'A new, empty field book with Add a folder and Add files' },
+  },
+  {
+    title: "Add the day's files",
+    body: (
+      <p>
+        Press <strong>Add a folder</strong> and pick the job's folder on the controller (or on a desktop, drop the files on the page). Job files, points files,
+        drawings, Google Earth layers and photos all go in the same way. Do the same at the end of each day: only what's new is sent.
+      </p>
+    ),
+    shot: { src: '/docs/tour-files.jpg', alt: 'The field book after adding files: the files on the left, the points on the map and in Features' },
+  },
+  {
+    title: 'Tap a point',
+    body: (
+      <p>
+        Tap any point on the map, or its row under <strong>Features</strong>, for everything about it: coordinates, the combined scale factor, how it was measured,
+        the crew's attributes and photos, and links to drive there in Google, Apple or Organic Maps.
+      </p>
+    ),
+    shot: { src: '/docs/tour-point.jpg', alt: "A point's details in the Features panel" },
+  },
+  {
+    title: 'Switch what is shown',
+    body: (
+      <p>
+        <strong>Layers</strong> switches each file, the linework and the field measurements on and off. Press <strong>Make a surface</strong> for contours.{' '}
+        <strong>Basemap</strong> picks streets, satellite, topo or a blank sheet with grid lines, and how strongly it shows.
+      </p>
+    ),
+    shot: { src: '/docs/tour-layers.jpg', alt: 'The Layers tab with a surface made, contours on the map, and the Basemap card open' },
+  },
+  {
+    title: 'Measure',
+    body: (
+      <p>
+        Press <strong>Measure</strong>, tap two points, and read the bearing and the grid and ground distance between them. Keep tapping to add legs.
+      </p>
+    ),
+    shot: { src: '/docs/tour-measure.jpg', alt: 'Measuring between two points: the bearing, grid and ground distance' },
+  },
+  {
+    title: 'Draw for the crew',
+    body: (
+      <p>
+        Press <strong>Draw</strong> to mark tomorrow's work: a rectangle around it, a note where to park. Tap the map, or type a command such as{' '}
+        <K>REC 101 @100,60</K>. Press <strong>Save to the field book</strong> and the crew sees it too.
+      </p>
+    ),
+    shot: { src: '/docs/tour-draw.jpg', alt: 'A work area and a note drawn on the map, with the drawing tools' },
+  },
+  {
+    title: 'Draft a plan',
+    body: (
+      <p>
+        <strong>Draft a plan</strong>, in the top bar, makes a PDF to print or a DXF for CAD at an engineer's scale, in the job's own coordinates.
+      </p>
+    ),
+    shot: { src: '/docs/tour-plan.jpg', alt: 'The Draft a plan card: sheet, area, scale and labels' },
+  },
+  {
+    title: 'Send the link',
+    body: (
+      <p>
+        <strong>Share</strong> has the book's link to copy into a text or an email. Anyone with it can open the book on a controller, a phone or a desktop. Set a
+        password under <strong>Settings</strong> if the job calls for one.
+      </p>
+    ),
+    shot: { src: '/docs/tour-share.jpg', alt: 'The Share card with the link to copy' },
+  },
+  {
+    title: 'In the field, on a phone',
+    body: (
+      <p>
+        On a phone the map is on top, with <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> at the foot of the screen. Tap one to open
+        it under the map, and drag the bar to give the map more room. The next day, the day picker shows each day, and{' '}
+        <strong>Show what changed since</strong> marks what moved.
+      </p>
+    ),
+    shot: { src: '/docs/tour-phone.jpg', alt: 'The field book on a phone, with Files, Layers and Features at the foot of the screen', tall: true },
+  },
+];
+
+export function Tour() {
+  useTitle('Getting Started · OpenFieldView');
+  return (
+    <div className="tour-page">
+      <header className="tour-head">
+        <p className="kicker">
+          <Link to="/docs">Docs</Link> › Getting Started
+        </p>
+        <h1>Getting Started</h1>
+        <p className="lede">From the first file to a plan for the office, in ten steps and about five minutes.</p>
+      </header>
+      <ol className="tour-steps">
+        {STEPS.map((s, i) => (
+          <li key={s.title}>
+            <div className="tour-text">
+              <span className="step-n">{i + 1}</span>
+              <h2>{s.title}</h2>
+              {s.body}
+            </div>
+            {s.shot && <Shot src={s.shot.src} alt={s.shot.alt} wide={!s.shot.tall} />}
+          </li>
+        ))}
+      </ol>
+      <p className="tour-next">
+        That's the tour. <Link to="/docs">The docs</Link> go through every part of OpenFieldView, and <Link to="/ai">Use with AI</Link> shows how to hand a field
+        book to an assistant.
+      </p>
+      <p className="map-credits">Maps in these pictures: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Sample data.</p>
+    </div>
+  );
+}

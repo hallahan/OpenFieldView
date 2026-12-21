@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api, bookPath, formatDay, thumbUrl, type BookCard, type User } from '../api';
 import { formatBytes } from '../util';
-import { useSession } from './App';
+import { MapCredits, useSession } from './App';
+import { GitHubMark, GITHUB, Icon } from './icons';
 import { Meter } from './parts';
 
 export function Home() {
@@ -13,69 +14,213 @@ export function Home() {
 
 // ------------------------------------------------------------------ signed out
 
+/** What it reads, by the name a crew knows each file by. */
+const FORMATS: [string, string][] = [
+  ['Trimble Access jobs', '.job .jxl'],
+  ['Trimble Business Center', '.vce'],
+  ['Carlson SurvCE / SurvPC', '.rw5'],
+  ['Points files', '.csv PNEZD / PENZD'],
+  ['AutoCAD and Civil 3D', '.dwg'],
+  ['Google Earth', '.kml .kmz'],
+  ['Feature libraries', '.fxl'],
+  ['Photos', '.jpg .png'],
+];
+
+const STEPS: { icon: string; title: string; text: string }[] = [
+  { icon: 'books', title: 'Make a field book', text: 'One for each job, named with the job number. It takes a second and there is nothing to set up.' },
+  {
+    icon: 'folder',
+    title: "Add the day's files",
+    text: "Add the job's folder from the controller at the end of each day. Only what's new is sent, and a file sent again becomes a new version.",
+  },
+  { icon: 'link', title: 'Send one link', text: 'The crew and the office open it on a controller, a phone or a desktop, no account needed. Add a simple password when the job calls for it.' },
+];
+
+const TOUR: { icon: string; title: string; text: string }[] = [
+  { icon: 'points', title: 'Points and linework', text: 'Total station and GNSS shots together, site calibrations, and lines from your feature codes and FXL library, tap one for everything about it.' },
+  { icon: 'changes', title: 'What changed since yesterday', text: 'Each day has its own page. The map rings what was added, moved or recoded, and marks what was removed.' },
+  { icon: 'measure', title: 'Measure', text: 'Bearing, grid and ground distance between any two points or places, with the combined scale factor worked out along the line.' },
+  { icon: 'draw', title: 'Draw for the crew', text: "Mark tomorrow's work area or leave a note, by tapping or with typed CAD commands. It's saved in the field book." },
+  { icon: 'plan', title: 'Draft a plan', text: "A PDF or DXF at an engineer's scale on letter, 11 × 17 or a record of survey sheet, in the job's own coordinates." },
+  { icon: 'surface', title: 'A surface when you want one', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines, flat or tilted in 3D.' },
+  { icon: 'layers', title: 'Drawings and map layers', text: 'Civil 3D and AutoCAD drawings and Google Earth layers under the job, with their layers to switch on and off.' },
+  { icon: 'phone', title: 'Made for the field', text: 'Big targets for the Trimble TSC710 and phones. Files you open without an account never leave the device.' },
+];
+
 function Welcome({ offline }: { offline: string }) {
   return (
-    <>
+    <div className="welcome">
       <section className="hero">
-        <h1>A field book for every job</h1>
-        <p className="lede">
-          Drop in the day's Trimble and Carlson field files and see them on a map. Keep each job's files, layers and photos together, day by day, and give the
-          crew one link.
-        </p>
-        <div className="hero-actions">
-          {!offline && (
-            <Link className="btn primary big" to="/signup">
-              Create a free account
+        <div className="hero-text">
+          <p className="kicker">Free and open source, for land surveyors</p>
+          <h1>A field book for every job</h1>
+          <p className="lede">
+            Drop in the day's Trimble and Carlson field files and see them on a map, on the controller, a phone or the office desktop. Keep each job's files
+            together, day by day, and give the crew one link.
+          </p>
+          <div className="hero-actions">
+            {!offline && (
+              <Link className="btn primary big" to="/signup">
+                Create a free account
+              </Link>
+            )}
+            <a className="btn big" href="/viewer">
+              <Icon name="map" />
+              Open a file, no account needed
+            </a>
+          </div>
+          {offline && <p className="muted">{offline}</p>}
+          <p className="hero-more">
+            <Link to="/docs/getting-started">
+              New here? Take the five-minute tour <Icon name="arrow" />
             </Link>
-          )}
-          <a className="btn big" href="/viewer">
-            Open a file without an account
-          </a>
+          </p>
         </div>
-        {offline && <p className="muted">{offline}</p>}
+        <figure className="hero-shot">
+          <div className="window">
+            <div className="window-bar" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+            <img src="/home/desktop.jpg" width="1200" height="750" alt="A field book on the map: its points, contours, a sketch for the crew and the details of one point" />
+          </div>
+          <img className="phone-shot" src="/home/phone.jpg" width="390" height="844" alt="The same field book on a phone" />
+          <figcaption>Sample data. Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.</figcaption>
+        </figure>
       </section>
-      <section className="features">
-        <article>
-          <h2>Your field data, on a map</h2>
-          <p>
-            Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points in a CSV (PNEZD or PENZD), AutoCAD and Civil 3D drawings (.dwg) and KML or KMZ layers. Mixed total station and
-            GNSS shots, site calibrations, linework from your feature codes, contours and a surface.
-          </p>
-        </article>
-        <article>
-          <h2>One place per job</h2>
-          <p>
-            A field book holds everything for a job. Each day's uploads get their own address, and a file you upload again is kept as a new version of the one
-            before.
-          </p>
-        </article>
-        <article>
-          <h2>One link for the crew</h2>
-          <p>Anyone with the link can open a field book on a controller, a phone or a desktop. Add a simple password when a job calls for it.</p>
-        </article>
-        <article>
-          <h2>Works with your AI assistant</h2>
-          <p>
-            Give Claude, ChatGPT or another assistant a field book and ask what was shot, how far apart two points are or what moved since yesterday. In your
-            browser it can work the map for you. <Link to="/ai">Use with AI</Link>
-          </p>
-        </article>
-        <article>
-          <h2>Free and open source</h2>
-          <p>No subscription. Files you open without an account never leave your device. The code is on GitHub under the Apache 2.0 license.</p>
-        </article>
+
+      <section className="formats" aria-label="What it reads">
+        <h2>Reads the files your crew already has</h2>
+        <ul>
+          {FORMATS.map(([name, ext]) => (
+            <li key={name}>
+              <strong>{name}</strong>
+              <code>{ext}</code>
+            </li>
+          ))}
+        </ul>
       </section>
-    </>
+
+      <section className="steps">
+        <h2>How it works</h2>
+        <ol>
+          {STEPS.map((s, i) => (
+            <li key={s.title}>
+              <span className="step-n">{i + 1}</span>
+              <Icon name={s.icon} />
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="tour">
+        <h2>On the map</h2>
+        <ul>
+          {TOUR.map((t) => (
+            <li key={t.title}>
+              <Icon name={t.icon} />
+              <h3>{t.title}</h3>
+              <p>{t.text}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="tour-more">
+          <Link to="/docs">
+            Everything it does, in the docs <Icon name="arrow" />
+          </Link>
+        </p>
+      </section>
+
+      <section className="ai-band">
+        <div>
+          <p className="kicker">
+            <Icon name="ai" /> Use with AI
+          </p>
+          <h2>Ask your field book</h2>
+          <p>
+            Give Claude, ChatGPT or another AI assistant a field book's link and ask in plain words: what was shot today, how far apart two points are, what moved
+            since yesterday. In your browser it can work the map for you, too.
+          </p>
+          <Link className="btn big ai-btn" to="/ai">
+            <Icon name="ai" />
+            Set it up
+          </Link>
+        </div>
+        <figure className="ai-talk" aria-label="An example conversation, with made-up data">
+          <figcaption>An example, with made-up data</figcaption>
+          <p className="ai-said you">What did the crew shoot on Main St. today?</p>
+          <div className="ai-said it">
+            <p>212 points on December 18: 148 GNSS and 64 total station shots from two setups. Most are edge of pavement and curb, plus 9 trees and 3 manholes.</p>
+          </div>
+          <p className="ai-said you">Did anything move since yesterday?</p>
+          <div className="ai-said it">
+            <p>Two control points were re-shot. CP3 moved 0.03 ft, within tolerance. CP7 moved 0.41 ft north: worth a check.</p>
+          </div>
+        </figure>
+      </section>
+
+      <section className="open-band">
+        <GitHubMark className="big-gh" />
+        <div>
+          <h2>Free, open source, no subscription</h2>
+          <p>
+            OpenFieldView is free to use, and its code is on GitHub under the Apache 2.0 license, so it can't be taken away. Run your own copy, read how it works, or
+            help make it better.
+          </p>
+          <div className="hero-actions">
+            <a className="btn big" href={GITHUB}>
+              <GitHubMark />
+              See the code on GitHub
+            </a>
+            <Link className="btn big" to="/docs">
+              <Icon name="docs" />
+              Read the docs
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 
 // ------------------------------------------------------------------ signed in
+
+/** How the list can be ordered, and the order each gives. */
+const SORTS: { value: string; label: string; compare: (a: BookCard, b: BookCard) => number }[] = [
+  { value: 'recent', label: 'Recent activity', compare: (a, b) => b.updatedAt.localeCompare(a.updatedAt) },
+  { value: 'upload', label: 'Last upload', compare: (a, b) => (b.lastDay ?? '').localeCompare(a.lastDay ?? '') || b.updatedAt.localeCompare(a.updatedAt) },
+  { value: 'name', label: 'Name, A to Z', compare: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) },
+  { value: 'newest', label: 'Newest first', compare: (a, b) => b.createdAt.localeCompare(a.createdAt) },
+  { value: 'oldest', label: 'Oldest first', compare: (a, b) => a.createdAt.localeCompare(b.createdAt) },
+  { value: 'size', label: 'Most data', compare: (a, b) => b.bytes - a.bytes },
+];
+const SORT_KEY = 'openfieldview.bookSort';
+
+function readSort(): string {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return SORTS.some((s) => s.value === v) ? v! : 'recent';
+  } catch {
+    return 'recent';
+  }
+}
+
+/** Whether a book is one the words typed in the search box are after: every word somewhere in its name, code or coordinate system. */
+function matches(book: BookCard, words: string[]): boolean {
+  const hay = `${book.name} ${book.id} ${book.summary?.crs ?? ''}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
 
 function Books({ user }: { user: User }) {
   const { refresh } = useSession();
   const [books, setBooks] = useState<BookCard[]>();
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState(readSort);
 
   useEffect(() => {
     api
@@ -86,15 +231,31 @@ function Books({ user }: { user: User }) {
     void refresh();
   }, [refresh]);
 
+  function pickSort(value: string) {
+    setSort(value);
+    try {
+      localStorage.setItem(SORT_KEY, value);
+    } catch {
+      // Private browsing: the order is kept for this visit only.
+    }
+  }
+
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const order = SORTS.find((s) => s.value === sort) ?? SORTS[0];
+  const shown = books ? books.filter((b) => matches(b, words)).sort(order.compare) : [];
+
   return (
     <section className="books">
       <div className="books-head">
-        <h1>Your field books</h1>
-        <button className="btn primary" onClick={() => setCreating(true)} disabled={creating}>
+        <div>
+          <h1>Your field books</h1>
+          <Meter used={user.usedBytes} limit={user.limitBytes} />
+        </div>
+        <button className="btn primary big" onClick={() => setCreating(true)} disabled={creating}>
+          <Icon name="plus" />
           New field book
         </button>
       </div>
-      <Meter used={user.usedBytes} limit={user.limitBytes} />
       {creating && <NewBook onCancel={() => setCreating(false)} />}
       {error && (
         <p className="error" role="alert">
@@ -107,17 +268,71 @@ function Books({ user }: { user: User }) {
           <img className="empty-icon" src="/field-book.svg" alt="" width="64" height="64" />
           <h2>No field books yet</h2>
           <p>Make one for a job, then drop in its field files, map layers and photos. Come back each day and add what's new.</p>
-          <button className="btn primary big" onClick={() => setCreating(true)}>
-            Make your first field book
-          </button>
+          <div className="row center">
+            <button className="btn primary big" onClick={() => setCreating(true)}>
+              <Icon name="plus" />
+              Make your first field book
+            </button>
+            <Link className="btn big" to="/docs/getting-started">
+              <Icon name="docs" />
+              Take the tour
+            </Link>
+          </div>
         </div>
       )}
       {books && books.length > 0 && (
-        <ul className="cards">
-          {books.map((b) => (
-            <Card key={b.id} book={b} />
-          ))}
-        </ul>
+        <>
+          <div className="books-tools">
+            <label className="search">
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder="Search by name or job number"
+                aria-label="Search your field books"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <label className="sort">
+              <Icon name="sort" />
+              <span>Sort by</span>
+              <select value={sort} onChange={(e) => pickSort(e.target.value)}>
+                {SORTS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="count" role="status">
+              {words.length ? `${shown.length} of ${plural(books.length, 'field book')}` : plural(books.length, 'field book')}
+            </span>
+          </div>
+          {shown.length ? (
+            <ul className="cards">
+              {shown.map((b) => (
+                <Card key={b.id} book={b} />
+              ))}
+            </ul>
+          ) : (
+            <p className="none">
+              No field book matches “{query.trim()}”.{' '}
+              <button className="linkish" onClick={() => setQuery('')}>
+                Show them all
+              </button>
+            </p>
+          )}
+          <aside className="ai-tip">
+            <Icon name="ai" />
+            <p>
+              <strong>Ask an AI assistant about a field book.</strong> Give Claude or ChatGPT its link and ask what was shot, or what changed since yesterday.
+            </p>
+            <Link className="btn ai-btn" to="/ai">
+              Use with AI
+            </Link>
+          </aside>
+          {books.some((b) => b.hasThumb) && <MapCredits />}
+        </>
       )}
     </section>
   );
@@ -168,8 +383,25 @@ function NewBook({ onCancel }: { onCancel: () => void }) {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** "Today", "Yesterday", "3 days ago", or the date, for a day as YYYY-MM-DD. */
+function ago(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const then = new Date(y, m - 1, d);
+  const now = new Date();
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - then.getTime()) / 86_400_000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days > 1 && days < 7) return `${days} days ago`;
+  return formatDay(day);
+}
+
 function Card({ book }: { book: BookCard }) {
   const points = book.summary?.points;
+  const facts: [string, string][] = [
+    points ? ['points', plural(points, 'point')] : ['', ''],
+    book.files ? ['file', plural(book.files, 'file')] : ['', ''],
+    book.days > 1 ? ['calendar', plural(book.days, 'day')] : ['', ''],
+  ].filter(([icon]) => icon) as [string, string][];
   return (
     <li>
       {/* The map page is its own page, so this is a plain link. */}
@@ -185,26 +417,27 @@ function Card({ book }: { book: BookCard }) {
           )}
           {book.hasPassword && (
             <span className="badge lock" title="Needs a password to view">
+              <Icon name="lock" />
               Password
             </span>
           )}
         </div>
         <div className="book-text">
-          <h2>
-            <img className="book-icon" src="/field-book.svg" alt="" width="24" height="24" />
-            {book.name}
-          </h2>
-          <p className="when">{book.lastDay ? `Last upload ${formatDay(book.lastDay)}` : 'Nothing uploaded yet'}</p>
-          <p className="facts">
-            {[
-              points ? plural(points, 'point') : '',
-              book.files ? plural(book.files, 'file') : '',
-              book.days > 1 ? plural(book.days, 'day') : '',
-              book.bytes ? formatBytes(book.bytes) : '',
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Open it to add files'}
-          </p>
+          <h2>{book.name}</h2>
+          <p className="when">{book.lastDay ? `Last upload ${ago(book.lastDay)}` : 'Nothing uploaded yet'}</p>
+          {facts.length > 0 ? (
+            <ul className="facts">
+              {facts.map(([icon, text]) => (
+                <li key={icon}>
+                  <Icon name={icon} />
+                  {text}
+                </li>
+              ))}
+              {book.bytes > 0 && <li>{formatBytes(book.bytes)}</li>}
+            </ul>
+          ) : (
+            <p className="facts">Open it to add files</p>
+          )}
           {book.summary?.crs && <p className="crs">{book.summary.crs}</p>}
         </div>
       </a>
