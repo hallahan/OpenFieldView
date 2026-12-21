@@ -45,7 +45,7 @@ import type { GeoidGrid } from './geoid';
 import { encodePoints } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
-import { forgetFolder, pickFolder, reopenFolder, rememberedFolder, type PickedFile } from './folder';
+import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
 import { gridFitsProjection, resolveProjection } from './projection';
@@ -252,6 +252,8 @@ export function initFieldBook(host: FieldBookHost) {
     const flash = sessionStorage.getItem(FLASH);
     sessionStorage.removeItem(FLASH);
     if (flash) $('#book-flash').innerHTML = flash;
+    const closed = closedLastTime();
+    if (closed && owner()) tellClosed(closed.doing);
     render();
     if (!entries.length) host.setSheet(true);
     await apply();
@@ -769,6 +771,18 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-flash').innerHTML = text ? `<p class="${error ? 'error-text' : ''}">${esc(text)}</p>` : '';
   }
 
+  /** Chrome closed part-way through adding files last time (see folder.ts). */
+  function tellClosed(doing: string) {
+    const again = canPickFolder()
+      ? 'Add a folder now uses Chrome’s other folder picker. If Chrome closes again, use Add files and pick the files inside the folder.'
+      : 'Add a folder is turned off on this device: use Add files and pick the files inside the folder.';
+    const seen = `Chrome closed while ${doing} last time. ${again}`;
+    $('#book-flash').innerHTML = `<p class="error-text">${esc(seen)}</p><p><button type="button" class="link" id="book-closed-report">Tell us about it</button></p>`;
+    $('#book-closed-report').addEventListener('click', () =>
+      void import('./report').then((m) => m.openReport({ kind: 'other', seen, facts: [['Chrome closed while', doing]] })),
+    );
+  }
+
   function render() {
     if (!view) return;
     showName();
@@ -1002,10 +1016,15 @@ export function initFieldBook(host: FieldBookHost) {
     const share = limitBytes ? Math.min(1, usedBytes / limitBytes) : 1;
     $('#book-usage').innerHTML = `<span class="usage-bar${share >= 0.95 ? ' full' : share >= 0.8 ? ' high' : ''}"><span style="width:${Math.max(share * 100, usedBytes ? 2 : 0)}%"></span></span>
       <span>${formatBytes(usedBytes)} of ${formatBytes(limitBytes)} used across your field books</span>`;
-    $('#book-add-folder').hidden = !folderSupport();
+    $('#book-add-folder').hidden = !canPickFolder();
+    const old = oldAndroidChrome();
+    const update = $('#book-update-chrome');
+    update.hidden = !old;
+    if (old) update.textContent = `To add a whole folder, update Chrome from the Play Store. Chrome ${old} on Android closes when a folder is picked. Until then, use Add files and pick the files inside the job's folder.`;
   }
 
-  const folderSupport = () => 'showDirectoryPicker' in window || 'webkitdirectory' in HTMLInputElement.prototype;
+  /** Only the kinds of file a field book keeps are read from a folder. */
+  const keep = (name: string) => kindOf(name) !== 'other';
 
   /** "Add what's new from <folder>": shown once a folder has been picked for this book. */
   async function renderFolderButton() {
@@ -1094,6 +1113,7 @@ export function initFieldBook(host: FieldBookHost) {
       const fresh: Candidate[] = [];
       for (const [i, c] of files.entries()) {
         progress(`<p>Checking ${i + 1} of ${files.length}: ${esc(c.file.name)}</p>${bar((i + 1) / files.length)}`);
+        step(`checking file ${i + 1} of ${files.length} (${kindOf(c.file.name)}, ${formatBytes(c.file.size)})`);
         if (kindOf(c.file.name) === 'photo' && known.has(`${c.file.name.toLowerCase()}|${c.file.size}`)) {
           already++;
           continue;
@@ -1156,6 +1176,7 @@ export function initFieldBook(host: FieldBookHost) {
         return;
       }
       const total = sending.reduce((n, s) => n + s.file.size, 0);
+      step(undefined);
       if (from && !(await confirmUpload(sending, total, already, from.folder, shrunk))) {
         // Give back the space the plan was holding.
         await Promise.all(sending.map((s) => api.deleteFile(book.id, s.plan.fileId!).catch(() => {})));
@@ -1166,6 +1187,7 @@ export function initFieldBook(host: FieldBookHost) {
       for (const [i, s] of sending.entries()) {
         const label = `<p>Uploading ${i + 1} of ${sending.length}: ${esc(s.file.name)}</p>`;
         progress(label + bar(sent / total));
+        step(`uploading file ${i + 1} of ${sending.length} (${formatBytes(s.file.size)})`);
         await sendFile(book.id, s.plan.fileId!, s.file, (f) => progress(label + bar((sent + f * s.file.size) / total)));
         sent += s.file.size;
       }
@@ -1180,6 +1202,7 @@ export function initFieldBook(host: FieldBookHost) {
         note(`That's ${formatBytes(addingBytes)} of new files, but your account has ${formatBytes(Math.max(0, limitBytes - usedBytes))} left of its ${formatBytes(limitBytes)}. Delete files or old versions you don't need, or ask for a bigger limit.`, true);
       } else note(err.message, true);
     } finally {
+      step(undefined);
       busy = false;
       document.body.classList.remove('book-busy');
     }
@@ -1418,14 +1441,14 @@ export function initFieldBook(host: FieldBookHost) {
         note((e as Error).message, true);
       }
     };
-    $('#book-add-folder').addEventListener('click', () => fromFolder(() => pickFolder(view!.book.id, $<HTMLInputElement>('#book-folder-input'))));
+    $('#book-add-folder').addEventListener('click', () => fromFolder(() => pickFolder(view!.book.id, $<HTMLInputElement>('#book-folder-input'), keep)));
     $('#book-add-again').addEventListener('click', () =>
       fromFolder(async () => {
-        const folder = await reopenFolder(view!.book.id);
+        const folder = await reopenFolder(view!.book.id, keep);
         if (folder) return folder;
         // The folder has gone or Android no longer lets the page in: pick it again.
         await forgetFolder(view!.book.id);
-        return pickFolder(view!.book.id, $<HTMLInputElement>('#book-folder-input'));
+        return pickFolder(view!.book.id, $<HTMLInputElement>('#book-folder-input'), keep);
       }),
     );
 
