@@ -44,6 +44,19 @@ h2 { margin: 0; font: 600 20px/1.25 var(--font-head); }
 #top-title { min-width: 0; display: flex; align-items: center; padding-left: 12px; border-left: 1px solid #6c8073; }
 #top-title:has(#book-name:empty) { display: none; }
 #book-name { font: 600 21px/1.2 var(--font-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The owner renames the book in place: a pencil beside the name, which turns into a box with Save and Cancel. */
+#top-title { gap: 4px; }
+body.book-owner #book-name { cursor: text; }
+.name-edit { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: none; color: inherit; opacity: .7; }
+.name-edit:hover, .name-edit:focus-visible { opacity: 1; background: rgba(255, 251, 240, .55); }
+.name-edit .ico { width: 18px; height: 18px; }
+.name-edit[hidden], #book-name[hidden] { display: none; }
+#book-name-form { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#book-name-form[hidden] { display: none; }
+#book-name-input { min-width: 0; width: 22em; max-width: 100%; height: 34px; box-sizing: border-box; padding: 0 8px; border: 1px solid #6c8073; border-radius: 7px; background: var(--bg); color: var(--fg); font: 600 17px var(--font-head); }
+#book-name-form button { flex: none; height: 34px; padding: 0 10px; border-radius: 7px; font: 600 14px var(--font-sans); }
+#book-name-form .name-save { border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+#book-name-form .name-cancel { border: 1px solid #6c8073; background: none; color: inherit; }
 .top-gap { flex: 1 1 0; }
 #top-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .top-btn {
@@ -503,6 +516,10 @@ a { color: var(--accent); }
   #book-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   #book-head #top-title { min-width: 0; padding: 0; border: 0; }
   #book-head #book-name { font-size: 19px; }
+  #book-head #top-title { flex-wrap: wrap; }
+  #book-head #book-name-form { flex: 1 1 100%; }
+  #book-head #book-name-input { flex: 1; width: auto; }
+  #book-head #book-name-form .name-cancel { border-color: var(--border); }
   #book-head #book-days { align-self: flex-start; gap: 3px; max-width: 100%; }
   #book-head #book-days select {
     max-width: calc(100vw - 90px); height: 30px; padding: 0 6px; border-color: var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font-size: 13px;

@@ -22,6 +22,15 @@
         <a id="brand" href="/" title="Your field books" aria-label="OpenFieldView"><img class="logo" src="/binoculars.svg" alt="" /><span class="brand-name">OpenFieldView</span></a>
         <div id="top-title">
           <h1 id="book-name"></h1>
+          <!-- The owner renames the book where its name is: the pencil, or a tap on the name, turns it into a box. -->
+          <button id="book-name-edit" class="name-edit" type="button" title="Rename this field book" aria-label="Rename this field book" hidden>
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>
+          </button>
+          <form id="book-name-form" hidden>
+            <input id="book-name-input" maxlength="120" required aria-label="Field book name" autocomplete="off" />
+            <button class="name-save" type="submit">Save</button>
+            <button id="book-name-cancel" class="name-cancel" type="button">Cancel</button>
+          </form>
         </div>
         <div id="book-days" hidden></div>
         <span class="top-gap"></span>

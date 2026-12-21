@@ -771,8 +771,7 @@ export function initFieldBook(host: FieldBookHost) {
 
   function render() {
     if (!view) return;
-    const { book } = view;
-    $('#book-name').textContent = book.name;
+    showName();
     renderDays();
     // Offered at once; what changed is filled in when the files have been read.
     renderChanges();
@@ -780,6 +779,48 @@ export function initFieldBook(host: FieldBookHost) {
     renderZip();
     renderAdd();
     renderSettings();
+  }
+
+  /** The book's name in the bar and the tab, with the pencil for its owner. */
+  function showName() {
+    if (!view) return;
+    const { book } = view;
+    $('#book-name').textContent = book.name;
+    $('#book-name').title = book.owner ? 'Tap to rename' : '';
+    $('#book-name-edit').hidden = !book.owner || !$('#book-name-form').hidden;
+    document.title = `${book.name} · OpenFieldView`;
+    if (book.owner) $<HTMLInputElement>('#book-rename').value = book.name;
+  }
+
+  /** Turn the name into a box to type a new one in, or back. */
+  function editName(on: boolean) {
+    if (!view?.book.owner) return;
+    $('#book-name').hidden = on;
+    $('#book-name-form').hidden = !on;
+    $('#book-name-edit').hidden = on;
+    if (on) {
+      const input = $<HTMLInputElement>('#book-name-input');
+      input.value = view.book.name;
+      input.focus();
+      input.select();
+    }
+  }
+
+  /** Rename the book where it stands: the map and its files stay as they are. */
+  async function rename(name: string) {
+    if (!view) return;
+    const next = name.replace(/\s+/g, ' ').trim();
+    if (!next) return note('Give the field book a name.', true);
+    if (next === view.book.name) return editName(false);
+    try {
+      const { book } = await api.updateBook(view.book.id, { name: next });
+      view.book = { ...view.book, name: book.name, updatedAt: book.updatedAt };
+      editName(false);
+      showName();
+      note(`Renamed “${book.name}”. The link stays the same.`);
+    } catch (e) {
+      note((e as Error).message, true);
+    }
   }
 
   function renderDays() {
@@ -986,7 +1027,6 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-share').hidden = false;
     $('#book-settings-btn').hidden = !book.owner;
     if (!book.owner) return;
-    $<HTMLInputElement>('#book-rename').value = book.name;
     $<HTMLInputElement>('#book-crs').value = projection?.input ?? '';
     $('#book-crs-presets').innerHTML = PRESETS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('');
     $('#book-password-state').textContent = book.hasPassword ? 'A password is set. Type a new one to change it.' : 'No password: the link is all anyone needs.';
@@ -1402,7 +1442,17 @@ export function initFieldBook(host: FieldBookHost) {
     });
     $('#book-rename-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      void change(() => api.updateBook(view!.book.id, { name: $<HTMLInputElement>('#book-rename').value }), 'Renamed.');
+      void rename($<HTMLInputElement>('#book-rename').value);
+    });
+    $('#book-name-edit').addEventListener('click', () => editName(true));
+    $('#book-name').addEventListener('click', () => editName(true));
+    $('#book-name-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      void rename($<HTMLInputElement>('#book-name-input').value);
+    });
+    $('#book-name-cancel').addEventListener('click', () => editName(false));
+    $('#book-name-input').addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Escape') editName(false);
     });
     $('#book-password-form').addEventListener('submit', (e) => {
       e.preventDefault();

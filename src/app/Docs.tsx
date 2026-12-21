@@ -118,7 +118,7 @@ const SECTIONS: Section[] = [
         <h3>Settings</h3>
         <ul>
           <li>
-            <strong>Name</strong>: rename the book at any time; the link stays the same.
+            <strong>Name</strong>: rename the book at any time; the link stays the same. You can also tap the book's name, or the pencil beside it, at the top of the map page and type a new one there.
           </li>
           <li>
             <strong>Password to view</strong>: set, change or remove it.
