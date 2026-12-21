@@ -459,12 +459,19 @@ const SECTIONS: Section[] = [
         </p>
         <ul>
           <li>
-            <strong>Tools</strong>: point, line, polygon, rectangle, circle and note. Tap the map for each point, then <strong>Done</strong>. A tap beside one of the
-            job's points takes its exact coordinates.
+            The tools take the place of the left panel while you draw (on a phone, of the menu under the map), so the whole map is clear to draw on.
+          </li>
+          <li>
+            <strong>Tools</strong>: point, line, polygon, rectangle, circle and note. Tap the map for each point, then <strong>Done</strong>. Each corner is marked
+            as you tap it, and the tools say how many there are so far. A tap beside one of the job's points takes its exact coordinates.
           </li>
           <li>
             <strong>Select</strong> to pick something: drag its handles to reshape it, give it a name and one of seven colors, <strong>Reverse direction</strong>,
             or <strong>Delete</strong> it. Undo and Redo (<K>Ctrl</K> <K>Z</K>, <K>Ctrl</K> <K>Y</K>) step through every change.
+          </li>
+          <li>
+            With Draw closed, tap something drawn and press <strong>Delete</strong> to take it away. In a field book that is saved at once, and{' '}
+            <strong>Undo</strong> beside it puts it back.
           </li>
           <li>
             In a field book, the owner presses <strong>Save to the field book</strong> and everyone who opens it sees the sketch. A visitor can draw for their own

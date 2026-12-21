@@ -14,7 +14,7 @@ describe('the sketch on the map', () => {
 
   it('draws the fill under the line, the line under dots and labels, and the shape being drawn on top', () => {
     const ids = layers.map((l) => l.id);
-    const order = ['sketch-fill', 'sketch-glow', 'sketch-casing', 'sketch-line', 'sketch-arrows', 'sketch-dot', 'sketch-label', 'sketch-draft-fill', 'sketch-draft-line', 'sketch-draft-point'];
+    const order = ['sketch-fill', 'sketch-glow', 'sketch-casing', 'sketch-line', 'sketch-arrows', 'sketch-dot', 'sketch-label', 'sketch-draft-fill', 'sketch-draft-line', 'sketch-draft-ring', 'sketch-draft-point'];
     expect(ids.filter((id) => order.includes(id))).toEqual(order);
   });
 

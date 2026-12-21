@@ -563,14 +563,18 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #place-bar .align-actions button { flex: 1 1 auto; padding: 9px 6px; white-space: nowrap; }
 }
 
-/* Drawing on the map: the bar of tools, and the handles of what is being changed. */
+/* Drawing on the map: the tools, and the handles of what is being changed.
+   The tools take the left panel's place while drawing, under the top bar, so
+   the whole map is clear to draw on: on the controller the map is only some
+   600px wide, and a card over it hid most of it. Phones put them under the
+   map, in place of the menu (below). */
 #draw-bar {
-  position: absolute; left: 10px; right: 60px; top: 52px; max-width: 540px; display: flex; flex-direction: column; gap: 8px;
-  padding: 8px 10px 10px; border-radius: 8px; background: var(--bg); color: var(--fg); box-shadow: 0 2px 8px rgba(0,0,0,.35);
-  font: 14.5px var(--font-sans); max-height: calc(100% - 70px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; min-height: 0; overflow-y: auto;
+  background: var(--bg); color: var(--fg); font: 14.5px var(--font-sans);
 }
 #draw-bar[hidden] { display: none; }
 #draw-bar p { margin: 0; }
+.draw-title { display: none; }
 .draw-tools { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 /* The colors, then undo, redo and stop at the far end. */
 .draw-row { display: flex; align-items: center; gap: 2px; }
@@ -587,6 +591,9 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 .draw-tools button:hover { background: var(--panel); }
 .draw-tools button.active { background: var(--active); color: var(--bg); }
 .draw-gap { flex: 1 1 6px; }
+/* How far the shape has got: each tap is seen to land. */
+.draw-progress { font-weight: 600; font-variant-numeric: tabular-nums; }
+.draw-progress + .draw-prompt { margin-top: 2px !important; }
 .draw-prompt { font-weight: 500; }
 .draw-prompt.muted { font-weight: 400; }
 .draw-what { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -620,13 +627,39 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 .sk-handle.mid { width: 11px; height: 11px; border-width: 2px; opacity: .8; }
 .sk-handle.mid::after { inset: -8px; }
 .sk-handle.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--sk, #d6336c); }
-/* Phones: drawing takes the panel's place under the map, so the map stays clear. */
+/* Every screen with the left panel: the tools in its place, from the top:
+   Draw with undo, redo and stop beside it; the tools, four to a row; the
+   colors across; then what the tool wants next, the command box and Save. */
+@media (min-width: 761px) {
+  body.drawing[data-pane] :is(#side-tabs, #sidebar) { display: none; }
+  #draw-bar {
+    grid-column: 1; grid-row: 2 / 4; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-content: start; gap: 12px 2px;
+    padding: 10px 14px 18px; border-right: 1px solid var(--border);
+  }
+  #draw-bar > * { grid-column: 1 / -1; }
+  #draw-bar .draw-title { display: block; grid-row: 1; grid-column: 1; align-self: center; }
+  #draw-bar .draw-row { display: contents; }
+  #draw-bar .draw-gap { display: none; }
+  #draw-bar [data-act='undo'] { grid-row: 1; grid-column: 2; }
+  #draw-bar [data-act='redo'] { grid-row: 1; grid-column: 3; }
+  #draw-bar [data-act='quit'] { grid-row: 1; grid-column: 4; }
+  #draw-bar .draw-tools { grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow: visible; }
+  #draw-bar .draw-tools button { min-width: 0; padding: 8px 2px 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+  #draw-bar .draw-tools button.active { background: var(--active); border-color: var(--active); }
+  #draw-bar #draw-swatches { grid-row: 3; grid-column: 1 / -1; }
+  #draw-bar .draw-colors { display: flex; justify-content: space-between; }
+}
+/* Where Features is the left panel's third tab, it makes way too. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  body.drawing[data-pane] #features { display: none; }
+}
+/* Phones: drawing takes the menu's place under the map, so the map stays clear. */
 @media (max-width: 760px) {
   body.drawing[data-pane] :is(#sidebar, #features, #sheet-bar, #dock) { display: none; }
   .drawing #app { padding-bottom: 0; }
   #draw-bar {
     /* Only as tall as what it holds; the map keeps its top still as it changes (sketchlayer.ts). */
-    position: static; flex: 0 0 auto; box-sizing: border-box; max-width: none; max-height: 60dvh; gap: 6px; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    order: 2; flex: 0 0 auto; max-height: 60dvh; gap: 6px; border-top: 1px solid var(--border);
     padding: 4px 10px calc(8px + env(safe-area-inset-bottom));
   }
   .draw-tools { justify-content: space-between; }
@@ -639,7 +672,6 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   .draw-hint { display: none; }
 }
 @media (pointer: coarse) {
-  #draw-bar { top: 62px; }
   .draw-tools button { min-width: 56px; padding: 8px 6px 6px; }
   .draw-actions button, #draw-keep button:not(.link) { padding: 10px 14px; }
   #draw-label, #draw-cmd { font-size: 16px; padding: 9px 10px; }
@@ -867,6 +899,15 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-usage { display: flex; flex-direction: column; gap: 4px; font: 13px var(--font-sans); color: var(--muted); }
 .context-popup { font: 14px var(--font-sans); color: #1e1b4b; display: flex; flex-direction: column; gap: 3px; }
 .context-popup .muted { color: #5b6a60; }
+/* A drawn thing's Delete, and its Undo, in its pop-up. */
+.context-popup .popup-actions { display: flex; gap: 6px; margin-top: 6px; }
+.context-popup .popup-actions button { padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 600 14px var(--font-sans); }
+.context-popup .popup-actions button.danger { color: #b42318; }
+.context-popup .popup-note { margin: 4px 0 0; font-size: 13px; }
+.context-popup .popup-note:empty { display: none; }
+@media (pointer: coarse) {
+  .context-popup .popup-actions button { padding: 10px 18px; font-size: 15px; }
+}
 .point-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 8px 0; }
 .point-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
 #book-lock {
