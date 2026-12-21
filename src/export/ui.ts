@@ -107,6 +107,10 @@ export function initExport(host: ExportHost) {
   function refresh() {
     const job = host.job();
     row.hidden = !job;
+    // The top bar's Save a plan opens the box; it's there while there is a job to plot.
+    const open = document.querySelector<HTMLButtonElement>('#plan-open');
+    if (open) open.hidden = !job;
+    if (!job) document.querySelector<HTMLElement>('#plan-pop')?.setAttribute('hidden', '');
     note.textContent = '';
     if (!job) return;
     const unit = unitOf(job.doc.crs.distanceUnits);

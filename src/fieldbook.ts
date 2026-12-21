@@ -813,11 +813,12 @@ export function initFieldBook(host: FieldBookHost) {
     const photos = entries.filter((e) => e.shown.kind === 'photo');
     $('#book-empty').hidden = entries.length > 0;
     $('#book-empty').innerHTML = owner()
-      ? '<strong>This field book is empty.</strong><span>Add the day\'s job files, map layers and photos below. On a controller, add the job\'s whole folder in one go.</span>'
+      ? '<strong>This field book is empty.</strong><span>Add the job\'s folder, or its files: jobs, points, drawings, map layers and photos all go in the same way.</span>'
       : at?.day && view.files.length
         ? `<strong>Nothing had been uploaded by ${esc(formatDay(day))}.</strong>`
         : '<strong>Nothing has been uploaded to this field book yet.</strong>';
     list.innerHTML = mapped.map(fileHtml).join('');
+    renderLayers(mapped);
     const box = $<HTMLDetailsElement>('#book-photos');
     box.hidden = !photos.length;
     if (photos.length) {
@@ -826,6 +827,28 @@ export function initFieldBook(host: FieldBookHost) {
       // Pictures are only fetched once the section is opened.
       if (box.open) fillPhotos();
     }
+  }
+
+  /** Each file that can be drawn, with its switch, under Layers: Files holds the files, Layers what is on the map. */
+  function renderLayers(mapped: Entry[]) {
+    const switched = mapped.filter((e) => hasSwitch(e));
+    $('#book-layers-row').hidden = !switched.length;
+    $('#book-layers').innerHTML = switched
+      .map((e) => {
+        const isOpen = e.logicalId === openId && !off.has(e.logicalId) && SURVEY_FILE.test(e.shown.name);
+        return `<li data-id="${e.logicalId}"><label class="check"><input type="checkbox" data-act="show" ${off.has(e.logicalId) ? '' : 'checked'} /><span>${esc(e.shown.name)}${isOpen ? ' <span class="bf-badge open" title="Its points are listed under Features">Open</span>' : ''}</span></label></li>`;
+      })
+      .join('');
+  }
+
+  /** Whether a file is drawn on the map, and so has a switch. */
+  function hasSwitch(e: Entry): boolean {
+    const f = e.shown;
+    const dwg = isDwg(f.name);
+    const sketch = isSketchFile(f.name);
+    const unread = csvProblems.get(f.id) || drawingsRead.get(f.id)?.unreadable || sketchesRead.get(f.id)?.unreadable;
+    const drawable = SURVEY_FILE.test(f.name) && !unread && (!dwg || !!drawingsRead.get(f.id)?.points);
+    return drawable || f.kind === 'overlay' || ((dwg || sketch) && !unread);
   }
 
   function fillPhotos() {
@@ -849,7 +872,7 @@ export function initFieldBook(host: FieldBookHost) {
     const unread = csvProblems.get(f.id) || read?.unreadable || drawn?.unreadable;
     // What can be opened for its points: a drawing only once it's been read and has some.
     const drawable = SURVEY_FILE.test(f.name) && !unread && (!dwg || !!read?.points);
-    const toggles = drawable || f.kind === 'overlay' || ((dwg || sketch) && !unread);
+    const toggles = hasSwitch(e);
     const isOpen = drawable && e.logicalId === openId && !off.has(e.logicalId);
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
@@ -873,9 +896,9 @@ export function initFieldBook(host: FieldBookHost) {
           : sketch
             ? `Drawn on the map${drawn ? `: ${plural(drawn.features, 'thing')}` : ''}.${f.name === BOOK_SKETCH && owner() && showingLatest() ? ' <strong>Draw</strong> on the map changes it.' : ''}`
             : dwg && read
-            ? // Where the linework sits, or why it's off the map, is said under Map layers, which keeps up as jobs open.
+            ? // Where the linework sits, or why it's off the map, is said under Layers, which keeps up as jobs open.
               [
-                read.drawn ? 'Its linework is under Map layers.' : '',
+                read.drawn ? 'Its linework is under Layers.' : '',
                 read.points ? '' : read.drawn ? 'It has no COGO points to list.' : 'Nothing in it can be shown: it has no COGO points, and nothing in its model space that can be drawn.',
               ]
                 .filter(Boolean)
@@ -884,11 +907,7 @@ export function initFieldBook(host: FieldBookHost) {
     const others = entries.filter((o) => o !== e && o.shown.kind === f.kind && o.shown.kind !== 'photo');
     return `<li class="book-file${isOpen ? ' open' : ''}" data-id="${e.logicalId}">
       <div class="bf-row">
-        ${
-          toggles
-            ? `<label class="check"><input type="checkbox" data-act="show" ${off.has(e.logicalId) ? '' : 'checked'} /><span class="bf-name">${esc(f.name)}</span></label>`
-            : `<span class="bf-name plain">${esc(f.name)}</span>`
-        }
+        <span class="bf-name plain">${esc(f.name)}</span>
         ${change ? `<span class="bf-badge ${change}">${change === 'new' ? 'New' : 'Updated'}</span>` : ''}
         ${isOpen ? '<span class="bf-badge open">Open</span>' : ''}
       </div>
@@ -1313,7 +1332,7 @@ export function initFieldBook(host: FieldBookHost) {
     };
     $('#book-files').addEventListener('click', filesClick);
     $('#book-photo-grid').addEventListener('click', filesClick);
-    $('#book-files').addEventListener('change', (e) => {
+    const filesChange = (e: Event) => {
       const target = e.target as HTMLInputElement | HTMLSelectElement;
       const entry = entryOf(target);
       if (!entry || !view) return;
@@ -1327,7 +1346,9 @@ export function initFieldBook(host: FieldBookHost) {
         const other = entries.find((o) => o.logicalId === target.value);
         void change(() => api.setVersionOf(view!.book.id, newest.id, target.value), `${newest.name} is now a version of ${other?.shown.name ?? 'that file'}.`);
       }
-    });
+    };
+    $('#book-files').addEventListener('change', filesChange);
+    $('#book-layers').addEventListener('change', filesChange);
     $<HTMLDetailsElement>('#book-photos').addEventListener('toggle', (e) => {
       if ((e.target as HTMLDetailsElement).open) fillPhotos();
     });
@@ -1364,16 +1385,8 @@ export function initFieldBook(host: FieldBookHost) {
       }),
     );
 
-    // Sharing and settings.
-    const toggle = (panel: string, button: string) => {
-      const el = $(panel);
-      el.hidden = !el.hidden;
-      $(button).setAttribute('aria-expanded', String(!el.hidden));
-      if (!el.hidden) host.setSheet(true);
-    };
-    $('#book-share').addEventListener('click', () => toggle('#book-share-panel', '#book-share'));
+    // Sharing and settings open from the top bar, like its other buttons (main.ts).
     $('#book-zip').addEventListener('click', () => void downloadAll());
-    $('#book-settings-btn').addEventListener('click', () => toggle('#book-settings', '#book-settings-btn'));
     $('#book-copy').addEventListener('click', async () => {
       const input = $<HTMLInputElement>('#book-link');
       try {
@@ -1512,7 +1525,7 @@ export function initFieldBook(host: FieldBookHost) {
     /** Switch one of the book's files on or off by its name, as its checkbox does. False when no file has that name or it has no switch. */
     showFile(name: string, on: boolean): boolean {
       const e = entries.find((x) => x.shown.name === name) ?? entries.find((x) => x.shown.name.toLowerCase() === name.toLowerCase());
-      const box = e && [...document.querySelectorAll<HTMLElement>('#book-files [data-id]')].find((el) => el.dataset.id === e.logicalId)?.querySelector<HTMLInputElement>('input[data-act="show"]');
+      const box = e && [...document.querySelectorAll<HTMLElement>('#book-layers [data-id]')].find((el) => el.dataset.id === e.logicalId)?.querySelector<HTMLInputElement>('input[data-act="show"]');
       if (!box) return false;
       if (box.checked !== on) box.click();
       return true;

@@ -44,8 +44,6 @@ export interface OverlayOptions {
   status: (html: string, error?: boolean) => void;
   readPref: (key: string) => string | null;
   writePref: (key: string, value: string) => void;
-  /** Takes a file picked as a map layer that isn't a KML or KMZ. Returns nothing when it isn't one it reads either. */
-  other?: (file: File) => Promise<void> | undefined;
 }
 
 export { isOverlayFile } from './kmz';
@@ -565,12 +563,6 @@ export function initOverlays(opts: OverlayOptions) {
   });
 
   const overlayOf = (el: Element) => overlays.find((o) => String(o.id) === el.closest<HTMLElement>('[data-overlay]')?.dataset.overlay);
-
-  $<HTMLInputElement>('#overlay-input').addEventListener('change', async (e) => {
-    const input = e.target as HTMLInputElement;
-    for (const f of Array.from(input.files ?? [])) await (opts.other?.(f) ?? addFile(f));
-    input.value = '';
-  });
 
   render();
 

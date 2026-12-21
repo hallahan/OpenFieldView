@@ -1,19 +1,110 @@
 @import './theme.css';
 
 html, body { margin: 0; height: 100%; background: var(--bg); overscroll-behavior: none; }
-#app { display: flex; height: 100%; }
-#sidebar {
-  width: 380px; flex-shrink: 0; overflow-y: auto; padding: 16px;
-  border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;
+/*
+ * The map page. Wide screens: the bar across the top; Files and Layers on
+ * the left under their tabs; the map; the open job's features on the right.
+ * 761 to 1099px: Features is the left panel's third tab. Phones: see below.
+ */
+:root { --side-w: 340px; --feat-w: 320px; }
+@media (min-width: 1400px) { :root { --side-w: 370px; --feat-w: 380px; } }
+#app {
+  display: grid; height: 100dvh;
+  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--feat-w);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'top top top' 'tabs map feat' 'side map feat';
 }
-main { flex: 1; position: relative; }
+/* No job open: nothing to list on the right, so the map takes its room. */
+body:not(.loaded) #app { grid-template-columns: var(--side-w) minmax(0, 1fr) 0; }
+body:not(.loaded) #features { display: none; }
+#topbar { grid-area: top; }
+#side-tabs { grid-area: tabs; }
+#sidebar { grid-area: side; }
+main { grid-area: map; position: relative; min-width: 0; min-height: 0; }
+#features { grid-area: feat; }
+#sidebar {
+  overflow-y: auto; padding: 16px; border-right: 1px solid var(--border);
+}
+.pane { display: flex; flex-direction: column; gap: 12px; }
+body:not([data-pane='files']) #pane-files, body:not([data-pane='layers']) #pane-layers { display: none; }
 #map { position: absolute; inset: 0; }
-h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.15; color: var(--on-sage); display: flex; align-items: center; gap: .3em; }
+h1 { margin: 0; font: 600 26px/1.15 var(--font-head); }
+h2 { margin: 0; font: 600 20px/1.25 var(--font-head); }
 /* Drawn, not an emoji: Unicode has no binoculars, and the controller has few emoji fonts. */
-h1 .logo { width: 1.25em; height: 1.25em; flex-shrink: 0; }
-h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.logo { width: 1.25em; height: 1.25em; flex-shrink: 0; }
+/* Line icons, drawn in the color of the text beside them. */
+.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The bar across the top: the app, the field book and its day, then what can be done with it. */
+#topbar {
+  position: relative; z-index: 7; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 7px 10px 7px 14px; background: var(--sage); color: var(--on-sage); border-bottom: 1px solid #6c8073;
+}
+#brand { display: flex; align-items: center; gap: .3em; flex-shrink: 0; color: inherit; text-decoration: none; font: 700 24px/1.1 var(--font-brand); }
+#top-title { min-width: 0; display: flex; align-items: center; padding-left: 12px; border-left: 1px solid #6c8073; }
+#top-title:has(#book-name:empty) { display: none; }
+#book-name { font: 600 21px/1.2 var(--font-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-gap { flex: 1 1 0; }
+#top-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.top-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 11px;
+  border: 1px solid transparent; border-radius: 8px; background: none; color: inherit; font: 600 14px var(--font-sans); white-space: nowrap;
+}
+.top-btn[hidden] { display: none; }
+.top-btn:hover, .top-btn[aria-expanded='true'] { background: rgba(255, 251, 240, .55); }
+.top-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.top-btn.primary:hover, .top-btn.primary[aria-expanded='true'] { background: #9a3412; }
+.top-btn.icon-only { width: 38px; padding: 0; }
+#more-open { display: none; }
+/* Cards the top bar's buttons open, under it at the right. */
+.pop {
+  position: absolute; top: calc(100% + 6px); right: 10px; z-index: 8; width: min(380px, calc(100vw - 20px));
+  max-height: calc(100dvh - 90px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--fg); box-shadow: 0 8px 28px rgba(0, 0, 0, .22);
+  font-family: var(--font-serif);
+}
+.pop[hidden] { display: none; }
+.pop p { margin: 0; }
+.pop-head { display: flex; align-items: center; gap: 8px; }
+.pop-head h2 { flex: 1; font-size: 20px; }
+#plan-pop #export-row { border: 0; padding: 0; }
+#help-pop, #you-pop { width: min(320px, calc(100vw - 20px)); font-size: 15px; }
+#you-pop > a { font: 600 14px var(--font-sans); }
+.menu-pop { width: min(260px, calc(100vw - 20px)); padding: 6px; gap: 0; }
+.menu-pop button { padding: 12px 12px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: 600 15.5px var(--font-sans); text-align: left; }
+.menu-pop button:hover { background: var(--panel); }
+.menu-pop button[hidden] { display: none; }
+
+/* The left panel's tabs. */
+#side-tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+#side-tabs button, #dock button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px;
+  border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: 600 12.5px var(--font-sans);
+}
+#side-tabs button.active { color: var(--fg); border-bottom-color: var(--accent); }
+#side-tabs button:hover { color: var(--fg); }
+#side-tabs .narrow-only { display: none; }
+#dock { display: none; }
+
+/* The open job's features: their list, and the one picked in its place. */
+#features { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); }
+#features #tabs { flex: none; background: var(--panel); }
+#feature-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+#features-empty { margin: 0; }
+.loaded #features-empty { display: none; }
+
+/* Narrower screens (the controller upright, small laptops): Features becomes the left panel's third tab. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  :root { --side-w: 330px; }
+  #app, body:not(.loaded) #app { grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-areas: 'top top' 'tabs map' 'side map'; }
+  #side-tabs .narrow-only { display: flex; }
+  #features, body:not(.loaded) #features { grid-area: side; border-left: 0; border-right: 1px solid var(--border); }
+  body:not([data-pane='features']) #features { display: none; }
+  body[data-pane='features'] #features { display: flex; }
+  body[data-pane='features'] #sidebar { display: none; }
+  #features #tabs { background: var(--bg); }
+}
 h3 { margin: 16px 0 6px; font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.sub { margin: 4px 0 0; color: var(--on-sage); opacity: .85; }
 .muted { color: var(--muted); }
 #dropzone {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px;
@@ -28,7 +119,21 @@ h3 { margin: 16px 0 6px; font: 600 12px var(--font-sans); text-transform: upperc
 button { font: inherit; cursor: pointer; }
 button.link { background: none; border: none; color: var(--link); padding: 0; align-self: flex-start; text-decoration: underline; }
 #status:empty { display: none; }
-#fxl-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+/* Layers: what is on the map, in groups, each switched on and off. */
+.layer-group { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+#layers-empty { margin: 0; }
+.loaded #layers-empty, #pane-layers:has(#book-layers-row:not([hidden])) #layers-empty,
+#pane-layers:has(#overlay-row.has-overlays) #layers-empty, #pane-layers:has(#overlay-row.has-drawings) #layers-empty { display: none; }
+body:not(.loaded) #fxl-row { display: none; }
+#overlay-row:not(.has-overlays):not(.has-drawings) { display: none; }
+#book-layers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#book-layers li { padding: 4px 0; overflow-wrap: anywhere; font-family: var(--font-sans); font-size: 14.5px; }
+#book-layers .bf-badge { margin-left: 4px; vertical-align: 1px; }
+#dtm-make {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: var(--fg); font: 600 14.5px var(--font-sans);
+}
+#dtm-make:hover { border-color: var(--accent); }
 #fxl-status { font-size: 14px; color: var(--muted); }
 #fxl-status:empty { display: none; }
 .fxl-head { display: flex; gap: 8px; align-items: center; }
@@ -50,7 +155,7 @@ button.link { background: none; border: none; color: var(--link); padding: 0; al
 /* A job in its own coordinates: no basemaps to switch between, nowhere to locate. */
 #local-badge { display: none; align-items: center; padding: 6px 12px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); background: #404d45; color: #fff; font: 600 14px var(--font-sans); white-space: nowrap; }
 .local-view #local-badge { display: flex; }
-.local-view #basemap-toggle, .local-view #align-imagery, .local-view #imagery-opacity, .local-view .maplibregl-ctrl-geolocate { display: none !important; }
+.local-view .maplibregl-ctrl-geolocate { display: none !important; }
 #proj-form { display: flex; gap: 6px; }
 #units-row, #order-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #units-row[hidden], #order-row[hidden] { display: none; }
@@ -139,21 +244,78 @@ tr.link-row td::after { content: ' ›'; color: var(--link); font-weight: 600; }
 .warn { color: #b45309; margin: 8px 0 0; }
 details { margin-top: 12px; }
 summary { cursor: pointer; color: var(--muted); }
-#map-tools { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 70px); }
-#basemap-toggle { display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.3); border-radius: 6px; overflow: hidden; }
-#align-imagery, #place-job, #draw-toggle {
-  position: relative; padding: 6px 12px; border: none; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
-  background: #fffbf0; color: #1e1b4b;
+/* Over the map, top left: Basemap, Measure and Draw, each a word and an icon. */
+#map-tools { position: absolute; top: 10px; left: 10px; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 70px); }
+.map-tool, #place-job {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 12px 0 10px;
+  border: none; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.3); background: #fffbf0; color: #1e1b4b; font: 600 14px var(--font-sans); white-space: nowrap;
 }
-#align-imagery.active, #place-job.active, #draw-toggle.active { background: var(--accent); color: #fff; }
-/* How strongly the satellite imagery shows: beside the basemap buttons while it is the basemap. */
-#imagery-opacity {
-  display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
-  background: #fffbf0; color: #1e1b4b; font-size: 13px;
+.map-tool[hidden], #place-job[hidden] { display: none; }
+.map-tool:hover { background: #fff; }
+.map-tool[aria-expanded='true'] { background: #404d45; color: #fff; }
+.map-tool.active, #place-job.active { background: var(--accent); color: #fff; }
+/* A job in its own coordinates has no basemap to pick. */
+.local-view #basemap-open { display: none; }
+
+/* The Basemap button's card: the maps to pick from, how strongly the map
+   shows, lining it up with the job, and whose the map is. */
+#basemap-panel {
+  position: absolute; top: 54px; left: 10px; z-index: 4; box-sizing: border-box; width: min(340px, calc(100% - 20px)); max-height: calc(100% - 64px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; border-radius: 12px; background: var(--bg); color: var(--fg);
+  box-shadow: 0 8px 28px rgba(0,0,0,.28); font-family: var(--font-sans);
 }
+#basemap-panel[hidden] { display: none; }
+#basemap-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#basemap-toggle button {
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 4px 5px; border: 2px solid transparent; border-radius: 10px;
+  background: none; color: var(--fg); font: 600 13px var(--font-sans); text-align: center;
+}
+#basemap-toggle button:hover { background: var(--panel); }
+#basemap-toggle button.active { border-color: var(--accent); background: var(--panel); }
+/* A small picture of each map, drawn here so it costs no download. */
+.bm-swatch { display: block; aspect-ratio: 4 / 3; border-radius: 6px; border: 1px solid rgba(0,0,0,.18); }
+.bm-swatch.streets {
+  background:
+    linear-gradient(32deg, transparent 47%, #fff 47% 55%, transparent 55%),
+    linear-gradient(-58deg, transparent 44%, #f4c96a 44% 52%, transparent 52%),
+    linear-gradient(#c9e2bd, #c9e2bd) 78% 18% / 34% 30% no-repeat,
+    linear-gradient(#aad3df, #aad3df) 10% 88% / 26% 22% no-repeat,
+    #efe9df;
+}
+.bm-swatch.satellite {
+  background:
+    radial-gradient(circle at 28% 32%, #7d8f58 0 18%, transparent 40%),
+    radial-gradient(circle at 72% 70%, #9b8a62 0 14%, transparent 38%),
+    linear-gradient(28deg, transparent 50%, #c9c1ae 50% 54%, transparent 54%),
+    linear-gradient(135deg, #556a43, #3d4b34);
+}
+.bm-swatch.topo { background: repeating-radial-gradient(circle at 62% 64%, #f4efe3 0 6px, #c39a6b 6px 7px); }
+.bm-swatch.usgs {
+  background:
+    linear-gradient(100deg, transparent 66%, #7fb2de 66% 72%, transparent 72%),
+    repeating-radial-gradient(circle at 34% 70%, transparent 0 7px, #b07a4f 7px 8px),
+    #e4eed5;
+}
+.bm-swatch.grid {
+  background:
+    linear-gradient(#b9c2ca 1px, transparent 1px) -1px -1px / 14px 14px,
+    linear-gradient(90deg, #b9c2ca 1px, transparent 1px) -1px -1px / 14px 14px,
+    #fbfaf6;
+}
+#imagery-opacity { display: flex; align-items: center; gap: 10px; font: 600 13.5px var(--font-sans); }
 #imagery-opacity[hidden] { display: none; }
-#imagery-opacity input { width: 96px; margin: 0; accent-color: #404d45; }
+#imagery-opacity input { flex: 1 1 auto; min-width: 0; margin: 0; accent-color: #404d45; }
 #imagery-opacity output, .strength output { min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
+#lineup { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+#lineup:has(#align-row[hidden]):has(#align-imagery[hidden]) { display: none; }
+#basemap-panel[data-basemap='grid'] #lineup { display: none; }
+#lineup .check { font-size: 14px; }
+#align-imagery {
+  position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--fg); font: 600 14px var(--font-sans);
+}
+#align-imagery[hidden] { display: none; }
+#align-imagery.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* The same for the imagery under a plan. */
 .strength { display: flex; align-items: center; gap: 8px; }
 .strength[hidden] { display: none; }
@@ -214,8 +376,6 @@ summary { cursor: pointer; color: var(--muted); }
 .align-actions button { padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: inherit; }
 .align-actions button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .align-actions button:disabled { opacity: .5; }
-#basemap-toggle button { padding: 6px 12px; border: none; background: #fffbf0; color: #1e1b4b; }
-#basemap-toggle button.active { background: #404d45; color: #fff; }
 #drop-overlay {
   position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
   background: rgba(232, 89, 12, .15); border: 4px dashed var(--accent); font-size: 24px; color: var(--accent); pointer-events: none;
@@ -245,13 +405,15 @@ a { color: var(--accent); }
   #proj-form button, #tabs button { padding: 12px; }
   #points-table td { padding: 11px 6px; }
   table.kv th, table.kv td { padding: 7px 6px; }
-  #basemap-toggle button, #view-3d button { padding: 10px 14px; }
-  /* Four basemaps share one row with the zoom buttons on the narrowest phones. */
-  @media (max-width: 380px) { #basemap-toggle button { padding: 10px 9px; } }
-  @media (max-width: 340px) { #basemap-toggle button { padding: 10px 7px; font-size: 14.5px; } }
-  #align-imagery, #place-job, #draw-toggle, #local-badge { padding: 10px 14px; }
-  #imagery-opacity { padding: 8px 12px; font-size: 15px; }
-  #imagery-opacity input { width: 120px; height: 24px; }
+  #view-3d button { padding: 10px 14px; }
+  .map-tool, #place-job { height: 42px; padding: 0 14px 0 12px; font-size: 15px; }
+  #local-badge { padding: 10px 14px; }
+  #basemap-panel { top: 60px; max-height: calc(100% - 70px); }
+  #basemap-toggle button { font-size: 14px; }
+  #align-imagery { padding: 10px 14px; font-size: 15px; }
+  #lineup .check { font-size: 15px; padding: 4px 0; }
+  #imagery-opacity { font-size: 15px; }
+  #imagery-opacity input { height: 28px; }
   .strength input { width: 150px; height: 24px; }
   #place-offer button { padding: 11px 16px; }
   #align-bar, #place-bar { top: 62px; }
@@ -272,22 +434,17 @@ a { color: var(--accent); }
   select { padding: 11px 14px; }
 }
 
-/* Small screens: map on top, panel below as a resizable sheet. The panel
-   sits beside the map rather than over it so it never hides points. */
-/* Desktop: a wider panel so long attribute names and values fit on one line.
-   The controller (about 960px) keeps 380px so the map stays roomy. */
-@media (min-width: 1200px) {
-  #sidebar { width: 460px; }
-}
-
+/* Phones: the map on top, and the menu as a drawer under it: the bar with
+   the app's name (drag it to share the screen between map and menu), the
+   field book's row with its ⋯ menu, then the panel. Files, Layers and
+   Features stay pinned to the foot of the screen and open the drawer on
+   themselves. The drawer sits beside the map, not over it, so it never
+   hides points. */
 @media (max-width: 760px) {
-  #app { flex-direction: column; height: 100dvh; }
-  main { order: 1; min-height: 0; }
-  /* The bar and the menu together take --sheet-height of the screen: 42dvh
-     until the bar is dragged somewhere else. The bar is --sheet-bar high
-     (SHEET_BAR in main.ts) and carries the app's name, the handle and the
-     arrows; the menu's own header, which held the name, goes. */
-  :root { --sheet-bar: 38px; }
+  /* --sheet-bar and --top-h are SHEET_BAR and TOP_H in main.ts. */
+  :root { --sheet-bar: 38px; --top-h: 48px; --dock-h: calc(58px + env(safe-area-inset-bottom)); }
+  #app { display: flex; flex-direction: column; height: 100dvh; padding-bottom: var(--dock-h); }
+  main { order: 1; flex: 1 1 auto; }
   /* Three columns, the outer two of equal width, so the handle sits in the
      middle of the screen whichever arrows show; only a name too wide for its
      half pushes it over. */
@@ -298,7 +455,7 @@ a { color: var(--accent); }
   }
   #sheet-title {
     display: flex; align-items: center; gap: 5px; justify-self: start;
-    color: var(--on-sage); text-decoration: none; font: 600 16px/1 var(--font-serif); -webkit-touch-callout: none;
+    color: var(--on-sage); text-decoration: none; font: 700 19px/1 var(--font-brand); -webkit-touch-callout: none;
   }
   #sheet-title .logo { width: 20px; height: 20px; flex-shrink: 0; }
   #sheet-bar .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--active); opacity: .5; }
@@ -307,42 +464,70 @@ a { color: var(--accent); }
     display: flex; align-items: center; justify-content: center; width: 38px; height: 28px; padding: 0;
     border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--fg); cursor: pointer;
   }
-  #sheet-arrows button[hidden] { display: none; }
   #sheet-arrows button svg { width: 16px; height: 16px; flex: none; }
-  /* The menu's header held the name; it stays only as the first item, so the gap after it spaces the menu from the bar. */
-  #sidebar > header { height: 0; margin: 0; padding: 0; background: none; }
-  #sidebar > header > * { display: none; }
-  #sidebar {
-    order: 3; width: auto; height: calc(var(--sheet-height, 42dvh) - var(--sheet-bar)); flex-shrink: 0;
-    padding: 0 14px calc(14px + env(safe-area-inset-bottom));
-    border-right: none;
+  /* The field book's name and day, and ⋯ for everything the wide top bar holds. */
+  #topbar {
+    order: 3; flex: 0 0 var(--top-h); box-sizing: border-box; height: var(--top-h); gap: 8px; padding: 0 6px 0 14px;
+    background: var(--bg); color: var(--fg); border-bottom: 1px solid var(--border);
   }
-  /* All map: the menu is put away, and its up arrow waits in the map's bottom right corner. */
-  .sheet-hidden #sidebar { display: none; }
-  .sheet-hidden #sheet-bar {
-    position: fixed; z-index: 4; left: auto; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); height: auto; padding: 0;
-    grid-template-columns: auto;
-    border: none; background: none; cursor: default;
+  #brand { display: none; }
+  #top-title { flex: 0 1 auto; padding-left: 0; border-left: 0; }
+  #book-name { font-size: 20px; }
+  #book-days .icon-btn { display: none; }
+  #book-days select { max-width: 160px; border-color: var(--border); background: var(--panel); color: var(--fg); }
+  #top-actions > .top-btn { display: none; }
+  #top-actions > #more-open { display: inline-flex; width: 44px; height: 40px; }
+  .top-btn:hover, .top-btn[aria-expanded='true'] { background: var(--panel); }
+  /* The top bar's cards rise from the foot of the screen, over the drawer. */
+  #topbar .pop {
+    position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--dock-h) + 8px); width: auto;
+    max-height: calc(100dvh - var(--dock-h) - 24px - env(safe-area-inset-top));
   }
-  .sheet-hidden #sheet-title, .sheet-hidden #sheet-bar .grab { display: none; }
-  .sheet-hidden #sheet-arrows button {
-    width: 48px; height: 48px; border: none; border-radius: 10px; background: #fffbf0; color: #1e1b4b; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  #side-tabs { display: none; }
+  #sidebar, #features {
+    order: 4; flex: 0 0 auto; height: calc(var(--sheet-height, 45dvh) - var(--sheet-bar) - var(--top-h)); border: 0;
   }
-  .sheet-hidden #sheet-arrows button svg { width: 22px; height: 22px; }
+  #sidebar { padding: 12px 14px 16px; }
+  body:not([data-pane='features']) #features { display: none; }
+  body[data-pane='features'] #features { display: flex; }
+  body[data-pane='features'] #sidebar { display: none; }
+  #features #tabs { background: var(--bg); }
+  #feature-body { padding: 10px 14px 16px; }
+  #points-table th { top: -10px; }
+  .detail-head { top: -10px; margin: 0 -14px; padding: 6px 14px 10px; }
+  /* Files, Layers and Features, always at the foot of the screen. */
+  #dock {
+    display: flex; position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; box-sizing: border-box; height: var(--dock-h);
+    padding: 0 0 env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--border);
+  }
+  #dock button { justify-content: center; gap: 3px; padding: 4px 4px 2px; border-bottom: 0; border-top: 3px solid transparent; font-size: 12.5px; }
+  #dock button .ico { width: 22px; height: 22px; }
+  #dock button.active { color: var(--fg); border-top-color: var(--accent); }
+  /* All map: only the tabs at the foot, and none of them lit. */
+  body.sheet-hidden[data-pane] :is(#sheet-bar, #topbar, #sidebar, #features) { display: none; }
+  .sheet-hidden #dock button.active { color: var(--muted); border-top-color: transparent; }
   /* All menu: it lies over the map, which keeps its size underneath. */
   .sheet-full #sheet-bar { position: fixed; z-index: 6; top: 0; left: 0; right: 0; height: calc(var(--sheet-bar) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-top: none; }
-  .sheet-full #sidebar { position: fixed; z-index: 5; inset: calc(var(--sheet-bar) + env(safe-area-inset-top)) 0 0 0; height: auto; background: var(--bg); }
+  .sheet-full #topbar { position: fixed; top: calc(var(--sheet-bar) + env(safe-area-inset-top)); left: 0; right: 0; }
+  .sheet-full #sidebar, .sheet-full #features {
+    position: fixed; z-index: 5; top: calc(var(--sheet-bar) + var(--top-h) + env(safe-area-inset-top)); left: 0; right: 0; bottom: var(--dock-h);
+    height: auto; background: var(--bg);
+  }
   /* While the bar is dragged, nothing under the finger is selected or scrolled. */
   .sheet-dragging { user-select: none; -webkit-user-select: none; }
-  .sheet-dragging #sidebar { pointer-events: none; }
-  header .sub { display: none; }
-  #points-table th { top: 0; }
-  .detail-head { top: 0; margin: 0 -14px; padding: 6px 14px 10px; }
+  .sheet-dragging #sidebar, .sheet-dragging #features { pointer-events: none; }
+  /* Room for Basemap, Measure and Draw on one row beside the zoom buttons. */
+  .map-tool { gap: 5px; padding: 0 10px 0 8px; font-size: 14px; }
+  /* Flatter pictures, so the Basemap card leaves more of a short map in sight. */
+  .bm-swatch { aspect-ratio: 16 / 9; }
+}
+@media (max-width: 380px) {
+  #measure-toggle span, #draw-toggle span { display: none; }
+  #measure-toggle, #draw-toggle { padding: 0 10px; }
 }
 
 /* Typography and the theoutpost.io look: serif for reading, sans for
    controls, mono for coordinates, codes and other values. */
-header { margin: -16px -16px 0; padding: 14px 16px 12px; background: var(--sage); }
 button, input, select, textarea, summary, .segmented, #tabs, #points-table td { font-family: var(--font-sans); }
 #points-table td:nth-child(-n+2), table.kv td, #proj-input { font-family: var(--font-mono); font-size: 15px; font-weight: 450; }
 /* Name and code are what the crew looks for: make them the strongest text in the list. */
@@ -358,10 +543,6 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 @media (pointer: coarse) {
   :root { font-weight: 450; }
   #points-table td:nth-child(-n+2), table.kv td, #proj-input { font-size: 16px; font-weight: 500; }
-}
-@media (max-width: 760px) {
-  header { margin: 0 -14px; padding: 2px 14px 10px; }
-  h1 { font-size: 20px; }
 }
 /* Phones, and the controller upright, where the map is only 420px wide. */
 @media (max-width: 900px) {
@@ -431,7 +612,8 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 .sk-handle.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--sk, #d6336c); }
 /* Phones: drawing takes the panel's place under the map, so the map stays clear. */
 @media (max-width: 760px) {
-  .drawing #sidebar, .drawing #sheet-bar { display: none; }
+  body.drawing[data-pane] :is(#sidebar, #features, #sheet-bar, #topbar, #dock) { display: none; }
+  .drawing #app { padding-bottom: 0; }
   .drawing main { display: flex; flex-direction: column; }
   .drawing #map { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
   #draw-bar {
@@ -459,15 +641,13 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   .sk-handle.mid { width: 15px; height: 15px; }
 }
 /* The surface (DTM) of the open job. */
-#dtm-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
-#observations-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
-#observations-row[hidden], #observations-row .check[hidden] { display: none; }
-#export-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+#export-row { display: flex; flex-direction: column; gap: 10px; font-family: var(--font-sans); }
 #export-row[hidden] { display: none; }
 .export-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .export-fields select { min-width: 0; width: 100%; max-width: none; }
 .export-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.export-buttons button { padding: 8px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.export-buttons button { padding: 8px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+.export-buttons button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .export-buttons button:disabled { opacity: 0.6; cursor: default; }
 #export-note { margin: 0; }
 #export-note:empty { display: none; }
@@ -496,10 +676,7 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #view-3d select { border: none; border-left: 1px solid #ddd5c0; border-radius: 0; background: #fffbf0; color: #1e1b4b; padding: 0 6px; font: inherit; }
 
 /* KML and KMZ map layers. */
-#overlay-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
 .section-label { font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.overlay-empty { margin: 0; font-size: 14px; color: var(--muted); }
-#overlay-row.has-overlays .overlay-empty, #overlay-row.has-drawings .overlay-empty { display: none; }
 #overlay-list, #drawing-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 #overlay-list:empty, #drawing-list:empty { display: none; }
 /* A drawing's CAD layers: a long list, so it scrolls inside its own box. */
@@ -560,45 +737,39 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .kml-popup { z-index: 3; }
 
 /* ---------------------------------------------------------------- field book */
-h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decoration: none; }
 #book-hint { margin: 0; font-size: 14px; color: var(--muted); }
 #book-hint a { color: var(--link); }
-/* Where the page says an AI assistant can use it. Pushed to the foot of the panel. */
-#ai-foot { margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--border); font: 13px var(--font-sans); color: var(--muted); }
-#ai-foot a, .ai-note a { color: var(--link); white-space: nowrap; }
-/* Whose the map is, in small print: the menu's last lines, out of the way
-   on every screen. Not held in sight, and never on the map. */
-#map-credits { margin: -4px 0 0; font: 11.5px/1.35 var(--font-sans); color: var(--muted); }
+.ai-note a, #help-pop a { color: var(--link); white-space: nowrap; }
+/* Whose the map is, in small print at the foot of the Basemap card. Never on the map. */
+#map-credits { margin: 0; font: 11.5px/1.35 var(--font-sans); color: var(--muted); }
 #map-credits:empty { display: none; }
 #map-credits a { color: inherit; }
 .ai-note { margin: 8px 0 0; font: 13.5px var(--font-sans); color: var(--muted); }
-.book-mode #dropzone, .book-mode .samples, .book-mode header .sub, .book-mode #book-hint { display: none; }
+.book-mode #view-viewer { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
-#book-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-#book-icon { width: 32px; height: 32px; flex-shrink: 0; }
-#book-name { flex: 1; min-width: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; align-self: center; }
-#book-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
-.chip { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--fg); font-size: 13.5px; font-weight: 600; }
-.chip[aria-expanded='true'] { background: var(--active); border-color: var(--active); color: var(--bg); }
-.book-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.book-panel { gap: 14px; }
 .book-panel form { display: flex; flex-direction: column; gap: 5px; }
 .book-panel label { font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .book-panel p { margin: 0; font-size: 14px; }
-#book .row { display: flex; gap: 6px; flex-wrap: wrap; }
-#book .row input { flex: 1; min-width: 0; }
-#book input:not([type=checkbox]) { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 15px; }
-#book button:not(.link):not(.chip):not(.icon-btn), #book label.button {
-  padding: 7px 13px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg);
+#book .row, .book-panel .row { display: flex; gap: 6px; flex-wrap: wrap; }
+#book .row input, .book-panel .row input { flex: 1; min-width: 0; }
+#book input:not([type=checkbox]), .book-panel input:not([type=checkbox]) { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 15px; }
+#book button:not(.link):not(.icon-btn), #book label.button, .book-panel button:not(.link):not(.icon-btn) {
+  padding: 7px 13px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg);
   font: 600 14.5px var(--font-sans); cursor: pointer; text-align: center;
 }
 #book button.primary:not(.link) { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Where a folder can't be picked (phones), Add files is the one big button. */
+#book-add-folder[hidden] + label.button { background: var(--accent); border-color: var(--accent); color: #fff; }
 #book button.danger:not(.link) { background: #b42318; border-color: #b42318; color: #fff; }
-#book .link { font-size: 14px; font-family: var(--font-sans); }
-#book .link.danger { color: #b42318; }
-#book-days { display: flex; align-items: center; gap: 4px; }
-#book-days select { flex: 1; min-width: 0; max-width: none; font-weight: 600; }
-#book-days .icon-btn { font-size: 22px; line-height: 1; width: 34px; height: 34px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
-#book-days .icon-btn:disabled { opacity: .35; }
+#book .link, .book-panel .link { font-size: 14px; font-family: var(--font-sans); }
+#book .link.danger, .book-panel .link.danger { color: #b42318; }
+/* The day shown, in the top bar after the field book's name. */
+#book-days { display: flex; align-items: center; gap: 4px; flex-shrink: 1; min-width: 0; }
+#book-days[hidden] { display: none; }
+#book-days select { min-width: 0; max-width: 280px; padding: 5px 8px; border-color: #6c8073; background: #fffbf0; color: #1e1b4b; font: 600 14px var(--font-sans); }
+#book-days .icon-btn { font-size: 22px; line-height: 1; width: 32px; height: 32px; padding: 0; border: 1px solid #6c8073; background: #fffbf0; color: #1e1b4b; }
+#book-days .icon-btn:disabled { opacity: .4; }
 /* What changed between two days of a field book. */
 #book-changes { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 14.5px; }
 #book-changes p { margin: 0; }
@@ -701,33 +872,28 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 .lock-card button { padding: 11px; border-radius: 7px; font: 600 16px var(--font-sans); }
 .lock-card a { font: 13.5px var(--font-sans); color: var(--muted); }
 @media (pointer: coarse) {
-  .chip { padding: 9px 14px; font-size: 15px; }
-  #book button:not(.link):not(.chip):not(.icon-btn), #book label.button { padding: 11px 14px; font-size: 15.5px; }
-  #book input:not([type=checkbox]) { padding: 10px; font-size: 16px; }
-  #book-days .icon-btn { width: 44px; height: 44px; }
-  #book .link, .bf-more summary { font-size: 15.5px; padding: 6px 0; }
+  #book button:not(.link):not(.icon-btn), #book label.button, .book-panel button:not(.link):not(.icon-btn) { padding: 11px 14px; font-size: 15.5px; }
+  #book input:not([type=checkbox]), .book-panel input:not([type=checkbox]) { padding: 10px; font-size: 16px; }
+  #book-days .icon-btn { width: 40px; height: 40px; }
+  #dtm-make { padding: 11px 16px; font-size: 15.5px; }
+  #book-layers li { padding: 7px 0; font-size: 15.5px; }
+  #side-tabs button { padding: 10px 4px 7px; font-size: 13.5px; }
+  .top-btn { height: 42px; }
+  .menu-pop button { padding: 14px 12px; font-size: 16px; }
+  #book-days select { padding: 8px 10px; font-size: 15px; }
+  #book .link, .book-panel .link, .bf-more summary { font-size: 15.5px; padding: 6px 0; }
   .bf-actions { gap: 2px 18px; }
 }
 /* With the panel under the map, the password card sits over the whole page. */
 @media (max-width: 760px) {
   #book-lock { position: fixed; }
-  #book-name { font-size: 19px; }
 }
 
-/* The unit lengths are shown in: each person's own choice, at the foot of the menu. */
-#show-units-row {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
-  margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--border); font: 13px var(--font-sans); color: var(--muted);
-}
-#show-units-row + #ai-foot { margin-top: 0; padding-top: 0; border-top: 0; }
+/* The unit lengths are shown in: each person's own choice, in the You menu. */
+#show-units-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font: 600 13.5px var(--font-sans); }
 #show-units button, .ms-head .segmented button { padding: 5px 10px; font-size: 13px; }
 
 /* Measuring on the map: the button, and the bar that gives the bearing and the distances. */
-#measure-toggle {
-  position: relative; padding: 6px 12px; border: none; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
-  background: #fffbf0; color: #1e1b4b;
-}
-#measure-toggle.active { background: var(--accent); color: #fff; }
 .measuring .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
 #measure-bar {
   position: absolute; left: 10px; right: 60px; top: 52px; max-width: 440px; display: flex; flex-direction: column; gap: 8px;
@@ -763,7 +929,8 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
 .ms-legs tfoot th, .ms-legs tfoot td { font-weight: 600; }
 /* Phones: measuring takes the panel's place under the map, as drawing does, so the map stays clear. */
 @media (max-width: 760px) {
-  .measuring #sidebar, .measuring #sheet-bar { display: none; }
+  body.measuring[data-pane] :is(#sidebar, #features, #sheet-bar, #topbar, #dock) { display: none; }
+  .measuring #app { padding-bottom: 0; }
   .measuring main { display: flex; flex-direction: column; }
   .measuring #map { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
   #measure-bar {
@@ -775,7 +942,6 @@ h1 a { display: flex; align-items: center; gap: .3em; color: inherit; text-decor
   .ms-dist dd { font-size: 18px; }
 }
 @media (pointer: coarse) {
-  #measure-toggle { padding: 10px 14px; }
   #measure-bar { top: 62px; }
   #show-units button, .ms-head .segmented button { padding: 9px 12px; font-size: 14px; }
   .ms-quit { min-width: 40px; padding: 8px; }

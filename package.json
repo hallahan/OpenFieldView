@@ -13,9 +13,11 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@fontsource-variable/eb-garamond": "^5.3.1",
     "@fontsource-variable/inconsolata": "^5.3.0",
     "@fontsource-variable/open-sans": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
     "@kninnug/constrainautor": "^4.1.0",
     "delaunator": "^5.1.0",
     "hono": "^5.0.3",
