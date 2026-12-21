@@ -1,5 +1,6 @@
-// What goes into the zip of a field book: every file that was added to it,
-// in a folder for the day it was added, with a page that says what is what.
+// What goes into the zip of a field book: the latest version of each of its
+// files, side by side in one folder, with a page that says what is what.
+// Unzipped on the data collector, that folder is the job's files, ready to use.
 
 import type { BookFile } from './api';
 import { formatBytes } from './util';
@@ -42,49 +43,46 @@ export function safeName(name: string, fallback = 'Field book'): string {
   return cleaned || fallback;
 }
 
+/** The latest version of each file, as the book stood at the end of `upTo` when given. */
+export function latestVersions(files: BookFile[], upTo?: string): BookFile[] {
+  const latest = new Map<string, BookFile>();
+  const byAge = [...files].filter((f) => !upTo || f.day <= upTo).sort((a, b) => a.day.localeCompare(b.day) || a.stamp.localeCompare(b.stamp) || a.id - b.id);
+  for (const f of byAge) latest.set(f.logicalId, f);
+  return [...latest.values()];
+}
+
 /** Lay out a field book's files for one archive. */
 export function planBookZip(book: { name: string }, files: BookFile[], options: BookZipOptions): BookZipPlan {
   const folder = safeName(book.name);
-  const wanted = files.filter((f) => !options.upTo || f.day <= options.upTo).sort((a, b) => a.day.localeCompare(b.day) || a.stamp.localeCompare(b.stamp) || a.name.localeCompare(b.name) || a.id - b.id);
-  // A file added twice on one day would land on the same path: the later one says which it is.
+  const wanted = latestVersions(files, options.upTo).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id - b.id);
+  // Two different files of one name would land on the same path: the later ones say which they are.
   const taken = new Set<string>();
   const entries = wanted.map((file) => {
     const name = safeName(file.name, 'file');
     const dot = name.lastIndexOf('.');
     const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
-    let path = `${folder}/${file.day}/${name}`;
-    for (let n = 2; taken.has(path.toLowerCase()); n++) path = `${folder}/${file.day}/${stem} (${n})${ext}`;
+    let path = `${folder}/${name}`;
+    for (let n = 2; taken.has(path.toLowerCase()); n++) path = `${folder}/${stem} (${n})${ext}`;
     taken.add(path.toLowerCase());
     return { file, path };
   });
   const bytes = wanted.reduce((sum, f) => sum + f.size, 0);
 
-  // Versions of one file, oldest first, so each can say which it is.
-  const versions = new Map<string, BookFile[]>();
-  for (const f of wanted) versions.set(f.logicalId, [...(versions.get(f.logicalId) ?? []), f]);
-  const days = [...new Set(wanted.map((f) => f.day))];
   const lines = [
     book.name,
     `A field book from OpenFieldView: ${options.url}`,
     options.upTo ? `As it stood at the end of ${options.upTo}. Downloaded ${options.today}.` : `Downloaded ${options.today}.`,
-    `${wanted.length === 1 ? '1 file' : `${wanted.length} files`}, ${formatBytes(bytes)}, added on ${days.length === 1 ? '1 day' : `${days.length} days`}.`,
+    `${wanted.length === 1 ? '1 file' : `${wanted.length} files`}, ${formatBytes(bytes)}.`,
     ...(options.system ? [`Coordinate system: ${options.system}`] : []),
     '',
-    'Every file added to the field book is here as it was added, in a folder for the day it was added.',
-    'A file that was added again later is in each of those days\' folders: the one in the latest folder is the latest.',
-    'Photos are as the field book keeps them. Times are UTC.',
+    'The latest version of each file in the field book. Earlier versions stay in the field book. Times are UTC.',
     '',
   ];
-  for (const day of days) {
-    lines.push(day);
-    for (const { file, path } of entries.filter((e) => e.file.day === day)) {
-      const all = versions.get(file.logicalId)!;
-      const which = all.length > 1 ? `, version ${all.indexOf(file) + 1} of ${all.length}` : '';
-      const added = file.createdAt.replace('T', ' ').replace(/(\.\d+)?Z$/, '');
-      lines.push(`  ${path.slice(folder.length + day.length + 2)}  (${options.kindOf(file)}, ${formatBytes(file.size)}, added ${added}${which})`);
-    }
-    lines.push('');
+  for (const { file, path } of entries) {
+    const added = file.createdAt.replace('T', ' ').replace(/(\.\d+)?Z$/, '');
+    lines.push(`  ${path.slice(folder.length + 1)}  (${options.kindOf(file)}, ${formatBytes(file.size)}, added ${added})`);
   }
+  lines.push('');
   return {
     name: `${folder} ${options.upTo ?? options.today}.zip`,
     entries,
