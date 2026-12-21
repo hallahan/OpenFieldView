@@ -133,9 +133,9 @@ type Draft = Omit<LineFigure, 'fid' | 'polygon'>;
  * Join the job's points into lines. `unit` is meters per job distance unit,
  * for the sizes keyed after rectangle and circle codes.
  */
-export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit = 1): Linework {
-  const located = points.filter((p) => !p.deleted && p.coords.mapLat !== undefined && p.coords.mapLon !== undefined);
-  const plane = localPlane(located);
+export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit = 1, shared?: Plane): Linework {
+  const located = points.filter(isLocated);
+  const plane = shared ?? localPlane(located);
   const parsed = located.map((p) => ({ p, tokens: parseCode(p.code, library) }));
 
   // Without a library, a code is a line if it ever carries a control code.
@@ -225,7 +225,7 @@ export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit
 
 
 /** Turns figures into map features, with the library's styles and offset lines. */
-function emitter(plane: ReturnType<typeof localPlane>) {
+function emitter(plane: Plane) {
   const figures: LineFigure[] = [];
   const features: Feature<LineString | Polygon, LineProps>[] = [];
   const emit = (draft: Draft) => {
@@ -277,9 +277,9 @@ function emitter(plane: ReturnType<typeof localPlane>) {
  * styled from the library by feature code. A smooth segment at either end of
  * a line carries on from a line that meets it there.
  */
-export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Linestring[], library?: FeatureLibrary): Linework {
-  const located = points.filter((p) => !p.deleted && p.coords.mapLat !== undefined && p.coords.mapLon !== undefined);
-  const plane = localPlane(located);
+export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Linestring[], library?: FeatureLibrary, shared?: Plane): Linework {
+  const located = points.filter(isLocated);
+  const plane = shared ?? localPlane(located);
   const byId = new Map(located.map((p) => [p.id, p]));
   const { figures, features, emit } = emitter(plane);
   const undefinedCodes = new Set<string>();
@@ -320,9 +320,38 @@ export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Li
 }
 
 /** The job's linework: the office's lines when the file has them, else built from the field codes. */
-export function lineworkFor(doc: { points: JxlPoint[]; linestrings?: Linestring[] }, library?: FeatureLibrary, unit = 1): Linework {
-  return doc.linestrings?.length ? buildLineworkFromLinestrings(doc.points, doc.linestrings, library) : buildLinework(doc.points, library, unit);
+export function lineworkFor(doc: { points: JxlPoint[]; linestrings?: Linestring[] }, library?: FeatureLibrary, unit = 1, plane?: Plane): Linework {
+  return doc.linestrings?.length ? buildLineworkFromLinestrings(doc.points, doc.linestrings, library, plane) : buildLinework(doc.points, library, unit, plane);
 }
+
+/**
+ * The linework of several files shown together. Each file's lines are built
+ * from its own points alone, so a line never runs on from one file into the
+ * next, and a join names a point of its own file. They are built in the one
+ * plane, the one a plan of all of them is drawn in, and numbered as one set.
+ * `unit` is each file's own unit, in meters, for the sizes typed after a code.
+ */
+export function lineworkForFiles(files: { points: JxlPoint[]; linestrings?: Linestring[]; unit?: number }[], library?: FeatureLibrary): Linework {
+  if (files.length === 1) return lineworkFor(files[0], library, files[0].unit);
+  const plane = localPlane(files.flatMap((f) => f.points.filter(isLocated)));
+  const lines: Linework['lines'] = { type: 'FeatureCollection', features: [] };
+  const figures: LineFigure[] = [];
+  const undefinedCodes = new Set<string>();
+  const onLines = new Set<number>();
+  for (const file of files) {
+    const own = lineworkFor(file, library, file.unit, plane);
+    // A figure's fid is its place in both lists, so each file's are moved up past the ones before.
+    const by = figures.length;
+    for (const f of own.figures) figures.push({ ...f, fid: f.fid + by, ...(f.offset && { offset: { ...f.offset, of: f.offset.of + by } }) });
+    for (const feature of own.lines.features) lines.features.push({ ...feature, properties: { ...feature.properties, fid: feature.properties.fid + by } });
+    for (const code of own.undefinedCodes) undefinedCodes.add(code);
+    for (const i of own.onLines) onLines.add(i);
+  }
+  return { lines, figures, undefinedCodes: [...undefinedCodes].sort(), onLines };
+}
+
+/** A point that isn't deleted and has a place on the map. */
+const isLocated = (p: JxlPoint) => !p.deleted && p.coords.mapLat !== undefined && p.coords.mapLon !== undefined;
 
 /**
  * A figure's outline from its points' x/y, with curves densified and shapes
@@ -616,6 +645,9 @@ export function offsetPolyline(pts: [number, number][], d: number): [number, num
 function sameXY(a: [number, number], b: [number, number]) {
   return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 }
+
+/** The plane the map's linework is built in (localPlane). */
+export type Plane = ReturnType<typeof localPlane>;
 
 /**
  * A flat east/north plane in meters around the job. Over a few kilometers the

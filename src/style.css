@@ -152,7 +152,6 @@ body:not(.loaded) #fxl-row { display: none; }
 #overlay-row:not(.has-overlays):not(.has-drawings) { display: none; }
 #book-layers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 #book-layers li { padding: 4px 0; overflow-wrap: anywhere; font-family: var(--font-sans); font-size: 14.5px; }
-#book-layers .bf-badge { margin-left: 4px; vertical-align: 1px; }
 #dtm-make {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 600 14.5px var(--font-sans);
@@ -210,6 +209,12 @@ table { width: 100%; border-collapse: collapse; }
 #points-table tbody tr:hover { background: var(--panel); }
 #points-table tr.selected { background: var(--selected) !important; }
 #points-table tr.deleted td { text-decoration: line-through; color: var(--muted); }
+/* With several files of a field book shown, each file's points under its name. */
+#points-table tr.file-head { cursor: default; }
+#points-table tr.file-head:hover { background: none; }
+#points-table tr.file-head td { padding: 12px 6px 4px; font: 600 13px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; border-bottom-color: var(--fg); }
+#tab-metadata .file-heading, #tab-calibration .file-heading { margin: 18px 0 2px; font-size: 17px; overflow-wrap: anywhere; }
+#tab-calibration .file-heading:first-child { margin-top: 4px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 table.kv th, table.kv td { text-align: left; vertical-align: top; padding: 3px 6px; border-bottom: 1px solid var(--border); word-break: break-word; }
 table.kv th { font-family: var(--font-sans); font-size: 13px; font-weight: 500; color: var(--muted); width: 45%; }
@@ -885,7 +890,6 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 #book-files:empty { display: none; }
 .book-file { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); border-left: 4px solid var(--border); }
-.book-file.open { border-left-color: var(--accent); }
 .bf-row { display: flex; align-items: flex-start; gap: 6px; }
 .bf-row .check { flex: 1; min-width: 0; }
 .bf-name { font: 600 15px var(--font-sans); overflow-wrap: anywhere; }
@@ -893,7 +897,6 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .bf-badge { flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font: 700 11.5px var(--font-sans); letter-spacing: .03em; background: var(--border); color: var(--fg); }
 .bf-badge.new { background: #2f9e44; color: #fff; }
 .bf-badge.updated { background: #1c7ed6; color: #fff; }
-.bf-badge.open { background: var(--accent); color: #fff; }
 .bf-meta { font: 13px var(--font-sans); color: var(--muted); margin-top: 2px; }
 .bf-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; align-items: flex-start; }
 .bf-actions > .link, .bf-more summary { line-height: 1.5; }
@@ -917,7 +920,6 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-photo-grid figcaption { display: flex; flex-direction: column; align-items: flex-start; font: 12px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; margin-top: 2px; }
 /* The point a photo belongs to: tapping the photo opens it. */
 #book-photo-grid .bf-photo-point { text-align: left; overflow-wrap: anywhere; }
-#book-photo-grid figure.opening img { opacity: .5; }
 #book-add { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 /* All of a field book as one zip: a quiet button under its files. */
 #book-zip-row { display: flex; flex-direction: column; gap: 4px; }

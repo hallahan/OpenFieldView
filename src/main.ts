@@ -25,7 +25,8 @@ import { initMeasure } from './measuretool';
 import { factor, heightsOf, lineScale, placeHeightNote, type Heights, type MeasureOptions } from './measure';
 import { initAgent } from './agent';
 import { findPoint } from './agenttools';
-import { lineworkFor, parseCode, type LineFigure, type Linework } from './linework';
+import { lineworkForFiles, parseCode, type LineFigure, type Linework } from './linework';
+import { partOf, partPoints, showTogether, type Part, type ShownFile } from './together';
 import { initSurfaceView } from './surfaceview';
 import { terrainUrls } from './terrain';
 import { contourNote, topoStyle, type ContourUnit } from './topo';
@@ -110,7 +111,20 @@ const TYPE_SHORT: Record<ObservationType, string> = {
   Other: 'Other',
 };
 
+/**
+ * The file opened in full, as read. Its coordinate system, units and placing
+ * are the page's.
+ */
+let lead: JxlDocument | undefined;
+/**
+ * What the map shows: the lead's points, then those of the field book's other
+ * files that are switched on (together.ts). Without any, the lead itself.
+ */
 let doc: JxlDocument | undefined;
+/** The files in `doc`, the lead first. */
+let parts: Part[] = [];
+/** The field book's other survey files that are switched on, each read on its own (fieldbook.ts). */
+let companions: (ShownFile & { id: string })[] = [];
 let selected: number | undefined;
 /** The selected line or polygon, by fid. Only one of it and `selected` is set. */
 let selectedLine: number | undefined;
@@ -319,7 +333,7 @@ const overlays = initOverlays({
   map,
   alignToImagery: () => alignToImagery,
   epoch: mapEpoch,
-  above: () => ['local-grid-lines', 'book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
+  above: () => ['local-grid-lines', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
   status: (html, error) => setStatus(html, error),
   readPref,
   writePref,
@@ -330,7 +344,7 @@ const drawings = initDrawingLayers({
   placing: () => drawingPlacing(),
   basemap: () => tone(),
   removed: () => settleDrawingView(),
-  above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
+  above: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
 });
 /** The page is a field book's, which keeps what is drawn on it. */
 const inBook = !!parseBookPath(location.pathname);
@@ -352,7 +366,7 @@ const sketch = initSketch({
     const p = live.find((x) => x.name === name) ?? live.find((x) => x.name.toLowerCase() === name.toLowerCase());
     return p && { north: p.coords.north, east: p.coords.east, lon: p.coords.mapLon, lat: p.coords.mapLat };
   },
-  above: () => ['book-context', ...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
+  above: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
   busy: () => aligning || placing,
   isSheet: () => isSheet(),
   setSheet: (expanded) => setSheet(expanded),
@@ -392,8 +406,16 @@ const measure = initMeasure({
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
   map,
-  open: (file) => loadFile(file),
+  open: async (file, keepView) => {
+    holdView = !!keepView;
+    try {
+      await loadFile(file);
+    } finally {
+      holdView = false;
+    }
+  },
   close: () => closeDoc(),
+  companions: (files, draw) => setCompanions(files, draw),
   support: (file) => loadFile(file),
   overlays,
   drawings: {
@@ -424,7 +446,7 @@ const fieldBook = initFieldBook({
     return p && { name: p.name, show: (photo) => select(p.index, true, { photo }) };
   },
 });
-/** Which of the open job's points each photo belongs to, worked out once a job. */
+/** Which point on the map each photo belongs to, worked out once for each set of files shown. */
 const photoIndexes = new WeakMap<JxlDocument, Map<string, JxlPoint>>();
 function photoIndex(of: JxlDocument): Map<string, JxlPoint> {
   let index = photoIndexes.get(of);
@@ -435,7 +457,7 @@ function photoIndex(of: JxlDocument): Map<string, JxlPoint> {
 initAgent({
   map,
   doc: () => doc,
-  jobName: () => statusNote.name,
+  jobName: () => (parts.length > 1 ? parts.map((p) => p.name).join(', ') : statusNote.name),
   unit: () => shown(),
   system: () => (doc ? (mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'Assumed coordinates' : undefined)) : undefined),
   plain: () => plainView(),
@@ -584,7 +606,7 @@ function rebuildLinework() {
   const was = (fid: number | undefined) => (fid !== undefined ? linework?.figures[fid] : undefined);
   const line = was(selectedLine);
   const from = was(backLine());
-  linework = doc ? lineworkFor(doc, library, jobUnit().meters) : undefined;
+  linework = doc ? shownLinework() : undefined;
   // Keep the selected line, and the line a point was opened from, if they're still drawn.
   if (line) {
     selectedLine = sameFigure(line);
@@ -597,6 +619,14 @@ function rebuildLinework() {
   refreshLines();
   setSelectedFilter();
   rebuildSurface();
+}
+
+/** The linework of every file shown, each built from its own points, in its own unit. */
+function shownLinework(): Linework {
+  return lineworkForFiles(
+    parts.map((part) => ({ points: partPoints(doc!, part), linestrings: part.source.linestrings, unit: unitOf(part.source.crs.distanceUnits).meters })),
+    library,
+  );
 }
 
 /** Build the surface again from the job's shots and linework as they now stand. */
@@ -754,11 +784,17 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
   }),
 );
 
-/** The points the map frames when a job opens: what was measured on it. Keyed-in control can be kilometers away. */
+/**
+ * The points the map frames when a job opens: what was measured on it.
+ * Keyed-in control can be kilometers away. With several files, each file's:
+ * a points file is all keyed in, and all of it is framed.
+ */
 function framedPoints(): JxlPoint[] {
-  const located = (doc?.points ?? []).filter((p) => p.coords.mapLat !== undefined);
-  const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
-  return measured.length ? measured : located;
+  return (doc ? parts : []).flatMap((part) => {
+    const located = partPoints(doc!, part).filter((p) => p.coords.mapLat !== undefined);
+    const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
+    return measured.length ? measured : located;
+  });
 }
 
 /**
@@ -787,6 +823,8 @@ function refreshMap(fit: boolean) {
   if (!framed.length) return;
   const bounds = new maplibregl.LngLatBounds();
   for (const p of framed) bounds.extend([p.coords.mapLon!, p.coords.mapLat!]);
+  // The panels may have just taken their room: a map still its old size would frame the job off center.
+  fitMap();
   const pad = isSheet() ? 30 : 60;
   // Keep the job clear of the placing bar over the top of the map.
   const bar = $('#place-bar');
@@ -796,7 +834,14 @@ function refreshMap(fit: boolean) {
 
 /** The shot lines and baselines between the points as they now sit on the map, and their switches. */
 function refreshObservations() {
-  const { features, counts } = observationFeatures(doc?.observations, doc?.points ?? []);
+  // File by file: a setup's name means a point of its own job.
+  const features: ReturnType<typeof observationFeatures>['features'] = { type: 'FeatureCollection', features: [] };
+  const counts = { shots: 0, setups: 0, baselines: 0, bases: 0 };
+  for (const part of doc ? parts : []) {
+    const own = observationFeatures(part.source.observations, partPoints(doc!, part));
+    features.features.push(...own.features.features);
+    for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] += own.counts[k];
+  }
   observationLines.update(features);
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   $('#shots-row').hidden = !counts.shots;
@@ -824,6 +869,8 @@ for (const [id, kind] of [
 
 /** The file opened last, for a problem report about it. */
 let tried: File | undefined;
+/** Opening a file leaves the map where it is, rather than framing what's shown. */
+let holdView = false;
 
 async function loadFile(file: File) {
   tried = file;
@@ -1037,7 +1084,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
       const projection = { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id };
       // Nothing in a points file or a drawing says its units: the field book's, else what was last chosen on this device.
       const units = rw5Units ?? book?.units ?? oneOf(readPref('csv.units'), UNITS);
-      doc = drawing
+      lead = drawing
         ? drawingToDocument(drawing, { projection, units })
         : rw5
         ? parseRw5(text, { projection, units: rw5Units })
@@ -1049,10 +1096,10 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
           });
     } else {
       if (isUnknownText(name, text)) throw new Error(unknownFile(name));
-      doc = parseJxl(text, { proj4: gridDef?.proj4 });
-      if (fromBook && !doc.crs.projection && doc.gridOnlyCount) {
+      lead = parseJxl(text, { proj4: gridDef?.proj4 });
+      if (fromBook && !lead.crs.projection && lead.gridOnlyCount) {
         gridDef = fromBook;
-        doc = parseJxl(text, { proj4: gridDef.proj4 });
+        lead = parseJxl(text, { proj4: gridDef.proj4 });
       }
     }
   } catch (e) {
@@ -1074,7 +1121,8 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   document.body.classList.add('loaded');
   $('#dropzone strong').textContent = 'Open other files';
   if (!inBook) $('#book-name').textContent = name;
-  doc.metadata.unshift({
+  const job = lead;
+  job.metadata.unshift({
     title: 'File',
     entries: [
       ['Name', name],
@@ -1084,25 +1132,25 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // A job in assumed coordinates goes where it was placed by hand, unless a
   // coordinate system has just been chosen for it.
   setPlacing(false);
-  const placeable = !applied && canPlace(doc.points);
+  const placeable = !applied && canPlace(job.points);
   placement = placeable ? readPlacement() : undefined;
   if (placement) {
-    doc.placement = placement;
-    applyPlacement(doc.points, placement);
+    job.placement = placement;
+    applyPlacement(job.points, placement);
   }
   // Place grid-only points straight away when the job's projection is known.
   let projected = 0;
   let projectionError = '';
-  const detected = doc.crs.projection;
+  const detected = job.crs.projection;
   const projection = gridDef ?? (detected && { input: detected.id ?? '', proj4: detected.proj4 });
   const projectionLabel = gridDef ? gridDef.input : detected?.label;
   // Assumed coordinates (N 5000, E 5000) don't belong to any real zone.
-  gridAssumed = !!doc.gridOnlyCount && !!projection && !gridFitsProjection(doc.points, projection.proj4);
-  mapProjection = projection && { proj4: projection.proj4, label: projectionLabel ?? projection.input, adjustment: doc.crs.adjustment };
+  gridAssumed = !!job.gridOnlyCount && !!projection && !gridFitsProjection(job.points, projection.proj4);
+  mapProjection = projection && { proj4: projection.proj4, label: projectionLabel ?? projection.input, adjustment: job.crs.adjustment };
   if (projection) $<HTMLInputElement>('#proj-input').value = projection.input;
-  if (doc.gridOnlyCount && projection && !gridAssumed && !placement) {
+  if (job.gridOnlyCount && projection && !gridAssumed && !placement) {
     try {
-      projected = projectGrid(doc.points, projection.proj4, doc.crs.adjustment);
+      projected = projectGrid(job.points, projection.proj4, job.crs.adjustment);
       $<HTMLInputElement>('#proj-input').value = projection.input;
     } catch (err) {
       // For a detected projection, quietly leave it to the user to pick one.
@@ -1112,23 +1160,25 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   // A job still off the map in assumed coordinates, or placed by hand, can
   // instead be shown in its own coordinates. That's where one opens unless
   // it's been placed or the crew chose the map for it before.
-  assumedJob = placeable && (!!placement || doc.points.some((p) => p.coords.lat === undefined && p.coords.north !== undefined));
+  assumedJob = placeable && (!!placement || job.points.some((p) => p.coords.lat === undefined && p.coords.north !== undefined));
   const view = readPref(viewKey());
   localView = assumedJob && (view ? view === 'local' : !placement);
   // The job decides the view now, not a drawing that was open on its own.
   drawingFrame = undefined;
+  // The field book's other files switched on join it.
+  mergeShown();
   if (localView) showLocal();
   applyStyle();
   // The geoid only matters to GNSS points: a total station job needs no reminder.
-  const geoidNote = doc.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
+  const geoidNote = job.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
   statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote, drawing: drawing ? drawingNote : '' };
   planSystem = assumedJob || gridAssumed ? 'Assumed coordinates' : (projectionLabel ?? '');
   renderLoadStatus();
   exportBox.refresh();
-  $('#align-row').hidden = !doc.crs.nad83;
+  $('#align-row').hidden = !job.crs.nad83;
   alignPoints();
   setImageryOffset(readOffset(), false);
-  linework = lineworkFor(doc, library, jobUnit().meters);
+  linework = shownLinework();
   // Another job's surface waits for Make a surface; the same job read again keeps its own.
   if (!reloaded) surfaceView.newJob();
   rebuildSurface();
@@ -1140,10 +1190,11 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   renderCalibration();
   renderDetail();
   renderLibrary();
-  setSheet(false);
+  // A file just opened is shown on the map. Not when it took over from one switched off: the menu stays as it was.
+  if (!holdView) setSheet(false);
   if (map.isStyleLoaded()) addPointLayers();
   setSelectedFilter();
-  refreshMap(true);
+  refreshMap(!holdView);
   refreshLines();
   // Drawings sit where the job's grid does, which may just have changed.
   drawings.refresh();
@@ -1151,19 +1202,85 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   measure.reset();
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true, 'coordinates');
-  // A link to one point (…?point=101), such as the AI connector gives out: open on it, once.
-  if (askedPoint !== undefined) {
-    const wanted = findPoint(doc.points, askedPoint);
-    askedPoint = undefined;
-    if (wanted && !wanted.deleted) select(doc.points.indexOf(wanted), true);
-  }
+  showAskedPoint();
 }
+
+/**
+ * A link to one point (…?point=101), such as the AI connector gives out: open
+ * on it, once. In a field book it can be in any file switched on: they are
+ * all in `doc` by the time the lead is opened.
+ */
+function showAskedPoint() {
+  if (askedPoint === undefined || !doc) return;
+  const wanted = findPoint(doc.points, askedPoint);
+  askedPoint = undefined;
+  if (wanted && !wanted.deleted) select(doc.points.indexOf(wanted), true);
+}
+
+/** Put the lead and the field book's other files switched on together as what the map shows. */
+function mergeShown() {
+  if (!lead || !loaded) {
+    doc = undefined;
+    parts = [];
+    return;
+  }
+  ({ doc, parts } = showTogether({ name: loaded.name, size: loaded.size, doc: lead }, companions));
+}
+
+/**
+ * The field book's other survey files switched on, each read on its own, to
+ * show with the lead. With `draw` false the lead is about to be opened, and
+ * draws them.
+ */
+function setCompanions(files: (ShownFile & { id: string })[], draw: boolean) {
+  companions = files;
+  if (!draw || !lead) return;
+  // The point or line picked stays picked if its file is still shown.
+  const pickedPoint = selected !== undefined ? pointKey(selected) : undefined;
+  const pickedLine = selectedLine !== undefined ? linework?.figures[selectedLine] : undefined;
+  mergeShown();
+  alignPoints();
+  selected = pickedPoint && findKey(pickedPoint);
+  if (pickedPoint && selected === undefined) showingDetail = false;
+  back = undefined;
+  linework = shownLinework();
+  if (pickedLine) {
+    selectedLine = sameFigure(pickedLine);
+    if (selectedLine === undefined) showingDetail = false;
+  }
+  rebuildSurface();
+  renderLoadStatus();
+  exportBox.refresh();
+  renderTable();
+  renderMetadata();
+  renderCalibration();
+  renderDetail();
+  renderLibrary();
+  setSelectedFilter();
+  refreshMap(false);
+  refreshLines();
+  measure.reset();
+}
+
+/** Which file a shown point is from, and which of its points: the same point once the files shown change. */
+function pointKey(index: number): { file: string; at: number } | undefined {
+  const part = partOf(parts, index);
+  return part && { file: part.name, at: index - part.first };
+}
+
+function findKey(key: { file: string; at: number }): number | undefined {
+  const part = parts.find((x) => x.name === key.file);
+  return part && key.at < part.count ? part.first + key.at : undefined;
+}
+
 
 /** Put the page back to how it is with no job open, the map layers left alone. */
 function closeDoc() {
   setPlacing(false);
   setAligning(false);
+  lead = undefined;
   doc = undefined;
+  parts = [];
   loaded = undefined;
   if (!inBook) sketch.open('viewer', { editable: true });
   openJob = undefined;
@@ -1225,6 +1342,7 @@ let gridAssumed = false;
  * A job in assumed coordinates is offered placing by hand instead.
  */
 function renderProjection() {
+  const doc = lead;
   if (!doc) return;
   const remaining = doc.points.filter((p) => p.coords.north !== undefined && (p.coords.lat === undefined || p.coords.source === 'Local')).length;
   const rw5 = doc.format === 'rw5';
@@ -1296,8 +1414,12 @@ function renderLoadStatus() {
     .map((t) => [t, doc!.points.filter((p) => p.type === t).length] as const)
     .filter(([, n]) => n)
     .map(([t, n]) => `${n} ${t === 'GNSS' ? t : t.toLowerCase()}`);
+  // With several files shown, how many, and the lead's notes after.
+  const name = parts.length > 1 ? `${parts.length} files` : statusNote.name;
+  // A grid-only point of another file can be on the map with no latitude of its own (alignOthers).
+  const onMap = parts.length > 1 ? doc.points.filter((p) => p.coords.lat !== undefined || p.coords.mapLat !== undefined).length - local : mapped;
   setStatus(
-    `<strong>${esc(statusNote.name)}</strong>: ${doc.points.length} points${types.length ? ` (${types.join(', ')})` : ''}${local ? '' : `, ${mapped} on the map`}.` +
+    `<strong>${esc(name)}</strong>: ${doc.points.length} points${types.length ? ` (${types.join(', ')})` : ''}${local ? '' : `, ${onMap} on the map`}.` +
       (statusNote.projected ? `<br><span class="muted">${esc(statusNote.projected)}</span>` : '') +
       (statusNote.geoid ? `<br><span class="muted">${esc(statusNote.geoid)}</span>` : '') +
       (statusNote.drawing ? `<br><span class="muted">${esc(statusNote.drawing)}</span>` : '') +
@@ -1326,6 +1448,7 @@ function setStatus(html: string, error = false, kind: ReportKind = 'file') {
 /** What the page knows that helps with a report: nothing that names the job. */
 function reportFacts(): [string, string][] {
   const facts: [string, string][] = [];
+  const doc = lead;
   if (doc) {
     facts.push(['Read as', `${doc.format ?? 'JobXML'}, ${doc.points.length} points`]);
     const system = mapProjection?.label ?? (localView || assumedJob || gridAssumed ? 'assumed coordinates' : '');
@@ -1374,10 +1497,10 @@ async function openFiles(files: File[]) {
 
 /** Read the open file again after a change of units or column order, in the coordinate system it has now. */
 function reloadPointsFile(change: { units?: Rw5Units; order?: CsvOrder }) {
-  if (!loaded || !doc) return;
-  const inUse = doc.crs.projection;
+  if (!loaded || !lead) return;
+  const inUse = lead.crs.projection;
   // A drawing's units are chosen like a points file's.
-  const csv = doc.format === 'csv' || doc.format === 'dwg';
+  const csv = lead.format === 'csv' || lead.format === 'dwg';
   // A points file's units and order are nowhere in the file, so the choice is
   // kept: on this device, and in the field book when its owner makes it.
   if (csv && change.units) writePref('csv.units', change.units);
@@ -1567,7 +1690,7 @@ $('#proj-form').addEventListener('submit', async (e) => {
   if (!input) return;
   try {
     const def = await resolveProjection(input);
-    if (doc?.format === 'rw5' || doc?.format === 'csv' || doc?.format === 'dwg') writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
+    if (lead?.format === 'rw5' || lead?.format === 'csv' || lead?.format === 'dwg') writePref('rw5.projection', JSON.stringify({ input, proj4: def }));
     // Re-parse so total station shots from GNSS setups can be reduced too.
     load(loaded.text, loaded.name, loaded.size, { input, proj4: def });
     // The owner's choice becomes the field book's coordinate system.
@@ -1583,15 +1706,15 @@ $('#proj-form').addEventListener('submit', async (e) => {
  * left untouched for display.
  */
 function alignPoints() {
-  if (!doc) return;
-  const shift = alignToImagery && doc.crs.nad83;
+  if (!lead) return;
+  const shift = alignToImagery && lead.crs.nad83;
   let moved = 0;
-  for (const p of doc.points) {
+  for (const p of lead.points) {
     const c = p.coords;
     if (c.lat === undefined || c.lon === undefined) continue;
     // Placed by eye on the imagery, so already where it should be drawn.
     if (shift && c.source !== 'Placed' && c.source !== 'Local') {
-      const w = nad83ToWgs84(c.lat, c.lon, c.height ?? 0, mapEpoch, doc.crs.datumChain);
+      const w = nad83ToWgs84(c.lat, c.lon, c.height ?? 0, mapEpoch, lead.crs.datumChain);
       c.mapLat = w.lat;
       c.mapLon = w.lon;
       if (!moved) moved = groundDistance(c.lat, c.lon, w.lat, w.lon);
@@ -1602,6 +1725,34 @@ function alignPoints() {
   }
   pointsShift = shift ? moved : 0;
   renderShift();
+  alignOthers();
+}
+
+/**
+ * Where the field book's other files' points are drawn. Each is shifted to the
+ * imagery by its own datum. One with grid coordinates only goes where the
+ * lead's grid does when the lead was placed by hand or is shown in its own
+ * coordinates: the files of a job in assumed coordinates share its grid.
+ */
+function alignOthers() {
+  if (!doc) return;
+  const frame = localView ? localFrame : placement;
+  for (const part of parts.slice(1)) {
+    const shift = alignToImagery && part.source.crs.nad83;
+    for (const p of partPoints(doc, part)) {
+      const c = p.coords;
+      if (c.lat !== undefined && c.lon !== undefined) {
+        const w = shift ? nad83ToWgs84(c.lat, c.lon, c.height ?? 0, mapEpoch, part.source.crs.datumChain) : { lat: c.lat, lon: c.lon };
+        c.mapLat = w.lat;
+        c.mapLon = w.lon;
+      } else if (frame && c.north !== undefined && c.east !== undefined) {
+        [c.mapLat, c.mapLon] = placeGrid(frame, c.north, c.east);
+      } else {
+        c.mapLat = undefined;
+        c.mapLon = undefined;
+      }
+    }
+  }
 }
 
 /** How far the shift to the imagery moves the job's points, in meters; 0 for none. */
@@ -1962,20 +2113,26 @@ function renderTable() {
   const color = colorFn();
   const points = doc.points.filter((p) => !q || [p.name, p.code, p.type, TYPE_SHORT[p.type]].some((s) => s.toLowerCase().includes(q)));
   listed = points.map((p) => p.index);
+  // With several files shown, each file's points under its name.
+  const several = parts.length > 1;
+  let file: Part | undefined;
   $('#points-table tbody').innerHTML = points
-    .map(
-      (p) => `<tr data-index="${p.index}" class="${p.index === selected ? 'selected' : ''} ${p.deleted ? 'deleted' : ''}">
+    .map((p) => {
+      const part = several ? partOf(parts, p.index) : undefined;
+      const head = part && part !== file ? `<tr class="file-head"><td colspan="2">${esc(part.name)}</td></tr>` : '';
+      if (part) file = part;
+      return `${head}<tr data-index="${p.index}" class="${p.index === selected ? 'selected' : ''} ${p.deleted ? 'deleted' : ''}">
         <td><span class="swatch" style="background:${color(p)}" title="${esc(p.type)}"></span>${esc(p.name)}${
-          p.coords.lat === undefined ? ' <span class="no-pos" title="No position, so not on the map">no position</span>' : ''
+          p.coords.mapLat === undefined ? ' <span class="no-pos" title="No position, so not on the map">no position</span>' : ''
         }</td>
         <td>${esc(p.code)}</td>
-      </tr>`,
-    )
+      </tr>`;
+    })
     .join('');
 }
 
 $('#points-table tbody').addEventListener('click', (e) => {
-  const row = (e.target as HTMLElement).closest('tr');
+  const row = (e.target as HTMLElement).closest<HTMLElement>('tr[data-index]');
   if (row) select(Number(row.dataset.index), true);
 });
 
@@ -2203,14 +2360,18 @@ function propRow(prop: Prop, unit: Unit): string {
 }
 
 function pointGroup(p: JxlPoint): PropGroup {
+  const part = partOf(parts, p.index);
+  const format = part?.source.format;
+  // With several files shown, which one the point is in.
+  const file: PropGroup['props'] = parts.length > 1 && part ? [{ label: 'File', value: part.name }] : [];
   // A drawing's point isn't a measurement: what the drawing says about it is in its own group.
-  if (doc?.format === 'dwg') return { title: 'Point', props: [{ label: 'From', value: 'A Civil 3D COGO point in the drawing' }] };
-  const props: PropGroup['props'] = [{ label: 'Measured by', value: p.type }];
+  if (format === 'dwg') return { title: 'Point', props: [...file, { label: 'From', value: 'A Civil 3D COGO point in the drawing' }] };
+  const props: PropGroup['props'] = [...file, { label: 'Measured by', value: p.type }];
   if (p.method) props.push({ label: 'Method', value: p.method });
   if (p.surveyMethod) props.push({ label: 'Survey method', value: p.surveyMethod });
   if (p.classification && p.classification !== 'Normal') props.push({ label: 'Classification', value: p.classification });
   if (p.stored) props.push({ label: 'Stored', value: p.stored.replace('T', ' ') });
-  if (doc?.format === 'rw5' || doc?.format === 'csv') props.push({ label: 'Line in file', value: p.id });
+  if (format === 'rw5' || format === 'csv') props.push({ label: 'Line in file', value: p.id });
   else props.push({ label: 'Record ID', value: `${p.id} (${p.origin})` });
   return { title: 'Point', props };
 }
@@ -2341,7 +2502,13 @@ function renderMetadata() {
   }
   const sections = [...doc.metadata, { title: 'Linework', entries: lines }];
   if (placement) sections.push({ title: 'Placed on the map', entries: placementEntries(placement) });
-  $('#tab-metadata').innerHTML = whereHtml() + sections.map((s) => table(s.title, s.entries)).join('');
+  // With several files shown, each file's details under its name.
+  const several = parts.length > 1;
+  $('#tab-metadata').innerHTML =
+    whereHtml() +
+    sections
+      .map((s) => (several && s.title === 'File' ? `<h2 class="file-heading">${esc(s.entries[0]?.[1] ?? 'File')}</h2>${table('', s.entries)}` : table(s.title, s.entries)))
+      .join('');
 }
 
 /**
@@ -2366,18 +2533,24 @@ function whereHtml(): string {
 
 /** The Calibration tab, shown when the job has a site calibration, checkshots or RTK bases. */
 function renderCalibration() {
-  const cal = doc?.calibration;
+  // Each file's own: a point it names is one of that file's.
+  const calibrated = doc ? parts.filter((part) => part.source.calibration) : [];
   const button = $<HTMLButtonElement>('#tabs button[data-tab="calibration"]');
-  button.hidden = !cal;
+  button.hidden = !calibrated.length;
   const el = $('#tab-calibration');
-  if (!cal || !doc) {
+  if (!calibrated.length) {
     el.innerHTML = '';
     if (button.classList.contains('active')) showTab('points');
     return;
   }
-  const byName = new Map<string, number>();
-  for (const p of doc.points) if (!p.deleted) byName.set(p.name, p.index);
-  el.innerHTML = calibrationHtml(cal, shown(), (name) => byName.get(name));
+  el.innerHTML = calibrated
+    .map((part) => {
+      const byName = new Map<string, number>();
+      for (const p of partPoints(doc!, part)) if (!p.deleted) byName.set(p.name, p.index);
+      const html = calibrationHtml(part.source.calibration!, shown(), (name) => byName.get(name));
+      return parts.length > 1 ? `<h2 class="file-heading">${esc(part.name)}</h2>${html}` : html;
+    })
+    .join('');
   el.querySelectorAll<HTMLElement>('tr[data-point]').forEach((tr) => tr.addEventListener('click', () => select(Number(tr.dataset.point), true)));
 }
 
@@ -2495,7 +2668,7 @@ const pointers = new Set<number>();
 
 /** The job's own name, so every version of it opened from a repo shares its settings. */
 function jobKey() {
-  return doc?.job.jobName || (loaded?.name ?? '').replace(/(_[0-9a-f]{7})?\.(jxl|rw5|job|csv|txt|dwg)$/i, '');
+  return lead?.job.jobName || (loaded?.name ?? '').replace(/(_[0-9a-f]{7})?\.(jxl|rw5|job|csv|txt|dwg)$/i, '');
 }
 
 function offsetKey() {
@@ -2650,11 +2823,12 @@ function readPlacement(): Placement | undefined {
 
 /** Move the job; `save` when a change is finished, rather than mid-drag. */
 function setPlacement(pl: Placement | undefined, save: boolean) {
-  if (!doc) return;
+  if (!lead || !doc) return;
   placement = pl && { ...pl, rotation: normalizeAngle(pl.rotation), updated: new Date().toISOString() };
+  lead.placement = placement;
   doc.placement = placement;
-  if (placement) applyPlacement(doc.points, placement);
-  else removePlacement(doc.points);
+  if (placement) applyPlacement(lead.points, placement);
+  else removePlacement(lead.points);
   if (save) {
     writePref(placementKey(), placement ? JSON.stringify(placement) : '');
     redrawPlaced();
@@ -2702,9 +2876,9 @@ function setPlacing(on: boolean) {
 
 /** The point the job turns about, when the pin is on one. */
 function pivotPoint(): JxlPoint | undefined {
-  if (!doc || !placement) return undefined;
+  if (!lead || !placement) return undefined;
   const { north, east } = placement;
-  return doc.points.find((p) => !p.deleted && p.coords.north === north && p.coords.east === east);
+  return lead.points.find((p) => !p.deleted && p.coords.north === north && p.coords.east === east);
 }
 
 /**
@@ -2712,8 +2886,8 @@ function pivotPoint(): JxlPoint | undefined {
  * already placed; not for one its coordinate system put on the map.
  */
 function placeOffered(): boolean {
-  if (!doc || !canPlace(doc.points)) return false;
-  return !!placement || doc.points.some((p) => p.coords.north !== undefined && (p.coords.lat === undefined || p.coords.source === 'Local'));
+  if (!lead || !canPlace(lead.points)) return false;
+  return !!placement || lead.points.some((p) => p.coords.north !== undefined && (p.coords.lat === undefined || p.coords.source === 'Local'));
 }
 
 function renderPlace() {
@@ -2806,10 +2980,10 @@ $('#local-start').addEventListener('click', () => {
 $('#place-done').addEventListener('click', () => setPlacing(false));
 $('#place-reset').addEventListener('click', () => setPlacement(undefined, true));
 $('#place-here').addEventListener('click', () => {
-  if (!doc) return;
+  if (!lead) return;
   const c = map.getCenter();
   if (placement) return setPlacement({ ...placement, lat: c.lat, lon: c.lng }, true);
-  const pl = initialPlacement(doc.points, c.lat, c.lng);
+  const pl = initialPlacement(lead.points, c.lat, c.lng);
   if (!pl) return;
   setPlacement(pl, true);
   renderPlace();
@@ -2902,10 +3076,10 @@ function viewKey() {
 
 /** Lay the job out in its own coordinates around 0°, 0°, with its grid. */
 function showLocal() {
-  if (!doc) return;
-  removePlacement(doc.points);
-  const frame = initialPlacement(doc.points, 0, 0);
-  if (frame) applyPlacement(doc.points, frame, 'Local');
+  if (!lead) return;
+  removePlacement(lead.points);
+  const frame = initialPlacement(lead.points, 0, 0);
+  if (frame) applyPlacement(lead.points, frame, 'Local');
   localFrame = frame;
   renderGrid();
 }
@@ -3048,17 +3222,17 @@ function projectedPlacing(system: { proj4: string; label: string; adjustment?: P
 }
 
 function setLocalView(on: boolean) {
-  if (!doc || on === localView) return;
+  if (!lead || on === localView) return;
   localView = on;
   measure.reset();
   writePref(viewKey(), on ? 'local' : 'map');
   if (on) {
     showLocal();
   } else {
-    removePlacement(doc.points);
+    removePlacement(lead.points);
     localFrame = undefined;
     renderGrid();
-    if (placement) applyPlacement(doc.points, placement);
+    if (placement) applyPlacement(lead.points, placement);
   }
   applyStyle();
   alignPoints();
