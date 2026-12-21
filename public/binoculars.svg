@@ -1,21 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- OpenFieldView binoculars on an orange tile. Same drawing as icon.svg. -->
-  <!-- Drawn without clip paths: Safari on iPhone drew only the lens highlights when the lenses were clipped inside the clipped tile. -->
+  <!-- OpenFieldView logo: brass and leather field glasses of the 1800s on an orange tile. Same drawing as icon.svg. -->
+  <!-- Drawn without clip paths: Safari on iPhone mis-draws shapes clipped inside the clipped tile. -->
   <rect width="64" height="64" rx="14" fill="#c2410c"/>
-  <g fill="#404d45">
-    <path d="M13 16Q13 12 17 12H23Q27 12 27 16L29.5 36H8.5Z"/>
-    <path d="M37 16Q37 12 41 12H47Q51 12 51 16L55.5 36H34.5Z"/>
-    <rect x="25" y="21" width="14" height="10" rx="3"/>
-    <circle cx="19" cy="42" r="12.5"/>
-    <circle cx="45" cy="42" r="12.5"/>
+  <g fill="#d9a441">
+    <rect x="14.5" y="6" width="9" height="6" rx="1.5"/>
+    <rect x="40.5" y="6" width="9" height="6" rx="1.5"/>
   </g>
-  <rect x="28.5" y="13" width="7" height="7.5" rx="2" fill="#6c8073"/>
+  <g fill="#1e1b4b">
+    <path d="M13 12H25L30.5 46H7.5Z"/>
+    <path d="M39 12H51L56.5 46H33.5Z"/>
+  </g>
+  <g fill="#d9a441">
+    <rect x="12.5" y="11" width="13" height="3" rx="1"/>
+    <rect x="38.5" y="11" width="13" height="3" rx="1"/>
+    <path d="M10.6 26H27.4L27.9 29H10.1Z"/>
+    <path d="M36.6 26H53.4L53.9 29H36.1Z"/>
+    <rect x="24" y="15" width="16" height="3.4" rx="1.2"/>
+    <rect x="28" y="9" width="8" height="12" rx="2"/>
+    <rect x="26" y="33" width="12" height="3" rx="1.2"/>
+    <ellipse cx="19" cy="48" rx="12.6" ry="5"/>
+    <ellipse cx="45" cy="48" rx="12.6" ry="5"/>
+  </g>
+  <g stroke="#1e1b4b" stroke-width="1"><path d="M30 10v10M32 10v10M34 10v10"/></g>
   <g fill="#98b3a1">
-    <circle cx="19" cy="42" r="8.5"/>
-    <circle cx="45" cy="42" r="8.5"/>
+    <ellipse cx="19" cy="48" rx="9.4" ry="3.2"/>
+    <ellipse cx="45" cy="48" rx="9.4" ry="3.2"/>
   </g>
-  <g fill="#fffbf0">
-    <circle cx="15.5" cy="38.5" r="2.4"/>
-    <circle cx="41.5" cy="38.5" r="2.4"/>
-  </g>
+  <g fill="#fffbf0"><ellipse cx="15.5" cy="47.3" rx="2.4" ry="1"/><ellipse cx="41.5" cy="47.3" rx="2.4" ry="1"/></g>
 </svg>
