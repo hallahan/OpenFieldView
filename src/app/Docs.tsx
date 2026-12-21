@@ -131,7 +131,7 @@ const SECTIONS: Section[] = [
           </li>
         </ul>
         <p>
-          <strong>Download all as a zip</strong>, under the files, saves every file in the book, earlier versions included, in a folder for each day.
+          <strong>Download all as a zip</strong>, under the files, saves the latest version of every file in the book, side by side in one folder. Unzip it on the data collector and the files are ready to use.
         </p>
       </>
     ),

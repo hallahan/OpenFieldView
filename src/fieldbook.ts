@@ -50,7 +50,7 @@ import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, ty
 import { shrinkPhoto } from './photo';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
-import { planBookZip, STORED } from './bookzip';
+import { latestVersions, planBookZip, STORED } from './bookzip';
 import { writeZip, type ZipFile } from './zip';
 import { kindOf, packSignature } from '../worker/versions';
 
@@ -275,7 +275,7 @@ export function initFieldBook(host: FieldBookHost) {
   const filesShown = () => (view?.files ?? []).filter((f) => showingLatest() || f.day <= day);
 
   function renderZip() {
-    const files = filesShown();
+    const files = latestVersions(filesShown());
     $('#book-zip-row').hidden = !files.length;
     if (zipping) return;
     const bytes = files.reduce((sum, f) => sum + f.size, 0);
