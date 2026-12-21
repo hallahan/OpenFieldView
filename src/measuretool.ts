@@ -43,6 +43,9 @@ export interface MeasureHost {
   busy: () => boolean;
   isSheet: () => boolean;
   setSheet: (expanded: boolean) => void;
+  /** Settings kept on this device: here, how tall the bar is on a phone. */
+  readPref: (key: string) => string | null;
+  writePref: (key: string, value: string) => void;
   /** Called when measuring starts and stops, for the page to put its other tools away. */
   changed?: (active: boolean) => void;
 }
@@ -54,6 +57,14 @@ const INK = '#14181f';
 const REACH = 12;
 /** A leg shorter than this on screen has no room for its label, which the bar gives anyway. */
 const LABEL_ROOM = 150;
+/** The least of the map, in pixels, a phone keeps in sight over the bar (main.ts SHEET_LEAST). */
+const MAP_LEAST = 96;
+/** The least of what is measured, in pixels, a phone keeps in sight between the bar's heading and its buttons. */
+const BODY_LEAST = 48;
+/** How much of the screen the bar takes on a phone until it is dragged (style.css: --measure-height). */
+const DEFAULT_SHARE = 0.5;
+/** A tap on an arrow key, with the handle in focus, as a share of the screen. */
+const KEY_STEP = 0.1;
 /** Layers of the page that aren't things to measure to, or that the job's points answer for exactly. */
 const NOT_CORNERS = new Set([SOURCE, DRAFT, 'points', 'observations', 'dtm-contours', 'dtm-crossings', 'book-changes', 'sketch-draft', 'local-grid']);
 
@@ -374,6 +385,8 @@ export function initMeasure(host: MeasureHost) {
 
   function buildBar() {
     bar.innerHTML = `
+      <div class="ms-grab" role="separator" aria-orientation="horizontal" tabindex="0" aria-valuemin="0" aria-valuemax="100"
+        aria-label="Height of the Measure panel" title="Drag to make the panel taller or shorter"></div>
       <div class="ms-head">
         <strong>Measure</strong>
         <div class="segmented" role="group" aria-label="Show lengths in">
@@ -387,7 +400,10 @@ export function initMeasure(host: MeasureHost) {
         <button type="button" id="measure-clear" data-act="clear">Clear</button>
         <button type="button" data-act="quit" class="primary">Done</button>
       </div>`;
+    showShare();
     bar.addEventListener('click', (e) => {
+      // A drag of the bar that ends on one of its buttons doesn't press it.
+      if (justDragged()) return;
       const target = e.target as HTMLElement;
       const row = target.closest<HTMLElement>('tr[data-leg]');
       if (row) {
@@ -426,7 +442,8 @@ export function initMeasure(host: MeasureHost) {
   }
 
   async function handleClick(e: { point: maplibregl.Point; lngLat: maplibregl.LngLat }) {
-    if (!active || !possible()) return;
+    // Nor does a drag of the bar that ends over the map take a place.
+    if (!active || !possible() || justDragged()) return;
     const asked = generation;
     const mark = pointMark(e.point) ?? (await cornerMark(e.point)) ?? placeMark(e.lngLat);
     if (!active || asked !== generation) return;
@@ -474,6 +491,99 @@ export function initMeasure(host: MeasureHost) {
       e.preventDefault();
       undo();
     }
+  });
+
+  // ------------------------------------------------------------ its height, on a phone
+
+  // On a phone the bar takes the menu's place under the map, and is as tall as
+  // the person makes it: drag the handle at its top, or its heading, up for
+  // more of what is measured and down for more of the map. It never takes the
+  // whole map, nor hides its own buttons. The height is kept on the device as a
+  // share of the screen, apart from the menu's, so that a menu kept short
+  // doesn't make the bar too short to read. The page keeps the top of the map
+  // still meanwhile (main.ts). Wider screens float the bar over the map, only
+  // as tall as what it holds, and have no handle.
+  const phone = matchMedia('(max-width: 760px)');
+  const SHARE_PREF = 'measureShare';
+  const keptShare = () => {
+    const v = Number(host.readPref(SHARE_PREF));
+    return v > 0.1 && v < 0.95 ? v : undefined;
+  };
+
+  function setShare(share: number | undefined) {
+    if (share === undefined) bar.style.removeProperty('--measure-height');
+    else bar.style.setProperty('--measure-height', `${(share * 100).toFixed(2)}dvh`);
+    showShare();
+  }
+  setShare(keptShare());
+
+  /** Tell the handle's readers how much of the screen the bar takes. */
+  function showShare() {
+    bar.querySelector('.ms-grab')?.setAttribute('aria-valuenow', String(Math.round((keptShare() ?? DEFAULT_SHARE) * 100)));
+  }
+
+  /** The heights the bar may take just now, in pixels, and where its foot is. */
+  function heights() {
+    const box = bar.getBoundingClientRect();
+    const body = bar.querySelector<HTMLElement>('#measure-body');
+    const least = box.height - (body?.clientHeight ?? 0) + BODY_LEAST;
+    const most = box.bottom - map.getContainer().getBoundingClientRect().top - MAP_LEAST;
+    return { least, most: Math.max(least, most), foot: box.bottom };
+  }
+
+  /** Keep the height the person chose, as a share of the screen. */
+  function keep(height: number) {
+    const share = height / window.innerHeight;
+    host.writePref(SHARE_PREF, share.toFixed(4));
+    setShare(share);
+  }
+
+  // As with the menu's bar (main.ts): the pointer is only taken once the
+  // finger moves, so a tap still reaches the button it was on, and the click a
+  // phone sends after a drag, to whatever is under the finger by then, is let go.
+  let drag: { id: number; from: number; grip: number; moved: boolean } | undefined;
+  let draggedAt = -Infinity;
+  const justDragged = () => performance.now() - draggedAt < 400;
+  bar.addEventListener('pointerdown', (e) => {
+    const on = e.target as HTMLElement;
+    if (!phone.matches || !on.closest('.ms-grab, .ms-head') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // From the finger to the top of the bar.
+    drag = { id: e.pointerId, from: e.clientY, grip: e.clientY - bar.getBoundingClientRect().top, moved: false };
+    // With a mouse, a press that starts selecting text would take the pointer away.
+    if (!on.closest('button')) e.preventDefault();
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.abs(e.clientY - drag.from) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      bar.setPointerCapture(e.pointerId);
+      document.body.classList.add('measure-dragging');
+    }
+    const { least, most, foot } = heights();
+    const height = Math.min(most, Math.max(least, foot - (e.clientY - drag.grip)));
+    bar.style.setProperty('--measure-height', `${height}px`);
+  });
+  const letGo = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { moved } = drag;
+    drag = undefined;
+    document.body.classList.remove('measure-dragging');
+    if (!moved) return;
+    draggedAt = performance.now();
+    if (e.type === 'pointercancel') setShare(keptShare());
+    else keep(bar.getBoundingClientRect().height);
+  };
+  bar.addEventListener('pointerup', letGo);
+  bar.addEventListener('pointercancel', letGo);
+  bar.addEventListener('dragstart', (e) => e.preventDefault());
+  // From the keyboard: the arrow keys, with the handle in focus.
+  bar.addEventListener('keydown', (e) => {
+    if (!(e.target as HTMLElement).classList.contains('ms-grab') || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const { least, most } = heights();
+    const step = (e.key === 'ArrowUp' ? 1 : -1) * KEY_STEP * window.innerHeight;
+    keep(Math.min(most, Math.max(least, bar.getBoundingClientRect().height + step)));
   });
 
   // ------------------------------------------------------------ on and off

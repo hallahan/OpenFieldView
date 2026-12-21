@@ -1110,24 +1110,13 @@ export function initSketch(host: SketchHost) {
   // ------------------------------------------------------------ on and off
 
   // On a phone the bar sits under the map and is only as tall as what it holds,
-  // so the map's height changes with it: what is at the top of the map stays
-  // where it is, and only its bottom edge comes and goes.
-  const phone = matchMedia('(max-width: 760px)');
-  let mapHeight = map.getContainer().clientHeight;
-  let steadyUntil = 0;
-  map.on('resize', () => {
-    const height = map.getContainer().clientHeight;
-    const grew = height - mapHeight;
-    mapHeight = height;
-    if (grew && phone.matches && (active || performance.now() < steadyUntil)) map.panBy([0, grew / 2], { animate: false });
-  });
+  // so the map's height changes with it; the page keeps the top of the map
+  // still meanwhile (main.ts, keepMapTop), for drawing and measuring alike.
 
   function setActive(on: boolean) {
     if (on === active) return;
     if (on && (!keeping.editable || host.busy())) return;
     active = on;
-    // Going in or out of drawing changes the map's height too.
-    steadyUntil = performance.now() + 1000;
     toggle.classList.toggle('active', on);
     toggle.setAttribute('aria-pressed', String(on));
     bar.hidden = !on;

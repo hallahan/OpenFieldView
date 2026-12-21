@@ -999,6 +999,8 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 /* What is measured scrolls when it is long; Undo, Clear and Done stay in reach under it. */
 #measure-body { display: flex; flex-direction: column; gap: 6px; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 #measure-bar .draw-actions { flex: 0 0 auto; margin-top: 0; }
+/* The handle that makes the bar taller or shorter: on phones only (below). */
+.ms-grab { display: none; }
 .ms-head { display: flex; align-items: center; gap: 10px; }
 .ms-head strong { flex: 1 1 auto; font-size: 15px; }
 .ms-quit { flex: 0 0 auto; min-width: 34px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--fg); font-size: 19px; line-height: 1; }
@@ -1026,9 +1028,23 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   body.measuring[data-pane] :is(#sidebar, #features, #sheet-bar, #dock) { display: none; }
   .measuring #app { padding-bottom: 0; }
   #measure-bar {
-    position: static; flex: 0 0 auto; box-sizing: border-box; height: var(--sheet-height, 42dvh); max-width: none; max-height: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
-    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    /* As tall as it is dragged (measuretool.ts, which keeps it to these limits as it goes): half the screen until then,
+       never so tall that the map goes nor so short that the buttons do. The page's top bar and the map's buttons are over the map. */
+    position: static; flex: 0 0 auto; box-sizing: border-box; max-width: none; max-height: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    height: clamp(180px, var(--measure-height, 50dvh), calc(100dvh - env(safe-area-inset-top) - var(--top-h) - var(--tools-h) - 96px));
+    padding: 0 12px calc(10px + env(safe-area-inset-bottom));
   }
+  /* The handle, as on the menu's bar: a strip across the top with a grip in the middle. */
+  .ms-grab {
+    display: flex; align-items: center; justify-content: center; flex: 0 0 auto; height: 22px; margin: 0 -12px -4px;
+    background: var(--panel); border-bottom: 1px solid var(--border); touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none;
+  }
+  .ms-grab::before { content: ''; width: 36px; height: 4px; border-radius: 2px; background: var(--active); opacity: .45; }
+  .ms-grab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* The heading drags the bar too, a bigger thing to take hold of than the handle. */
+  .ms-head { touch-action: none; }
+  .measure-dragging { user-select: none; -webkit-user-select: none; }
+  .measure-dragging #measure-body { pointer-events: none; }
   #measure-body { flex: 1 1 auto; }
   .ms-bearing { font-size: 21px; }
   .ms-dist dd { font-size: 18px; }

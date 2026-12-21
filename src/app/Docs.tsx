@@ -437,7 +437,8 @@ const SECTIONS: Section[] = [
       <>
         <p>
           <strong>Measure</strong> gives the bearing and distances between places you tap. Tap one, then another; each tap after that adds a leg, with a total.{' '}
-          <strong>Undo</strong> takes the last back, <strong>Clear</strong> starts again and <strong>Done</strong> puts it away.
+          <strong>Undo</strong> takes the last back, <strong>Clear</strong> starts again and <strong>Done</strong> puts it away. On a phone the Measure
+          panel sits under the map: drag the handle at its top, or its heading, to make it taller or shorter. Your phone remembers the height.
         </p>
         <ul>
           <li>A tap on or beside a point takes the point's own coordinates. Otherwise it takes the nearest corner of anything drawn, or the place tapped.</li>
