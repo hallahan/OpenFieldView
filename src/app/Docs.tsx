@@ -4,6 +4,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
+import { COMING_SOON } from './formats';
 import { Icon } from './icons';
 
 /** A picture from the walk-through, with what it shows. */
@@ -104,7 +105,7 @@ const SECTIONS: Section[] = [
         </ul>
         <h3>Days</h3>
         <p>
-          Every day with uploads has its own page. The day picker in the top bar shows the book as it stood at the end of that day, and the plain link is always
+          Every day with uploads has its own page. The day picker in the top bar (at the top of Files on a phone, under the book's name) shows the book as it stood at the end of that day, and the plain link is always
           the latest. Files added or changed on the day you're looking at are marked <strong>New</strong> and <strong>Updated</strong>. See{' '}
           <a href="#what-changed">What changed</a> for comparing two days.
         </p>
@@ -213,6 +214,18 @@ const SECTIONS: Section[] = [
           </tbody>
         </table>
         <p>Every file is read in the browser. In the Viewer nothing is sent anywhere; in a field book, the files you add are stored with the book.</p>
+        <h3>Coming soon</h3>
+        <p>
+          These are planned, so crews on other gear can use OpenFieldView too. Until then, <strong>Add files</strong> keeps them in a field book with the job's other
+          files, but they aren't drawn on the map.
+        </p>
+        <ul>
+          {COMING_SOON.map(([name, ext]) => (
+            <li key={name}>
+              {name} <code>{ext}</code>
+            </li>
+          ))}
+        </ul>
       </>
     ),
   },
@@ -238,17 +251,19 @@ const SECTIONS: Section[] = [
             <strong>Features</strong>, on the right, lists the open job's points. Tap one, there or on the map, and its details open in the same place.
           </li>
           <li>
-            <strong>Basemap</strong>, <strong>Measure</strong> and <strong>Draw</strong> sit over the map's top left corner, and the zoom buttons and{' '}
-            <strong>Find my location</strong> at its top right.
+            <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>3D</strong> sit over the map's top left corner, and the
+            zoom buttons and <strong>Find my location</strong> at its top right.
           </li>
         </ul>
         <p>On a narrower screen, such as the controller held upright, Features becomes the left panel's third tab.</p>
         <h3>On a phone</h3>
         <p>
-          The map is on top and the menu is a drawer under it. <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> stay at the foot of
-          the screen: each opens the drawer on itself, and tapping the one that's showing puts the drawer away for all of the map. Drag the bar with the
-          OpenFieldView name to share the screen your way, or use its arrows: up gives the menu more, down gives the map more. The top bar's buttons are under{' '}
-          <strong>⋯</strong>.
+          The top bar has the book's buttons as icons. Under it, one row holds everything for the map: <strong>Basemap</strong>, <strong>Measure</strong>,{' '}
+          <strong>Draw</strong>, <strong>3D</strong>, zoom out and in, north up and <strong>Find my location</strong>, so nothing floats over the map.
+          The menu is a drawer under the map. <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> stay at the foot of the screen:
+          each opens the drawer on itself, and tapping the one that's showing puts the drawer away for all of the map. Drag the bar over the menu to
+          share the screen your way, or use its arrows: up gives the menu more, down gives the map more. The book's name and the day picker are at the top of
+          Files.
         </p>
       </>
     ),
@@ -367,7 +382,8 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>
-          <strong>Basemap</strong>, over the map's top left, opens a card to choose what the job is drawn over. The choice is remembered on the device.
+          <strong>Basemap</strong>, over the map's top left (in the row under the top bar on a phone), opens a card to choose what the job is drawn over. The
+          choice is remembered on the device.
         </p>
         <ul>
           <li>
@@ -542,8 +558,10 @@ const SECTIONS: Section[] = [
           <strong>Contours</strong>, <strong>Elevation colors</strong> and <strong>Hillshade</strong>.
         </p>
         <p>
-          <strong>3D</strong> on the map tilts the surface to turn it with two fingers or a right-drag, its heights drawn up to ten times over so a flat site
-          shows its shape. Breaklines that cross are ringed in pink and listed, so they can be fixed in the field.
+          Tilt the map (drag two fingers up, or right-drag with a mouse) or press <strong>3D</strong> and the land rises: the surface, when there is one, and
+          the hills around it from open terrain data, on any basemap. Heights are drawn up to ten times over (3 by default; on a phone the choice is in the
+          Basemap card) so a flat site shows its shape. Press <strong>3D</strong> again to lay the map flat and north up. Breaklines that cross are ringed in pink and
+          listed, so they can be fixed in the field.
         </p>
       </>
     ),
@@ -756,8 +774,8 @@ const STEPS: Step[] = [
     title: 'In the field, on a phone',
     body: (
       <p>
-        On a phone the map is on top, with <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> at the foot of the screen. Tap one to open
-        it under the map, and drag the bar to give the map more room. The next day, the day picker shows each day, and{' '}
+        On a phone the map's buttons are in one row under the top bar, and <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> are at
+        the foot of the screen. Tap one to open it under the map, and drag the bar over the menu to give the map more room. The next day, the day picker shows each day, and{' '}
         <strong>Show what changed since</strong> marks what moved.
       </p>
     ),

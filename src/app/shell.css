@@ -120,6 +120,8 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 44px; align-items: center; padding-top: 18px; }
 .hero h1 { font-size: clamp(40px, 5.4vw, 62px); line-height: 1.02; letter-spacing: -.01em; }
+.hero-sub { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font: 15.5px/1.45 var(--font-sans); color: var(--muted); }
+.hero-sub .ico { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--accent); }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0 16px; }
 /* The map page in a window, and on a phone in front of it. */
 .hero-shot { position: relative; margin: 0; padding-right: 18px; }
@@ -140,6 +142,10 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
   text-align: left; font: 14.5px var(--font-sans);
 }
 .formats code { font: 600 14.5px var(--font-mono); color: var(--accent); }
+/* Planned formats: the same cards, dashed and quieter. */
+.welcome .soon-head { margin: 26px 0 10px; font: 700 13px var(--font-sans); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.formats .soon li { border-style: dashed; background: transparent; color: var(--muted); }
+.formats .soon code { color: var(--muted); }
 
 .steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 26px 20px; }
 .steps li { position: relative; padding: 26px 22px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }

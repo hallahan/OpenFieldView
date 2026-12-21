@@ -197,7 +197,8 @@ try {
   throw e;
 }
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
-map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right');
+const geolocate = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true });
+map.addControl(geolocate, 'top-right');
 // One scale bar, in the unit lengths are shown in (setUnits keeps it so).
 const scaleBar = new maplibregl.ScaleControl({ unit: units === 'm' ? 'metric' : 'imperial' });
 // Bottom left: on a phone the button that brings the menu back waits at the bottom right.
@@ -1646,7 +1647,7 @@ renderPane();
 document.querySelectorAll<HTMLButtonElement>('#side-tabs button').forEach((b) => b.addEventListener('click', () => setPane(b.dataset.pane as Pane)));
 
 // On narrow screens the panel is a menu under the map, with a bar between
-// the two that carries the app's name, and the top bar's buttons under it.
+// the two that carries the field book's name; the top bar stays at the top.
 // The screen is all map (the menu hidden), shared between them, or all menu.
 // The bar's up arrow gives the menu more of the screen and its down arrow the
 // map, a step at a time, and dragging the bar sets how the screen is shared.
@@ -1662,9 +1663,7 @@ let sheetState: SheetState = 'partial';
 /** The least of the screen, in pixels, that the map or the panel keeps while they share it. */
 const SHEET_LEAST = 96;
 /** The bar's height in pixels (style.css: --sheet-bar). */
-const SHEET_BAR = 38;
-/** The top bar's height under it on a phone (style.css: --top-h). */
-const TOP_H = 48;
+const SHEET_BAR = 30;
 
 const CHEVRON = (up: boolean) =>
   `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M3.5 10.5 8 6l4.5 4.5' : 'M3.5 6 8 10.5 12.5 6'}"/></svg>`;
@@ -1705,12 +1704,12 @@ function setSheet(expanded: boolean) {
   else if (sheetState === 'full') setSheetState('partial');
 }
 
-/** How much of the screen the bar, the top bar and the panel take when they share it, as a fraction of its height. */
+/** How much of the screen the bar and the panel take when they share it, as a fraction of its height. */
 function setSheetShare(share: number | undefined) {
   if (share === undefined) document.documentElement.style.removeProperty('--sheet-height');
   else document.documentElement.style.setProperty('--sheet-height', `${(share * 100).toFixed(2)}dvh`);
 }
-const savedShare = Number(readPref('sheetShare'));
+const savedShare = Number(readPref('menuShare'));
 if (savedShare > 0.1 && savedShare < 0.9) setSheetShare(savedShare);
 setSheetState('partial');
 
@@ -1727,6 +1726,8 @@ dock.addEventListener('click', (e) => {
 
 /** Where the menu ends: the top of the tabs at the foot of the screen. */
 const menuFloor = () => dock.getBoundingClientRect().top || window.innerHeight;
+/** Where the map starts: under the top bar and the map's own row of buttons. */
+const mapTop = () => $('#map').getBoundingClientRect().top;
 
 // A drag moves the bar, wherever on it it starts, arrows and name included;
 // once it is a drag the bar holds the pointer. A tap on an arrow steps, but
@@ -1757,7 +1758,7 @@ sheetBar.addEventListener('pointermove', (e) => {
     document.body.classList.add('sheet-dragging');
   }
   const floor = menuFloor();
-  const height = Math.min(floor, Math.max(SHEET_BAR + TOP_H, floor - (e.clientY - sheetDrag.grip)));
+  const height = Math.min(floor - mapTop(), Math.max(SHEET_BAR, floor - (e.clientY - sheetDrag.grip)));
   document.documentElement.style.setProperty('--sheet-height', `${height}px`);
 });
 const sheetLetGo = (e: PointerEvent) => {
@@ -1770,16 +1771,17 @@ const sheetLetGo = (e: PointerEvent) => {
   if (e.type === 'pointercancel') return setSheetShare(savedShareNow());
   // Let go near the foot of the screen puts the menu away; near the top, it takes the screen.
   const floor = menuFloor();
-  const taken = floor - sheetBar.getBoundingClientRect().top;
-  if (taken - SHEET_BAR - TOP_H < SHEET_LEAST / 2) {
+  const top = sheetBar.getBoundingClientRect().top;
+  const taken = floor - top;
+  if (taken - SHEET_BAR < SHEET_LEAST / 2) {
     setSheetShare(savedShareNow());
     setSheetState('hidden');
-  } else if (floor - taken < SHEET_LEAST) {
+  } else if (top - mapTop() < SHEET_LEAST) {
     setSheetShare(savedShareNow());
     setSheetState('full');
   } else {
     const share = taken / window.innerHeight;
-    writePref('sheetShare', share.toFixed(4));
+    writePref('menuShare', share.toFixed(4));
     setSheetShare(share);
   }
 };
@@ -1787,7 +1789,7 @@ sheetBar.addEventListener('pointerup', sheetLetGo);
 sheetBar.addEventListener('pointercancel', sheetLetGo);
 /** The share last kept on this device, if any. */
 function savedShareNow(): number | undefined {
-  const v = Number(readPref('sheetShare'));
+  const v = Number(readPref('menuShare'));
   return v > 0.1 && v < 0.9 ? v : undefined;
 }
 // A tap on an arrow, or one pressed from the keyboard.
@@ -1797,10 +1799,51 @@ sheetUpButton.addEventListener('click', () => {
 sheetDownButton.addEventListener('click', () => {
   if (isSheet() && !justDragged()) stepSheet(false);
 });
-// The name goes to the field books, unless the finger was dragging the bar.
-$('#sheet-title').addEventListener('click', (e) => {
-  if (justDragged()) e.preventDefault();
-});
+
+// A phone has a row of its own for the map's buttons, so none float over the
+// map there: MapLibre's zoom, compass and location buttons are hidden
+// (style.css) and these stand in for them.
+$('#zoom-in').addEventListener('click', () => map.zoomIn());
+$('#zoom-out').addEventListener('click', () => map.zoomOut());
+$('#north-up').addEventListener('click', () => map.resetNorth());
+$('#locate-me').addEventListener('click', () => void geolocate.trigger());
+const northIcon = $('#north-up svg');
+map.on('rotate', () => (northIcon.style.transform = `rotate(${-map.getBearing()}deg)`));
+// The location button follows MapLibre's own: lit while it follows you, outlined once you pan away.
+{
+  const own = document.querySelector<HTMLButtonElement>('.maplibregl-ctrl-geolocate');
+  const mine = $<HTMLButtonElement>('#locate-me');
+  if (own) {
+    const sync = () => {
+      mine.classList.toggle('active', own.classList.contains('maplibregl-ctrl-geolocate-active'));
+      mine.classList.toggle('waiting', own.classList.contains('maplibregl-ctrl-geolocate-waiting'));
+      mine.classList.toggle('behind', own.classList.contains('maplibregl-ctrl-geolocate-background'));
+      mine.disabled = own.disabled;
+    };
+    new MutationObserver(sync).observe(own, { attributes: true, attributeFilter: ['class', 'disabled'] });
+    sync();
+  }
+}
+
+// What moves on a phone: the field book's name and the day shown go to the
+// top of Files, together (the top bar holds the app's name and buttons), and
+// how many times over heights are drawn in 3D into the Basemap card, out of
+// the map's row of buttons. Wider screens put them back.
+function placeForScreen() {
+  const title = $('#top-title');
+  const days = $('#book-days');
+  const heights = $('#dtm-exaggeration');
+  if (isSheet()) {
+    $('#book-head').append(title, days);
+    $('#heights-row').append(heights);
+  } else {
+    $('#brand').after(title);
+    title.after(days);
+    $('#view-3d').append(heights);
+  }
+}
+window.matchMedia('(max-width: 760px)').addEventListener('change', placeForScreen);
+placeForScreen();
 
 // ---------------------------------------------------------------- pop-ups
 
@@ -1813,7 +1856,6 @@ const POPS: [string, string][] = [
   ['#help-open', '#help-pop'],
   ['#you-open', '#you-pop'],
   ['#basemap-open', '#basemap-panel'],
-  ['#more-open', '#more-pop'],
 ];
 
 function openPop(button: string | undefined) {
@@ -1828,14 +1870,6 @@ function closePops() {
 }
 
 for (const [b, panel] of POPS) $(b).addEventListener('click', () => openPop($(panel).hidden ? b : undefined));
-// A phone has room for one button in the top bar: it lists the others, each of which opens its own card.
-$('#more-open').addEventListener('click', () => {
-  document.querySelectorAll<HTMLButtonElement>('#more-pop [data-forward]').forEach((f) => (f.hidden = $(f.dataset.forward!).hidden));
-});
-$('#more-pop').addEventListener('click', (e) => {
-  const f = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-forward]');
-  if (f) openPop(f.dataset.forward);
-});
 $('#basemap-close').addEventListener('click', closePops);
 document.addEventListener('pointerdown', (e) => {
   const target = e.target as HTMLElement;

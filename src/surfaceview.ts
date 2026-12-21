@@ -1,7 +1,12 @@
 // The open job's surface (DTM): built from its shots and linework once the
 // person asks for it with Make a surface, and again whenever they change,
 // with its panel (what's in it, the layer toggles, crossing breaklines) and
-// the 2D / 3D control on the map.
+// the 3D button on the map.
+//
+// 3D is the map tilted: whenever it is, the land rises, from the job's
+// surface (and the land around it) when there is one, else from the open
+// terrain tiles alone. Flat again, the heights go, so a flat map asks for
+// none of them.
 
 import type maplibregl from 'maplibre-gl';
 import type { FeatureLibrary } from './fxl';
@@ -11,6 +16,7 @@ import type { Unit } from './properties';
 import { dtmInput, type DtmInput } from './dtm';
 import { initDtm, type DtmLayers } from './dtmmap';
 import { buildSurface, RAMP, surfaceArea, type Surface } from './surface';
+import { TERRAIN_MAXZOOM, TERRAIN_TILES } from './topo';
 import { esc } from './util';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -37,6 +43,10 @@ interface Job {
 const NONE: DtmLayers = { contours: false, color: false, hillshade: false };
 const DEFAULT: DtmLayers = { contours: true, color: false, hillshade: false };
 const EXAGGERATIONS = [1, 2, 3, 5, 10];
+/** The land's heights wherever the map is tilted and no surface is up. */
+const WORLD_DEM = 'world-dem';
+/** Degrees of tilt that count as 3D. */
+const TILTED = 0.5;
 /** Most crossings listed in the panel; all are ringed on the map. */
 const LIST_MAX = 50;
 
@@ -109,14 +119,34 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     options.unit = job?.unit.meters ?? 1;
     options.unitLabel = job?.unit.label ?? 'm';
     await dtm.set(shown?.surface, shown?.input.plane);
-    if (!shown && dtm.is3d()) set3d(false);
     sync();
     render(latest && !wanted ? latest : job);
   }
 
   function sync() {
     dtm.setLayers(hidden ? NONE : layers);
-    $('#view-3d').hidden = hidden || !shown;
+    // Over a basemap the land is there to raise even with no surface; a job in its own coordinates has only its surface.
+    $('#view-3d').hidden = !shown && !o.world();
+    terrain();
+  }
+
+  /** Raise the land while the map is tilted: the surface's heights when it is up, the open terrain tiles otherwise. */
+  function terrain() {
+    const tilted = map.getPitch() > TILTED;
+    const surface = tilted && !!shown && !hidden;
+    if (surface !== dtm.is3d()) dtm.set3d(surface);
+    const world = tilted && !surface && o.world();
+    const has = map.getTerrain()?.source === WORLD_DEM;
+    if (world && !has) {
+      if (!map.getSource(WORLD_DEM)) {
+        map.addSource(WORLD_DEM, { type: 'raster-dem', tiles: [TERRAIN_TILES], tileSize: 256, encoding: 'terrarium', maxzoom: TERRAIN_MAXZOOM });
+      }
+      map.setTerrain({ source: WORLD_DEM, exaggeration: dtm.exaggeration() });
+    } else if (!world && has) map.setTerrain(null);
+    const toggle = $('#toggle-3d');
+    toggle.classList.toggle('active', tilted);
+    toggle.setAttribute('aria-pressed', String(tilted));
+    $('#dtm-exaggeration').hidden = !tilted;
   }
 
   function render(job: Job | null) {
@@ -184,11 +214,11 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     sync();
   }
 
+  /** 3D: tilt the map (the land rises as it tilts), or lay it flat and north up again. */
   function set3d(on: boolean) {
-    if (on && !layers.contours && !layers.color && !layers.hillshade) setLayers({ ...layers, hillshade: true });
-    dtm.set3d(on);
-    document.querySelectorAll<HTMLButtonElement>('#view-3d button').forEach((b) => b.classList.toggle('active', (b.dataset.v === '3d') === on));
-    $('#dtm-exaggeration').hidden = !on;
+    if (on && shown && !layers.contours && !layers.color && !layers.hillshade) setLayers({ ...layers, hillshade: true });
+    if (on) map.easeTo({ pitch: 60, duration: 800 });
+    else map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
   }
 
   $('#dtm-make').addEventListener('click', () => {
@@ -206,12 +236,20 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     if (!c || !shown) return;
     map.flyTo({ center: shown.input.plane.toLonLat(c.x, c.y), zoom: Math.max(map.getZoom(), 20) });
   });
-  document.querySelectorAll<HTMLButtonElement>('#view-3d button').forEach((b) => b.addEventListener('click', () => set3d(b.dataset.v === '3d')));
+  // One button: tilted lays the map flat, flat tilts it.
+  $('#toggle-3d').addEventListener('click', () => set3d(map.getPitch() <= TILTED));
   const select = $<HTMLSelectElement>('#dtm-exaggeration');
   select.innerHTML = EXAGGERATIONS.map((x) => `<option value="${x}">${x}×</option>`).join('');
   select.value = String(dtm.exaggeration());
   select.title = 'Heights drawn this many times over in 3D';
-  select.addEventListener('change', () => dtm.setExaggeration(Number(select.value)));
+  select.addEventListener('change', () => {
+    const x = Number(select.value);
+    void dtm.setExaggeration(x);
+    if (map.getTerrain()?.source === WORLD_DEM) map.setTerrain({ source: WORLD_DEM, exaggeration: x });
+  });
+  map.on('pitch', terrain);
+  // Steep enough to look along a hillside. Set once: changing it while the camera moves stops the move.
+  map.setMaxPitch(85);
 
   return {
     update,
@@ -219,13 +257,15 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     newJob() {
       wanted = false;
     },
-    /** Put the surface back on the map after the basemap style changes. */
-    refresh: () => dtm.refresh(),
+    /** Put the surface back on the map after the basemap style changes, and the land's heights if the map is tilted. */
+    refresh() {
+      dtm.refresh();
+      sync();
+    },
     /** Hide the surface while the Jobs view shows its pins instead. */
     setHidden(on: boolean) {
       if (on === hidden) return;
       hidden = on;
-      if (on && dtm.is3d()) set3d(false);
       sync();
     },
   };
