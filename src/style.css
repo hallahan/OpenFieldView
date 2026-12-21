@@ -499,13 +499,13 @@ a { color: var(--accent); }
   #feature-body { padding: 8px 12px 14px; }
   #points-table th { top: -8px; }
   .detail-head { top: -8px; margin: 0 -12px; padding: 6px 12px 10px; }
-  /* The field book's name and the day shown, in one row at the top of Files. */
-  #book-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-  #book-head #top-title { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; }
+  /* The field book's name at the top of Files, the day shown on a row under it. */
+  #book-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  #book-head #top-title { min-width: 0; padding: 0; border: 0; }
   #book-head #book-name { font-size: 19px; }
-  #book-head #book-days { flex: 0 0 auto; gap: 3px; }
+  #book-head #book-days { align-self: flex-start; gap: 3px; max-width: 100%; }
   #book-head #book-days select {
-    max-width: 46vw; height: 30px; padding: 0 6px; border-color: var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font-size: 13px;
+    max-width: calc(100vw - 90px); height: 30px; padding: 0 6px; border-color: var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font-size: 13px;
   }
   #book-head #book-days .icon-btn { width: 26px; height: 30px; border-color: var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font-size: 18px; }
   /* Files, Layers and Features, always at the foot of the screen: one slim row. */

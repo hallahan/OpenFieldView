@@ -105,7 +105,7 @@ const SECTIONS: Section[] = [
         </ul>
         <h3>Days</h3>
         <p>
-          Every day with uploads has its own page. The day picker in the top bar (at the top of Files on a phone, beside the book's name) shows the book as it stood at the end of that day, and the plain link is always
+          Every day with uploads has its own page. The day picker in the top bar (at the top of Files on a phone, under the book's name) shows the book as it stood at the end of that day, and the plain link is always
           the latest. Files added or changed on the day you're looking at are marked <strong>New</strong> and <strong>Updated</strong>. See{' '}
           <a href="#what-changed">What changed</a> for comparing two days.
         </p>
