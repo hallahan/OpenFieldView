@@ -345,20 +345,14 @@ export function initDtm(map: maplibregl.Map, options: DtmOptions) {
     if (map.getLayer('dtm-contour-label')) map.setPaintProperty('dtm-contour-label', 'text-color', color);
   }
 
-  /** Flat and straight down (nadir), or 3D terrain you can tilt and turn. */
+  /**
+   * Whether the map's terrain is the surface's heights (and the land around
+   * it). The camera is left alone: tilting it is what asks for 3D.
+   */
   function set3d(on: boolean) {
     three = on;
-    if (on) {
-      map.setMaxPitch(85);
-      map.dragRotate.enable();
-      map.touchPitch.enable();
-      map.touchZoomRotate.enableRotation();
-      if (map.getSource('dtm-dem')) map.setTerrain({ source: 'dtm-dem', exaggeration });
-      map.easeTo({ pitch: 60, duration: 800 });
-    } else {
-      map.setTerrain(null);
-      map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
-    }
+    if (on && map.getSource('dtm-dem')) map.setTerrain({ source: 'dtm-dem', exaggeration });
+    else if (!on && map.getTerrain()?.source === 'dtm-dem') map.setTerrain(null);
   }
 
   /** Heights times this in 3D and in the hillshade. */

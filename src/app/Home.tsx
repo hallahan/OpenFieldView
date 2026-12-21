@@ -5,6 +5,7 @@ import { formatBytes } from '../util';
 import { MapCredits, useSession } from './App';
 import { GitHubMark, GITHUB, Icon } from './icons';
 import { Meter } from './parts';
+import { COMING_SOON } from './formats';
 
 export function Home() {
   const { session, offline } = useSession();
@@ -27,13 +28,13 @@ const FORMATS: [string, string][] = [
 ];
 
 const STEPS: { icon: string; title: string; text: string }[] = [
-  { icon: 'books', title: 'Make a field book', text: 'One for each job, named with the job number. It takes a second and there is nothing to set up.' },
+  { icon: 'books', title: 'Make a field book', text: 'In the office, one for each job, named with the job number. It takes a second and there is nothing to set up.' },
   {
-    icon: 'folder',
-    title: "Add the day's files",
-    text: "Add the job's folder from the controller at the end of each day. Only what's new is sent, and a file sent again becomes a new version.",
+    icon: 'upload',
+    title: 'Upload from the data collector',
+    text: "Out in the field, at the end of the day, open the field book in the data collector's browser and add the job's folder. Only what's new is sent, photos included, and a file sent again becomes a new version.",
   },
-  { icon: 'link', title: 'Send one link', text: 'The crew and the office open it on a controller, a phone or a desktop, no account needed. Add a simple password when the job calls for it.' },
+  { icon: 'link', title: 'Everyone opens one link', text: "The office sees the day's work on a map right away, and the crew sees it on a phone or the controller, no account needed. Add a simple password when the job calls for it." },
 ];
 
 const TOUR: { icon: string; title: string; text: string }[] = [
@@ -42,9 +43,9 @@ const TOUR: { icon: string; title: string; text: string }[] = [
   { icon: 'measure', title: 'Measure', text: 'Bearing, grid and ground distance between any two points or places, with the combined scale factor worked out along the line.' },
   { icon: 'draw', title: 'Draw for the crew', text: "Mark tomorrow's work area or leave a note, by tapping or with typed CAD commands. It's saved in the field book." },
   { icon: 'plan', title: 'Draft a plan', text: "A PDF or DXF at an engineer's scale on letter, 11 × 17 or a record of survey sheet, in the job's own coordinates." },
-  { icon: 'surface', title: 'A surface when you want one', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines, flat or tilted in 3D.' },
+  { icon: 'surface', title: 'A surface and 3D', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines. Tilt the map to see it in 3D, with the land around it, or the land alone where there is no surface.' },
   { icon: 'layers', title: 'Drawings and map layers', text: 'Civil 3D and AutoCAD drawings and Google Earth layers under the job, with their layers to switch on and off.' },
-  { icon: 'phone', title: 'Made for the field', text: 'Big targets for the Trimble TSC710 and phones. Files you open without an account never leave the device.' },
+  { icon: 'collector', title: 'Made for the data collector', text: 'Big targets for the Trimble TSC710 and phones, so uploading and looking happen right on the controller. Files you open without an account never leave the device.' },
 ];
 
 function Welcome({ offline }: { offline: string }) {
@@ -53,10 +54,13 @@ function Welcome({ offline }: { offline: string }) {
       <section className="hero">
         <div className="hero-text">
           <p className="kicker">Free and open source, for land surveyors</p>
-          <h1>A field book for every job</h1>
+          <h1>Upload from the field. See it in the office.</h1>
           <p className="lede">
-            Drop in the day's Trimble and Carlson field files and see them on a map, on the controller, a phone or the office desktop. Keep each job's files
-            together, day by day, and give the crew one link.
+            Get the day's data off the data collector right where you are: open the job's field book on the controller and add its folder. The office sees every
+            shot on a map a moment later. No sync service, no cables, no subscription.
+          </p>
+          <p className="hero-sub">
+            <Icon name="books" />A field book for every job keeps its Trimble and Carlson files together, day by day, behind one link.
           </p>
           <div className="hero-actions">
             {!offline && (
@@ -91,9 +95,18 @@ function Welcome({ offline }: { offline: string }) {
       </section>
 
       <section className="formats" aria-label="What it reads">
-        <h2>Reads the files your crew already has</h2>
+        <h2>Reads the files your crew already use</h2>
         <ul>
           {FORMATS.map(([name, ext]) => (
+            <li key={name}>
+              <strong>{name}</strong>
+              <code>{ext}</code>
+            </li>
+          ))}
+        </ul>
+        <h3 className="soon-head">Coming soon</h3>
+        <ul className="soon">
+          {COMING_SOON.map(([name, ext]) => (
             <li key={name}>
               <strong>{name}</strong>
               <code>{ext}</code>

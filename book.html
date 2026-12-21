@@ -12,13 +12,14 @@
     <!--
       The map page. Wide screens: the bar across the top, Files and Layers on
       the left, the map, and the open job's features on the right. Narrower
-      screens put Features in the left panel as a third tab. Phones: the map,
-      then the menu as a drawer under it (bar, then the top bar's buttons,
-      then the panel), with Files, Layers and Features pinned to the bottom.
+      screens put Features in the left panel as a third tab. Phones: the top
+      bar, the map's buttons in a row under it, the map, then the menu as a
+      drawer under the map, with Files, Layers and Features pinned to the
+      bottom.
     -->
     <div id="app">
       <header id="topbar">
-        <a id="brand" href="/" title="Your field books"><img class="logo" src="/binoculars.svg" alt="" />OpenFieldView</a>
+        <a id="brand" href="/" title="Your field books" aria-label="OpenFieldView"><img class="logo" src="/binoculars.svg" alt="" /><span class="brand-name">OpenFieldView</span></a>
         <div id="top-title">
           <h1 id="book-name"></h1>
         </div>
@@ -40,19 +41,9 @@
           <button id="you-open" class="top-btn icon-only" type="button" aria-controls="you-pop" aria-expanded="false" aria-label="You: lengths, storage, your field books" title="You">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
           </button>
-          <button id="more-open" class="top-btn icon-only" type="button" aria-controls="more-pop" aria-expanded="false" aria-label="More: plans, sharing, settings, help" title="More">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg>
-          </button>
         </div>
 
         <!-- What the top bar's buttons open, under the bar at the right. -->
-        <section id="more-pop" class="pop menu-pop" aria-label="More" hidden>
-          <button type="button" data-forward="#plan-open">Draft a plan</button>
-          <button type="button" data-forward="#book-share">Share</button>
-          <button type="button" data-forward="#book-settings-btn">Field book settings</button>
-          <button type="button" data-forward="#you-open">Lengths and storage</button>
-          <button type="button" data-forward="#help-open">Help</button>
-        </section>
         <section id="plan-pop" class="pop" aria-label="Draft a plan" hidden>
           <section id="export-row" hidden>
             <div class="pop-head"><h2>Draft a plan</h2></div>
@@ -136,9 +127,8 @@
         </section>
       </header>
 
-      <!-- Phones: the bar between the map and the menu, with the app's name. Drag it to share the screen between them; the arrows step between all map, both, and all menu. -->
+      <!-- Phones: the bar between the map and the menu, with the field book's (or the file's) name, moved here from the top bar. Drag it to share the screen between them; the arrows step between all map, both, and all menu. -->
       <div id="sheet-bar">
-        <a id="sheet-title" href="/" title="Your field books" draggable="false"><img class="logo" src="/binoculars.svg" alt="" draggable="false" />OpenFieldView</a>
         <span class="grab" aria-hidden="true"></span>
         <span id="sheet-arrows">
           <button id="sheet-up" type="button"></button>
@@ -164,6 +154,8 @@
         <div id="pane-files" class="pane">
           <!-- A field book, when the address is one (/b/k7m2xq). Filled in by src/fieldbook.ts. -->
           <section id="book" hidden>
+            <!-- Phones: the day shown, moved here from the top bar (main.ts placeForScreen). -->
+            <div id="day-slot"></div>
             <div id="book-changes" hidden></div>
             <div id="book-flash" role="status"></div>
             <div id="book-empty" hidden></div>
@@ -247,6 +239,12 @@
             <ul id="book-layers"></ul>
           </section>
 
+          <section id="overlay-row" class="layer-group">
+            <div class="section-label">Map layers and drawings</div>
+            <ul id="overlay-list"></ul>
+            <ul id="drawing-list"></ul>
+          </section>
+
           <section id="fxl-row" class="layer-group">
             <input id="fxl-input" type="file" hidden />
             <div class="section-label">Linework</div>
@@ -278,7 +276,7 @@
                 <label class="check"><input type="checkbox" data-dtm="hillshade" /><span>Hillshade</span></label>
               </div>
               <div id="dtm-ramp" hidden><span class="ramp-bar"></span><span class="ramp-ends"></span></div>
-              <p class="dtm-hint">3D on the map tilts and turns the surface.</p>
+              <p class="dtm-hint">Tilt the map, or press 3D, to see the surface and the land around it in 3D.</p>
             </div>
             <div id="dtm-crossings"></div>
           </section>
@@ -293,12 +291,6 @@
               <input id="baselines-toggle" type="checkbox" />
               <span><span class="line-key baseline"></span>GNSS baselines <span id="baselines-count" class="muted"></span></span>
             </label>
-          </section>
-
-          <section id="overlay-row" class="layer-group">
-            <div class="section-label">Map layers and drawings</div>
-            <ul id="overlay-list"></ul>
-            <ul id="drawing-list"></ul>
           </section>
         </div>
       </aside>
@@ -322,6 +314,20 @@
           </div>
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
           <button id="place-job" class="map-tool" title="Move and rotate a job in assumed coordinates into place" hidden>Place</button>
+          <!-- Phones only: the map's own buttons, in this bar rather than over the map. -->
+          <span class="tool-gap phone-only"></span>
+          <button id="zoom-out" class="map-tool icon-tool phone-only" type="button" aria-label="Zoom out" title="Zoom out">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+          </button>
+          <button id="zoom-in" class="map-tool icon-tool phone-only" type="button" aria-label="Zoom in" title="Zoom in">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <button id="north-up" class="map-tool icon-tool phone-only" type="button" aria-label="Turn north up" title="Turn north up">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 4.5 9h-9L12 3Z" fill="currentColor" /><path d="m12 21-4.5-9h9L12 21Z" /></svg>
+          </button>
+          <button id="locate-me" class="map-tool icon-tool phone-only" type="button" aria-label="Find my location" title="Find my location">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" /></svg>
+          </button>
         </div>
 
         <section id="basemap-panel" aria-label="Basemap" hidden>
@@ -340,6 +346,8 @@
           <label id="imagery-opacity" title="How strongly the basemap shows. Turned down, the job stands out from it."
             ><span>Opacity</span><input id="imagery-opacity-range" type="range" min="10" max="100" step="5" value="100" /><output id="imagery-opacity-value">100%</output></label
           >
+          <!-- Phones: how many times over heights are drawn in 3D, moved here from beside 2D / 3D (main.ts placeForScreen). -->
+          <label id="heights-row"><span>Heights in 3D</span></label>
           <div id="lineup">
             <div class="section-label">Line up with the job</div>
             <label id="align-row" class="check" hidden>
