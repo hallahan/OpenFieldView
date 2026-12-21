@@ -1825,17 +1825,16 @@ map.on('rotate', () => (northIcon.style.transform = `rotate(${-map.getBearing()}
   }
 }
 
-// What moves on a phone: the field book's name goes into the bar over the
-// menu (the top bar holds the app's name and buttons), the day shown to the
-// top of Files, and how many times over heights are drawn in 3D into the
-// Basemap card, out of the map's row of buttons. Wider screens put them back.
+// What moves on a phone: the field book's name and the day shown go to the
+// top of Files, together (the top bar holds the app's name and buttons), and
+// how many times over heights are drawn in 3D into the Basemap card, out of
+// the map's row of buttons. Wider screens put them back.
 function placeForScreen() {
   const title = $('#top-title');
   const days = $('#book-days');
   const heights = $('#dtm-exaggeration');
   if (isSheet()) {
-    sheetBar.prepend(title);
-    $('#day-slot').append(days);
+    $('#book-head').append(title, days);
     $('#heights-row').append(heights);
   } else {
     $('#brand').after(title);

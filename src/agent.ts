@@ -128,8 +128,10 @@ export function initAgent(host: AgentHost) {
     elevation_colors: () => box('#dtm-controls input[data-dtm="color"]'),
     hillshade: () => box('#dtm-controls input[data-dtm="hillshade"]'),
     '3d': () => {
-      const [flat, tilted] = [$<HTMLButtonElement>('#view-3d button[data-v="2d"]'), $<HTMLButtonElement>('#view-3d button[data-v="3d"]')];
-      return usable(flat) && usable(tilted) ? { on: tilted.classList.contains('active'), set: (on) => (on ? tilted : flat).click() } : undefined;
+      const b = $<HTMLButtonElement>('#toggle-3d');
+      if (!b || !usable(b)) return undefined;
+      const on = b.getAttribute('aria-pressed') === 'true';
+      return { on, set: (want) => void (want !== on && b.click()) };
     },
   };
   function box(sel: string) {

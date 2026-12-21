@@ -1,7 +1,7 @@
 // The open job's surface (DTM): built from its shots and linework once the
 // person asks for it with Make a surface, and again whenever they change,
 // with its panel (what's in it, the layer toggles, crossing breaklines) and
-// the 2D / 3D control on the map.
+// the 3D button on the map.
 //
 // 3D is the map tilted: whenever it is, the land rises, from the job's
 // surface (and the land around it) when there is one, else from the open
@@ -143,7 +143,9 @@ export function initSurfaceView(o: SurfaceViewOptions) {
       }
       map.setTerrain({ source: WORLD_DEM, exaggeration: dtm.exaggeration() });
     } else if (!world && has) map.setTerrain(null);
-    document.querySelectorAll<HTMLButtonElement>('#view-3d button').forEach((b) => b.classList.toggle('active', (b.dataset.v === '3d') === tilted));
+    const toggle = $('#toggle-3d');
+    toggle.classList.toggle('active', tilted);
+    toggle.setAttribute('aria-pressed', String(tilted));
     $('#dtm-exaggeration').hidden = !tilted;
   }
 
@@ -234,7 +236,8 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     if (!c || !shown) return;
     map.flyTo({ center: shown.input.plane.toLonLat(c.x, c.y), zoom: Math.max(map.getZoom(), 20) });
   });
-  document.querySelectorAll<HTMLButtonElement>('#view-3d button').forEach((b) => b.addEventListener('click', () => set3d(b.dataset.v === '3d')));
+  // One button: tilted lays the map flat, flat tilts it.
+  $('#toggle-3d').addEventListener('click', () => set3d(map.getPitch() <= TILTED));
   const select = $<HTMLSelectElement>('#dtm-exaggeration');
   select.innerHTML = EXAGGERATIONS.map((x) => `<option value="${x}">${x}×</option>`).join('');
   select.value = String(dtm.exaggeration());

@@ -105,7 +105,7 @@ const SECTIONS: Section[] = [
         </ul>
         <h3>Days</h3>
         <p>
-          Every day with uploads has its own page. The day picker in the top bar (at the top of Files on a phone) shows the book as it stood at the end of that day, and the plain link is always
+          Every day with uploads has its own page. The day picker in the top bar (at the top of Files on a phone, beside the book's name) shows the book as it stood at the end of that day, and the plain link is always
           the latest. Files added or changed on the day you're looking at are marked <strong>New</strong> and <strong>Updated</strong>. See{' '}
           <a href="#what-changed">What changed</a> for comparing two days.
         </p>
@@ -251,7 +251,7 @@ const SECTIONS: Section[] = [
             <strong>Features</strong>, on the right, lists the open job's points. Tap one, there or on the map, and its details open in the same place.
           </li>
           <li>
-            <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>2D / 3D</strong> sit over the map's top left corner, and the
+            <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>3D</strong> sit over the map's top left corner, and the
             zoom buttons and <strong>Find my location</strong> at its top right.
           </li>
         </ul>
@@ -259,10 +259,11 @@ const SECTIONS: Section[] = [
         <h3>On a phone</h3>
         <p>
           The top bar has the book's buttons as icons. Under it, one row holds everything for the map: <strong>Basemap</strong>, <strong>Measure</strong>,{' '}
-          <strong>Draw</strong>, <strong>2D / 3D</strong>, zoom out and in, north up and <strong>Find my location</strong>, so nothing floats over the map.
+          <strong>Draw</strong>, <strong>3D</strong>, zoom out and in, north up and <strong>Find my location</strong>, so nothing floats over the map.
           The menu is a drawer under the map. <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> stay at the foot of the screen:
-          each opens the drawer on itself, and tapping the one that's showing puts the drawer away for all of the map. Drag the bar with the book's name to
-          share the screen your way, or use its arrows: up gives the menu more, down gives the map more. The day picker is at the top of Files.
+          each opens the drawer on itself, and tapping the one that's showing puts the drawer away for all of the map. Drag the bar over the menu to
+          share the screen your way, or use its arrows: up gives the menu more, down gives the map more. The book's name and the day picker are at the top of
+          Files.
         </p>
       </>
     ),
@@ -559,7 +560,7 @@ const SECTIONS: Section[] = [
         <p>
           Tilt the map (drag two fingers up, or right-drag with a mouse) or press <strong>3D</strong> and the land rises: the surface, when there is one, and
           the hills around it from open terrain data, on any basemap. Heights are drawn up to ten times over (3 by default; on a phone the choice is in the
-          Basemap card) so a flat site shows its shape. <strong>2D</strong> lays the map flat and north up again. Breaklines that cross are ringed in pink and
+          Basemap card) so a flat site shows its shape. Press <strong>3D</strong> again to lay the map flat and north up. Breaklines that cross are ringed in pink and
           listed, so they can be fixed in the field.
         </p>
       </>
@@ -774,7 +775,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         On a phone the map's buttons are in one row under the top bar, and <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> are at
-        the foot of the screen. Tap one to open it under the map, and drag the bar with the book's name to give the map more room. The next day, the day picker shows each day, and{' '}
+        the foot of the screen. Tap one to open it under the map, and drag the bar over the menu to give the map more room. The next day, the day picker shows each day, and{' '}
         <strong>Show what changed since</strong> marks what moved.
       </p>
     ),

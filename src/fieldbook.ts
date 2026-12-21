@@ -126,6 +126,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const ZIP_MOST = 2 * 1024 ** 3;
 const shortDay = (day: string) => formatDay(day, { month: 'short', day: 'numeric' });
 const weekDay = (day: string) => formatDay(day, { weekday: 'short', month: 'short', day: 'numeric' });
+/** The latest day, after the word Latest: no weekday, to keep the picker small. */
+const latestLabel = (day: string) => (day.startsWith(String(new Date().getFullYear())) ? shortDay(day) : formatDay(day, { month: 'short', day: 'numeric', year: 'numeric' }));
+/** A day in the day picker: as short as it can be told apart, the year only when it isn't this year's. */
+const pickerDay = (day: string) => (day.startsWith(String(new Date().getFullYear())) ? weekDay(day) : formatDay(day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }));
 /** Survey files given a table of points on one visit: reading a large job takes a moment. */
 const TABLES_PER_VISIT = 12;
 /** The changed points listed before "and N more". */
@@ -794,8 +798,8 @@ export function initFieldBook(host: FieldBookHost) {
     el.innerHTML = `
       <button class="icon-btn" data-day="${older ?? ''}" ${older ? '' : 'disabled'} title="The day before" aria-label="The day before">‹</button>
       <select id="book-day" aria-label="Day shown">
-        <option value="" ${at?.day ? '' : 'selected'}>Latest (${esc(formatDay(latest))})</option>
-        ${listed.map((d) => `<option value="${d}" ${at?.day === d ? 'selected' : ''}>${esc(formatDay(d))}</option>`).join('')}
+        <option value="" ${at?.day ? '' : 'selected'}>Latest · ${esc(latestLabel(latest))}</option>
+        ${listed.map((d) => `<option value="${d}" ${at?.day === d ? 'selected' : ''}>${esc(pickerDay(d))}</option>`).join('')}
       </select>
       <button class="icon-btn" data-day="${newer ?? ''}" ${newer && at?.day ? '' : 'disabled'} title="The day after" aria-label="The day after">›</button>`;
   }

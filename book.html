@@ -14,8 +14,8 @@
       the left, the map, and the open job's features on the right. Narrower
       screens put Features in the left panel as a third tab. Phones: the top
       bar, the map's buttons in a row under it, the map, then the menu as a
-      drawer under the map, with Files, Layers and Features pinned to the
-      bottom.
+      drawer under the map (Files starting with the book's name and day),
+      with Files, Layers and Features pinned to the bottom.
     -->
     <div id="app">
       <header id="topbar">
@@ -127,7 +127,7 @@
         </section>
       </header>
 
-      <!-- Phones: the bar between the map and the menu, with the field book's (or the file's) name, moved here from the top bar. Drag it to share the screen between them; the arrows step between all map, both, and all menu. -->
+      <!-- Phones: the bar between the map and the menu. Drag it to share the screen between them; the arrows step between all map, both, and all menu. -->
       <div id="sheet-bar">
         <span class="grab" aria-hidden="true"></span>
         <span id="sheet-arrows">
@@ -152,10 +152,10 @@
       <aside id="sidebar">
         <!-- Files: everything goes into the field book, or onto the map, from here. -->
         <div id="pane-files" class="pane">
+          <!-- Phones: the field book's (or the file's) name and the day shown, moved here from the top bar (main.ts placeForScreen). -->
+          <div id="book-head"></div>
           <!-- A field book, when the address is one (/b/k7m2xq). Filled in by src/fieldbook.ts. -->
           <section id="book" hidden>
-            <!-- Phones: the day shown, moved here from the top bar (main.ts placeForScreen). -->
-            <div id="day-slot"></div>
             <div id="book-changes" hidden></div>
             <div id="book-flash" role="status"></div>
             <div id="book-empty" hidden></div>
@@ -308,8 +308,9 @@
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg><span>Draw</span>
           </button>
           <div id="view-3d" hidden>
-            <button data-v="2d" class="active" title="Flat, looking straight down">2D</button>
-            <button data-v="3d" title="Tilt and turn the surface">3D</button>
+            <button id="toggle-3d" class="map-tool" type="button" aria-pressed="false" title="See the land in 3D. Press again to lay the map flat, north up">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7L12 2.5Z" /><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10" /></svg><span>3D</span>
+            </button>
             <select id="dtm-exaggeration" hidden></select>
           </div>
           <span id="local-badge" title="Drawn in the job's own northings and eastings: no streets or imagery">Assumed coordinates</span>
@@ -346,7 +347,7 @@
           <label id="imagery-opacity" title="How strongly the basemap shows. Turned down, the job stands out from it."
             ><span>Opacity</span><input id="imagery-opacity-range" type="range" min="10" max="100" step="5" value="100" /><output id="imagery-opacity-value">100%</output></label
           >
-          <!-- Phones: how many times over heights are drawn in 3D, moved here from beside 2D / 3D (main.ts placeForScreen). -->
+          <!-- Phones: how many times over heights are drawn in 3D, moved here from beside 3D (main.ts placeForScreen). -->
           <label id="heights-row"><span>Heights in 3D</span></label>
           <div id="lineup">
             <div class="section-label">Line up with the job</div>
