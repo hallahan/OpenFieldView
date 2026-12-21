@@ -28,13 +28,21 @@ const FORMATS: [string, string][] = [
 ];
 
 const STEPS: { icon: string; title: string; text: string }[] = [
-  { icon: 'books', title: 'Make a field book', text: 'In the office, one for each job, named with the job number. It takes a second and there is nothing to set up.' },
+  {
+    icon: 'books',
+    title: 'Package for the field',
+    text: 'In the office, make a field book for the job and drop in what the crew needs: JobXML, points files, drawings. Download them all as a zip and unzip it on the data collector.',
+  },
   {
     icon: 'upload',
     title: 'Upload from the data collector',
     text: "Out in the field, at the end of the day, open the field book in the data collector's browser and add the job's folder. Only what's new is sent, photos included, and a file sent again becomes a new version.",
   },
-  { icon: 'link', title: 'Everyone opens one link', text: "The office sees the day's work on a map right away, and the crew sees it on a phone or the controller, no account needed. Add a simple password when the job calls for it." },
+  {
+    icon: 'link',
+    title: 'See the data anywhere',
+    text: "The office, the crew and the client open one link on a desktop, a phone or the controller, no account needed. Add a simple password when the job calls for it.",
+  },
 ];
 
 const TOUR: { icon: string; title: string; text: string }[] = [
@@ -54,10 +62,10 @@ function Welcome({ offline }: { offline: string }) {
       <section className="hero">
         <div className="hero-text">
           <p className="kicker">Free and open source, for land surveyors</p>
-          <h1>Upload from the field. See it in the office.</h1>
+          <h1>Package for the field. See the data anywhere.</h1>
           <p className="lede">
-            Get the day's data off the data collector right where you are: open the job's field book on the controller and add its folder. The office sees every
-            shot on a map a moment later. No sync service, no cables, no subscription.
+            Drop the job's files into a field book and download them as one zip for the data collector. At the end of the day, add the job's folder from the
+            controller, right where you are, and every shot is on a map for the office a moment later. No sync service, no cables, no subscription.
           </p>
           <p className="hero-sub">
             <Icon name="books" />A field book for every job keeps its Trimble and Carlson files together, day by day, behind one link.
