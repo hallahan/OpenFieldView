@@ -45,7 +45,7 @@ import type { GeoidGrid } from './geoid';
 import { encodePoints } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
-import { canPickFolder, closedLastTime, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
+import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
 import { gridFitsProjection, resolveProjection } from './projection';
@@ -976,6 +976,10 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-usage').innerHTML = `<span class="usage-bar${share >= 0.95 ? ' full' : share >= 0.8 ? ' high' : ''}"><span style="width:${Math.max(share * 100, usedBytes ? 2 : 0)}%"></span></span>
       <span>${formatBytes(usedBytes)} of ${formatBytes(limitBytes)} used across your field books</span>`;
     $('#book-add-folder').hidden = !canPickFolder();
+    const old = oldAndroidChrome();
+    const update = $('#book-update-chrome');
+    update.hidden = !old;
+    if (old) update.textContent = `To add a whole folder, update Chrome from the Play Store. Chrome ${old} on Android closes when a folder is picked. Until then, use Add files and pick the files inside the job's folder.`;
   }
 
   /** Only the kinds of file a field book keeps are read from a folder. */

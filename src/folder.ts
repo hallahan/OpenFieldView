@@ -172,13 +172,25 @@ export function closedLastTime(): Step | undefined {
 
 // Leaving the page part-way (a link, a reload) is not Chrome closing: the
 // page gets to say goodbye then, and doesn't when Chrome dies.
-addEventListener('pagehide', () => step(undefined));
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => step(undefined));
 
 const handlePicker = () =>
   (window as unknown as { showDirectoryPicker?: (o: { mode: 'read'; id?: string }) => Promise<DirHandle> }).showDirectoryPicker;
 
+/**
+ * Chrome for Android before 132 closes itself whenever a folder is picked
+ * (its folder listing couldn't go into subfolders: crbug 376834374, fixed in
+ * 132). The TSC710 came with Chrome 131 (Nick, 2026-12-21).
+ */
+export function oldAndroidChrome(ua = navigator.userAgent): number | undefined {
+  if (!/Android/i.test(ua)) return undefined;
+  const major = Number(/Chrome\/(\d+)\./.exec(ua)?.[1]);
+  return major && major < 132 ? major : undefined;
+}
+
 /** Which folder picker this device gets: the one that can be remembered, the plain one, or none. */
 function picker(): Picker {
+  if (oldAndroidChrome()) return 'none';
   let chosen: string | null = null;
   try {
     chosen = localStorage.getItem(PICKER);
