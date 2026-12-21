@@ -248,7 +248,7 @@ const SECTIONS: Section[] = [
             added here.
           </li>
           <li>
-            <strong>Features</strong>, on the right, lists the open job's points. Tap one, there or on the map, and its details open in the same place.
+            <strong>Features</strong>, on the right, lists the points of every job switched on. Tap one, there or on the map, and its details open in the same place.
           </li>
           <li>
             <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>3D</strong> sit over the map's top left corner, and the
@@ -354,8 +354,8 @@ const SECTIONS: Section[] = [
       <>
         <ul>
           <li>
-            <strong>Files</strong>: a switch for each file the book draws. One job is open in full at a time; the book's other jobs and points files are drawn as
-            gray points, and a tap opens one.
+            <strong>Files</strong>: a switch for each file the book draws. Every job and points file switched on is shown in full, all at once: its points, its
+            linework and its details on a tap, with each file's points under its name in <strong>Features</strong>. Switch one off and it leaves the map.
           </li>
           <li>
             <strong>Linework</strong>: the lines from feature codes, and the feature library they're drawn with.

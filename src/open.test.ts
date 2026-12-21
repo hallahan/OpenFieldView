@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bookPath, formatDay, localDay, parseBookPath } from './api';
-import { contextFeatures, isPointsList, isUnknownText, readSurvey, signatureOf, SURVEY_FILE, unknownFile } from './open';
+import { isPointsList, isUnknownText, readSurvey, signatureOf, SURVEY_FILE, unknownFile } from './open';
 import { decide, overlap, SAME_JOB } from '../worker/versions';
 
 const bytes = (path: string) => new Uint8Array(readFileSync(resolve(__dirname, path)));
@@ -24,15 +24,12 @@ describe('reading a field book file on its own', () => {
   it('places a job on the map, grid-only points included', async () => {
     const doc = await readSurvey(jxl, 'sample.jxl', { align: true, epoch: 2026.9 });
     expect(doc.points).toHaveLength(29);
-    const features = contextFeatures(doc, 'file-1').features;
-    expect(features).toHaveLength(29);
-    for (const f of features) {
-      const [lon, lat] = f.geometry.coordinates;
+    for (const p of doc.points) {
+      const [lon, lat] = [p.coords.mapLon!, p.coords.mapLat!];
       expect(lon).toBeGreaterThan(-122.07);
       expect(lon).toBeLessThan(-122.06);
       expect(lat).toBeGreaterThan(37.9);
       expect(lat).toBeLessThan(37.91);
-      expect(f.properties).toMatchObject({ file: 'file-1' });
     }
   });
 
@@ -46,8 +43,7 @@ describe('reading a field book file on its own', () => {
     const doc = await readSurvey(csv, 'sample.csv', { align: true, epoch: 2026.9 });
     expect(doc.format).toBe('csv');
     const job = await readSurvey(jxl, 'sample.jxl', { align: true, epoch: 2026.9 });
-    const features = contextFeatures(doc, 'file-2').features;
-    expect(features).toHaveLength(29);
+    expect(doc.points.filter((p) => p.coords.mapLat !== undefined)).toHaveLength(29);
     for (const p of doc.points) {
       const same = job.points.find((q) => q.name === p.name)!;
       // A thousandth of a foot of rounding is a few millionths of a second of arc.
@@ -64,7 +60,7 @@ describe('reading a field book file on its own', () => {
     const meters = await readSurvey(text, 'control.csv', { projection: { ...book, units: 'm', order: 'PENZD' } });
     expect(meters.points[0].coords).toMatchObject({ east: 5000, north: 6000, elevation: 100 });
     // Assumed coordinates: read, but not put on the map.
-    expect(contextFeatures(meters, 'f').features).toHaveLength(0);
+    expect(meters.points.filter((p) => p.coords.mapLat !== undefined)).toHaveLength(0);
   });
 
   it('says so when a .csv is not a list of points', async () => {

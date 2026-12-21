@@ -6,7 +6,6 @@
 // day is a page of its own, so moving between days loads the page again.
 
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
-import type { Feature, FeatureCollection, Point } from 'geojson';
 import type { JxlDocument } from './jxl';
 import {
   api,
@@ -46,7 +45,8 @@ import { encodePoints } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
-import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
+import { isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
+import type { ShownFile } from './together';
 import { shrinkPhoto } from './photo';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
@@ -56,10 +56,21 @@ import { kindOf, packSignature } from '../worker/versions';
 
 export interface FieldBookHost {
   map: maplibregl.Map;
-  /** Open a survey file in the viewer, in full. */
-  open(file: File): Promise<void>;
+  /**
+   * Open a survey file in the viewer, in full: the lead, whose coordinate
+   * system and units the page uses. The other files switched on are shown
+   * with it (companions). `keepView`: leave the map where it is rather than
+   * framing the files, as when the one before it was switched off.
+   */
+  open(file: File, keepView?: boolean): Promise<void>;
   /** Close the open survey file. */
   close(): void;
+  /**
+   * The other survey files switched on, each as read, to show with the lead
+   * as if they were one job. `draw` false: the lead is about to be opened, and
+   * draws them.
+   */
+  companions(files: (ShownFile & { id: string })[], draw: boolean): void;
   /** Hand a feature library or geoid model to the viewer. */
   support(file: File): Promise<void>;
   overlays: { addFile(file: File): Promise<void>; removeFile(name: string): void };
@@ -78,7 +89,7 @@ export interface FieldBookHost {
     addFile(file: File, asOwn?: boolean): Promise<{ features: number }>;
     removeFile(name: string): void;
   };
-  /** The layer the other files' points are drawn beneath. */
+  /** The layer what changed is drawn beneath: the job's shot lines, linework and points. */
   before(): string | undefined;
   alignToImagery(): boolean;
   epoch: number;
@@ -164,11 +175,12 @@ export function initFieldBook(host: FieldBookHost) {
   /** The day shown: the address's, or the latest day anything was uploaded. */
   let day = at?.day ?? localDay();
   let entries: Entry[] = [];
+  /** The files switched off the map. */
   let off = new Set<string>();
-  let openId: string | undefined;
+  /** The survey files shown in full on the map just now, by logical id. */
+  let shownSurveys = new Set<string>();
   /** Coordinate system for files that don't give their own, with the units and column order of points files. */
   let projection: FileProjection | undefined;
-  let context: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
   const downloads = new Map<number, Promise<File>>();
   /** Why a .csv isn't drawn, by file id; empty when it reads as points. Not every CSV is a list of points. */
   const csvProblems = new Map<number, string>();
@@ -180,6 +192,7 @@ export function initFieldBook(host: FieldBookHost) {
   /** What reading each sketch found, by file id: how much is drawn in it, or why it couldn't be read. */
   const sketchesRead = new Map<number, { features: number; unreadable?: string }>();
   const supported = new Set<number>();
+  /** The file opened in full (the lead), by file id. */
   let opened: number | undefined;
   /** The earlier day the points are set against, when changes are shown. */
   let since: string | undefined;
@@ -188,6 +201,8 @@ export function initFieldBook(host: FieldBookHost) {
   let changesProblem = '';
   /** Each survey file as read, by file id: comparing two days reads the versions that differ. */
   const read = new Map<number, Promise<JxlDocument | undefined>>();
+  /** Why a survey file couldn't be read, by file id. */
+  const readProblems = new Map<number, string>();
   /** The geoid model a job named that this device doesn't have, by file id. */
   const noGeoid = new Map<number, string>();
   /** The files a table of points was made for, or tried, on this visit. */
@@ -240,15 +255,6 @@ export function initFieldBook(host: FieldBookHost) {
     // A link can carry the day to compare with; otherwise changes are shown if they were last time.
     const asked = new URLSearchParams(location.search).get('since') ?? '';
     since = earlierDays().includes(asked) ? asked : pref(`book.${book.id}.changes`) === '1' ? earlierDays()[0] : undefined;
-    const surveys = entries.filter((e) => SURVEY_FILE.test(e.shown.name));
-    const remembered = pref(`book.${book.id}.open`);
-    // The job file opened last time, or the one from the latest day: the biggest, if there are several.
-    // A job says more than a list of points, so a points file is opened only when there is no job.
-    openId =
-      surveys.find((e) => e.logicalId === remembered && !off.has(e.logicalId))?.logicalId ??
-      surveys
-        .filter((e) => !off.has(e.logicalId))
-        .sort((a, b) => pointsOnly(a) - pointsOnly(b) || b.shown.day.localeCompare(a.shown.day) || b.shown.size - a.shown.size)[0]?.logicalId;
     const flash = sessionStorage.getItem(FLASH);
     sessionStorage.removeItem(FLASH);
     if (flash) $('#book-flash').innerHTML = flash;
@@ -436,6 +442,7 @@ export function initFieldBook(host: FieldBookHost) {
         sketchesShown.delete(e.logicalId);
       }
     }
+    // Every survey file switched on is shown in full.
     const surveys: Entry[] = [];
     for (const e of entries) {
       if (!SURVEY_FILE.test(e.shown.name) || !on(e)) continue;
@@ -446,29 +453,32 @@ export function initFieldBook(host: FieldBookHost) {
       } else if (pointsOnly(e) && (await csvProblem(e.shown))) continue;
       surveys.push(e);
     }
-    if (!surveys.some((e) => e.logicalId === openId)) openId = (surveys.find((e) => !pointsOnly(e)) ?? surveys[0])?.logicalId;
-    const open = surveys.find((e) => e.logicalId === openId);
-    if (!open && opened !== undefined) {
-      host.close();
-      opened = undefined;
-    } else if (open && opened !== open.shown.id) {
-      opened = open.shown.id;
-      await host.open(await download(open.shown));
-    }
-    // The other job files, as plain points behind the open one.
-    const features: Feature<Point>[] = [];
+    // One of them is opened in full, and the page takes its coordinate system and units: the one
+    // open already, if it's still switched on, else the one from the latest day, the biggest if there
+    // are several. A job says more than a list of points, so a points file leads only when there's no job.
+    const lead =
+      surveys.find((e) => e.shown.id === opened) ??
+      [...surveys].sort((a, b) => pointsOnly(a) - pointsOnly(b) || b.shown.day.localeCompare(a.shown.day) || b.shown.size - a.shown.size)[0];
+    // The others are read on their own and shown with it, as if they were one job.
+    const others: (ShownFile & { id: string })[] = [];
     for (const e of surveys) {
-      if (e === open) continue;
-      try {
-        const file = await download(e.shown);
-        const doc = await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection, align: host.alignToImagery(), epoch: host.epoch });
-        features.push(...contextFeatures(doc, e.logicalId).features);
-      } catch (err) {
-        note(`${e.shown.name}: ${(err as Error).message}`, true);
-      }
+      if (e === lead) continue;
+      const doc = await readFile(e.shown);
+      if (doc) others.push({ id: e.logicalId, name: e.shown.name, size: e.shown.size, doc });
+      else note(`${e.shown.name}: ${readProblems.get(e.shown.id) ?? "it couldn't be read"}`, true);
     }
-    context = { type: 'FeatureCollection', features };
-    drawContext();
+    shownSurveys = new Set(surveys.filter((e) => e === lead || others.some((o) => o.id === e.logicalId)).map((e) => e.logicalId));
+    if (!lead) {
+      host.companions([], false);
+      if (opened !== undefined) host.close();
+      opened = undefined;
+    } else if (opened !== lead.shown.id) {
+      host.companions(others, false);
+      // Switching the lead off hands its part to another file: the map stays put, as for any other switch.
+      const had = opened !== undefined;
+      opened = lead.shown.id;
+      await host.open(await download(lead.shown), had);
+    } else host.companions(others, true);
     renderFiles();
     await compare();
     void keepPointTables();
@@ -496,7 +506,8 @@ export function initFieldBook(host: FieldBookHost) {
             geoid: host.geoid,
             missing: (geoid) => noGeoid.set(f.id, geoid),
           });
-        } catch {
+        } catch (err) {
+          readProblems.set(f.id, (err as Error).message);
           return undefined;
         }
       })();
@@ -690,41 +701,7 @@ export function initFieldBook(host: FieldBookHost) {
     void apply();
   }
 
-  function drawContext() {
-    if (!at || !map.getStyle()) return;
-    const source = map.getSource('book-context') as GeoJSONSource | undefined;
-    if (source) return source.setData(context);
-    map.addSource('book-context', { type: 'geojson', data: context, maxzoom: 24 });
-    const before = host.before();
-    map.addLayer(
-      {
-        id: 'book-context',
-        type: 'circle',
-        source: 'book-context',
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 16, 3.5, 24, 3],
-          'circle-color': '#475569',
-          'circle-stroke-color': '#fff',
-          'circle-stroke-width': 1,
-          'circle-opacity': 0.9,
-        },
-      },
-      before,
-    );
-    map.addLayer(
-      {
-        id: 'book-context-label',
-        type: 'symbol',
-        source: 'book-context',
-        minzoom: 17,
-        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 0.7], 'text-anchor': 'top' },
-        paint: { 'text-color': '#475569', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
-      },
-      before,
-    );
-  }
-
-  /** A tap on a point of a file that isn't the open one: say which file, and offer to open it. */
+  /** A tap on a point that changed since the day compared with: say how. */
   function handleClick(point: maplibregl.Point, tolerance: number): boolean {
     const box: [[number, number], [number, number]] = [
       [point.x - tolerance, point.y - tolerance],
@@ -732,35 +709,16 @@ export function initFieldBook(host: FieldBookHost) {
     ];
     const changed = map.queryRenderedFeatures(box, { layers: CHANGE_LAYERS.filter((id) => map.getLayer(id)) })[0];
     const change = changed && changes?.[Number(changed.properties.index)];
-    if (change) {
-      showChange(change, false);
-      return true;
-    }
-    if (!map.getLayer('book-context')) return false;
-    const hit = map.queryRenderedFeatures(box, { layers: ['book-context'] })[0];
-    if (!hit) return false;
-    const entry = entries.find((e) => e.logicalId === hit.properties.file);
-    const el = document.createElement('div');
-    el.className = 'context-popup';
-    el.innerHTML = `<strong>${esc(String(hit.properties.name || '(unnamed)'))}</strong>${hit.properties.code ? ` <span class="muted">${esc(String(hit.properties.code))}</span>` : ''}
-      <div class="muted">${esc(entry?.shown.name ?? '')}</div>
-      <button class="link" type="button">Open this file for its details</button>`;
-    el.querySelector('button')!.addEventListener('click', () => {
-      popup?.remove();
-      if (entry) setOpen(entry.logicalId);
-    });
-    popup?.remove();
-    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat((hit.geometry as Point).coordinates as [number, number]).setDOMContent(el).addTo(map);
+    if (!change) return false;
+    showChange(change, false);
     return true;
   }
 
-  function setOpen(id: string) {
-    openId = id;
-    off.delete(id);
-    if (view) {
-      setPref(`book.${view.book.id}.open`, id);
-      setPref(`book.${view.book.id}.off`, JSON.stringify([...off]));
-    }
+  /** Switch a file on or off the map, and remember it on this device. */
+  function setShown(id: string, on: boolean) {
+    if (on) off.delete(id);
+    else off.add(id);
+    if (view) setPref(`book.${view.book.id}.off`, JSON.stringify([...off]));
     renderFiles();
     void apply();
   }
@@ -893,10 +851,7 @@ export function initFieldBook(host: FieldBookHost) {
     const switched = mapped.filter((e) => hasSwitch(e));
     $('#book-layers-row').hidden = !switched.length;
     $('#book-layers').innerHTML = switched
-      .map((e) => {
-        const isOpen = e.logicalId === openId && !off.has(e.logicalId) && SURVEY_FILE.test(e.shown.name);
-        return `<li data-id="${e.logicalId}"><label class="check"><input type="checkbox" data-act="show" ${off.has(e.logicalId) ? '' : 'checked'} /><span>${esc(e.shown.name)}${isOpen ? ' <span class="bf-badge open" title="Its points are listed under Features">Open</span>' : ''}</span></label></li>`;
-      })
+      .map((e) => `<li data-id="${e.logicalId}"><label class="check"><input type="checkbox" data-act="show" ${off.has(e.logicalId) ? '' : 'checked'} /><span>${esc(e.shown.name)}</span></label></li>`)
       .join('');
   }
 
@@ -929,10 +884,7 @@ export function initFieldBook(host: FieldBookHost) {
     const sketch = isSketchFile(f.name);
     const drawn = sketchesRead.get(f.id);
     const unread = csvProblems.get(f.id) || read?.unreadable || drawn?.unreadable;
-    // What can be opened for its points: a drawing only once it's been read and has some.
-    const drawable = SURVEY_FILE.test(f.name) && !unread && (!dwg || !!read?.points);
     const toggles = hasSwitch(e);
-    const isOpen = drawable && e.logicalId === openId && !off.has(e.logicalId);
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
     const meta = [
@@ -964,16 +916,14 @@ export function initFieldBook(host: FieldBookHost) {
                 .join(' ')
             : '';
     const others = entries.filter((o) => o !== e && o.shown.kind === f.kind && o.shown.kind !== 'photo');
-    return `<li class="book-file${isOpen ? ' open' : ''}" data-id="${e.logicalId}">
+    return `<li class="book-file" data-id="${e.logicalId}">
       <div class="bf-row">
         <span class="bf-name plain">${esc(f.name)}</span>
         ${change ? `<span class="bf-badge ${change}">${change === 'new' ? 'New' : 'Updated'}</span>` : ''}
-        ${isOpen ? '<span class="bf-badge open">Open</span>' : ''}
       </div>
       <div class="bf-meta">${esc(meta)}</div>
       ${stored ? `<div class="bf-meta">${stored}</div>` : ''}
       <div class="bf-actions">
-        ${drawable && !isOpen ? '<button class="link" data-act="open">Open for details</button>' : ''}
         <a class="link" href="${fileUrl(view!.book.id, f.id)}" download="${esc(f.name)}">Download</a>
         <details class="bf-more">
           <summary>${e.versions.length > 1 ? `${e.versions.length} versions` : owner() ? 'More' : 'Details'}</summary>
@@ -1291,8 +1241,8 @@ export function initFieldBook(host: FieldBookHost) {
     await new Promise((r) => setTimeout(r, 1500));
     await new Promise<void>((resolve) => (map.loaded() && !map.isMoving() ? resolve() : map.once('idle', () => resolve())));
     const summary = host.summary();
-    // The card counts every job file drawn, not only the open one.
-    if (summary) await api.updateBook(book.id, { summary: { ...summary, points: (summary.points ?? 0) + context.features.length } }).catch(() => {});
+    // The map shows every job file switched on, so the card counts all their points.
+    if (summary) await api.updateBook(book.id, { summary }).catch(() => {});
     const jpeg = await snapshot();
     if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
     setPref(`book.${book.id}.card`, state);
@@ -1383,8 +1333,7 @@ export function initFieldBook(host: FieldBookHost) {
       if (!act || !entry || !view) return;
       const book = view.book.id;
       const row = target.closest<HTMLElement>('[data-id]')!;
-      if (act === 'open') setOpen(entry.logicalId);
-      else if (act === 'delete-all') {
+      if (act === 'delete-all') {
         e.preventDefault();
         confirmIn(row, `Delete ${entry.shown.name}${entry.versions.length > 1 ? ` and all ${entry.versions.length} of its versions` : ''} from this field book? This can't be undone.`, 'Delete', () =>
           change(() => api.deleteFile(book, entry.shown.id, true), `Deleted ${entry.shown.name}.`),
@@ -1403,12 +1352,8 @@ export function initFieldBook(host: FieldBookHost) {
       const target = e.target as HTMLInputElement | HTMLSelectElement;
       const entry = entryOf(target);
       if (!entry || !view) return;
-      if (target.dataset.act === 'show') {
-        if ((target as HTMLInputElement).checked) off.delete(entry.logicalId);
-        else off.add(entry.logicalId);
-        setPref(`book.${view.book.id}.off`, JSON.stringify([...off]));
-        void apply();
-      } else if (target.dataset.act === 'merge' && target.value) {
+      if (target.dataset.act === 'show') setShown(entry.logicalId, (target as HTMLInputElement).checked);
+      else if (target.dataset.act === 'merge' && target.value) {
         const newest = entry.versions[entry.versions.length - 1];
         const other = entries.find((o) => o.logicalId === target.value);
         void change(() => api.setVersionOf(view!.book.id, newest.id, target.value), `${newest.name} is now a version of ${other?.shown.name ?? 'that file'}.`);
@@ -1543,13 +1488,12 @@ export function initFieldBook(host: FieldBookHost) {
       popup?.remove();
       renderChanges();
     },
-    /** The basemap style was swapped: draw the other files' points and the changes again. */
+    /** The basemap style was swapped: draw the changes again. */
     styleLoaded() {
-      drawContext();
       drawChanges();
     },
     handleClick,
-    /** The imagery alignment changed: the other files' points move with it. */
+    /** The imagery alignment changed: the other files are read again with it, and the changes move too. */
     realign() {
       if (!at || !view) return;
       read.clear();
@@ -1585,7 +1529,7 @@ export function initFieldBook(host: FieldBookHost) {
           uploaded: e.shown.createdAt,
           versions: e.versions.length,
           shown: !off.has(e.logicalId),
-          open: e.logicalId === openId && !off.has(e.logicalId),
+          open: shownSurveys.has(e.logicalId) && !off.has(e.logicalId),
           url: fileUrl(book.id, e.shown.id),
         })),
       };

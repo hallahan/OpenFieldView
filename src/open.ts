@@ -1,8 +1,7 @@
 // Reading a survey file on its own, without touching the viewer: for the
-// other files of a field book drawn alongside the open one, and to recognize
-// a new version of a file when it's uploaded.
+// other files of a field book shown with the one opened in full (together.ts),
+// and to recognize a new version of a file when it's uploaded.
 
-import type { FeatureCollection, Point } from 'geojson';
 import { PRESETS } from './crs';
 import { nad83ToWgs84 } from './datum';
 import type { GeoidGrid } from './geoid';
@@ -133,20 +132,6 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
     }
   }
   return doc;
-}
-
-/** A document's points as plain map features, for drawing it behind the open file. */
-export function contextFeatures(doc: JxlDocument, file: string): FeatureCollection<Point> {
-  return {
-    type: 'FeatureCollection',
-    features: doc.points
-      .filter((p) => !p.deleted && p.coords.mapLat !== undefined)
-      .map((p) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [p.coords.mapLon!, p.coords.mapLat!] },
-        properties: { name: p.name, code: p.code, file },
-      })),
-  };
 }
 
 /** 32-bit FNV-1a. */

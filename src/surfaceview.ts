@@ -156,7 +156,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     $('#dtm-make').hidden = !job || wanted;
     if (!job) return;
     if (!wanted) {
-      $('#dtm-status').textContent = 'Contours, elevation colors and hillshade, from the ground shots and breaklines of the open job.';
+      $('#dtm-status').textContent = 'Contours, elevation colors and hillshade, from the ground shots and breaklines of the jobs on the map.';
       $('#dtm-crossings').innerHTML = '';
       return;
     }
