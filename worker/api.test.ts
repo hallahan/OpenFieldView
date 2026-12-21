@@ -274,17 +274,6 @@ describe('field books', () => {
     expect((await client().get(`/books/${book}/thumbnail`)).headers.get('content-type')).toBe('image/jpeg');
     expect((await client().patch(`/books/${book}`, { name: 'mine now' })).status).toBe(404);
   });
-
-  it('keeps the field package for the data collector', async () => {
-    const pack = { version: 1, project: '12-345', jobs: [{ name: 'Control', system: 'a', points: [{ file: 'a', take: 'control' }] }], files: ['b'] };
-    expect((await owner.patch(`/books/${book}`, { package: pack })).data.book.package).toEqual(pack);
-    // Anyone who can open the book can send it to a controller; only the owner changes it.
-    expect((await client().get(`/books/${book}`)).data.book.package).toEqual(pack);
-    expect((await client().patch(`/books/${book}`, { package: null })).status).toBe(404);
-    expect((await owner.patch(`/books/${book}`, { package: ['not', 'one'] })).status).toBe(400);
-    expect((await owner.patch(`/books/${book}`, { package: { files: ['x'.repeat(40000)] } })).status).toBe(400);
-    expect((await owner.patch(`/books/${book}`, { package: null })).data.book.package).toBeNull();
-  });
 });
 
 describe('admin', () => {

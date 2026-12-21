@@ -86,16 +86,6 @@ export async function rememberedFolder(book: string): Promise<string | undefined
   return (await store<DirHandle | undefined>('readonly', (s) => s.get(book)))?.name;
 }
 
-/** Keep a folder handle the browser can hand back later, under `key`. */
-export async function keepHandle(key: string, handle: unknown): Promise<void> {
-  await store('readwrite', (s) => s.put(handle, key));
-}
-
-/** A handle kept with keepHandle, if there is one. */
-export async function keptHandle<T>(key: string): Promise<T | undefined> {
-  return store<T | undefined>('readonly', (s) => s.get(key));
-}
-
 export async function forgetFolder(book: string): Promise<void> {
   await store('readwrite', (s) => s.delete(book));
 }

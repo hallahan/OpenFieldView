@@ -817,8 +817,6 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-zip-row { display: flex; flex-direction: column; gap: 4px; }
 #book-zip-row[hidden] { display: none; }
 #book-zip { align-self: flex-start; }
-#book-package { display: inline-block; margin-top: 8px; }
-#book-package[hidden] { display: none; }
 #book-zip-note { margin: 0; font-size: 13.5px; }
 #book-zip-note:empty { display: none; }
 .book-add-buttons { display: flex; flex-wrap: wrap; gap: 6px; }

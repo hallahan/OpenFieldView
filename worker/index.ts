@@ -60,7 +60,6 @@ interface BookRow {
   view_pass_hash: string | null;
   crs: string | null;
   summary: string | null;
-  package: string | null;
   has_thumb: number;
   created_at: string;
   updated_at: string;
@@ -150,8 +149,6 @@ const LIBRARY_PREFIX = 'shared/feature-libraries/';
 const MAX_LIBRARY_BYTES = 20 * MB;
 const MAX_LIBRARIES = 50;
 const MAX_BOOKS = 200;
-/** The longest field package the owner can save, as JSON. */
-const MAX_PACKAGE = 32 * 1024;
 /**
  * Letters in a new field book's code, which is its whole address: /b/k7m2xq.
  * Books are public unless they have a password, so the code is all that
@@ -349,18 +346,11 @@ function bookJson(b: BookRow) {
   } catch {
     // Leave a summary that doesn't parse out.
   }
-  let fieldPackage: unknown = null;
-  try {
-    fieldPackage = b.package ? JSON.parse(b.package) : null;
-  } catch {
-    // The same for a package.
-  }
   return {
     id: b.id,
     name: b.name,
     crs: b.crs,
     summary,
-    package: fieldPackage,
     hasPassword: !!b.view_pass_hash,
     hasThumb: !!b.has_thumb,
     createdAt: b.created_at,
@@ -1092,13 +1082,6 @@ app.patch('/api/books/:book', async (c) => {
     const summary = JSON.stringify(b.summary);
     if (summary.length > 4000) return fail(c, 400, 'That summary is too long.');
     await db.prepare('UPDATE books SET summary = ? WHERE id = ?').bind(summary, book.id).run();
-  }
-  if (b.package !== undefined) {
-    // What goes on the data collector: plain choices, read by the app (src/fieldpackage.ts).
-    const pack = b.package === null ? null : JSON.stringify(b.package);
-    if (pack !== null && (typeof b.package !== 'object' || Array.isArray(b.package))) return fail(c, 400, "That isn't a field package.");
-    if (pack && pack.length > MAX_PACKAGE) return fail(c, 400, 'That field package is too long.');
-    await db.prepare('UPDATE books SET package = ? WHERE id = ?').bind(pack, book.id).run();
   }
   await db.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id).run();
   const updated = await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<BookRow>();

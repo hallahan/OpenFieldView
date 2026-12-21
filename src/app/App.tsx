@@ -21,8 +21,6 @@ const Ai = lazy(() => import('./Ai').then((m) => ({ default: m.Ai })));
 // The docs are long: fetched only when they are opened.
 const Docs = lazy(() => import('./Docs').then((m) => ({ default: m.Docs })));
 const Tour = lazy(() => import('./Docs').then((m) => ({ default: m.Tour })));
-// The field package page brings the job, drawing and points readers with it.
-const Package = lazy(() => import('./Package').then((m) => ({ default: m.Package })));
 const later = (page: ReactNode) => <Suspense fallback={<p className="loading">Loading…</p>}>{page}</Suspense>;
 
 const SessionContext = createContext<SessionState>({ session: undefined, offline: '', setUser: () => {}, refresh: async () => {} });
@@ -61,7 +59,6 @@ export function App() {
           <Route path="/ai" element={later(<Ai />)} />
           <Route path="/docs" element={later(<Docs />)} />
           <Route path="/docs/getting-started" element={later(<Tour />)} />
-          <Route path="/package/:id" element={later(<Package />)} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -1,7 +1,5 @@
 // Talking to the OpenFieldView Worker (worker/index.ts): accounts and field books.
 
-import type { FieldPackage } from './fieldpackage';
-
 export interface User {
   id: number;
   email: string;
@@ -43,8 +41,6 @@ export interface Book {
   /** Coordinate system for files that don't say theirs: an EPSG code or proj4 string. */
   crs: string | null;
   summary: BookSummary | null;
-  /** What the owner chose to send to the data collector (src/fieldpackage.ts). */
-  package?: FieldPackage | null;
   hasPassword: boolean;
   hasThumb: boolean;
   createdAt: string;
@@ -200,7 +196,7 @@ export const api = {
   createBook: (name: string) => call<{ book: Book }>('POST', '/books', { name }),
   book: (id: string) => call<BookView>('GET', `/books/${id}`),
   unlockBook: (id: string, password: string) => call<{ ok: true }>('POST', `/books/${id}/unlock`, { password }),
-  updateBook: (id: string, change: { name?: string; viewPassword?: string | null; crs?: string | null; summary?: BookSummary; package?: FieldPackage | null }) =>
+  updateBook: (id: string, change: { name?: string; viewPassword?: string | null; crs?: string | null; summary?: BookSummary }) =>
     call<{ book: Book & { owner: boolean } }>('PATCH', `/books/${id}`, change),
   deleteBook: (id: string) => call<{ ok: true }>('DELETE', `/books/${id}`),
   /** Up to PLAN_SIZE files at a time. `stamp` puts a later call's files in the first call's folder. */
