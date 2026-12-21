@@ -695,7 +695,7 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   body.drawing[data-pane] :is(#sidebar, #features, #sheet-bar, #dock) { display: none; }
   .drawing #app { padding-bottom: 0; }
   #draw-bar {
-    /* Only as tall as what it holds; the map keeps its top still as it changes (sketchlayer.ts). */
+    /* Only as tall as what it holds; the map keeps its top still as it changes (main.ts, keepMapTop). */
     order: 2; flex: 0 0 auto; max-height: 60dvh; gap: 6px; border-top: 1px solid var(--border);
     padding: 4px 10px calc(8px + env(safe-area-inset-bottom));
   }
