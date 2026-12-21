@@ -4,6 +4,7 @@ import { api, ApiError, type Session, type User } from '../api';
 import { Account } from './Account';
 import { Admin } from './Admin';
 import { Home } from './Home';
+import { GitHubMark, GITHUB, Icon } from './icons';
 import { SignIn, SignUp } from './SignIn';
 
 interface SessionState {
@@ -17,6 +18,10 @@ interface SessionState {
 
 // Its lists of tools come with the code that describes them: fetched only when the page is opened.
 const Ai = lazy(() => import('./Ai').then((m) => ({ default: m.Ai })));
+// The docs are long: fetched only when they are opened.
+const Docs = lazy(() => import('./Docs').then((m) => ({ default: m.Docs })));
+const Tour = lazy(() => import('./Docs').then((m) => ({ default: m.Tour })));
+const later = (page: ReactNode) => <Suspense fallback={<p className="loading">Loading…</p>}>{page}</Suspense>;
 
 const SessionContext = createContext<SessionState>({ session: undefined, offline: '', setUser: () => {}, refresh: async () => {} });
 export const useSession = () => useContext(SessionContext);
@@ -51,14 +56,9 @@ export function App() {
           <Route path="/signup" element={<SignUp />} />
           <Route path="/account" element={<Account />} />
           <Route path="/admin" element={<Admin />} />
-          <Route
-            path="/ai"
-            element={
-              <Suspense fallback={<p className="loading">Loading…</p>}>
-                <Ai />
-              </Suspense>
-            }
-          />
+          <Route path="/ai" element={later(<Ai />)} />
+          <Route path="/docs" element={later(<Docs />)} />
+          <Route path="/docs/getting-started" element={later(<Tour />)} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -84,59 +84,100 @@ function Header() {
         <img src="/binoculars.svg" alt="" />
         <span>OpenFieldView</span>
       </Link>
-      <nav>
+      <nav aria-label="Pages">
         {user && (
           <NavLink to="/" end>
-            Field books
+            <Icon name="books" />
+            <Words long="Field books" short="Books" />
           </NavLink>
         )}
         {/* The map page is its own page, so this is a plain link. */}
-        <a href="/viewer">Viewer</a>
-        <NavLink to="/ai">Use with AI</NavLink>
-        {user?.isAdmin && <NavLink to="/admin">Admin</NavLink>}
+        <a href="/viewer">
+          <Icon name="map" />
+          <Words long="Viewer" />
+        </a>
+        <NavLink to="/docs">
+          <Icon name="docs" />
+          <Words long="Docs" />
+        </NavLink>
+        <NavLink to="/ai" className="nav-ai">
+          <Icon name="ai" />
+          <Words long="Use with AI" short="AI" />
+        </NavLink>
+        {user?.isAdmin && (
+          <NavLink to="/admin">
+            <Icon name="admin" />
+            <Words long="Admin" />
+          </NavLink>
+        )}
         {user ? (
           <>
             <NavLink to="/account" title={user.email}>
-              Account
+              <Icon name="account" />
+              <Words long="Account" />
             </NavLink>
             <button className="nav-button" onClick={signOut}>
-              Sign out
+              <Icon name="signout" />
+              <Words long="Sign out" />
             </button>
           </>
         ) : (
           session && (
             <>
-              <NavLink to="/signin">Sign in</NavLink>
+              <NavLink to="/signin">
+                <Icon name="signin" />
+                <Words long="Sign in" />
+              </NavLink>
               <NavLink to="/signup" className="nav-cta">
-                Sign up
+                <Icon name="signup" />
+                <Words long="Sign up" />
               </NavLink>
             </>
           )
         )}
+        <a className="nav-gh" href={GITHUB} title="OpenFieldView on GitHub" aria-label="OpenFieldView on GitHub">
+          <GitHubMark />
+        </a>
       </nav>
     </header>
+  );
+}
+
+/** A menu item's words: shorter on a phone, where each sits under its icon. */
+function Words({ long, short }: { long: string; short?: string }) {
+  return (
+    <>
+      <span className={short ? 'long has-short' : 'long'}>{long}</span>
+      {short && <span className="short">{short}</span>}
+    </>
   );
 }
 
 function Footer() {
   return (
     <footer className="foot">
-      <span>
-        Free and open source under the Apache 2.0 license. <a href="https://github.com/hallahan/OpenFieldView">Source on GitHub</a>
-      </span>{' '}
+      <a className="foot-gh" href={GITHUB}>
+        <GitHubMark />
+        Source on GitHub
+      </a>
+      <span>Free and open source under the Apache 2.0 license.</span>
+      <Link to="/docs">Docs</Link>
       {/* Loaded when asked for: the form is not needed to show a page. */}
       <button type="button" className="report-link" onClick={() => void import('../report').then((m) => m.openReport())}>
         Report a problem
       </button>
-      {/* Whose the maps are. A map page says the same of the map it shows, at the foot of its menu. */}
-      <span className="credits">
-        Maps: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Imagery © Esri, Maxar, Earthstar Geographics,{' '}
-        <a href="https://www.esri.com/">Powered by Esri</a>. Terrain:{' '}
-        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>. USGS topo:{' '}
-        <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>.
-      </span>
     </footer>
+  );
+}
+
+/** Whose the maps are, in small print, under a page that shows pictures of maps. The map page says the same of the map it shows. */
+export function MapCredits() {
+  return (
+    <p className="map-credits">
+      Maps: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
+      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Imagery © Esri, Maxar, Earthstar Geographics, <a href="https://www.esri.com/">Powered by Esri</a>.
+      Terrain: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen, USGS and others</a>.
+    </p>
   );
 }
 

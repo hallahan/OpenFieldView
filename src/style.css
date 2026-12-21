@@ -265,43 +265,25 @@ summary { cursor: pointer; color: var(--muted); }
   box-shadow: 0 8px 28px rgba(0,0,0,.28); font-family: var(--font-sans);
 }
 #basemap-panel[hidden] { display: none; }
-#basemap-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#basemap-toggle { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 #basemap-toggle button {
   display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 4px 5px; border: 2px solid transparent; border-radius: 10px;
   background: none; color: var(--fg); font: 600 13px var(--font-sans); text-align: center;
 }
 #basemap-toggle button:hover { background: var(--panel); }
 #basemap-toggle button.active { border-color: var(--accent); background: var(--panel); }
-/* A small picture of each map, drawn here so it costs no download. */
-.bm-swatch { display: block; aspect-ratio: 4 / 3; border-radius: 6px; border: 1px solid rgba(0,0,0,.18); }
-.bm-swatch.streets {
-  background:
-    linear-gradient(32deg, transparent 47%, #fff 47% 55%, transparent 55%),
-    linear-gradient(-58deg, transparent 44%, #f4c96a 44% 52%, transparent 52%),
-    linear-gradient(#c9e2bd, #c9e2bd) 78% 18% / 34% 30% no-repeat,
-    linear-gradient(#aad3df, #aad3df) 10% 88% / 26% 22% no-repeat,
-    #efe9df;
-}
+/* A small picture of each map: the same few blocks of Walnut Creek on each,
+   so they can be compared. Streets and topo are pictures of our own maps
+   (public/basemaps); the satellite one is a tile of the imagery itself,
+   fetched as the map's tiles are, with a stand-in where there's no signal. */
+.bm-swatch { display: block; aspect-ratio: 4 / 3; border-radius: 6px; border: 1px solid rgba(0,0,0,.18); background: #efe9df center / cover no-repeat; }
+.bm-swatch.streets { background-image: url(/basemaps/streets.jpg); }
 .bm-swatch.satellite {
-  background:
-    radial-gradient(circle at 28% 32%, #7d8f58 0 18%, transparent 40%),
-    radial-gradient(circle at 72% 70%, #9b8a62 0 14%, transparent 38%),
-    linear-gradient(28deg, transparent 50%, #c9c1ae 50% 54%, transparent 54%),
+  background-image: url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/16/25299/10550),
     linear-gradient(135deg, #556a43, #3d4b34);
 }
-.bm-swatch.topo { background: repeating-radial-gradient(circle at 62% 64%, #f4efe3 0 6px, #c39a6b 6px 7px); }
-.bm-swatch.usgs {
-  background:
-    linear-gradient(100deg, transparent 66%, #7fb2de 66% 72%, transparent 72%),
-    repeating-radial-gradient(circle at 34% 70%, transparent 0 7px, #b07a4f 7px 8px),
-    #e4eed5;
-}
-.bm-swatch.grid {
-  background:
-    linear-gradient(#b9c2ca 1px, transparent 1px) -1px -1px / 14px 14px,
-    linear-gradient(90deg, #b9c2ca 1px, transparent 1px) -1px -1px / 14px 14px,
-    #fbfaf6;
-}
+.bm-swatch.topo { background-image: url(/basemaps/topo.jpg); }
+.bm-swatch.grid { background-image: url(/basemaps/grid.svg); }
 #imagery-opacity { display: flex; align-items: center; gap: 10px; font: 600 13.5px var(--font-sans); }
 #imagery-opacity[hidden] { display: none; }
 #imagery-opacity input { flex: 1 1 auto; min-width: 0; margin: 0; accent-color: #404d45; }
@@ -518,8 +500,6 @@ a { color: var(--accent); }
   .sheet-dragging #sidebar, .sheet-dragging #features { pointer-events: none; }
   /* Room for Basemap, Measure and Draw on one row beside the zoom buttons. */
   .map-tool { gap: 5px; padding: 0 10px 0 8px; font-size: 14px; }
-  /* Flatter pictures, so the Basemap card leaves more of a short map in sight. */
-  .bm-swatch { aspect-ratio: 16 / 9; }
 }
 @media (max-width: 380px) {
   #measure-toggle span, #draw-toggle span { display: none; }

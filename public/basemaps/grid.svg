@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180">
+  <!-- The Grid Lines basemap in small: the job's grid on a blank sheet, leaning by the grid's convergence. -->
+  <rect width="240" height="180" fill="#faf8f2" />
+  <g transform="rotate(-1.2 120 90)" stroke="#d6ccb4" stroke-width="2">
+    <path d="M-20 22H260M-20 82H260M-20 142H260" />
+    <path d="M30 -20V200M90 -20V200M150 -20V200M210 -20V200" />
+  </g>
+  <g font-family="Open Sans, system-ui, sans-serif" font-size="13" fill="#857d6a">
+    <text x="6" y="77">N 2,156,400</text>
+    <text x="154" y="174">E 6,110,200</text>
+  </g>
+</svg>
