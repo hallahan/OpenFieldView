@@ -40,6 +40,7 @@ import { isPointCsv, METERS, ORDER_HOW, parseCsv, type CsvOrder } from './csv';
 import { featureGroups } from './featureprops';
 import { initLocalGrid, localStyle, type GridFrame } from './localgrid';
 import { mapLinksHtml } from './maplinks';
+import { photoKey, photoPoints, photosOf } from './photolinks';
 import { groundDelta, IMAGERY_TILES, initImagery, isZero, mercatorShift, type ImageryOffset } from './imagery';
 import {
   applyPlacement,
@@ -116,10 +117,11 @@ let selectedLine: number | undefined;
 /** Whether the properties panel is showing in place of the point list. */
 let showingDetail = false;
 /**
- * The line or point the panel was opened from, which its back button returns
- * to; otherwise it goes back to the list.
+ * The line, point or field book photo the panel was opened from, which its
+ * back button returns to; otherwise it goes back to the list. A photo is
+ * known by its file's id in the book.
  */
-let back: { point: number } | { line: number } | undefined;
+let back: { point: number } | { line: number } | { photo: string } | undefined;
 /** The line a point's panel was opened from. */
 const backLine = () => (back && 'line' in back ? back.line : undefined);
 /** Point indices in list order, after the filter, for stepping through them. */
@@ -395,7 +397,18 @@ const fieldBook = initFieldBook({
   startAt,
   setSheet: (expanded) => setSheet(expanded),
   shownUnit: (own) => shownFor(units, own),
+  photoPoint: (name) => {
+    const p = doc && photoIndex(doc).get(photoKey(name));
+    return p && { name: p.name, show: (photo) => select(p.index, true, { photo }) };
+  },
 });
+/** Which of the open job's points each photo belongs to, worked out once a job. */
+const photoIndexes = new WeakMap<JxlDocument, Map<string, JxlPoint>>();
+function photoIndex(of: JxlDocument): Map<string, JxlPoint> {
+  let index = photoIndexes.get(of);
+  if (!index) photoIndexes.set(of, (index = photoPoints(of.points)));
+  return index;
+}
 // What an AI assistant working with the page can ask of it (window.openfieldview, and WebMCP where the browser has it).
 initAgent({
   map,
@@ -1918,8 +1931,8 @@ $('#points-table tbody').addEventListener('click', (e) => {
   if (row) select(Number(row.dataset.index), true);
 });
 
-/** Show a point's properties. `from` is the line it was opened from, for the back button. */
-function select(index: number, fly: boolean, from?: { line: number }) {
+/** Show a point's properties. `from` is the line or photo it was opened from, for the back button. */
+function select(index: number, fly: boolean, from?: { line: number } | { photo: string }) {
   if (!doc) return;
   selected = index;
   selectedLine = undefined;
@@ -1958,7 +1971,7 @@ function showDetail() {
 }
 
 /**
- * Back to the line or point the panel was opened from, or else to the list,
+ * Back to the line, point or photo the panel was opened from, or else to the list,
  * keeping the selection highlighted and the list where it was.
  */
 function goBack() {
@@ -1966,6 +1979,14 @@ function goBack() {
   if (back && 'point' in back) return select(back.point, false);
   showingDetail = false;
   renderDetail();
+  // To the field book's photos, where the next one is a tap away.
+  if (back && 'photo' in back) {
+    const photo = back.photo;
+    back = undefined;
+    setPane('files');
+    document.querySelector(`#book-photo-grid figure[data-id="${CSS.escape(photo)}"]`)?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   document.querySelector(`#points-table tr[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -2033,6 +2054,7 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
   const order = stepOrder();
   const at = order.indexOf(p.index);
   const from = linework?.figures[backLine() ?? -1];
+  const fromPhoto = back && 'photo' in back;
   const groups: PropGroup[] = [
     coordinateGroup(p),
     ...featureGroups(p, library),
@@ -2042,8 +2064,8 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
   ];
   el.innerHTML = `
     ${detailHead({
-      back: from ? `‹ ${from.code}` : '‹ Points',
-      backTitle: from ? `Back to ${from.code}` : 'Back to the point list',
+      back: from ? `‹ ${from.code}` : fromPhoto ? '‹ Photos' : '‹ Points',
+      backTitle: from ? `Back to ${from.code}` : fromPhoto ? "Back to the field book's photos" : 'Back to the point list',
       position: at >= 0 ? `${at + 1} of ${order.length}${from ? ` on ${from.code}` : ''}` : '',
       prev: at > 0,
       next: at >= 0 && at < order.length - 1,
@@ -2059,11 +2081,9 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
 
 /** Photos in the field book that the point's attributes name, such as "IMG_0042.jpg". */
 function photosHtml(p: JxlPoint): string {
-  const values = [...Object.values(p.attributes), ...p.features.flatMap((f) => Object.values(f.attributes))];
   const photos = new Map<string, string>();
-  for (const v of values) {
-    if (!/\.(jpe?g|png|webp|gif|heic)$/i.test(v.trim())) continue;
-    const photo = fieldBook.photo(v.trim());
+  for (const name of photosOf(p)) {
+    const photo = fieldBook.photo(name);
     if (photo) photos.set(photo.url, photo.name);
   }
   if (!photos.size) return '';

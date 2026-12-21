@@ -48,6 +48,7 @@ import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
 import { contextFeatures, isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import { shrinkPhoto } from './photo';
+import { photoKey, photoPoints } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
 import { latestVersions, planBookZip, STORED } from './bookzip';
@@ -97,6 +98,12 @@ export interface FieldBookHost {
    * map is placing points by their coordinate system.
    */
   gridPlacer(): ((north: number, east: number) => [number, number] | undefined) | undefined;
+  /**
+   * The open job's point a photo belongs to, by the photo's file name, and
+   * a way to show it. `photo` is the photo's id in the book, so the panel
+   * can come back to it.
+   */
+  photoPoint(name: string): { name: string; show(photo: string): void } | undefined;
 }
 
 /** One file of the book: every version of it, and the one in force on the day shown. */
@@ -169,6 +176,10 @@ export function initFieldBook(host: FieldBookHost) {
   /** Coordinate system for files that don't give their own, with the units and column order of points files. */
   let projection: FileProjection | undefined;
   let context: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
+  /** The photos the other job files' points name (by photoKey): the file and the point each belongs to. */
+  let contextPhotos = new Map<string, { file: string; point: string }>();
+  /** The photo whose point's job file is being opened. */
+  let photoOpening: string | undefined;
   const downloads = new Map<number, Promise<File>>();
   /** Why a .csv isn't drawn, by file id; empty when it reads as points. Not every CSV is a list of points. */
   const csvProblems = new Map<number, string>();
@@ -457,17 +468,20 @@ export function initFieldBook(host: FieldBookHost) {
     }
     // The other job files, as plain points behind the open one.
     const features: Feature<Point>[] = [];
+    const photos = new Map<string, { file: string; point: string }>();
     for (const e of surveys) {
       if (e === open) continue;
       try {
         const file = await download(e.shown);
         const doc = await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection, align: host.alignToImagery(), epoch: host.epoch });
         features.push(...contextFeatures(doc, e.logicalId).features);
+        for (const [key, p] of photoPoints(doc.points)) if (!photos.has(key)) photos.set(key, { file: e.logicalId, point: p.name });
       } catch (err) {
         note(`${e.shown.name}: ${(err as Error).message}`, true);
       }
     }
     context = { type: 'FeatureCollection', features };
+    contextPhotos = photos;
     drawContext();
     renderFiles();
     await compare();
@@ -747,14 +761,14 @@ export function initFieldBook(host: FieldBookHost) {
       <button class="link" type="button">Open this file for its details</button>`;
     el.querySelector('button')!.addEventListener('click', () => {
       popup?.remove();
-      if (entry) setOpen(entry.logicalId);
+      if (entry) void setOpen(entry.logicalId);
     });
     popup?.remove();
     popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat((hit.geometry as Point).coordinates as [number, number]).setDOMContent(el).addTo(map);
     return true;
   }
 
-  function setOpen(id: string) {
+  function setOpen(id: string): Promise<void> {
     openId = id;
     off.delete(id);
     if (view) {
@@ -762,7 +776,33 @@ export function initFieldBook(host: FieldBookHost) {
       setPref(`book.${view.book.id}.off`, JSON.stringify([...off]));
     }
     renderFiles();
-    void apply();
+    return apply();
+  }
+
+  /**
+   * The point a photo belongs to: in the open job, or else in another job
+   * file on the map. Undefined for a photo no point names, and until the
+   * job files have been read.
+   */
+  function photoLink(name: string): { point: string } | undefined {
+    const here = host.photoPoint(name);
+    return here ? { point: here.name } : contextPhotos.get(photoKey(name));
+  }
+
+  /** Show the point a photo belongs to, opening its job file first if another one is open. */
+  async function showPhotoPoint(photo: Entry) {
+    const name = photo.shown.name;
+    const there = !host.photoPoint(name) && contextPhotos.get(photoKey(name));
+    if (there) {
+      photoOpening = photo.logicalId;
+      try {
+        await setOpen(there.file);
+      } finally {
+        photoOpening = undefined;
+        if ($<HTMLDetailsElement>('#book-photos').open) fillPhotos();
+      }
+    }
+    host.photoPoint(name)?.show(photo.logicalId);
   }
 
   // ---------------------------------------------------------------- the panel
@@ -910,15 +950,21 @@ export function initFieldBook(host: FieldBookHost) {
     return drawable || f.kind === 'overlay' || ((dwg || sketch) && !unread);
   }
 
+  /** The book's photos. A photo that belongs to a point opens the point, which shows the photo; one that doesn't opens the picture. */
   function fillPhotos() {
     const photos = entries.filter((e) => e.shown.kind === 'photo');
     $('#book-photo-grid').innerHTML = photos
-      .map(
-        (e) => `<figure data-id="${e.logicalId}">
-          <a href="${fileUrl(view!.book.id, e.shown.id)}" target="_blank" rel="noopener"><img src="${fileUrl(view!.book.id, e.shown.id)}" alt="${esc(e.shown.name)}" loading="lazy" /></a>
-          <figcaption><span>${esc(e.shown.name)}</span>${owner() ? `<button class="link" data-act="delete-all" title="Delete ${esc(e.shown.name)}">Delete</button>` : ''}</figcaption>
-        </figure>`,
-      )
+      .map((e) => {
+        const url = fileUrl(view!.book.id, e.shown.id);
+        const link = photoLink(e.shown.name);
+        const opening = e.logicalId === photoOpening;
+        return `<figure data-id="${e.logicalId}"${opening ? ' class="opening"' : ''}>
+          <a href="${url}" target="_blank" rel="noopener"${link ? ` data-act="photo" title="Show point ${esc(link.point)}"` : ''}><img src="${url}" alt="${esc(e.shown.name)}" loading="lazy" /></a>
+          <figcaption><span>${esc(e.shown.name)}</span>${
+            link ? `<button type="button" class="link bf-photo-point" data-act="photo">${opening ? 'Opening its job file…' : `Point ${esc(link.point)}`}</button>` : ''
+          }${owner() ? `<button class="link" data-act="delete-all" title="Delete ${esc(e.shown.name)}">Delete</button>` : ''}</figcaption>
+        </figure>`;
+      })
       .join('');
   }
 
@@ -1383,7 +1429,13 @@ export function initFieldBook(host: FieldBookHost) {
       if (!act || !entry || !view) return;
       const book = view.book.id;
       const row = target.closest<HTMLElement>('[data-id]')!;
-      if (act === 'open') setOpen(entry.logicalId);
+      if (act === 'photo') {
+        // With a key held, the picture opens in a tab of its own, as any link would.
+        const click = e as MouseEvent;
+        if (click.ctrlKey || click.metaKey || click.shiftKey) return;
+        e.preventDefault();
+        void showPhotoPoint(entry);
+      } else if (act === 'open') void setOpen(entry.logicalId);
       else if (act === 'delete-all') {
         e.preventDefault();
         confirmIn(row, `Delete ${entry.shown.name}${entry.versions.length > 1 ? ` and all ${entry.versions.length} of its versions` : ''} from this field book? This can't be undone.`, 'Delete', () =>
@@ -1609,7 +1661,7 @@ export function initFieldBook(host: FieldBookHost) {
     },
     /** A photo in the book by its file name, as a job's attributes give it. */
     photo(name: string): { name: string; url: string } | undefined {
-      const base = name.split(/[\\/]/).pop()!.toLowerCase();
+      const base = photoKey(name);
       const e = entries.find((x) => x.shown.kind === 'photo' && x.shown.name.toLowerCase() === base);
       return e && view ? { name: e.shown.name, url: fileUrl(view.book.id, e.shown.id) } : undefined;
     },
