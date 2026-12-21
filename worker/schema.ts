@@ -108,6 +108,11 @@ export const MIGRATIONS: string[][] = [
     // 'm'. Null until they choose, which shows US survey feet.
     `ALTER TABLE users ADD COLUMN units TEXT`,
   ],
+  [
+    // What the owner put in the book's field package for the data collector
+    // (src/fieldpackage.ts), as JSON. Null until they save one.
+    `ALTER TABLE books ADD COLUMN package TEXT`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

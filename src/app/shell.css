@@ -432,3 +432,31 @@ label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; colo
   /* The foot of every page links to GitHub. */
   .top nav a.nav-gh { display: none; }
 }
+
+/* ---------------------------------------------------------------- field package (Package.tsx) */
+.package { max-width: 760px; margin: 0 auto; }
+.package h2 { margin-top: 0; }
+.package-back { margin: 0 0 6px; font: 600 15px var(--font-sans); }
+.package-back a { display: inline-flex; align-items: center; gap: 6px; }
+.package select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--fg); font-size: 16px; }
+.package-job { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 12px; }
+.package-job .row { align-items: flex-end; flex-wrap: nowrap; }
+.package-job .grow { flex: 1; min-width: 0; }
+.package-label { font: 600 13px var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.package-points { display: flex; flex-direction: column; gap: 8px; }
+.package-source { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px 10px; align-items: center; }
+.package-source input { grid-column: 1 / -1; }
+.package-file { font-family: var(--font-sans); overflow-wrap: anywhere; }
+.package-files { display: flex; flex-direction: column; }
+.package-save { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; padding: 10px 0; background: var(--bg); z-index: 1; }
+.package-deliver .row { margin-bottom: 8px; }
+.package-deliver button.link { padding: 0; border: none; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+.package-contents ul { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.package-contents li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.package-outcome { margin-left: auto; font-weight: 600; color: #1f5a31; }
+.package-outcome.kept { color: #6b4a00; }
+.package-outcome.same { color: var(--muted); }
+.package-steps { padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 640px) {
+  .package-source { grid-template-columns: 1fr; }
+}

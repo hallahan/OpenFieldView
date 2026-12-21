@@ -51,6 +51,7 @@ import { shrinkPhoto } from './photo';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
 import { planBookZip, STORED } from './bookzip';
+import { isPackageMade } from './fieldpackage';
 import { writeZip, type ZipFile } from './zip';
 import { kindOf, packSignature } from '../worker/versions';
 
@@ -276,6 +277,10 @@ export function initFieldBook(host: FieldBookHost) {
 
   function renderZip() {
     const files = filesShown();
+    const pack = $<HTMLAnchorElement>('#book-package');
+    const packed = !!(view?.book.package && (view.book.package.jobs?.length || view.book.package.files?.length));
+    pack.hidden = !view || !(owner() || packed);
+    if (view) pack.href = `/package/${view.book.id}`;
     $('#book-zip-row').hidden = !files.length;
     if (zipping) return;
     const bytes = files.reduce((sum, f) => sum + f.size, 0);
@@ -1063,6 +1068,11 @@ export function initFieldBook(host: FieldBookHost) {
           }
         }
         const bytes = await c.file.arrayBuffer();
+        // The field package's own files, on the controller beside the crew's: not field data.
+        if (from && isPackageMade(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 600)))) {
+          already++;
+          continue;
+        }
         c.sha256 = await sha256Hex(bytes);
         if (hashes.has(c.sha256)) {
           already++;
