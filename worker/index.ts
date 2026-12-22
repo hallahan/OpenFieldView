@@ -58,6 +58,7 @@ interface BookRow {
   name: string;
   slug: string;
   view_pass_hash: string | null;
+  view_pass: string | null;
   crs: string | null;
   summary: string | null;
   has_thumb: number;
@@ -1028,7 +1029,8 @@ app.get('/api/books/:book', async (c) => {
   const user = c.get('user');
   const owner = owns(c, book);
   return c.json({
-    book: { ...bookJson(book), owner },
+    // The password too: whoever got this far can open the book, and Share shows it to the crew.
+    book: { ...bookJson(book), owner, viewPassword: book.view_pass ?? null },
     files: results.map(fileJson),
     usage: owner && user ? { usedBytes: await usedBytes(c.env.DB, user.id), limitBytes: await limitFor(c.env.DB, user), keepOriginals: !!user.keep_originals } : null,
   });
@@ -1065,7 +1067,10 @@ app.patch('/api/books/:book', async (c) => {
     // null or an empty password makes the book public again.
     const password = b.viewPassword === null ? '' : str(b.viewPassword, 200);
     if (password === undefined) return fail(c, 400, 'That password is too long.');
-    await db.prepare('UPDATE books SET view_pass_hash = ? WHERE id = ?').bind(password ? await hashPassword(password) : null, book.id).run();
+    await db
+      .prepare('UPDATE books SET view_pass_hash = ?, view_pass = ? WHERE id = ?')
+      .bind(password ? await hashPassword(password) : null, password || null, book.id)
+      .run();
   }
   if (b.crs !== undefined) {
     const crs = b.crs === null ? null : str(b.crs, 2000);
@@ -1085,7 +1090,7 @@ app.patch('/api/books/:book', async (c) => {
   }
   await db.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id).run();
   const updated = await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<BookRow>();
-  return c.json({ book: { ...bookJson(updated!), owner: true } });
+  return c.json({ book: { ...bookJson(updated!), owner: true, viewPassword: updated!.view_pass ?? null } });
 });
 
 /** The email of the account a book belongs to: the top folder of its files. */

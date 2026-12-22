@@ -256,13 +256,17 @@ describe('field books', () => {
     expect((await visitor.get(`/books/${book}/files/${file}`)).status).toBe(401);
     expect((await visitor.post(`/books/${book}/unlock`, { password: 'guess' })).status).toBe(403);
     expect((await visitor.post(`/books/${book}/unlock`, { password: 'crew' })).status).toBe(200);
-    expect((await visitor.get(`/books/${book}`)).status).toBe(200);
+    // Once in, the password is shown on Share for the crew, to the owner and to those who typed it.
+    expect((await visitor.get(`/books/${book}`)).data.book.viewPassword).toBe('crew');
+    expect((await owner.get(`/books/${book}`)).data.book.viewPassword).toBe('crew');
     expect((await visitor.get(`/books/${book}/files/${file}`)).status).toBe(200);
     // Changing the password locks out those who had the old one.
     await owner.patch(`/books/${book}`, { viewPassword: 'new crew' });
     expect((await visitor.get(`/books/${book}`)).status).toBe(401);
     await owner.patch(`/books/${book}`, { viewPassword: null });
-    expect((await client().get(`/books/${book}`)).status).toBe(200);
+    const open = await client().get(`/books/${book}`);
+    expect(open.status).toBe(200);
+    expect(open.data.book).toMatchObject({ hasPassword: false, viewPassword: null });
   });
 
   it('keeps a picture and a summary for the card', async () => {

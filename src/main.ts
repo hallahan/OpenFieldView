@@ -2108,6 +2108,7 @@ function closePops() {
 
 for (const [b, panel] of POPS) $(b).addEventListener('click', () => openPop($(panel).hidden ? b : undefined));
 $('#basemap-close').addEventListener('click', closePops);
+$('#book-share-close').addEventListener('click', closePops);
 document.addEventListener('pointerdown', (e) => {
   const target = e.target as HTMLElement;
   if (POPS.some(([b, panel]) => target.closest(b) || target.closest(panel))) return;

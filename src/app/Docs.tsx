@@ -112,8 +112,8 @@ const SECTIONS: Section[] = [
         <h3>Sharing</h3>
         <p>
           A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
-          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the QR code under it. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
-          <strong>Settings</strong> and tell them what it is. Only you, the owner, can add or remove files, save a sketch or change the settings.
+          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
+          <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
         </p>
         <h3>Settings</h3>
         <ul>
@@ -779,12 +779,12 @@ const STEPS: Step[] = [
     title: 'Send the link',
     body: (
       <p>
-        <strong>Share</strong> has the book's link to copy into a text or an email, and a QR code of it that a phone's camera opens. Anyone with the link can open
+        <strong>Share</strong> fills the screen with the book's whole link, to copy into a text or an email, and a big QR code of it that a phone's camera opens. Anyone with the link can open
         the book on a controller, a phone or a desktop. Set a
-        password under <strong>Settings</strong> if the job calls for one.
+        password under <strong>Settings</strong> if the job calls for one, and Share shows it too.
       </p>
     ),
-    shot: { src: '/docs/tour-share.jpg', alt: 'The Share card with the link to copy and its QR code' },
+    shot: { src: '/docs/tour-share.jpg', alt: 'Share: the whole link, the password and a big QR code' },
   },
   {
     title: 'In the field, on a phone',

@@ -42,6 +42,12 @@ export interface Book {
   crs: string | null;
   summary: BookSummary | null;
   hasPassword: boolean;
+  /**
+   * The view password, for Share to show the crew. Sent only with one book,
+   * to someone who can already open it; null for a password set before
+   * passwords were kept, until the owner sets it again.
+   */
+  viewPassword?: string | null;
   hasThumb: boolean;
   createdAt: string;
   updatedAt: string;
