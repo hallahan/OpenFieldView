@@ -525,7 +525,7 @@ export function initAiLayers(host: AiHost) {
     // Links, not buttons that open a window: a browser never blocks a link, and the press copies the message on its way.
     return `<div class="ai-open" data-with-key="${withKey ? 1 : 0}">${ASSISTANTS.map(
       (a) =>
-        `<a class="ai-open-btn${a.id === PREFERRED ? ' preferred' : ''}" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book${a.id === PREFERRED ? ' (recommended)' : ''}">${SPARKLE}<span>${a.name}</span>${a.id === PREFERRED ? '<em class="ai-pick">Recommended</em>' : ''}</a>`,
+        `<a class="ai-open-btn${a.id === PREFERRED ? ' preferred' : ''}" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book${a.id === PREFERRED ? ' (recommended)' : ''}">${a.icon ? `<img class="ai-app ai-app-${a.id}" src="${a.icon}" alt="" width="24" height="24" decoding="async">` : SPARKLE}<span>${a.name}</span>${a.id === PREFERRED ? '<em class="ai-pick">Recommended</em>' : ''}</a>`,
     ).join('')}</div>`;
   }
 

@@ -328,6 +328,10 @@ export function Ai() {
           </article>
         </div>
         <p className="muted small">AI apps move their menus around. The steps above were right in December 2026.</p>
+        <p className="muted small">
+          Claude, ChatGPT and Gemini, and their icons on the buttons that open them, are trademarks of Anthropic, OpenAI and Google. OpenFieldView is not
+          affiliated with or endorsed by them.
+        </p>
       </section>
 
       <section className="ai-dev">

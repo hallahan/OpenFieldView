@@ -1185,6 +1185,10 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .ai-open-btn:hover { border-color: var(--ai); background: color-mix(in srgb, var(--ai) 10%, var(--bg)); }
 .ai-open-btn:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
 .ai-open-btn .ai-mark { width: 18px; height: 18px; }
+/* Each assistant's own app icon, on a tile as a phone shows it. The files are the makers' own, only made smaller. */
+.ai-app { flex: none; box-sizing: border-box; width: 24px; height: 24px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .14); object-fit: contain; }
+.ai-app-gemini { padding: 3px; }
+.ai-open-btn.preferred .ai-app { width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 0 0 1px rgb(255 255 255 / .35); }
 #pane-ai a.ai-open-btn.preferred, .ai-open-btn.preferred { grid-column: 1 / -1; min-height: 50px; border-color: var(--ai); background: var(--ai); color: var(--on-ai); font-size: 16px; }
 .ai-open-btn.preferred:hover { border-color: var(--ai); background: color-mix(in srgb, var(--ai) 86%, var(--fg)); }
 .ai-open-btn.preferred .ai-mark { fill: currentColor; }
@@ -1200,8 +1204,11 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-ai-share { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; max-width: 640px; justify-self: center; min-width: 0; }
 #book-ai-share .share-label { margin: 0; display: flex; align-items: center; gap: 6px; }
 #book-ai-open { width: 100%; }
-#book-ai-share .ai-open { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 10px; }
+#book-ai-share .ai-open { grid-template-columns: minmax(max-content, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 10px; }
+#book-ai-share .ai-open-btn.preferred { padding-inline: 12px; }
 #book-ai-share .ai-open-btn { min-height: 50px; font-size: 16px; }
+#book-ai-share .ai-app { width: 28px; height: 28px; border-radius: 7px; }
+#book-ai-share .ai-app-gemini { padding: 4px; }
 #book-ai-share .ai-open-btn.preferred { grid-column: auto; }
 #book-ai-share .ai-note { margin: 0; text-align: center; }
 @media (max-width: 520px) {

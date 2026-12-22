@@ -1,5 +1,7 @@
 // The buttons that open a field book in an assistant: what each link carries and what the person is told.
 
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { afterOpening, ASSISTANTS, bookMessage, KNOWN, LINK_MESSAGE_MOST, LINKED, PREFERRED } from './aiopen';
 
@@ -12,6 +14,14 @@ describe('opening a field book in an assistant', () => {
     // The recommended one is the first button.
     expect(LINKED[0]).toBe(PREFERRED);
     expect(new Set(KNOWN.map((a) => a.id)).size).toBe(KNOWN.length);
+  });
+
+  it("puts each app's own icon on its button, from a file the site serves itself", () => {
+    for (const a of ASSISTANTS) {
+      expect(a.icon, a.id).toBe(`/ai/${a.id}.png`);
+      // The site's own copy: nothing is fetched from the app's maker when Share opens.
+      expect(existsSync(resolve(__dirname, '../public', a.icon!.slice(1))), a.icon).toBe(true);
+    }
   });
 
   it('introduces the book, and says to read the page when there is no connector', () => {

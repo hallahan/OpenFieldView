@@ -7,3 +7,12 @@ https://github.com/hallahan/OpenFieldView).
 
 If you redistribute OpenFieldView or software built from it, keep this
 notice, as section 4(d) of the Apache License, Version 2.0 requires.
+
+Trademarks. The icons in public/ai/ (claude.png, chatgpt.png, gemini.png)
+are the app icons of Claude, ChatGPT and Gemini, copied from their makers'
+own sites and only made smaller. Claude is a trademark of Anthropic, PBC;
+ChatGPT of OpenAI; Gemini of Google LLC. They are shown on the buttons that
+open a field book in those apps, to say which app each one opens. They are
+not covered by the Apache License, and OpenFieldView is not affiliated with,
+sponsored by or endorsed by those companies. If you run your own copy, your
+use of them is under their owners' brand terms, not this license.

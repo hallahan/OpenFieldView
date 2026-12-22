@@ -9,6 +9,12 @@
 // automated browser away, so theirs are as their users report). None of these
 // links is a promise from its maker: the copy is what makes a button safe to keep.
 //
+// Each button carries its app's own icon, a small copy of the file the app's
+// maker serves (public/ai/, fetched 21 December 2026): claude.ai's
+// apple-touch-icon, chatgpt.com's favicon and gemini.google.com's favicon.
+// They are made smaller and nothing else. They are their makers' trademarks,
+// shown only to say which app a button opens; NOTICE says so.
+//
 // Nothing is imported here: the map page and the app shell both use it.
 
 export interface Assistant {
@@ -20,6 +26,8 @@ export interface Assistant {
   open(message: string): string;
   /** The link fills the message box: 'yes', 'no' (paste it), or 'maybe' (not documented, so say to paste if it's empty). */
   fills: 'yes' | 'no' | 'maybe';
+  /** The app's own icon, for its button. Only the assistants with a button have one. */
+  icon?: string;
 }
 
 /** Mobile browsers and QR scanners cut long links; a message past this is copied only. */
@@ -29,9 +37,9 @@ const withMessage = (base: string, message: string) => (message.length > LINK_ME
 
 /** Every assistant a button could open, and what its link does with the message. */
 export const KNOWN: Assistant[] = [
-  { id: 'claude', name: 'Claude', maker: 'Anthropic', fills: 'yes', open: (m) => withMessage('https://claude.ai/new?q=', m) },
-  { id: 'chatgpt', name: 'ChatGPT', maker: 'OpenAI', fills: 'yes', open: (m) => withMessage('https://chatgpt.com/?q=', m) },
-  { id: 'gemini', name: 'Gemini', maker: 'Google', fills: 'no', open: () => 'https://gemini.google.com/app' },
+  { id: 'claude', name: 'Claude', maker: 'Anthropic', fills: 'yes', icon: '/ai/claude.png', open: (m) => withMessage('https://claude.ai/new?q=', m) },
+  { id: 'chatgpt', name: 'ChatGPT', maker: 'OpenAI', fills: 'yes', icon: '/ai/chatgpt.png', open: (m) => withMessage('https://chatgpt.com/?q=', m) },
+  { id: 'gemini', name: 'Gemini', maker: 'Google', fills: 'no', icon: '/ai/gemini.png', open: () => 'https://gemini.google.com/app' },
   // Asks "Send this message?" first, and works signed out.
   { id: 'grok', name: 'Grok', maker: 'xAI', fills: 'yes', open: (m) => withMessage('https://grok.com/?q=', m) },
   // Signed out it opens a sign-in page; Microsoft stopped filling the box from a link in 2026.
