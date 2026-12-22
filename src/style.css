@@ -1218,3 +1218,51 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   .ai-actions { gap: 10px 20px; font-size: 15px; }
   #pane-ai .link { font-size: 15px; }
 }
+
+/* ---------------------------------------------------------------- Draft a plan: the sheet, and Draft with AI */
+/* The card is wider on a desktop, so the sheet reads; a phone's is the screen's width anyway. */
+#plan-pop { width: min(440px, calc(100vw - 20px)); }
+.plan-sheet { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.plan-thumb { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: zoom-in; overflow: hidden; line-height: 0; }
+.plan-thumb canvas { display: block; max-width: 100%; height: auto; }
+.plan-thumb canvas[hidden] { display: none; }
+#plan-preview-note { font: 13px/1.4 var(--font-sans); }
+.plan-problems { margin: 4px 0 0; padding-left: 18px; color: #b45309; }
+.plan-big { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: color-mix(in srgb, var(--fg) 70%, transparent); }
+.plan-big[hidden] { display: none; }
+.plan-big-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); background: var(--bg); border-bottom: 1px solid var(--border); font: 600 14px var(--font-sans); }
+.plan-big-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-big-bar button { min-width: 40px; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 600 18px var(--font-sans); }
+.plan-big-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px; -webkit-overflow-scrolling: touch; }
+.plan-big-scroll canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+.export-fields select:disabled, .dtm-toggles input:disabled { cursor: not-allowed; }
+.by-drafting span { color: var(--ai); }
+#export-drafted { font: 13px var(--font-sans); color: var(--ai); }
+#export-drafted[hidden] { display: none; }
+
+.draft-ai { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); font-family: var(--font-sans); }
+.draft-ai[hidden] { display: none; }
+.draft-ai .section-label { display: flex; align-items: center; gap: 6px; color: var(--ai); }
+.draft-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 6px 8px; border-left: 3px solid var(--ai); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--ai) 8%, transparent); font-size: 14px; }
+.draft-head.fresh { animation: ai-fresh 2.4s ease-out 2; }
+.draft-head .check { flex: none; font-size: 13.5px; }
+.draft-notes { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.draft-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; font-size: 13.5px; }
+.draft-items.off { opacity: .5; }
+.draft-items li { display: flex; align-items: flex-start; gap: 4px; padding: 3px 0 3px 8px; border-bottom: 1px dotted var(--border); overflow-wrap: anywhere; }
+.draft-items li span { flex: 1; min-width: 0; }
+.draft-items .icon-btn { flex: none; padding: 2px 6px; font-size: 13px; }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; }
+.draft-ai .link { font: 13.5px var(--font-sans); }
+.draft-ai .link.danger { color: #b42318; }
+.draft-words textarea, .draft-paste textarea { box-sizing: border-box; width: 100%; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 14px/1.4 var(--font-sans); resize: vertical; }
+.draft-paste textarea { font: 12.5px/1.35 var(--font-mono); }
+.draft-paste .row { display: flex; gap: 6px; margin-top: 6px; }
+.draft-paste button { padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 600 14px var(--font-sans); }
+.draft-paste button.primary { background: var(--ai); border-color: var(--ai); color: var(--on-ai); }
+.draft-ai .ai-open-btn { min-height: 46px; font-size: 15.5px; }
+.draft-ai button.ai-open-btn { width: 100%; cursor: pointer; }
+.draft-ai button.ai-open-btn:disabled { opacity: .6; cursor: default; }
+.draft-how, .draft-note { font-size: 13px; }
+.draft-note:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .draft-head.fresh { animation: none; } }

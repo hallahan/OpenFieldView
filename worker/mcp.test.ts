@@ -209,6 +209,9 @@ describe('the older protocol (initialize)', () => {
         'place_ai_image',
         'copy_points_with_edits',
         'get_ai_layer',
+        // The plan's drafting, which Draft a plan draws with.
+        'get_drafting',
+        'draft_plan',
         'delete_ai_layer',
         // The map window's own, to fetch what it draws (worker/mapview.ts).
         'map_data',
@@ -259,8 +262,8 @@ describe('the newer protocol (no handshake)', () => {
       expect(t.description.length).toBeGreaterThan(80);
       expect(t.inputSchema).toMatchObject({ type: 'object', additionalProperties: false });
       expect(t.inputSchema.required).toContain('book');
-      // Only the tools that add AI layers change anything, and only delete_ai_layer takes anything away.
-      const adds = /_ai_|copy_points/.test(t.name) && t.name !== 'get_ai_layer';
+      // Only the tools that add AI layers (the plan's drafting is one) change anything, and only delete_ai_layer takes anything away.
+      const adds = /_ai_|copy_points|draft_plan/.test(t.name) && t.name !== 'get_ai_layer';
       expect(t.annotations).toMatchObject({ readOnlyHint: !adds, destructiveHint: t.name === 'delete_ai_layer' });
       for (const p of Object.values(t.inputSchema.properties) as { type: string; description?: string }[]) {
         expect(p.type).toBeTruthy();

@@ -75,14 +75,14 @@ export function readContainer(bytes) {
     if (desc.encrypted === 1) { notes.push(`section ${desc.name} is encrypted; skipped`); continue; }
     sections[desc.name] = readDataSection(bytes, pages, desc, notes);
   }
-  return { version, ver, fileHeader, enc, pageList, smHeader, descriptors, sections, notes, raw0x80: bytes.slice(0, 0x80) };
+  return { version, ver, fileHeader, enc, pageList, smHeader, descriptors, sections, notes, raw0x80: Uint8Array.prototype.slice.call(bytes, 0, 0x80) };
 }
 
 function readSystemPage(b, addr, type, notes) {
   const d = dv(b);
   if (d.getUint32(addr, true) !== type) throw new Error(`system page at 0x${addr.toString(16)} has wrong type`);
   const usize = d.getUint32(addr + 4, true), csize = d.getUint32(addr + 8, true), ctype = d.getUint32(addr + 12, true), sum = d.getUint32(addr + 16, true);
-  const hdr = b.slice(addr, addr + 0x14); hdr.fill(0, 16, 20);
+  const hdr = Uint8Array.prototype.slice.call(b, addr, addr + 0x14); hdr.fill(0, 16, 20); // a copy even for Node Buffers
   if (pageChecksum(pageChecksum(0, hdr), b, addr + 0x14, addr + 0x14 + csize) !== sum) notes.push(`system page 0x${type.toString(16)} checksum mismatch`);
   return ctype === 2 ? decompress(b, addr + 0x14, addr + 0x14 + csize, usize) : b.slice(addr + 0x14, addr + 0x14 + usize);
 }

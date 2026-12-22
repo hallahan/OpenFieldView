@@ -51,6 +51,37 @@ export interface Viewport {
   layer: string;
 }
 
+/** Where a plan's entities go: model space, paper space or a block. A DXF's and a DWG's are alike. */
+export interface CadSpace {
+  point(x: number, y: number, z: number, look: Look): void;
+  line(a: readonly [number, number], b: readonly [number, number], look: Look): void;
+  polyline(pts: readonly (readonly [number, number])[], closed: boolean, look: Look): void;
+  circle(x: number, y: number, r: number, look: Look): void;
+  arc(x: number, y: number, r: number, start: number, end: number, look: Look): void;
+  text(x: number, y: number, text: string, t: TextLook, look: Look): void;
+  insert(block: string, x: number, y: number, scale: number, angle: number, look: Look): void;
+  /** A filled shape: its corners, in order. */
+  fill(pts: readonly (readonly [number, number])[], look: Look): void;
+}
+
+/** A CAD drawing being made: a DXF (this file) or a DWG (dwgout.ts). */
+export interface Cad {
+  readonly model: CadSpace;
+  readonly paper: CadSpace;
+  /** Its sheets are always measured in inches. */
+  readonly paperInches?: boolean;
+  layer(name: string, options?: LayerOptions): string;
+  hasLayer(name: string): boolean;
+  linetype(name: string, description: string, pattern: number[]): string;
+  linetypeName(name: string): string;
+  style(name: string, font: string): string;
+  styleName(name: string): string;
+  block(name: string): { space: CadSpace; made: boolean };
+  blockName(name: string): string;
+  viewport(v: Viewport): void;
+  bytes(setup: DxfSetup): Uint8Array;
+}
+
 export interface DxfSetup {
   /** 'sft', 'ift' or 'm': what one drawing unit is. */
   unit: string;
@@ -152,7 +183,7 @@ let palette: Rgb255[] | undefined;
  * dark screen and black on paper. As a true color either would vanish on
  * one of the two.
  */
-const isPlain = ([r, g, b]: Rgb255) => Math.max(r, g, b) < 40 || Math.min(r, g, b) > 215;
+export const isPlain = ([r, g, b]: Rgb255) => Math.max(r, g, b) < 40 || Math.min(r, g, b) > 215;
 
 /** The indexed color nearest a color, for programs that don't read true colors. */
 export function colorIndex([r, g, b]: Rgb255): number {
@@ -195,7 +226,7 @@ class Groups {
 }
 
 /** Where entities go: model space, the sheet, or the inside of a block. */
-export class Space {
+export class Space implements CadSpace {
   readonly groups = new Groups();
   count = 0;
 
@@ -265,6 +296,11 @@ export class Space {
     if (angle) g.add(50, ((angle % 360) + 360) % 360);
   }
 
+  /** A filled shape, as triangles from its first corner. */
+  fill(pts: readonly (readonly [number, number])[], look: Look) {
+    for (let i = 1; i + 1 < pts.length; i++) this.solid([pts[0], pts[i], pts[i + 1]], look);
+  }
+
   /** A filled triangle or four-sided shape. */
   solid(pts: readonly (readonly [number, number])[], look: Look) {
     if (pts.length < 3) return;
@@ -309,7 +345,7 @@ interface Block {
   space: Space;
 }
 
-export class Dxf {
+export class Dxf implements Cad {
   private next = 1;
   private layers = new Map<string, Layer>();
   private linetypes = new Map<string, { name: string; handle: string; description: string; pattern: number[] }>();

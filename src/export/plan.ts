@@ -3,61 +3,14 @@
 // latitude and longitude; exports (PDF, DXF, DWG) are made from this instead,
 // so a point sits exactly at the coordinates the crew stored.
 
-import { lookupFeature, type FeatureLibrary, type LineStyle } from '../fxl';
+import { lookupFeature, type FeatureLibrary } from '../fxl';
 import type { JxlDocument, JxlPoint } from '../jxl';
 import { figureOutline, localPlane, offsetPolyline, type LineFigure, type LineProps, type Linework } from '../linework';
-import { unitOf, type Unit } from '../properties';
+import { unitOf } from '../properties';
+import type { Plan, PlanLine, PlanPoint } from './plantypes';
 import { DEFAULT_COLOR, isClosed, KIND_NAMES, outline as sketchOutline, type SketchFeature } from '../sketch';
 
-export interface PlanPoint {
-  /** Its index in the job. */
-  index: number;
-  name: string;
-  code: string;
-  x: number;
-  y: number;
-  z?: number;
-  color: string;
-  /** Name of the library's symbol for the point's first code, if it has one. */
-  symbol?: string;
-  /** The layer a CAD drawing puts it on. */
-  layer: string;
-  /** A vertex of the linework, so the line already shows where it is. */
-  onLine: boolean;
-}
-
-export interface PlanLine {
-  code: string;
-  description: string;
-  color: string;
-  polygon: boolean;
-  fill?: string;
-  fillOpacity?: number;
-  /** The library's line style, with its pattern in millimeters on paper. */
-  style?: LineStyle;
-  styleScale: number;
-  /** The layer a CAD drawing puts it on. */
-  layer: string;
-  pts: [number, number][];
-}
-
-export interface Plan {
-  /** x is east and y is north, in this unit. */
-  unit: Unit;
-  /**
-   * `grid`: the job's own grid coordinates. `plane`: the job has none, so a
-   * flat plane around it, measured from its middle.
-   */
-  frame: 'grid' | 'plane';
-  points: PlanPoint[];
-  lines: PlanLine[];
-  /**
-   * Points that had only a latitude and longitude, placed on the grid from
-   * the points that have both. `worst` is how far that fit misses the points
-   * it was made from, in the plan's unit.
-   */
-  fitted: { count: number; worst: number };
-}
+export type { Plan, PlanLine, PlanPoint } from './plantypes';
 
 export interface PlanColors {
   point: (p: JxlPoint) => string;

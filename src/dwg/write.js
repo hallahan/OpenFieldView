@@ -83,7 +83,8 @@ function layout(dwg, sections) {
   const src = dwg.container;
   const out = new Bytes(1 << 20);
   out.raw(new Uint8Array(0x100));
-  const pad32 = () => { while (out.pos % 0x20) out.RC(MAGIC[out.pos % 0x100]); };
+  // AutoCAD pads every page to 32 bytes with the magic sequence from its start (29 23 BE 84 ...)
+  const pad32 = () => { let k = 0; while (out.pos % 0x20) out.RC(MAGIC[k++]); };
   const pages = [];
   const descs = [];
   let pageId = 0;
@@ -105,7 +106,8 @@ function layout(dwg, sections) {
       const pageSize = (32 + payload.length + 0x1F) & ~0x1F;
       const dataSum = pageChecksum(0, payload);
       const h = new Bytes(32);
-      h.RL(PAGE_DATA); h.RL(d.id); h.RL(payload.length); h.RL(d.maxSize); h.RLL(start); h.RL(0); h.RL(dataSum);
+      // 0x0C is the page's size on disk (header + data, 32-byte aligned), as AutoCAD writes it
+      h.RL(PAGE_DATA); h.RL(d.id); h.RL(payload.length); h.RL(pageSize); h.RLL(start); h.RL(0); h.RL(dataSum);
       const hb = h.bytes();
       const hs = pageChecksum(dataSum, hb);
       hb[24] = hs & 0xFF; hb[25] = (hs >>> 8) & 0xFF; hb[26] = (hs >>> 16) & 0xFF; hb[27] = hs >>> 24;
@@ -149,7 +151,7 @@ function layout(dwg, sections) {
   f.RL(0); f.RL(0x6C); f.RL(0x04);
   f.RL(0); f.RL(0); f.RL(0); f.RL(1);
   f.RL(pageMapId); f.RLL(pmAddr + pmSize - 0x100); f.RLL(secondAt);
-  f.RL(0); f.RL(pageMapId - 2);
+  f.RL(0); f.RL(pages.length + 1); // gap amount, section page amount (pages in the page map, itself included)
   f.RL(0x20); f.RL(0x80); f.RL(0x40);
   f.RL(pageMapId); f.RLL(pmAddr - 0x100); f.RL(sectionMapId); f.RL(pageMapId); f.RL(0); f.RL(0);
   const plain = f.bytes();

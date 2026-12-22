@@ -348,6 +348,7 @@ const exportBox = initExport({
   imageryShift: () => (imageryOffset ? mercatorShift(imageryOffset) : undefined),
   readPref,
   writePref,
+  openPlan: () => openPop('#plan-open'),
 });
 // KML and KMZ context layers, kept under the job's linework, points and pins.
 const overlays = initOverlays({
@@ -443,7 +444,10 @@ const aiLayers = initAiLayers({
   paneShowing: () => document.body.dataset.pane === 'ai',
   readPref,
   writePref,
+  openPlan: () => openPop('#plan-open'),
 });
+// The plan's drafting is one of the book's AI layers.
+exportBox.connectAi(aiLayers);
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
   map,
@@ -511,6 +515,7 @@ initAgent({
   },
   openText: () => (doc && loaded ? { name: loaded.name, text: loaded.text } : undefined),
   book: fieldBook,
+  plan: exportBox.drafting,
   sketch,
 });
 const localGrid = initLocalGrid(map);

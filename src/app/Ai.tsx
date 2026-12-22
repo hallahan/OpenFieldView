@@ -1,8 +1,8 @@
 // "Use with AI": how to hand a field book to an AI assistant: its link alone
 // (the page's text, worker/booktext.ts), in a chat app with the connector
-// (worker/mcp.ts), or on the map page itself (src/agent.ts); and how an
-// assistant adds AI layers to a book without touching its field data
-// (worker/aitools.ts).
+// (worker/mcp.ts), or on the map page itself (src/agent.ts); how Claude
+// drafts a book's plan (src/export/draftbox.ts); and how an assistant adds AI
+// layers to a book without touching its field data (worker/aitools.ts).
 
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -47,7 +47,8 @@ export function Ai() {
           <p className="lede">
             OpenFieldView works with Claude, ChatGPT, Gemini and other AI assistants. Paste your field book's link into a chat and ask in plain words: what
             was shot today, how far it is between two points, what moved since yesterday. Give it the book's AI key and it can add to the book too: a record
-            map placed on the ground, notes on the map, a corrected copy of the points, each kept apart from what was measured in the field.
+            map placed on the ground, notes on the map, a corrected copy of the points, each kept apart from what was measured in the field. And Claude can
+            draft your plan: tell it how the sheet should look, watch it change, and save it as a PDF, DXF or DWG.
           </p>
           <div className="hero-actions">
             <a className="btn primary big" href="#link">
@@ -55,6 +56,9 @@ export function Ai() {
             </a>
             <a className="btn big" href="#chat">
               Add it to a chat app
+            </a>
+            <a className="btn big" href="#drafting">
+              Let it draft the plan
             </a>
             <a className="btn big" href="#layers">
               Let it add layers
@@ -88,6 +92,63 @@ export function Ai() {
             </p>
           </div>
         </figure>
+      </section>
+
+      <section className="ai-layers-show ai-drafting-show" id="drafting">
+        <div className="ai-layers-words">
+          <p className="ai-kicker">
+            <Icon name="ai" /> Draft with AI
+          </p>
+          <h2>Tell Claude how to draft the plan</h2>
+          <p>
+            <strong>Draft a plan</strong> shows the sheet as it will be saved. Under it, say how you want it drafted and press{' '}
+            <strong>Draft it with Claude</strong>: line weights and line types by code, symbols, label sizes, the sheet turned to run along the road, leaders
+            to what you found, bearings and distances, a block of notes, a legend. Claude writes the drafting, the sheet on your screen changes, and you tell
+            it what to fix until the plan is right. Then save it as a PDF, a DXF or a DWG.
+          </p>
+          <p className="ai-rule">
+            <strong>The drafting never changes your survey data.</strong> It only says how the plan draws it. It is kept in the field book as an AI layer,
+            listed item by item with an ✕ on each, with Undo for the last change, and the owner can remove it.
+          </p>
+          <ol>
+            <li>
+              Open the field book, press <strong>Draft a plan</strong> and write what you want in the <strong>Draft with AI</strong> box.
+            </li>
+            <li>
+              Press <strong>Draft it with Claude</strong>. Claude opens with your words, the book and its AI key. With OpenFieldView's connector it reads
+              the job's codes, writes the drafting and checks that every note and leader lands on the sheet.
+            </li>
+            <li>Watch the sheet change on the card, and keep talking to Claude until it reads right.</li>
+          </ol>
+          <ul className="ai-asks">
+            <Ask>Edge of pavement heavier, fence dashed, control as a circle with a cross in red, and a legend in the bottom right.</Ask>
+            <Ask>Turn the sheet so CP1 to CP2 runs across, and put the bearing and distance on it.</Ask>
+            <Ask>Add a leader to point 104: FD 3/4" IP, LS 4567. And general notes for the basis of bearings and the datum.</Ask>
+          </ul>
+        </div>
+        <div className="ai-layers-side">
+          <figure className="shot">
+            <img src="/docs/ai-drafting.jpg" alt="A sheet drafted by Claude: red control points, a leader to the iron pipe at CP1, a bearing and distance from CP1 to CP2, a notes block and a legend. Beside it, Draft with AI from the Draft a plan card: what Claude did, the drafting item by item, the next request typed in, and the Draft it with Claude button" loading="lazy" />
+            <figcaption>Made-up data. Left, the sheet as it will be saved; right, Draft with AI, under it on the Draft a plan card.</figcaption>
+          </figure>
+          <ul className="ai-layers-facts">
+            <li>
+              <strong>What it can set.</strong> The sheet, scale and turn; per code, layer or point: color, weight, line type, symbol, labels and text size;
+              notes, leaders, lines with text, bearings and distances; a numbered notes block and a legend in any corner.
+            </li>
+            <li>
+              <strong>PDF, DXF and DWG alike.</strong> The CAD files get the same weights and line types, symbols as blocks, and the notes, leaders and
+              legend on layers of their own, in model space and on the sheet's layout.
+            </li>
+            <li>
+              <strong>Without the connector.</strong> Claude can answer with the drafting as text; paste it into the card. That works in the Viewer too,
+              where the file never leaves your device. The format is at <a href="/ai/drafting.txt">/ai/drafting.txt</a>.
+            </li>
+          </ul>
+          <p className="muted small">
+            <Link to="/docs#draft-with-ai">More about Draft with AI in the docs</Link>
+          </p>
+        </div>
       </section>
 
       <section className="ai-layers-show" id="layers">

@@ -1,0 +1,194 @@
+OpenFieldView: how a plan is drafted
+
+A drafting says how OpenFieldView draws a survey plan: the sheet, scale and turn, line weights and line types, point symbols, labels, notes, leaders, bearing and distance labels, a notes block and a legend. It never changes the survey data, only how the plan draws it. The plan is saved from Draft a plan on a field book or in the viewer, as a PDF, a DXF or a DWG.
+
+Write it as one JSON object, in a code block. Every field can be left out: what is left out is drawn the way OpenFieldView draws it on its own. The person pastes it into Draft a plan ("Paste a drafting from an assistant"), sees the sheet, and tells you what to change. Send the whole drafting each time, not only what changed.
+
+With the OpenFieldView connector (https://openfieldview.org/mcp) and the field book's AI key, call get_drafting to see the drafting there is, the codes and point names, and draft_plan to set it: the field book keeps it as an AI layer its owner can take away.
+
+Sizes are millimeters on the printed sheet: text_mm is the height of capitals (2 mm is about 0.08 in), weight_mm a line weight (0.25 thin, 0.35 medium, 0.5 to 0.7 heavy), symbol_mm a symbol's width. A place is a point by name ({"point": "104"}, or just "104"), a northing and easting on the job's grid in the survey file's unit, or a corner of the drawing area; dx and dy move it that many millimeters right and up on the sheet as printed. Codes match their numbered kin: EP takes EP1 and EP2; EP* and MON? are wildcards. Styles apply in order, later ones over earlier.
+
+The fields:
+sheet: letter | 11x17 | 18x26. The sheet: letter, 11x17, or 18x26 (the California record of survey sheet). Landscape.
+scale: number. The plot scale: feet to an inch for a job in feet (20 is 1 in = 20 ft), or N of 1:N for meters. Without it, the largest standard scale that fits.
+turn: fit | north | angle | align. fit: turned to plot largest; north: north straight up; angle: turned by angle; align: turned so the line in align runs across the sheet.
+angle: number. For turn angle: degrees counterclockwise, north this far left of straight up.
+align: object.
+  from (required): string. A point, by name.
+  to (required): string. Another point.
+center: object.
+  point: string. A point, by name.
+  north: number. A northing on the job's grid, with east.
+  east: number. An easting, with north.
+  dx: number. Millimeters on the printed sheet to the right of that (negative: left).
+  dy: number. Millimeters on the printed sheet above it (negative: below).
+  corner: top-left | top-right | bottom-left | bottom-right. Or a corner of the drawing area.
+color: boolean. False draws everything in black.
+title: string. The title in the title strip. Without it, the job's name.
+subtitle: list of strings. Up to 6 lines under the title: the client, the address, the job number.
+labels: object.
+  name: boolean. Point names.
+  elevation: boolean. Elevations.
+  code: boolean. Codes.
+  text_mm: number. Height of the capitals of point labels.
+styles: list of objects. How points and lines are drawn, by code, CAD layer or point name. Later styles win over earlier ones.
+  codes: list of strings. Codes it applies to. EP also takes EP1, EP2; EP* and MON? are wildcards.
+  layers: list of strings. The CAD layers the feature library puts things on.
+  points: list of strings. Points, by name.
+  applies_to: points | lines | both. points, lines or both (the default).
+  hide: boolean. Leave them off the plan.
+  color: string. A color: #rrggbb, or one of black, gray, red, orange, yellow, brown, green, teal, cyan, blue, navy, purple, magenta, pink.
+  weight_mm: number. Line weight, 0.05 to 5.
+  linetype: solid | dashed | hidden | center | phantom | dotted | dashdot | long_dash. A line type.
+  symbol: string. A point symbol: dot, circle, filled_circle, circle_dot, circle_cross, square, filled_square, triangle, filled_triangle, cross, x, none, or the name of one of the feature library's symbols.
+  symbol_mm: number. A symbol's width.
+  labels: object.
+    name: boolean. Point names.
+    elevation: boolean. Elevations.
+    code: boolean. Codes.
+  text_mm: number. Height of the capitals of their labels.
+  cad_layer: string. The layer they go on in a DXF or DWG.
+  legend: string. What the legend calls them. Only styles with this show in the legend.
+annotations: list of objects. The drafter's own marks. note: text at a place. leader: text with an arrow to a place (at is where the text goes; a dx and dy alone are from the arrow's tip, and without at it goes up and to the right). line: a line through places, with text along it if given. bearing_distance: the grid bearing and distance between two places, along the line, worked out here.
+  kind (required): note | leader | line | bearing_distance. What it is.
+  text: string. Its words. A new line is \n. For bearing_distance, words instead of the bearing.
+  at: object.
+    point: string. A point, by name.
+    north: number. A northing on the job's grid, with east.
+    east: number. An easting, with north.
+    dx: number. Millimeters on the printed sheet to the right of that (negative: left).
+    dy: number. Millimeters on the printed sheet above it (negative: below).
+    corner: top-left | top-right | bottom-left | bottom-right. Or a corner of the drawing area.
+  to: object.
+    point: string. A point, by name.
+    north: number. A northing on the job's grid, with east.
+    east: number. An easting, with north.
+    dx: number. Millimeters on the printed sheet to the right of that (negative: left).
+    dy: number. Millimeters on the printed sheet above it (negative: below).
+    corner: top-left | top-right | bottom-left | bottom-right. Or a corner of the drawing area.
+  from: object.
+    point: string. A point, by name.
+    north: number. A northing on the job's grid, with east.
+    east: number. An easting, with north.
+    dx: number. Millimeters on the printed sheet to the right of that (negative: left).
+    dy: number. Millimeters on the printed sheet above it (negative: below).
+    corner: top-left | top-right | bottom-left | bottom-right. Or a corner of the drawing area.
+  through: list of objects. For a line: the places it goes through, in order.
+    point: string. A point, by name.
+    north: number. A northing on the job's grid, with east.
+    east: number. An easting, with north.
+    dx: number. Millimeters on the printed sheet to the right of that (negative: left).
+    dy: number. Millimeters on the printed sheet above it (negative: below).
+    corner: top-left | top-right | bottom-left | bottom-right. Or a corner of the drawing area.
+  closed: boolean. A line that comes back to its start.
+  text_mm: number. Height of its capitals. 2 without it.
+  angle: number. A note's angle on the sheet, degrees counterclockwise.
+  align: left | center | right. left, center or right.
+  box: boolean. A frame around the text, which also hides what is under it on a PDF.
+  bold: boolean. Bold text.
+  color: string. A color: #rrggbb, or one of black, gray, red, orange, yellow, brown, green, teal, cyan, blue, navy, purple, magenta, pink.
+  weight_mm: number. Line weight.
+  linetype: solid | dashed | hidden | center | phantom | dotted | dashdot | long_dash. A line type.
+  arrow: arrow | dot | none. A leader's end: arrow (the default), dot, or none.
+  side: left | right. For bearing_distance: the side of the line, looking from from to to, that the bearing goes on. The distance goes on the other.
+  show: both | bearing | distance. For bearing_distance: both (the default), bearing or distance.
+  cad_layer: string. The layer it goes on in a DXF or DWG.
+notes: list of strings. General notes, numbered in a block in a corner of the sheet.
+notes_title: string. The heading of the notes block. NOTES without it.
+notes_corner: top-left | top-right | bottom-left | bottom-right. Where the notes block goes. top-left without it.
+legend: boolean. A legend of the styles that have a legend text.
+legend_corner: top-left | top-right | bottom-left | bottom-right. Where the legend goes. bottom-left without it.
+
+An example, for a made-up job:
+{
+  "sheet": "11x17",
+  "scale": 30,
+  "turn": "align",
+  "align": {
+    "from": "100",
+    "to": "102"
+  },
+  "title": "12-345 Elm Court Topographic Survey",
+  "subtitle": [
+    "Prepared for Elm Court HOA"
+  ],
+  "labels": {
+    "name": true,
+    "elevation": true,
+    "text_mm": 1.8
+  },
+  "styles": [
+    {
+      "codes": [
+        "EP"
+      ],
+      "weight_mm": 0.6,
+      "legend": "Edge of pavement"
+    },
+    {
+      "codes": [
+        "FENCE"
+      ],
+      "linetype": "dashed",
+      "weight_mm": 0.35,
+      "color": "black",
+      "legend": "Fence"
+    },
+    {
+      "codes": [
+        "CP"
+      ],
+      "symbol": "circle_cross",
+      "symbol_mm": 3.5,
+      "color": "red",
+      "legend": "Control point"
+    },
+    {
+      "codes": [
+        "TREE*"
+      ],
+      "labels": {
+        "name": false,
+        "elevation": false
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "kind": "leader",
+      "text": "FD 3/4\" IP\nLS 4567",
+      "to": {
+        "point": "CP1"
+      },
+      "at": {
+        "dx": 14,
+        "dy": 10
+      }
+    },
+    {
+      "kind": "bearing_distance",
+      "from": {
+        "point": "CP1"
+      },
+      "to": {
+        "point": "CP2"
+      }
+    },
+    {
+      "kind": "note",
+      "text": "BUILDING",
+      "at": {
+        "point": "120",
+        "dx": 6,
+        "dy": 8
+      },
+      "box": true
+    }
+  ],
+  "notes": [
+    "Basis of bearings: CCS83 Zone 3, between CP1 and CP2.",
+    "Elevations are NAVD88."
+  ],
+  "legend": true,
+  "legend_corner": "bottom-right"
+}

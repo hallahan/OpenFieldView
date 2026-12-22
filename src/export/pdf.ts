@@ -70,7 +70,30 @@ export interface PdfImage {
   height: number;
 }
 
-export class Pdf {
+/**
+ * What a sheet is drawn on: a PDF page, or the canvas of the preview on the
+ * Draft a plan card (preview.ts), which draws the same calls on screen.
+ */
+export interface Page {
+  /** A white outline of this width behind text, in millimeters: 0 for none. */
+  textHalo: number;
+  save(): void;
+  restore(): void;
+  clipped(x: number, y: number, w: number, h: number, draw: () => void): void;
+  placed(x: number, y: number, angle: number, scale: number, draw: () => void): void;
+  layer(name: string, draw: () => void): void;
+  stroke(color: Rgb, width: number, dash?: number[]): void;
+  fill(color: Rgb): void;
+  fillOpacity(alpha: number): void;
+  path(pts: readonly (readonly [number, number])[], close?: boolean): { paint(how: 'stroke' | 'fill' | 'both'): void };
+  rect(x: number, y: number, w: number, h: number): { paint(how: 'stroke' | 'fill' | 'both'): void };
+  arc(cx: number, cy: number, r: number, start?: number, delta?: number): { paint(how: 'stroke' | 'fill' | 'both'): void };
+  line(pts: readonly (readonly [number, number])[], close?: boolean): void;
+  image(x: number, y: number, w: number, h: number, image: PdfImage): void;
+  text(x: number, y: number, text: string, o: TextOptions): void;
+}
+
+export class Pdf implements Page {
   private ops: string[] = [];
   private layers: string[] = [];
   private fonts: Font[] = [];

@@ -1,7 +1,7 @@
-# The DWG reader
+# The DWG reader and writer
 
-This folder reads AutoCAD and Civil 3D drawings (`.dwg`) in the browser, with no AutoCAD, no Civil 3D and
-no commercial DWG library. It is `c3d-dwg` and the model-space part of `dwg-plot`, both written for
+This folder reads AutoCAD and Civil 3D drawings (`.dwg`) in the browser, and writes new AutoCAD drawings
+for the DWG plans, with no AutoCAD, no Civil 3D and no commercial DWG library. It is `c3d-dwg` and the model-space part of `dwg-plot`, both written for
 C3DExtractor by the same author and brought here under the same Apache-2.0 license as the rest of
 OpenFieldView. It is plain JavaScript with no dependencies; `index.d.ts` and `draw/model.d.ts` give
 the app its types.
@@ -25,6 +25,7 @@ or "sample T" and "sample R" (two private test drawings), refer to them.
 | Lines, arcs, circles, ellipses, polylines, splines, solid fills, hatch boundaries, text, blocks | Read (`draw/`) |
 | Civil 3D objects (surfaces, alignments, parcels, labels) as Civil 3D last drew them: their display cache | Read (`draw/`) |
 | Point group membership, user-defined property values, parcels as data | Not decoded |
+| A new drawing: layers, linetypes, text styles, blocks, points, lines, polylines, circles, arcs, text, inserts, solid hatches, a paper space layout with viewports, header variables | Write (`author.js`), 2018 format only |
 
 ## Where things are
 
@@ -41,7 +42,9 @@ or "sample T" and "sample R" (two private test drawings), refer to them.
 | `draw/decode.js` | Decoders for AutoCAD's own entities and tables |
 | `draw/proxy.js` | A display cache as lines, fills and text |
 | `draw/model.js` | `modelSpace()`: everything in model space, flattened to lines, fills and text in drawing coordinates |
-| `fixture.js` | A made-up drawing for the tests, built object by object: no drawing file is kept in this repository |
+| `author.js`, `header.js`, `objcodec.js`, `schema.js`, `types.js` | `new Drawing(seed)`: a new drawing written object by object, from the survey-template branch of `c3d-dwg` |
+| `seed/blank-2018.dwg` | The empty AutoCAD drawing `author.js` starts from (ACadSharp's, MIT License, see `seed/NOTICE.md`) |
+| `fixture.js` | A made-up drawing for the tests, built object by object: the seed is the only drawing file kept in this repository |
 
 ## Found while bringing it here
 
