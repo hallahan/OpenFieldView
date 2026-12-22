@@ -119,7 +119,11 @@
             <div id="book-qr"></div>
             <figcaption id="book-qr-text"></figcaption>
           </figure>
-          <p class="ai-note">An AI assistant can take this link too, and tell you what was shot or what changed. <a href="/ai">Use with AI</a></p>
+          <!-- Under the code: one press opens the field book in Claude (src/aiopen.ts). -->
+          <div id="book-ai-share">
+            <div id="book-ai-open"></div>
+            <p id="book-ai-open-note" class="ai-note" data-ai-open-note role="status">Claude opens the field book and will allow you to dig deeper into the survey. <a href="/ai">Use with AI</a></p>
+          </div>
         </section>
         <section id="book-settings" class="pop book-panel" aria-label="Field book settings" hidden>
           <div class="pop-head"><h2>Field book settings</h2></div>
@@ -179,6 +183,10 @@
         </button>
         <button type="button" data-pane="features" class="narrow-only">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg><span>Features</span>
+        </button>
+        <!-- A field book only: what AI assistants added to it, kept apart from the field data (src/ailayers.ts). -->
+        <button type="button" data-pane="ai" class="ai-tab">
+          <svg class="ico ai-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5c.55 4.3 3.2 6.95 7.5 7.5-4.3.55-6.95 3.2-7.5 7.5-.55-4.3-3.2-6.95-7.5-7.5 4.3-.55 6.95-3.2 7.5-7.5Z" /><path d="M18.5 2c.22 1.9 1.1 2.78 3 3-1.9.22-2.78 1.1-3 3-.22-1.9-1.1-2.78-3-3 1.9-.22 2.78-1.1 3-3Z" /></svg><span>AI<b class="ai-count"></b></span>
         </button>
       </nav>
 
@@ -263,6 +271,9 @@
             </div>
           </section>
         </div>
+
+        <!-- AI: the layers assistants added to the field book. Filled in by src/ailayers.ts. -->
+        <div id="pane-ai" class="pane"></div>
 
         <!-- Layers: only what is shown on the map, switched on and off. Nothing is added here. -->
         <div id="pane-layers" class="pane">
@@ -490,6 +501,9 @@
         </button>
         <button type="button" data-pane="features">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg><span>Features</span>
+        </button>
+        <button type="button" data-pane="ai" class="ai-tab">
+          <svg class="ico ai-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5c.55 4.3 3.2 6.95 7.5 7.5-4.3.55-6.95 3.2-7.5 7.5-.55-4.3-3.2-6.95-7.5-7.5 4.3-.55 6.95-3.2 7.5-7.5Z" /><path d="M18.5 2c.22 1.9 1.1 2.78 3 3-1.9.22-2.78 1.1-3 3-.22-1.9-1.1-2.78-3-3 1.9-.22 2.78-1.1 3-3Z" /></svg><span>AI<b class="ai-count"></b></span>
         </button>
       </nav>
     </div>

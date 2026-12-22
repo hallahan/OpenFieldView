@@ -14,6 +14,7 @@ import { initObservationLines, observationFeatures, OBSERVATION_LAYERS } from '.
 import { initExport } from './export/ui';
 import { parseJxl, type JxlDocument, type JxlPoint, type ObservationType } from './jxl';
 import { api, parseBookPath, type BookSummary, type SharedLibrary } from './api';
+import { initAiLayers } from './ailayers';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
@@ -429,9 +430,24 @@ const measure = initMeasure({
     keepMapTop();
   },
 });
+// What AI assistants added to the field book: over the basemap and under the job, never among its data.
+const aiLayers = initAiLayers({
+  map,
+  before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
+  // Images lie on the ground: over the basemap and its veil, under everything the page itself draws.
+  floor: () => {
+    const order = map.getLayersOrder();
+    return order.slice(order.indexOf(VEIL) + 1).find((id) => !id.startsWith('ai-'));
+  },
+  showPane: () => setPane('ai'),
+  paneShowing: () => document.body.dataset.pane === 'ai',
+  readPref,
+  writePref,
+});
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
   map,
+  ai: aiLayers,
   open: async (file, keepView) => {
     holdView = !!keepView;
     try {
@@ -530,6 +546,7 @@ map.on('style.load', () => {
   refreshLines();
   surfaceView.refresh();
   fieldBook.styleLoaded();
+  aiLayers.styleLoaded();
   // Last, so that what is measured is over everything else.
   measure.styleLoaded();
 });
@@ -688,11 +705,14 @@ map.on('click', (e) => {
   if (sketch.active()) return void sketch.handleClick(e);
   // A drawn pin is on top of everything, so a tap on it is for the pin, whatever is under it.
   if (sketch.handleClick(e, true)) return;
+  // The AI mark at a point's corner says what an AI copy changed there; the point itself is still the job's.
+  if (aiLayers.handleMark(e.point)) return;
   const point = nearestPoint(e.point);
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
   if (line && (!point || line.d < point.d)) selectLine(line.fid, false);
   else if (point) select(point.index, false);
-  else if (!sketch.handleClick(e) && !overlays.handleClick(e.point, TAP_TOLERANCE) && !drawings.handleClick(e.point, TAP_TOLERANCE)) fieldBook.handleClick(e.point, TAP_TOLERANCE);
+  else if (!sketch.handleClick(e) && !aiLayers.handleClick(e.point, TAP_TOLERANCE) && !overlays.handleClick(e.point, TAP_TOLERANCE) && !drawings.handleClick(e.point, TAP_TOLERANCE))
+    fieldBook.handleClick(e.point, TAP_TOLERANCE);
 });
 // Layers the cursor shows as tappable; the highlight is under the line itself.
 const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected');
@@ -1847,10 +1867,11 @@ function writePref(key: string, value: string) {
 
 // ---------------------------------------------------------------- panels
 
-// Files and Layers share the left panel as its two tabs. Wide screens keep
-// Features on the right; narrower ones make it the left panel's third tab,
-// and phones put all three at the foot of the screen.
-type Pane = 'files' | 'layers' | 'features';
+// Files and Layers share the left panel as its tabs, with AI beside them in a
+// field book. Wide screens keep Features on the right; narrower ones make it
+// one more of the left panel's tabs, and phones put them all at the foot of
+// the screen.
+type Pane = 'files' | 'layers' | 'features' | 'ai';
 let pane: Pane = 'files';
 /** The left panel's own tab: what it keeps showing on a wide screen while Features is on the right. */
 let leftPane: Exclude<Pane, 'features'> = 'files';
@@ -1860,6 +1881,7 @@ function setPane(next: Pane) {
   pane = next;
   if (next !== 'features') leftPane = next;
   renderPane();
+  if (next === 'ai') aiLayers.seen();
 }
 
 function renderPane() {

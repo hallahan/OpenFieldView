@@ -121,6 +121,29 @@ describe('a field book as text in its page', () => {
     expect(words(unlocked)).toContain('each of these links needs password=... added');
   });
 
+  it('names what assistants added apart from the files, each with a link to read it', () => {
+    const aiLayers = [
+      { id: 'a1', name: 'Record map <sheet 1>', kind: 'image', madeBy: 'Claude', day: '2026-12-18' },
+      { id: 'a2', name: 'Codes checked', kind: 'points', madeBy: 'Gemini', day: '2026-12-19' },
+    ];
+    const html = bookText(input({ aiLayers }));
+    const text = words(html);
+    expect(text).toContain('AI layers 2 layers added by AI assistants. They were not measured in the field');
+    expect(text).toContain('it can never change a field file');
+    expect(text).toContain('Record map <sheet 1> : an image placed on the ground, made by Claude on Dec 18, 2026.');
+    expect(text).toContain('Codes checked : a copy of survey points with changes, made by Gemini on Dec 19, 2026.');
+    expect(html).toContain(`href="${ORIGIN}/b/k7m2xq/tools/get_ai_layer?layer=a2"`);
+    expect(html).not.toContain('<sheet');
+    // After the files and points, never among them.
+    expect(html.indexOf('<h3>AI layers</h3>')).toBeGreaterThan(html.lastIndexOf('</table>'));
+    // A day's page leaves out what was added after it; a book with none says nothing; a locked page names none.
+    const dayOne = words(bookText(input({ aiLayers, day: '2026-12-18', tables: [whole(FILES[0], DAY_ONE)] })));
+    expect(dayOne).toContain('1 layer added by AI assistants');
+    expect(dayOne).not.toContain('Codes checked');
+    expect(bookText(input())).not.toContain('AI layers');
+    expect(bookText(input({ aiLayers, book: book({ hasPassword: true }), open: false, tables: [] }))).not.toContain('Record map');
+  });
+
   it("keeps what was typed in the field from breaking out of the page", () => {
     const sly = [row('<script>alert(1)</script>', 5000, 5000, '"><img src=x onerror=alert(1)>', 100)];
     const f = { ...FILES[3], name: '</section><b>job</b>.job' };

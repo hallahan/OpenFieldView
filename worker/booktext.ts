@@ -73,6 +73,8 @@ export interface BookTextInput {
   /** One day of the book, /b/k7m2xq/2026-12-19. */
   day?: string;
   tables: TextTable[];
+  /** What AI assistants added to the book, kept apart from its files (worker/ailayers.ts). */
+  aiLayers?: { id: string; name: string; kind: string; madeBy: string; day: string }[];
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -291,6 +293,22 @@ function askMore(input: BookTextInput, files: McpFile[], tables: TextTable[]): s
   ].join('');
 }
 
+const AI_KIND: Record<string, string> = { features: 'shapes and notes', image: 'an image placed on the ground', points: 'a copy of survey points with changes' };
+
+/** What assistants added: named apart from the files, so no reader takes it for field data. */
+function aiLayersList(input: BookTextInput): string {
+  const layers = (input.aiLayers ?? []).filter((l) => !input.day || l.day <= input.day);
+  if (!layers.length) return '';
+  return [
+    '<h3>AI layers</h3>',
+    `<p>${count(layers.length, 'layer')} added by AI assistants. They were not measured in the field, and they are kept apart from the files above: an assistant can add to a field book, but it can never change a field file.</p>`,
+    `<ul>${layers
+      .slice(0, 50)
+      .map((l) => `<li>${link(toolLink(input.origin, input.book.id, 'get_ai_layer', { layer: l.id }), l.name)}: ${esc(AI_KIND[l.kind] ?? l.kind)}, made by ${esc(l.madeBy)} on ${esc(longDay(l.day))}.</li>`)
+      .join('')}</ul>`,
+  ].join('');
+}
+
 /** The book as text: the section the Worker puts first in a book's page. */
 export function bookText(input: BookTextInput): string {
   const { book, origin, open, day, tables } = input;
@@ -310,6 +328,7 @@ export function bookText(input: BookTextInput): string {
     parts.push(filesList(input, files));
     for (const t of tables) parts.push(pointsTable(input, t, files.filter((f) => f.pointsSize != null).length > 1));
     parts.push(missingTables(input, files, tables));
+    parts.push(aiLayersList(input));
     parts.push(askMore(input, files, tables));
   }
   parts.push(

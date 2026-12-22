@@ -162,8 +162,12 @@ function Welcome({ offline }: { offline: string }) {
           </p>
           <h2>Ask your field book</h2>
           <p>
-            Give Claude, ChatGPT or another AI assistant a field book's link and ask in plain words: what was shot today, how far apart two points are, what moved
-            since yesterday. In your browser it can work the map for you, too.
+            Give Claude, ChatGPT or Gemini a field book's link and ask in plain words: what was shot today, how far apart two points are, what moved since
+            yesterday. One press on Share opens the book in your assistant.
+          </p>
+          <p>
+            It can add to the book too: a record map placed on the ground, marks where to search for a corner, a corrected copy of the points. Whatever it
+            adds is an <strong>AI layer</strong> under its own mark. An assistant can never change your survey data.
           </p>
           <Link className="btn big ai-btn" to="/ai">
             <Icon name="ai" />
@@ -346,7 +350,7 @@ function Books({ user }: { user: User }) {
           <aside className="ai-tip">
             <Icon name="ai" />
             <p>
-              <strong>Ask an AI assistant about a field book.</strong> Give Claude or ChatGPT its link and ask what was shot, or what changed since yesterday.
+              <strong>Ask an AI assistant about a field book.</strong> Share opens it in Claude: ask what was shot or what changed, or have it place a record map as an AI layer.
             </p>
             <Link className="btn ai-btn" to="/ai">
               Use with AI

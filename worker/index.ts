@@ -10,6 +10,7 @@ import { SOURCE } from '../src/toolspec';
 import { answerLink, guideResponse, handleMcp, type McpBackend, type McpFile } from './mcp';
 import { bookText, PAGE_POINTS, PAGE_TABLE_BYTES, partOfTable, tablesToRead, type TextTable } from './booktext';
 import { linkPreview, type PreviewBook } from './linkpreview';
+import { AI_BYTES_OF_SITE, AI_BYTES_OF_USER, aiRoutes, aiStore, bookLayers, forgetBook, forgetUser, keyOpens, type AiHelpers } from './ailayers';
 import { fileArrived, readReport, reportBody, reportTitle } from './report';
 import { ensureSchema } from './schema';
 import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
@@ -273,7 +274,7 @@ async function startSession(c: Ctx, userId: number) {
 
 async function usedBytes(db: D1Database, userId: number): Promise<number> {
   const row = await db
-    .prepare('SELECT COALESCE(SUM(f.size + COALESCE(f.points_size, 0)), 0) AS n FROM files f JOIN books b ON b.id = f.book_id WHERE b.user_id = ?')
+    .prepare(`SELECT (SELECT COALESCE(SUM(f.size + COALESCE(f.points_size, 0)), 0) FROM files f JOIN books b ON b.id = f.book_id WHERE b.user_id = ?1) + (${AI_BYTES_OF_USER}) AS n`)
     .bind(userId)
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -284,7 +285,7 @@ async function siteBytes(db: D1Database): Promise<number> {
   const row = await db
     .prepare(
       `SELECT (SELECT COALESCE(SUM(size + COALESCE(points_size, 0)), 0) FROM files) + (SELECT COALESCE(SUM(size), 0) FROM libraries)
-         + (SELECT COALESCE(SUM(file_size), 0) FROM reports) AS n`,
+         + (SELECT COALESCE(SUM(file_size), 0) FROM reports) + (${AI_BYTES_OF_SITE}) AS n`,
     )
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -322,6 +323,7 @@ async function deletePrefix(bucket: R2Bucket, prefix: string) {
 async function deleteUser(env: Env, user: UserRow) {
   await deletePrefix(env.BUCKET, userPrefix(user.email));
   await env.DB.batch([
+    ...forgetUser(env.DB, user.id),
     env.DB.prepare('DELETE FROM files WHERE book_id IN (SELECT id FROM books WHERE user_id = ?)').bind(user.id),
     env.DB.prepare('DELETE FROM books WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
@@ -427,8 +429,10 @@ app.use('/api/*', async (c, next) => {
     });
   }
   await ensureSchema(c.env.DB);
-  // Changes must come from this site's own pages.
-  if (!['GET', 'HEAD'].includes(c.req.method)) {
+  // Changes must come from this site's own pages. An image an assistant sends
+  // to the one-time address it was given comes from anywhere: the address is
+  // its permission, and it carries no cookie (worker/ailayers.ts).
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && !c.req.path.startsWith('/api/ai-uploads/')) {
     const origin = c.req.header('origin');
     let host: string | undefined;
     try {
@@ -1045,6 +1049,8 @@ app.get('/api/books/:book', async (c) => {
     // The password too: whoever got this far can open the book, and Share shows it to the crew.
     book: { ...bookJson(book), owner, viewPassword: book.view_pass ?? null },
     files: results.map(fileJson),
+    // What AI assistants added: kept apart from the files, and shown apart.
+    aiLayers: await bookLayers(c.env.DB, book.id),
     usage: owner && user ? { usedBytes: await usedBytes(c.env.DB, user.id), limitBytes: await limitFor(c.env.DB, user), keepOriginals: !!user.keep_originals } : null,
   });
 });
@@ -1116,6 +1122,7 @@ app.delete('/api/books/:book', async (c) => {
   if (!book || !(owns(c, book) || c.get('user')?.is_admin)) return fail(c, 404, "That field book isn't yours to delete.");
   await deletePrefix(c.env.BUCKET, bookPrefix(await ownerEmail(c.env.DB, book), book));
   await c.env.DB.batch([
+    ...forgetBook(c.env.DB, book.id),
     c.env.DB.prepare('DELETE FROM files WHERE book_id = ?').bind(book.id),
     c.env.DB.prepare('DELETE FROM books WHERE id = ?').bind(book.id),
   ]);
@@ -1390,11 +1397,16 @@ app.get('/api/books/:book/files/:file/points', async (c) => {
 // it, the same one a browser keeps after unlocking the book).
 function mcpBackend(c: Ctx): McpBackend {
   const db = c.env.DB;
-  const origin = new URL(c.req.url).origin;
+  const url = new URL(c.req.url);
+  const origin = url.origin;
   const rows = new Map<number, FileRow>();
+  // An app can send the book's AI key with every request instead of in each tool's arguments.
+  const bearer = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
   return {
     origin,
-    async open(code, password) {
+    headerKey: bearer ?? url.searchParams.get('key') ?? undefined,
+    ai: aiStore(c, aiHelpers, c.env, origin, (p) => c.executionCtx.waitUntil(p)),
+    async open(code, password, key) {
       // As on the book's own page: asking for one address after another is looking for other people's books.
       const misses = `mcp-miss:${clientIp(c)}`;
       if (await over(db, misses, MCP_MAX_MISSES, 600)) {
@@ -1405,9 +1417,10 @@ function mcpBackend(c: Ctx): McpBackend {
         await allow(db, misses, MCP_MAX_MISSES, 600);
         throw new ToolError(`There is no field book at ${origin}/b/${code}. Check the address with the person: the code is the six letters and digits after /b/. The book may also have been deleted.`);
       }
-      let access: string | undefined;
-      if (book.view_pass_hash) {
-        access = await unlockValue(db, book);
+      // What stands in for the password from here on: also what lets the map window in the chat fetch the book's AI images.
+      const access = book.view_pass_hash ? await unlockValue(db, book) : undefined;
+      // The book's AI key opens it as its view password does.
+      if (access && book.view_pass_hash && !(await keyOpens(db, book.id, key))) {
         if (!password) throw new ToolError('This field book has a view password. Ask the person for it and pass it as `password`.');
         if (!(await sameSecret(password, access))) {
           // Only wrong passwords are counted, so an assistant that passes the right one every time is never held up.
@@ -1454,6 +1467,35 @@ app.all('/mcp', async (c) => {
   }
   return handleMcp(c.req.raw, mcpBackend(c));
 });
+
+// ------------------------------------------------------------------ AI layers
+
+// What assistants add to a book, kept apart from its files: worker/ailayers.ts.
+const aiHelpers: AiHelpers<Ctx> = {
+  findBook,
+  canView,
+  accessOk: async (db, book, access) => {
+    const row = await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<BookRow>();
+    return !!row?.view_pass_hash && (await sameSecret(access, await unlockValue(db, row)));
+  },
+  owns: (c, book) => owns(c, book as BookRow),
+  async bookFolder(db, book) {
+    const row = (await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<BookRow>())!;
+    return bookPrefix(await ownerEmail(db, row), row);
+  },
+  async room(db, book, adding) {
+    if (adding <= 0) return undefined;
+    const user = await db.prepare('SELECT * FROM users WHERE id = ?').bind(book.user_id).first<UserRow>();
+    if (!user || user.disabled) return "This field book's owner can't add to it now.";
+    if ((await usedBytes(db, user.id)) + adding > (await limitFor(db, user))) return "That would go over the field book owner's storage limit. They can make room by deleting files or AI layers.";
+    if ((await siteBytes(db)) + adding > (await setting(db, 'site_cap_bytes'))) return 'OpenFieldView is out of storage space for now.';
+    return undefined;
+  },
+  allow,
+  over,
+  clientIp,
+};
+aiRoutes(app, aiHelpers);
 
 // The same tools as plain links under a book's address, for an assistant that
 // can open web pages but has no connector added (worker/mcp.ts, answerLink).
@@ -1639,7 +1681,8 @@ async function bookPage(c: Ctx): Promise<Response> {
       const summary = bookJson(row).summary;
       const book = { id: row.id, name: row.name, summary: summary && typeof summary === 'object' ? (summary as Record<string, unknown>) : null, hasPassword: !!row.view_pass_hash, files: shown };
       const tables = open && c.env.BUCKET ? await pageTables(c.env.BUCKET, files, tablesToRead(book, at[2])) : [];
-      text = bookText({ origin, book, open, day: at[2], tables });
+      const aiLayers = open ? (await bookLayers(c.env.DB, row.id)).filter((l) => l.ready) : [];
+      text = bookText({ origin, book, open, day: at[2], tables, aiLayers });
     } catch (e) {
       console.warn('No text for this page', e);
     }

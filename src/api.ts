@@ -1,5 +1,7 @@
 // Talking to the OpenFieldView Worker (worker/index.ts): accounts and field books.
 
+import type { AiLayer } from './aigeo';
+
 export interface User {
   id: number;
   email: string;
@@ -33,6 +35,11 @@ export interface BookSummary {
   bounds?: [number, number, number, number];
   /** Short description of the coordinate system the data is in. */
   crs?: string;
+  /**
+   * Where the owner is, as their browser names it (America/Los_Angeles): what
+   * an assistant adds through the connector is filed under the owner's day.
+   */
+  timeZone?: string;
 }
 
 export interface Book {
@@ -83,9 +90,20 @@ export interface BookFile {
   hasPoints: boolean;
 }
 
+/** A key the book's owner gives an assistant to add AI layers with (worker/ailayers.ts). */
+export interface AiKey {
+  id: number;
+  label: string;
+  key: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export interface BookView {
   book: Book & { owner: boolean };
   files: BookFile[];
+  /** What AI assistants added to the book: kept, and shown, apart from its files. */
+  aiLayers?: AiLayer[];
   usage: { usedBytes: number; limitBytes: number; keepOriginals: boolean } | null;
 }
 
@@ -218,6 +236,15 @@ export const api = {
   /** Make a version its own file ('none'), or a version of another file. */
   setVersionOf: (id: string, file: number, versionOf: string) => call<{ file: BookFile }>('PATCH', `/books/${id}/files/${file}`, { versionOf }),
 
+  /** The book's AI layers, and for its owner, the keys that let an assistant add them. */
+  aiLayers: (id: string) => call<{ layers: AiLayer[]; keys?: AiKey[] }>('GET', `/books/${id}/ai`),
+  deleteAiLayer: (id: string, layer: string) => call<{ ok: true; deleted: number }>('DELETE', `/books/${id}/ai/${layer}`),
+  /** Delete the AI layers filed under a run of days (either end open). */
+  deleteAiLayers: (id: string, from?: string, to?: string) =>
+    call<{ ok: true; deleted: number }>('DELETE', `/books/${id}/ai?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(!from && !to ? { from: '0000-00-00' } : {}) })}`),
+  makeAiKey: (id: string, label?: string) => call<{ key: string; keys: AiKey[] }>('POST', `/books/${id}/ai-keys`, { label }),
+  deleteAiKey: (id: string, key: number) => call<{ ok: true }>('DELETE', `/books/${id}/ai-keys/${key}`),
+
   admin: () => call<AdminOverview>('GET', '/admin/overview'),
   adminSettings: (change: Partial<AdminOverview['settings']>) => call<{ ok: true }>('PUT', '/admin/settings', change),
   adminUser: (id: number, change: { disabled?: boolean; limitBytes?: number | null; password?: string; keepOriginals?: boolean }) =>
@@ -244,6 +271,8 @@ export const reportFileUrl = (id: number) => `/api/admin/reports/${id}/file`;
 export const PLAN_SIZE = 50;
 
 export const fileUrl = (book: string, file: number) => `/api/books/${book}/files/${file}`;
+/** An AI layer's shapes, copied points or image. Its address changes when the layer does, so a browser can keep its copy. */
+export const aiLayerUrl = (book: string, layer: Pick<AiLayer, 'id' | 'updatedAt'>) => `/api/books/${book}/ai/${layer.id}?v=${encodeURIComponent(layer.updatedAt)}`;
 /** Where a shared library's file is. The address changes when the library is replaced, so a browser can keep its copy. */
 export const libraryUrl = (l: Pick<SharedLibrary, 'name' | 'sha256'>) => `/api/libraries/${encodeURIComponent(l.name)}?v=${l.sha256.slice(0, 16)}`;
 export const thumbUrl = (book: Book) => `/api/books/${book.id}/thumbnail?v=${encodeURIComponent(book.updatedAt)}`;

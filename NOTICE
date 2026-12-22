@@ -16,3 +16,11 @@ Geoid models (public/geoid/), as tiles made by scripts/geoids.mjs:
   Survey, by way of the PROJ project's PROJ-data. Contains information
   licensed under the Open Government Licence - Canada
   (https://open.canada.ca/en/open-government-licence-canada).
+
+Trademarks. The icon in public/ai/ (claude.png) is the app icon of Claude,
+copied from its maker's own site and only made smaller. Claude is a
+trademark of Anthropic, PBC. The icon is shown on the button that opens a
+field book in Claude, to say which app it opens. It is not covered by the
+Apache License, and OpenFieldView is not affiliated with, sponsored by or
+endorsed by Anthropic. If you run your own copy, your use of it is under its
+owner's brand terms, not this license.

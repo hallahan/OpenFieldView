@@ -34,7 +34,9 @@ main { grid-area: map; position: relative; min-width: 0; min-height: 0; }
   overflow-y: auto; padding: 16px; border-right: 1px solid var(--border);
 }
 .pane { display: flex; flex-direction: column; gap: 12px; }
-body:not([data-pane='files']) #pane-files, body:not([data-pane='layers']) #pane-layers { display: none; }
+body:not([data-pane='files']) #pane-files, body:not([data-pane='layers']) #pane-layers, body:not([data-pane='ai']) #pane-ai { display: none; }
+/* The AI tab is a field book's: the plain viewer has nothing an assistant could add to. */
+body:not(.has-ai-tab) :is(#side-tabs, #dock) .ai-tab { display: none; }
 #map { position: absolute; inset: 0; }
 h1 { margin: 0; font: 600 26px/1.15 var(--font-head); }
 h2 { margin: 0; font: 600 20px/1.25 var(--font-head); }
@@ -839,7 +841,6 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px;
 }
-#book-share-panel > .ai-note { margin: 0; text-align: center; }
 #topbar #book-share-panel[hidden] { display: none; }
 #book-share-panel .pop-head h2 { font-size: 24px; }
 #book-share-panel .pop-head .icon-btn .ico { width: 26px; height: 26px; }
@@ -863,12 +864,12 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 @media (min-aspect-ratio: 5/4) {
   #topbar #book-share-panel {
     grid-template-columns: minmax(0, 680px) minmax(260px, 400px); grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'head head' 'qr words' 'qr note'; justify-content: center; column-gap: 28px;
+    grid-template-areas: 'head head' 'qr words' 'ai words'; justify-content: center; column-gap: 28px;
   }
   #book-share-panel .pop-head { grid-area: head; }
   .share-words { grid-area: words; align-self: center; }
   #book-qr-card { grid-area: qr; }
-  #book-share-panel > .ai-note { grid-area: note; text-align: left; }
+  #book-ai-share { grid-area: ai; }
 }
 .book-mode #view-viewer { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
@@ -1121,4 +1122,99 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   #show-units button, .ms-head .segmented button { padding: 9px 12px; font-size: 14px; }
   .ms-quit { min-width: 40px; padding: 8px; }
   .ms-legs th, .ms-legs td { padding: 8px 6px; }
+}
+
+/* ---------------------------------------------------------------- AI layers */
+/* What assistants added to a field book (src/ailayers.ts). Violet and the sparkle mean "an AI made this", wherever they show. */
+.ai-mark { width: 1.05em; height: 1.05em; flex: none; fill: var(--ai); vertical-align: -0.15em; }
+.ai-ico { fill: currentColor; stroke: none; color: var(--ai); }
+.ai-tab > span { display: inline-flex; align-items: center; gap: 4px; }
+.ai-count:not(:empty) { min-width: 17px; padding: 0 5px; border-radius: 9px; background: var(--ai); color: #fff; font: 700 11px/17px var(--font-sans); text-align: center; }
+.ai-tab.has-new .ai-ico { animation: ai-pulse 1.1s ease-in-out infinite; }
+@keyframes ai-pulse { 50% { transform: scale(1.3); } }
+@keyframes ai-fresh { from { background: color-mix(in srgb, var(--ai) 22%, var(--bg)); } to { background: var(--bg); } }
+@media (prefers-reduced-motion: reduce) { .ai-tab.has-new .ai-ico, .ai-layer.fresh { animation: none; } }
+
+.ai-head h2 { display: flex; align-items: center; gap: 8px; }
+.ai-rule { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--ai); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--ai) 8%, transparent); font-size: 14px; }
+.ai-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ai-day { margin-bottom: -4px; }
+.ai-layer { padding: 9px 10px; border: 1px solid var(--border); border-left: 3px solid var(--ai); border-radius: 8px; background: var(--bg); }
+.ai-layer.fresh { animation: ai-fresh 2.4s ease-out 2; }
+.ai-layer.waiting { border-left-style: dashed; }
+.ai-row { display: flex; align-items: flex-start; gap: 6px; }
+.ai-row .check { flex: 1; min-width: 0; }
+.ai-row .icon-btn { margin: -3px -4px 0 0; }
+.ai-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ai-name .ai-mark { align-self: flex-start; margin-top: .2em; }
+.ai-sub { margin: 2px 0 0 24px; font: 13px/1.35 var(--font-sans); }
+.ai-layer.waiting .ai-sub { margin-left: 0; }
+.ai-strength { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 24px; font: 13px var(--font-sans); color: var(--muted); }
+.ai-strength input { flex: 1; min-width: 0; accent-color: var(--ai); }
+.ai-strength output { width: 3.2em; text-align: right; font-family: var(--font-mono); }
+.ai-layer details { margin: 6px 0 0 24px; font-size: 14px; }
+.ai-layer summary, .ai-key-box summary { cursor: pointer; font: 600 13px var(--font-sans); color: var(--muted); }
+.ai-notes { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-facts { margin: 0; padding-left: 18px; font: 13px/1.4 var(--font-sans); color: var(--muted); overflow-wrap: anywhere; }
+.ai-changes { max-height: 180px; margin: 6px 0 0; padding: 0; overflow: auto; list-style: none; font: 13px/1.6 var(--font-sans); }
+.ai-changes .link { font: 600 13px var(--font-mono); }
+.ai-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 8px 0 0; font: 14px var(--font-sans); }
+#pane-ai a { color: var(--link); }
+#pane-ai .link { font: 14px var(--font-sans); }
+#pane-ai .link.danger { color: #b42318; }
+#pane-ai button:not(.link):not(.icon-btn) {
+  padding: 8px 13px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: 600 14.5px var(--font-sans);
+}
+#pane-ai button.primary:not(.link) { align-self: flex-start; background: var(--ai); border-color: var(--ai); color: #fff; }
+#pane-ai button.danger:not(.link) { background: #b42318; border-color: #b42318; color: #fff; }
+#pane-ai .confirm .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.ai-empty { padding: 12px; border: 1px dashed color-mix(in srgb, var(--ai) 50%, var(--border)); border-radius: 8px; }
+.ai-empty p { margin: 0 0 6px; font-size: 14px; }
+.ai-asks { margin: 0; padding-left: 18px; font-size: 14px; font-style: italic; color: var(--muted); }
+.ai-clear { display: flex; flex-direction: column; gap: 3px; }
+.ai-clear p, .ai-connect p, .ai-foot, #pane-ai .ai-earlier { margin: 0; font-size: 13.5px; }
+.ai-connect { gap: 8px; }
+.ai-connect > p:not(.muted) { font-size: 14.5px; }
+/* One press opens the field book in Claude: a filled button with the app's own icon. */
+.ai-open { display: grid; gap: 8px; }
+#pane-ai a.ai-open-btn, .ai-open-btn {
+  display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 8px 14px;
+  border: 1px solid var(--ai); border-radius: 8px; background: var(--ai); color: var(--on-ai);
+  font: 600 16px var(--font-sans); text-decoration: none; white-space: nowrap;
+}
+.ai-open-btn:hover { background: color-mix(in srgb, var(--ai) 86%, var(--fg)); }
+.ai-open-btn:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+/* The app's icon, on a tile as a phone shows it. The file is its maker's own, only made smaller. */
+.ai-app { flex: none; box-sizing: border-box; width: 28px; height: 28px; border-radius: 7px; background: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .35); object-fit: contain; }
+.ai-connect [data-ai-open-note]:empty { display: none; }
+.ai-key-box .share-link { font-size: 13px; padding: 6px 8px; }
+.ai-key { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.ai-message {
+  max-height: 190px; margin: 8px 0 0; padding: 8px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg);
+  font: 12.5px/1.4 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
+}
+/* Share: under the QR code, one button in the middle. */
+#book-ai-share { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 640px; justify-self: center; min-width: 0; }
+#book-ai-open { width: 100%; max-width: 340px; }
+#book-ai-share .ai-open-btn { min-height: 54px; font-size: 17px; }
+#book-ai-share .ai-app { width: 30px; height: 30px; }
+#book-ai-share .ai-note { margin: 0; text-align: center; }
+/* On the map: a tap on something an assistant made says so before anything else. */
+.ai-popup .maplibregl-popup-content { border-top: 3px solid var(--ai); }
+.ai-pop-head { display: flex; align-items: center; gap: 6px; margin: 0 28px 6px 0; font: 700 12px var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: var(--ai); overflow-wrap: anywhere; }
+.ai-pop h3 { margin: 0 0 6px; font: 600 17px var(--font-serif); text-transform: none; letter-spacing: 0; color: var(--fg); overflow-wrap: anywhere; }
+.ai-pop p { margin: 4px 0; font-size: 14px; overflow-wrap: anywhere; }
+.ai-pop .ai-desc { white-space: pre-wrap; }
+.ai-pop .ai-why { font-style: italic; }
+.ai-pop .ai-pop-foot { margin-top: 8px; font: 12px var(--font-sans); color: var(--muted); }
+.ai-diff, .ai-props { border-collapse: collapse; width: 100%; margin: 4px 0; font: 13px var(--font-sans); }
+.ai-diff th, .ai-diff td, .ai-props th, .ai-props td { padding: 3px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.ai-diff td { font-family: var(--font-mono); }
+.ai-diff thead th { font-size: 11.5px; color: var(--muted); }
+.ai-now { color: var(--ai); font-weight: 700; }
+@media (pointer: coarse) {
+  .ai-layer summary, .ai-key-box summary { padding: 6px 0; font-size: 14px; }
+  .ai-row .check input { width: 20px; height: 20px; margin-top: 1px; }
+  .ai-actions { gap: 10px 20px; font-size: 15px; }
+  #pane-ai .link { font-size: 15px; }
 }

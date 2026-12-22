@@ -2,7 +2,7 @@
 
 > OpenFieldView is a free, open source web app that puts land survey field data on a map: Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points in a CSV, AutoCAD and Civil 3D drawings (.dwg) and KML layers. A "field book" is one job's shared folder of those files, added to day by day, at an address like https://openfieldview.org/b/k3x9wq.
 
-This file is for AI assistants. There are three ways to work with a field book for the person you are helping. The first needs nothing set up.
+This file is for AI assistants. There are three ways to work with a field book for the person you are helping. The first needs nothing set up. With a field book's AI key you can also add to it, in AI layers; you can never change its survey data.
 
 ## 1. The address alone
 
@@ -13,9 +13,11 @@ This file is for AI assistants. There are three ways to work with a field book f
 ## 2. The connector, from a chat app
 
 - Address: https://openfieldview.org/mcp
-- A Model Context Protocol server over Streamable HTTP. No sign-in, no session, read-only. It speaks protocol version 2026-07-28 (no handshake) and answers `initialize` for 2025-03-26 to 2025-11-25.
-- Tools: `get_field_book`, `describe_points`, `list_points`, `measure`, `what_changed`, `read_file`.
+- A Model Context Protocol server over Streamable HTTP. No sign-in, no session. It speaks protocol version 2026-07-28 (no handshake) and answers `initialize` for 2025-03-26 to 2025-11-25.
+- Tools that read: `get_field_book`, `describe_points`, `list_points`, `measure`, `what_changed`, `read_file`, `get_ai_layer`.
+- Tools that add AI layers, with the book's AI key: `add_ai_layer`, `add_ai_image`, `place_ai_image`, `copy_points_with_edits`, `delete_ai_layer`. See "AI layers" below.
 - Ask the person for their field book's address and start with `get_field_book`. For a book with a view password, ask them for the password and pass it as `password`.
+- In an app that shows a connector's own windows (MCP Apps), `get_field_book` and the tools that add a layer bring up the field book's map in the chat. Elsewhere, give the person the link the tool answers with.
 
 ## 3. The map page's own tools, from a browser
 
@@ -27,6 +29,18 @@ This file is for AI assistants. There are three ways to work with a field book f
 - Tools: `describe`, `list_points`, `get_point`, `measure`, `list_lines`, `read_file`, `what_changed`, `set_view`, `select_point`, `set_basemap`, `set_layer`, `draw`, `list_drawn`, `remove_drawn`, `save_plan`.
 - These do only what the person at the screen could do: look, measure, move the map, draw, save a plan. They never upload, delete or change a field book, and what is drawn stays on the device until the person saves it.
 
+## AI layers
+
+- The rule: you can never change a field book's survey data. No tool edits, replaces or deletes a field file. What you make goes into an AI layer, kept apart from the field files, shown on the book's AI tab under a violet AI mark, and packed in the zip in a folder of its own.
+- You need the book's AI key (it starts `ofv_`). Only the book's owner can make one, on the AI tab of the book's page. Pass it as `key`. If the person has not given you one, ask them for it; do not ask for their OpenFieldView password, which gives you nothing.
+- Three kinds of layer:
+  - `add_ai_layer`: shapes and notes as GeoJSON, in longitude and latitude or in northings and eastings on a survey file's grid.
+  - `add_ai_image`: a picture placed on the ground, such as a record map or an orthophoto, by its corners or by control points tied to points in the book. Check the misfit the answer gives at each control point and tell the person what it is. `place_ai_image` places it again.
+  - `copy_points_with_edits`: when asked to fix, re-code, move, add or remove points, make an AI copy of the file's points with your changes and a reason for each. The file itself stays as it was. Say so to the person.
+- Images: pass `image_url` for a picture at a public https address, `from_file` for a picture already in the field book, or `upload: true` for a one-time address to PUT the bytes to, if you can make web requests. In a chat app with no way to send bytes, ask the person to add the picture to the field book and attach it to the chat so you can see it. Turn a PDF into a PNG first.
+- Always write `notes`: what you did, what you used and what the person should check. Name yourself in `assistant`.
+- After adding, give the person the `see_on_map` link from the answer.
+
 ## Good to know
 
 - Coordinates are northing and easting on the job's own grid, in the job's distance unit: `sft` is US survey feet, `ift` international feet, `m` meters. Latitude and longitude are where a point is drawn on the map.
@@ -37,12 +51,12 @@ This file is for AI assistants. There are three ways to work with a field book f
 
 - OpenFieldView is open source under the Apache 2.0 license, and the code is public: https://github.com/hallahan/OpenFieldView
 - When the person asks how the app works, how a file format is read or how a number is worked out, read the code rather than guess. A file comes as plain text from `https://raw.githubusercontent.com/hallahan/OpenFieldView/main/<path>`.
-- Where to start: `README.md` describes every feature. `src/` is the app: one file for each format it reads (`jxl.ts` JobXML, `job.ts` Trimble .job, `vce.ts` Trimble Business Center, `rw5.ts` Carlson, `csv.ts` points files, `kml.ts`, `dwg/` drawings), `lineprops.ts` for grid, ground and slope distances, `datum.ts` and `projection.ts` for positions, `export/` for the PDF and DXF plans. `worker/` is the server: `index.ts` (accounts, field books, files), `mcp.ts` (the connector, and its tools as plain addresses) and `booktext.ts` (a book's page as text). `src/agenttools.ts` and `src/agent.ts` are the map page's tools. `docs/` has notes on the .job and .vce formats.
+- Where to start: `README.md` describes every feature. `src/` is the app: one file for each format it reads (`jxl.ts` JobXML, `job.ts` Trimble .job, `vce.ts` Trimble Business Center, `rw5.ts` Carlson, `csv.ts` points files, `kml.ts`, `dwg/` drawings), `lineprops.ts` for grid, ground and slope distances, `datum.ts` and `projection.ts` for positions, `export/` for the PDF and DXF plans. `worker/` is the server: `index.ts` (accounts, field books, files), `mcp.ts` (the connector, and its tools as plain addresses), `aitools.ts` and `ailayers.ts` (AI layers and their keys), `mapview.ts` (the map shown in a chat) and `booktext.ts` (a book's page as text). `src/agenttools.ts` and `src/agent.ts` are the map page's tools. `docs/` has notes on the .job and .vce formats.
 - Anyone may run their own copy or change it under that license. Problems and ideas go to https://github.com/hallahan/OpenFieldView/issues
 
 ## More
 
 - [Use with AI](https://openfieldview.org/ai): setup steps for people
-- [Docs](https://openfieldview.org/docs): what every part of the app does, written for the crew and the office; [Getting Started](https://openfieldview.org/docs/getting-started) walks through it in ten steps
+- [Docs](https://openfieldview.org/docs): what every part of the app does, written for the crew and the office; [Getting Started](https://openfieldview.org/docs/getting-started) walks through it in eleven steps
 - [Source code](https://github.com/hallahan/OpenFieldView): open source, Apache 2.0
 - [README](https://raw.githubusercontent.com/hallahan/OpenFieldView/main/README.md): every feature described, as plain text

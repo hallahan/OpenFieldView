@@ -52,7 +52,9 @@ import { shrinkPhoto } from './photo';
 import { photoKey } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
-import { latestVersions, planBookZip, STORED } from './bookzip';
+import { latestVersions, planBookZip, safeName, STORED } from './bookzip';
+import type { AiOpen } from './ailayers';
+import type { AiLayer } from './aigeo';
 import { writeZip, type ZipFile } from './zip';
 import { qrSvg } from './qr';
 import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcard';
@@ -119,6 +121,18 @@ export interface FieldBookHost {
    * can come back to it.
    */
   photoPoint(name: string): { name: string; show(photo: string): void } | undefined;
+  /**
+   * What AI assistants added to the book (src/ailayers.ts): shown on their own
+   * tab and on the map, apart from the files, and given their own folder in the zip.
+   */
+  ai: {
+    open(next: AiOpen): Promise<void>;
+    shown(): AiLayer[];
+    zipFiles(bookFolder: string, safeName: (name: string, fallback?: string) => string): Promise<ZipFile[]>;
+    onChange(f: () => void): void;
+    shareButtons(): string;
+    assistantPressed(id: string, withKey: boolean, note?: HTMLElement | null): void;
+  };
 }
 
 /** One file of the book: every version of it, and the one in force on the day shown. */
@@ -129,6 +143,14 @@ interface Entry {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+/** Where this browser is, as it names the place (America/Los_Angeles). */
+const timeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
 /** 1 for a list of points (a .csv, or a drawing with its COGO points), 0 for a job file: for sorting jobs first. */
 const pointsOnly = (e: Entry) => (isPointsList(e.shown.name) ? 1 : 0);
 const isDwg = (name: string) => /\.dwg$/i.test(name);
@@ -274,6 +296,19 @@ export function initFieldBook(host: FieldBookHost) {
     const closed = closedLastTime();
     if (closed && owner()) tellClosed(closed.doing);
     render();
+    host.ai.onChange(() => {
+      renderZip();
+      renderSettings();
+    });
+    void host.ai.open({
+      book: { id: book.id, name: book.name, owner: book.owner, link: `${location.origin}${bookPath(book)}`, password: book.hasPassword ? (book.viewPassword ?? null) : null },
+      layers: view.aiLayers ?? [],
+      days: [...new Set(view.files.map((f) => f.day))].sort(),
+      day,
+      latest: showingLatest(),
+    });
+    // What an assistant adds is filed under the owner's day, so the book keeps where its owner is.
+    if (owner() && book.summary && book.summary.timeZone !== timeZone()) void api.updateBook(book.id, { summary: { ...book.summary, timeZone: timeZone() } }).catch(() => {});
     if (!entries.length) host.setSheet(true);
     await apply();
     void renderFolderButton();
@@ -299,12 +334,16 @@ export function initFieldBook(host: FieldBookHost) {
   /** The files the page stands for: all of them, or on an earlier day's page those the book had by then. */
   const filesShown = () => (view?.files ?? []).filter((f) => showingLatest() || f.day <= day);
 
+  /** The AI layers that go in the zip with the files, in a folder of their own. */
+  const aiInZip = () => host.ai.shown().filter((l) => l.ready);
+
   function renderZip() {
     const files = latestVersions(filesShown());
-    $('#book-zip-row').hidden = !files.length;
+    const ai = aiInZip();
+    $('#book-zip-row').hidden = !files.length && !ai.length;
     if (zipping) return;
-    const bytes = files.reduce((sum, f) => sum + f.size, 0);
-    $('#book-zip').textContent = `Download all as a zip (${plural(files.length, 'file')}, ${formatBytes(bytes)})`;
+    const bytes = files.reduce((sum, f) => sum + f.size, 0) + ai.reduce((sum, l) => sum + l.size, 0);
+    $('#book-zip').textContent = `Download all as a zip (${plural(files.length, 'file')}${ai.length ? ` and ${plural(ai.length, 'AI layer')}` : ''}, ${formatBytes(bytes)})`;
   }
 
   let zipping = false;
@@ -323,10 +362,12 @@ export function initFieldBook(host: FieldBookHost) {
       upTo: showingLatest() ? undefined : day,
       system: view.book.summary?.crs,
       kindOf: (f) => (/\.csv$/i.test(f.name) ? 'Points file' : isSketchFile(f.name) ? 'Sketch' : (KIND_LABEL[f.kind] ?? 'File')),
+      aiLayers: aiInZip().length,
     });
-    if (!plan.entries.length) return;
+    const aiBytes = aiInZip().reduce((sum, l) => sum + l.size, 0);
+    if (!plan.entries.length && !aiInZip().length) return;
     // A browser holds the whole zip before it can save it.
-    if (plan.bytes > ZIP_MOST) return say(`This field book is ${formatBytes(plan.bytes)}, more than a browser can put in one zip. Download its files one at a time.`, true);
+    if (plan.bytes + aiBytes > ZIP_MOST) return say(`This field book is ${formatBytes(plan.bytes + aiBytes)}, more than a browser can put in one zip. Download its files one at a time.`, true);
     zipping = true;
     button.disabled = true;
     // Files fetched only for the zip aren't kept afterward: a book can hold hundreds of photos.
@@ -349,8 +390,10 @@ export function initFieldBook(host: FieldBookHost) {
           }
         }),
       );
+      // What assistants added goes in its own folder, never among the field files.
+      const ai = aiInZip().length ? (say('Fetching the AI layers…'), await host.ai.zipFiles(plan.about.path.split('/')[0], safeName)) : [];
       say('Making the zip…');
-      const zip = await writeZip([{ name: plan.about.path, data: new Blob([plan.about.text], { type: 'text/plain' }) }, ...got], { compress: (name) => !STORED.test(name) });
+      const zip = await writeZip([{ name: plan.about.path, data: new Blob([plan.about.text], { type: 'text/plain' }) }, ...got, ...ai], { compress: (name) => !STORED.test(name) });
       const url = URL.createObjectURL(zip);
       const a = Object.assign(document.createElement('a'), { href: url, download: plan.name });
       document.body.append(a);
@@ -358,7 +401,7 @@ export function initFieldBook(host: FieldBookHost) {
       a.remove();
       // Give the browser a moment to start the download before the link goes.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      say(`Saved ${plan.name}: ${plural(plan.entries.length, 'file')}, ${formatBytes(zip.size)}.`);
+      say(`Saved ${plan.name}: ${plural(plan.entries.length, 'file')}${aiInZip().length ? ` and ${plural(aiInZip().length, 'AI layer')}` : ''}, ${formatBytes(zip.size)}.`);
     } catch (e) {
       say(`The zip couldn't be made: ${(e as Error).message}`, true);
     } finally {
@@ -1061,6 +1104,8 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-qr-text').textContent = book.hasPassword
       ? 'Point a phone’s camera at this code to open the field book, then type the password.'
       : 'Point a phone’s camera at this code to open the field book.';
+    // Under the code: the four assistants, each a press away from reading the book.
+    $('#book-ai-open').innerHTML = host.ai.shareButtons();
     $('#book-share').hidden = false;
     $('#book-settings-btn').hidden = !book.owner;
     if (!book.owner) return;
@@ -1323,7 +1368,7 @@ export function initFieldBook(host: FieldBookHost) {
     if (!current) {
       const summary = host.summary();
       // The map shows every job file switched on, so the card counts all their points.
-      if (summary) await api.updateBook(book.id, { summary }).catch(() => {});
+      if (summary) await api.updateBook(book.id, { summary: { ...summary, timeZone: timeZone() } }).catch(() => {});
       const jpeg = await snapshot();
       if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
       setPref(`book.${book.id}.card`, state);
@@ -1546,6 +1591,11 @@ export function initFieldBook(host: FieldBookHost) {
         // No clipboard (an old browser, or a page not served over https): select it for the person to copy.
         getSelection()?.selectAllChildren(link);
       }
+    });
+    // The four assistants under the QR code: the link opens the assistant, and the press copies the message it needs.
+    $('#book-ai-open').addEventListener('click', (e) => {
+      const link = (e.target as HTMLElement).closest<HTMLElement>('[data-ai-open]');
+      if (link) host.ai.assistantPressed(link.dataset.aiOpen!, false, $('#book-ai-open-note'));
     });
     $('#book-rename-form').addEventListener('submit', (e) => {
       e.preventDefault();

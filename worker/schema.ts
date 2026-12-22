@@ -122,6 +122,49 @@ export const MIGRATIONS: string[][] = [
     // its files). Null until it has.
     `ALTER TABLE books ADD COLUMN link_card_at TEXT`,
   ],
+  [
+    // What AI assistants add to a book (worker/ailayers.ts), apart from its
+    // files: one row a layer, its data in the bucket at r2_key. day is the
+    // day it is filed under, in the owner's time zone. meta is JSON: the
+    // image's size, corners and placement, or an AI copy's changes. ready is
+    // 0 while an image is on its way to the address whose hash is
+    // upload_hash.
+    `CREATE TABLE IF NOT EXISTS ai_layers (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      notes TEXT NOT NULL,
+      made_by TEXT NOT NULL,
+      key_id INTEGER,
+      day TEXT NOT NULL,
+      r2_key TEXT,
+      size INTEGER NOT NULL DEFAULT 0,
+      meta TEXT NOT NULL,
+      ready INTEGER NOT NULL DEFAULT 1,
+      upload_hash TEXT,
+      upload_until TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS ai_layers_book ON ai_layers (book_id)`,
+    `CREATE INDEX IF NOT EXISTS ai_layers_upload ON ai_layers (upload_hash)`,
+    // The keys a book's owner gives assistants to add AI layers with. A key
+    // is found by its hash. key_text is the key itself, kept so the owner's
+    // AI tab can show it again and put it in the message that opens an
+    // assistant: like a book's view password it is handed around on purpose,
+    // and all it can do is add and remove AI layers in this one book.
+    `CREATE TABLE IF NOT EXISTS ai_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_id TEXT NOT NULL,
+      key_hash TEXT NOT NULL UNIQUE,
+      key_text TEXT NOT NULL,
+      label TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS ai_keys_book ON ai_keys (book_id)`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

@@ -206,6 +206,27 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 .ai-ways ol { margin: 0 0 4px; padding-left: 22px; }
 .ai-ways li { margin-bottom: 4px; }
 .ai-other { margin: 10px 0 0; }
+.ai-why { margin: -2px 0 6px; }
+.ai-rec { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--ai); color: var(--on-ai); font: 700 10.5px var(--font-sans); letter-spacing: .07em; text-transform: uppercase; vertical-align: 2px; }
+/* AI layers: the part of Use with AI that shows what an assistant can add, under the violet AI mark. */
+.ai-layers-show {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 22px; padding: 22px;
+  border: 1px solid color-mix(in srgb, var(--ai) 35%, var(--border)); border-top: 4px solid var(--ai); border-radius: 12px; background: var(--panel); scroll-margin-top: 12px;
+}
+.ai-layers-show .ai-kicker { display: flex; align-items: center; gap: 6px; color: var(--ai); }
+.ai-layers-show .ai-kicker .ico { width: 17px; height: 17px; }
+.ai-layers-show h2 { margin: 2px 0 10px; font-size: clamp(24px, 3.4vw, 32px); }
+.ai-layers-show ol { margin: 12px 0; padding-left: 22px; }
+.ai-layers-show li { margin-bottom: 6px; }
+.ai-layers-show .ai-asks li { border-left-color: var(--ai); }
+.ai-rule { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--ai); border-radius: 8px; background: color-mix(in srgb, var(--ai) 9%, var(--bg)); }
+.ai-layers-side .shot { margin: 0 0 12px; }
+.ai-layers-side .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+.ai-layers-side figcaption { margin-top: 6px; font: 13px var(--font-sans); color: var(--muted); }
+.ai-layers-facts { margin: 0 0 8px; padding-left: 18px; font-size: 14.5px; }
+@media (max-width: 860px) {
+  .ai-layers-show { grid-template-columns: 1fr; padding: 16px; gap: 16px; }
+}
 .ai-copy { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
 .ai-copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 15px var(--font-mono); }
 .ai-asks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
