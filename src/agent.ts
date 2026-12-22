@@ -37,6 +37,7 @@ import { linesAtPoint, measureFigure, shapeName } from './lineprops';
 import { mapLinks } from './maplinks';
 import { photosOf } from './photolinks';
 import { formatProp, type PropGroup, type Unit } from './properties';
+import { draftingItems, readDrafting, type Drafting } from './export/drafting';
 import { areaOf, isClosed, lengthOf, type SketchFeature } from './sketch';
 
 export interface AgentBook {
@@ -76,6 +77,12 @@ export interface AgentHost {
     compareWith(earlier: string | undefined): boolean;
     showFile(name: string, on: boolean): boolean;
     photo(name: string): { name: string; url: string } | undefined;
+  };
+  /** The plan's drafting, from the Draft a plan card. */
+  plan?: {
+    stored(): { drafting: Drafting; where: 'device' | 'book'; by: string; undo: number } | undefined;
+    set(d: Drafting, by: string): void;
+    problems(): string[];
   };
   sketch: {
     editable(): boolean;
@@ -521,6 +528,37 @@ export function initAgent(host: AgentHost) {
       const removed = host.sketch.remove(args.ids as string[]);
       if (!removed) throw new ToolError("None of those ids is in the sketch drawn here. list_drawn gives the ids; things from another file of the book can't be removed.");
       return { removed, left: host.sketch.own().length, note: 'Undo in the drawing bar brings them back.' };
+    },
+
+    get_drafting() {
+      job();
+      if (!host.plan) throw new ToolError('Plans are not offered for what is open just now.');
+      const got = host.plan.stored();
+      if (!got) return { drafting: {}, note: 'There is no drafting yet: the plan draws everything its own way. draft_plan sets one.', format: `${location.origin}/ai/drafting.txt` };
+      return {
+        drafting: got.drafting as Json,
+        kept: got.where === 'book' ? 'In the field book, as an AI layer its owner can take away.' : 'On this device only.',
+        made_by: got.by,
+        undo_steps: got.undo,
+        in_words: draftingItems(got.drafting).map((i) => i.text),
+        not_drawn: host.plan.problems(),
+      };
+    },
+
+    async draft_plan(args) {
+      job();
+      if (!host.plan) throw new ToolError('Plans are not offered for what is open just now.');
+      const d = readDrafting(args.drafting);
+      const by = typeof args.assistant === 'string' && args.assistant.trim() ? args.assistant.trim().slice(0, 80) : 'An assistant on this page';
+      host.plan.set(d, by);
+      // The card draws the sheet a moment after it opens.
+      await sleep(600);
+      return {
+        in_words: draftingItems(d).map((i) => i.text),
+        not_drawn: host.plan.problems(),
+        kept: 'On this device. The person sees the sheet on the Draft a plan card; a field book\'s owner can save the drafting into the book there.',
+        rule: 'The drafting changes how the plan is drawn, never the survey data.',
+      };
     },
 
     async save_plan(args) {

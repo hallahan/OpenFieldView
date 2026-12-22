@@ -14,6 +14,7 @@ import { cleanName, finishImage, IMAGE_MIME, type AiLayer, type AiMeta, type Ima
 import { ToolError } from '../src/pointtable';
 import { randomId, randomToken, sha256Hex } from './crypto';
 import { dayIn } from '../src/aigeo';
+import { draftingItems, nextDraftingFile, readDrafting, readDraftingFile, undoDraftingFile, type DraftingFile } from '../src/export/drafting';
 import type { McpBook } from './mcp';
 
 /** What this file needs from worker/index.ts, handed over so the two don't import each other. */
@@ -140,7 +141,7 @@ export async function keyOpens(db: D1Database, bookId: string, key: string | und
   return !!row && row.book_id === bookId;
 }
 
-const MIME_OF_EXT: Record<string, string> = { geojson: 'application/geo+json', tsv: 'text/tab-separated-values; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+const MIME_OF_EXT: Record<string, string> = { json: 'application/json', geojson: 'application/geo+json', tsv: 'text/tab-separated-values; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
 /** Where AI layers are kept, for the connector. */
 export function aiStore<C extends Context>(c: C, h: AiHelpers<C>, env: { DB: D1Database; BUCKET: R2Bucket }, origin: string, waitUntil: (p: Promise<unknown>) => void): AiStore {
@@ -352,6 +353,58 @@ export function aiRoutes<C extends Context>(app: AnyApp, h: AiHelpers<C>) {
     const to = day ?? c.req.query('to') ?? '9999-99-99';
     if ((day === undefined && c.req.query('from') === undefined && c.req.query('to') === undefined) || !DAY.test(from) || !DAY.test(to)) return fail(c, 400, 'Say which day or days, YYYY-MM-DD.');
     return c.json({ ok: true, deleted: await removeLayers(env(c), book.id, 'day >= ? AND day <= ?', [from, to]) });
+  });
+
+  // The plan's drafting, which an assistant writes with draft_plan: its owner
+  // can take an item off it (PUT with the drafting less that item) or go back
+  // one change (undo). It stays the assistant's work, marked as edited.
+  // A drafting kept on the owner's device (pasted from an assistant's answer)
+  // is saved with a PUT too: it makes the book's drafting when there is none.
+  const saveDrafting = async (c: Context, book: AiBookRow, change: (file: DraftingFile) => DraftingFile | undefined, madeBy?: string) => {
+    const store = aiStore(c as C, h, env(c), new URL(c.req.url).origin, (p) => c.executionCtx.waitUntil(p));
+    const ref = { id: book.id } as McpBook;
+    const layers = await bookLayers(env(c).DB, book.id);
+    const layer = layers.filter((l) => l.kind === 'drafting').pop();
+    if (!layer && madeBy === undefined) return fail(c, 404, 'This field book has no drafting.');
+    const bytes = layer ? await store.data(ref, layer) : undefined;
+    const next = change(readDraftingFile(bytes ? new TextDecoder().decode(bytes) : undefined));
+    if (!next) return fail(c, 400, 'There is no earlier drafting to go back to.');
+    try {
+      const { layer: saved } = await store.save(ref, { keyId: null, label: 'Owner', day: layer?.day ?? ownersDay(book) }, {
+        id: layer?.id,
+        name: layer?.name ?? 'Plan drafting',
+        kind: 'drafting',
+        notes: layer?.notes ?? '',
+        madeBy: layer?.madeBy ?? madeBy ?? 'Owner',
+        meta: { drafting: { items: draftingItems(next.drafting).length, undo: next.history.length, editedByOwner: now() } },
+        data: new TextEncoder().encode(JSON.stringify(next)),
+        ext: 'json',
+      });
+      return c.json({ layer: saved, file: next });
+    } catch (e) {
+      if (e instanceof ToolError) return fail(c, 400, e.message);
+      throw e;
+    }
+  };
+  app.put('/api/books/:book/drafting', async (c) => {
+    const book = await h.findBook(c as C);
+    if (!book || !h.owns(c as C, book)) return fail(c, 404, "That field book isn't yours to change.");
+    let drafting;
+    let madeBy: string | undefined;
+    try {
+      const body = (await c.req.json()) as { drafting?: unknown; madeBy?: unknown };
+      drafting = readDrafting(body.drafting);
+      // Who made a drafting the owner saves from their device, for a book that has none yet.
+      if (typeof body.madeBy === 'string' && body.madeBy.trim()) madeBy = body.madeBy.trim().slice(0, 80);
+    } catch (e) {
+      return fail(c, 400, (e as Error).message);
+    }
+    return saveDrafting(c, book, (file) => nextDraftingFile(file, drafting), madeBy);
+  });
+  app.post('/api/books/:book/drafting/undo', async (c) => {
+    const book = await h.findBook(c as C);
+    if (!book || !h.owns(c as C, book)) return fail(c, 404, "That field book isn't yours to change.");
+    return saveDrafting(c, book, undoDraftingFile);
   });
 
   // Keys: made and turned off by the owner, who can see them again on the AI tab.

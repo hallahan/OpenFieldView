@@ -152,7 +152,7 @@ export function planAiZip(bookFolder: string, layers: AiLayer[], safeName: (name
     });
 }
 
-const KIND_WORDS: Record<string, string> = { features: 'Shapes and notes', image: 'An image placed on the ground', points: 'An AI copy of survey points, with changes' };
+const KIND_WORDS: Record<string, string> = { features: 'Shapes and notes', image: 'An image placed on the ground', points: 'An AI copy of survey points, with changes', drafting: "How the plan is drafted (Draft a plan): line weights, symbols, labels, notes and leaders. It changes how the plan is drawn, never the survey data" };
 
 /** The page that says what the AI layers are, at the top of their folder. */
 export function aboutAiLayers(bookName: string, entries: AiZipEntry[], bookFolder: string): string {

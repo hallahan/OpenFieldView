@@ -12,7 +12,7 @@
 import proj4 from 'proj4';
 import { ToolError, type PointRow, type PointTable } from './pointtable';
 
-export type AiKind = 'features' | 'image' | 'points';
+export type AiKind = 'features' | 'image' | 'points' | 'drafting';
 
 /** [longitude, latitude] in degrees, where it is drawn on the map. */
 export type LonLat = [number, number];
@@ -107,6 +107,8 @@ export interface AiMeta {
   image?: { type: ImageType; width?: number; height?: number; corners?: [LonLat, LonLat, LonLat, LonLat]; placement?: Placement; source?: string };
   /** points: an AI copy of a survey file's points with edits. */
   copy?: { file: string; fileId: number; fileDay: string; unit: string; system?: string; points: number; changes: PointChange[] };
+  /** drafting: how the book's plan is drafted (src/export/drafting.ts). How many items it has, how many changes Undo can take back, and when its owner last took something off. */
+  drafting?: { items: number; undo: number; editedByOwner?: string };
 }
 
 /** An AI layer as the API sends it. */

@@ -47,6 +47,7 @@ function client() {
     get: (path: string) => call('GET', path),
     post: (path: string, body: unknown = {}) => call('POST', path, body),
     patch: (path: string, body: unknown) => call('PATCH', path, body),
+    put: (path: string, body: unknown) => call('PUT', path, body),
     del: (path: string) => call('DELETE', path),
     send: (path: string, bytes: Uint8Array) => call('PUT', path, undefined, bytes),
   };
@@ -280,5 +281,94 @@ describe('AI layers', () => {
     expect((await owner.del(`/books/${book}`)).status).toBe(200);
     expect((await owner.get('/session')).data.user.usedBytes).toBeLessThan(used);
     expect((await tool('get_field_book', { book })).error).toContain('no field book');
+  });
+});
+
+describe("the plan's drafting", () => {
+  const owner = client();
+  const stranger = client();
+  let book: string;
+  let key: string;
+
+  beforeAll(async () => {
+    expect((await owner.post('/signup', { email: 'drafter@example.com', password: 'surveying1' })).status).toBe(200);
+    expect((await stranger.post('/signup', { email: 'onlooker@example.com', password: 'surveying1' })).status).toBe(200);
+    book = (await owner.post('/books', { name: '12-345 Elm Court' })).data.book.id;
+    const job = bytesOf('another job file');
+    const plan = await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [{ name: 'Elm.job', size: job.length, sha256: sha(job) }] });
+    const file = plan.data.files[0].fileId;
+    expect((await owner.send(`/books/${book}/files/${file}`, job)).status).toBe(200);
+    expect((await owner.send(`/books/${book}/files/${file}/points`, bytesOf(encodePoints({ unit: 'sft', system: 'Made-up grid', rows: POINTS })))).status).toBe(200);
+    key = (await owner.post(`/books/${book}/ai-keys`, { label: 'Claude' })).data.key;
+  });
+
+  it('tells an assistant what it has to work with before there is any drafting', async () => {
+    const got = await tool('get_drafting', { book });
+    expect(got.drafting).toEqual({});
+    expect(got.plan).toMatchObject({ unit: expect.stringContaining('feet'), points: 4 });
+    expect(JSON.stringify(got.plan.codes)).toContain('CP');
+    expect(got.see_it).toContain(`/b/${book}?plan=1`);
+  });
+
+  it('takes a drafting with the key, keeps it as an AI layer, and checks it', async () => {
+    const drafting = {
+      sheet: 'letter',
+      turn: 'align',
+      align: { from: '1', to: '2' },
+      styles: [{ codes: ['CP'], symbol: 'circle_cross', color: 'red', legend: 'Control point' }, { codes: ['EP'], weight_mm: 0.6 }],
+      annotations: [{ kind: 'leader', text: 'FD IP', to: '3' }, { kind: 'bearing_distance', from: '1', to: '2' }],
+      legend: true,
+    };
+    expect((await tool('draft_plan', { book, drafting })).error).toContain('needs its AI key');
+    // A drafting that is wrong says everything that is wrong, and nothing is kept.
+    const wrong = await tool('draft_plan', { book, key, drafting: { sheet: 'A4', styles: [{ weight_mm: 0.5 }] } });
+    expect(wrong.error).toMatch(/sheet/);
+    expect(wrong.error).toMatch(/styles\[0\]/);
+    expect((await owner.get(`/books/${book}/ai`)).data.layers).toEqual([]);
+
+    const made = await tool('draft_plan', { book, key, drafting, notes: 'Asked for red control and a leader to the iron pipe at 3.', assistant: 'Claude' });
+    expect(made).toMatchObject({ kind: 'drafting', name: 'Plan drafting', made_by: 'Claude', undo_steps: 0 });
+    expect(made.in_words.join(' ')).toContain('Leader');
+    // EP matches nothing here: the check says so.
+    expect(JSON.stringify(made.check.problems)).toContain('matches nothing');
+    expect(made.check.marks.length).toBeGreaterThan(0);
+    const layers = (await owner.get(`/books/${book}/ai`)).data.layers;
+    expect(layers).toMatchObject([{ kind: 'drafting', madeBy: 'Claude', meta: { drafting: { items: expect.any(Number), undo: 0 } } }]);
+    // The file is JSON anyone who can see the book can read.
+    const file = await stranger.get(`/books/${book}/ai/${made.layer}`);
+    expect(file.headers.get('content-type')).toContain('application/json');
+    expect(file.data).toMatchObject({ openfieldview: 'drafting', version: 1, drafting: { sheet: 'letter' }, history: [] });
+    expect((await tool('get_drafting', { book })).drafting).toMatchObject({ sheet: 'letter', legend: true });
+
+    // A second drafting replaces the first, which Undo brings back.
+    const next = await tool('draft_plan', { book, key, drafting: { ...drafting, sheet: '11x17' } });
+    expect(next.layer).toBe(made.layer);
+    expect(next.undo_steps).toBe(1);
+    const back = await tool('draft_plan', { book, key, undo: true });
+    expect(back.undo_steps).toBe(0);
+    expect((await tool('get_drafting', { book })).drafting.sheet).toBe('letter');
+    expect((await tool('draft_plan', { book, key, undo: true })).error).toContain('no earlier drafting');
+  });
+
+  it("lets the owner take an item off or go back, and nobody else; it stays the assistant's", async () => {
+    const before = (await tool('get_drafting', { book })).drafting;
+    const less = { ...before, annotations: before.annotations.slice(1) };
+    expect((await stranger.put(`/books/${book}/drafting`, { drafting: less })).status).toBe(404);
+    const saved = await owner.put(`/books/${book}/drafting`, { drafting: less });
+    expect(saved.status).toBe(200);
+    expect(saved.data.layer).toMatchObject({ madeBy: 'Claude', meta: { drafting: { editedByOwner: expect.any(String), undo: 1 } } });
+    expect(saved.data.file.drafting.annotations).toHaveLength(1);
+    expect((await owner.put(`/books/${book}/drafting`, { drafting: { sheet: 'A4' } })).status).toBe(400);
+    const undone = await owner.post(`/books/${book}/drafting/undo`);
+    expect(undone.data.file.drafting.annotations).toHaveLength(2);
+    expect((await stranger.post(`/books/${book}/drafting/undo`)).status).toBe(404);
+  });
+
+  it("saves a drafting from the owner's device into a book that has none", async () => {
+    const other = (await owner.post('/books', { name: 'Another' })).data.book.id;
+    expect((await owner.put(`/books/${other}/drafting`, { drafting: { sheet: 'letter' } })).status).toBe(404);
+    const saved = await owner.put(`/books/${other}/drafting`, { drafting: { sheet: 'letter' }, madeBy: 'an assistant (pasted)' });
+    expect(saved.status).toBe(200);
+    expect(saved.data.layer).toMatchObject({ kind: 'drafting', name: 'Plan drafting', madeBy: 'an assistant (pasted)' });
   });
 });

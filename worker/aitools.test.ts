@@ -235,7 +235,7 @@ describe('fixing survey data', () => {
   it('has no tool that changes a file', async () => {
     const { TOOLS } = await import('./mcp');
     const writers = TOOLS.filter((t) => !t.readOnly).map((t) => t.name);
-    expect(writers).toEqual(['add_ai_layer', 'add_ai_image', 'place_ai_image', 'copy_points_with_edits', 'delete_ai_layer']);
+    expect(writers).toEqual(['add_ai_layer', 'add_ai_image', 'place_ai_image', 'copy_points_with_edits', 'draft_plan', 'delete_ai_layer']);
     for (const t of TOOLS.filter((x) => !x.readOnly)) expect(t.description).toMatch(/AI (layer|copy)/);
   });
 });

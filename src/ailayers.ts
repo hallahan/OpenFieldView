@@ -15,6 +15,7 @@ import { AI_COLOR, cleanColor, UNIT_WORDS, type AiLayer, type FeatureCollectionL
 import { afterOpening, ASSISTANTS, bookMessage } from './aiopen';
 import { aiLayerUrl, api, type AiKey } from './api';
 import { decodePoints } from './pointtable';
+import { draftingItems, readDraftingFile } from './export/drafting';
 import { esc, formatBytes } from './util';
 import type { ZipFile } from './zip';
 
@@ -34,6 +35,8 @@ export interface AiHost {
   paneShowing(): boolean;
   readPref(key: string): string | null;
   writePref(key: string, value: string): void;
+  /** Open the Draft a plan card, where the drafting shows. */
+  openPlan?(): void;
 }
 
 export interface AiBook {
@@ -60,7 +63,7 @@ export interface AiOpen {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-const KIND: Record<AiLayer['kind'], string> = { features: 'Shapes', image: 'Image', points: 'AI copy of points' };
+const KIND: Record<AiLayer['kind'], string> = { features: 'Shapes', image: 'Image', points: 'AI copy of points', drafting: 'Plan drafting' };
 /** How often the page asks whether an assistant has added anything. */
 const CHECK_EVERY = 15_000;
 const FONT = ['Noto Sans Regular'];
@@ -320,7 +323,8 @@ export function initAiLayers(host: AiHost) {
   function sync() {
     if (!styleReady || !ctx) return;
     addIcons();
-    const wanted = new Map(shown().filter(isOn).map((l) => [l.id, l]));
+    // A drafting is drawn on the plan, not on the map.
+    const wanted = new Map(shown().filter((l) => isOn(l) && l.kind !== 'drafting').map((l) => [l.id, l]));
     for (const id of [...drawn.keys()]) if (!wanted.has(id) || drawn.get(id)!.version !== wanted.get(id)!.updatedAt) takeOff(id);
     for (const l of wanted.values()) {
       if (drawn.has(l.id)) continue;
@@ -489,6 +493,7 @@ export function initAiLayers(host: AiHost) {
   }
 
   function layerHtml(l: AiLayer): string {
+    if (l.kind === 'drafting') return draftingHtml(l);
     const on = isOn(l);
     const sub = `${l.kind === 'points' ? KIND.points : KIND[l.kind]} · ${esc(l.madeBy)} · ${shortDay(l.day)}`;
     if (!l.ready) {
@@ -514,7 +519,7 @@ export function initAiLayers(host: AiHost) {
     </li>`;
   }
 
-  const extOf = (l: AiLayer) => (l.kind === 'features' ? 'geojson' : l.kind === 'points' ? 'tsv' : l.meta.image?.type === 'jpeg' ? 'jpg' : (l.meta.image?.type ?? 'png'));
+  const extOf = (l: AiLayer) => (l.kind === 'drafting' ? 'json' : l.kind === 'features' ? 'geojson' : l.kind === 'points' ? 'tsv' : l.meta.image?.type === 'jpeg' ? 'jpg' : (l.meta.image?.type ?? 'png'));
   const fileNameOf = (l: AiLayer) => `${l.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'AI layer'}.${extOf(l)}`;
 
   const message = (key?: string) => (ctx ? bookMessage({ link: ctx.book.link, name: ctx.book.name, password: ctx.book.password, key, origin: location.origin }) : '');
@@ -716,6 +721,7 @@ export function initAiLayers(host: AiHost) {
         fresh.delete(l.id);
         t.closest('.ai-layer')?.classList.remove('fresh');
       }
+      if (t.matches('[data-ai-plan]')) return host.openPlan?.();
       if (t.matches('[data-ai-zoom]') && l) {
         if (!isOn(l) && l.ready) {
           off.delete(l.id);
@@ -806,6 +812,21 @@ export function initAiLayers(host: AiHost) {
     }, CHECK_EVERY);
   }
 
+  /** The plan's drafting: not a layer of the map, so it opens Draft a plan instead. */
+  function draftingHtml(l: AiLayer): string {
+    const d = l.meta.drafting;
+    return `<li class="ai-layer${fresh.has(l.id) ? ' fresh' : ''}" data-id="${l.id}">
+      <div class="ai-row"><span class="ai-name">${SPARKLE}<span>${esc(l.name)}</span></span><button type="button" class="link" data-ai-plan>Open in Draft a plan</button></div>
+      <p class="ai-sub muted">${KIND.drafting} · ${esc(l.madeBy)} · ${shortDay(l.day)}${d ? ` · ${plural(d.items, 'item')}` : ''}${d?.editedByOwner ? ' · edited by you' : ''}</p>
+      <details>
+        <summary>How it was made</summary>
+        <p class="ai-notes">${esc(l.notes) || '<span class="muted">The assistant left no notes.</span>'}</p>
+        <ul class="ai-facts"><li>How the plan is drawn: line weights, symbols, labels, notes and leaders. The survey data is unchanged.</li></ul>
+        <p class="ai-actions"><a href="${aiLayerUrl(ctx!.book.id, l)}" download="${esc(fileNameOf(l))}">Download</a>${ctx?.book.owner ? `<button type="button" class="link danger" data-ai-delete>Delete</button>` : ''}</p>
+      </details>
+    </li>`;
+  }
+
   // ---------------------------------------------------------------- the zip
 
   /** The AI layers of the day shown as files for the book's zip, in their own folder. */
@@ -824,6 +845,10 @@ export function initAiLayers(host: AiHost) {
       if (layer.kind === 'features') {
         out.push({ name: `${base}.geojson`, data: blob, modified });
         textFile(`${base}.kml`, featuresKml(layer, JSON.parse(await blob.text()) as FeatureCollectionLike, AI_COLOR));
+      } else if (layer.kind === 'drafting') {
+        out.push({ name: `${base}.json`, data: blob, modified });
+        const file = readDraftingFile(await blob.text());
+        textFile(`${base}.txt`, [`How the plan of ${ctx.book.name} is drafted, by ${layer.madeBy}:`, '', ...draftingItems(file.drafting).map((i) => `- ${i.text}`), '', 'Draft a plan on the field book\'s page draws it. The survey data is unchanged.'].join('\r\n'));
       } else if (layer.kind === 'image') {
         const ext = extOf(layer);
         out.push({ name: `${base}.${ext}`, data: blob, modified });
@@ -853,6 +878,7 @@ export function initAiLayers(host: AiHost) {
       document.body.classList.add('has-ai-tab');
       render();
       sync();
+      listeners.forEach((f) => f());
       watch();
       if (next.book.owner) void refresh(true);
       // A link from an assistant's answer opens on the layer it made.
@@ -876,6 +902,21 @@ export function initAiLayers(host: AiHost) {
     handleClick,
     /** The AI layers the day shown has, for the zip's count. */
     shown,
+    /** The field book open, and all its AI layers whatever their day. */
+    book: () => ctx?.book,
+    all: () => ctx?.layers ?? [],
+    /** The owner's newest AI key, if there is one. */
+    key: () => keys[keys.length - 1]?.key,
+    /** Make an AI key (the owner only), and say it. */
+    async makeKey(label?: string): Promise<string> {
+      if (!ctx) throw new Error('No field book is open.');
+      const made = await api.makeAiKey(ctx.book.id, label);
+      keys = made.keys;
+      render();
+      return made.key;
+    },
+    /** Ask again now what the book has. */
+    refresh: () => refresh(false),
     zipFiles,
     /** Called when the layers change, so the page can say how many the zip holds. */
     onChange(f: () => void) {

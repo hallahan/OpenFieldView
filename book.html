@@ -60,6 +60,20 @@
         <section id="plan-pop" class="pop" aria-label="Draft a plan" hidden>
           <section id="export-row" hidden>
             <div class="pop-head"><h2>Draft a plan</h2></div>
+            <!-- The sheet as it will be saved, drawn again at each change (src/export/preview.ts). A press shows it bigger. -->
+            <figure class="plan-sheet">
+              <button id="plan-preview-open" type="button" class="plan-thumb" title="See the sheet bigger"><canvas id="plan-preview" role="img" aria-label="The sheet as it will be saved"></canvas></button>
+              <figcaption id="plan-preview-note" class="muted"></figcaption>
+            </figure>
+            <div id="plan-big" class="plan-big" role="dialog" aria-label="The sheet" hidden>
+              <div class="plan-big-bar">
+                <span>The sheet as it will be saved</span>
+                <button id="plan-zoom-out" type="button" aria-label="Zoom out">−</button>
+                <button id="plan-zoom-in" type="button" aria-label="Zoom in">+</button>
+                <button id="plan-big-close" type="button" aria-label="Close">✕</button>
+              </div>
+              <div id="plan-big-scroll" class="plan-big-scroll"><canvas id="plan-big-canvas" role="img" aria-label="The sheet as it will be saved"></canvas></div>
+            </div>
             <div class="export-fields">
               <label for="export-sheet">Sheet</label>
               <select id="export-sheet"></select>
@@ -93,6 +107,9 @@
               <button id="export-dxf">Save as DXF</button>
             </div>
             <p id="export-note" class="muted"></p>
+            <p id="export-drafted" class="muted" hidden>The greyed choices are set by the drafting.</p>
+            <!-- Draft with AI: Claude drafts the sheet; filled in by src/export/draftbox.ts. -->
+            <section id="draft-ai" class="draft-ai" aria-label="Draft with AI" hidden></section>
           </section>
         </section>
         <!-- Share takes the whole page, so the QR code can be as big as the screen allows: someone standing by photographs it with a phone (src/qr.ts). -->

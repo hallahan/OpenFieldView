@@ -3,33 +3,12 @@
 // larger, with grid ticks, a title strip, a scale bar and a north arrow.
 
 import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
-import type { Unit } from '../properties';
-import { Pdf, textWidth, type Font, type PdfImage, type Rgb, type TextOptions } from './pdf';
-import type { Plan, PlanLine, PlanPoint } from './plan';
+import { isFeet, layoutSheet, roundDown, trim, unitName, unitShort, type PlotScale, type SheetLayout, type SheetOptions, type XY } from './layout';
+import { CAPS, colorOf, draftMarks, isShape, shapeParts, type LineLook, type Mark, type MarkPart, type PointLook } from './drafting';
+import { Pdf, textWidth, type Font, type Page, type Rgb, type TextOptions } from './pdf';
+import type { Plan, PlanLine, PlanPoint } from './plantypes';
 
-export type SheetName = 'ros' | 'tabloid' | 'letter';
-
-export interface Sheet {
-  name: SheetName;
-  label: string;
-  /** Millimeters, landscape. */
-  width: number;
-  height: number;
-  /** Blank margin outside the border. */
-  margin: number;
-  /** Height of the title strip along the bottom. */
-  strip: number;
-}
-
-const INCH = 25.4;
-
-export const SHEETS: Record<SheetName, Sheet> = {
-  // A California record of survey sheet: 18 by 26 inches with a one inch
-  // blank margin (Business and Professions Code section 8763).
-  ros: { name: 'ros', label: 'Record of survey, 18 × 26 in', width: 26 * INCH, height: 18 * INCH, margin: INCH, strip: 24 },
-  tabloid: { name: 'tabloid', label: '11 × 17 in', width: 17 * INCH, height: 11 * INCH, margin: INCH / 2, strip: 19 },
-  letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16 },
-};
+export { INCH, layoutSheet, plotScale, SHEETS, standardScales, type PlotScale, type Sheet, type SheetLayout, type SheetName, type SheetOptions } from './layout';
 
 /**
  * The days some points were measured on, oldest first, as YYYY-MM-DD: the day
@@ -76,188 +55,6 @@ export function surveyedOn(points: { stored: string; type: string }[], locale?: 
   return daySpan(measured.length ? measured : fieldDays(points), locale) || 'not dated in the file';
 }
 
-/** A scale a plan is plotted at. */
-export interface PlotScale {
-  /** What the scale is called by: feet to an inch, or the N of 1:N. */
-  value: number;
-  /** Millimeters of paper for one of the plan's units. */
-  mmPerUnit: number;
-  text: string;
-}
-
-const isFeet = (unit: Unit) => unit.label !== 'm';
-const unitName = (unit: Unit) => (unit.label === 'm' ? 'meters' : unit.label === 'sft' ? 'US survey feet' : 'feet');
-const unitShort = (unit: Unit) => (unit.label === 'm' ? 'm' : 'ft');
-
-export function plotScale(unit: Unit, value: number): PlotScale {
-  return isFeet(unit)
-    ? { value, mmPerUnit: INCH / value, text: `1 in = ${trim(value)} ft` }
-    : { value, mmPerUnit: 1000 / value, text: `1:${trim(value)}` };
-}
-
-/** The scales plans are drawn at, largest first: engineer's scales in feet, round ratios in meters. */
-export function standardScales(unit: Unit): PlotScale[] {
-  const out: PlotScale[] = [];
-  const mantissas = isFeet(unit) ? [1, 2, 3, 4, 5, 6, 8] : [1, 2, 2.5, 5];
-  for (let e = isFeet(unit) ? 0 : 1; e <= 6; e++) for (const m of mantissas) out.push(plotScale(unit, m * 10 ** e));
-  return out;
-}
-
-export interface SheetOptions {
-  sheet: SheetName;
-  /** Feet to an inch, or the N of 1:N. Left out: the largest standard scale that fits. */
-  scale?: number;
-  /** `fit` turns the plan when that lets it plot at a larger scale. */
-  rotation?: 'fit' | 'north';
-  labels?: { name?: boolean; elevation?: boolean; code?: boolean };
-  /** False draws everything in black. */
-  color?: boolean;
-  title: string;
-  /** The coordinate system, for the title strip. */
-  system?: string;
-  /** More lines for the title strip. */
-  notes?: string[];
-  /** When the plan was made, as it is to read in the title strip. */
-  date?: string;
-  /** When the field data on the plan was measured (`daySpan`), as it is to read in the title strip. */
-  surveyed?: string;
-  library?: FeatureLibrary;
-  /** The points to frame, by their index in the job. Left out: all of them. */
-  focus?: Set<number>;
-  /** More places the sheet must hold, whatever the focus: what was drawn around the job by hand. */
-  hold?: XY[];
-  /**
-   * A picture of the ground for under the plan, made to fill the drawing
-   * area of this plan on this sheet (export/backdrop.ts), with whose it is.
-   * A PDF only: a CAD drawing holds no pictures.
-   */
-  imagery?: { image: PdfImage; credit: string };
-  now?: Date;
-}
-
-export interface SheetLayout {
-  sheet: Sheet;
-  /** Where the plan is drawn, in millimeters from the sheet's bottom left. */
-  area: { x: number; y: number; w: number; h: number };
-  scale: PlotScale;
-  /** Degrees the plan is turned counterclockwise: north points this far left of up. */
-  rotation: number;
-  /** Whether everything framed is inside the drawing area at this scale. */
-  fits: boolean;
-  /** Spacing of the grid ticks, in the plan's units. */
-  grid: number;
-  toSheet: (x: number, y: number) => [number, number];
-  toPlan: (x: number, y: number) => [number, number];
-}
-
-/** Room kept between the framed points and the edge of the drawing area, for labels. */
-const PAD = 9;
-
-type XY = [number, number];
-
-/** The outline of a set of points, counterclockwise. */
-function hull(pts: XY[]): XY[] {
-  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (p.length < 3) return p;
-  const cross = (o: XY, a: XY, b: XY) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: XY[]) => {
-    const out: XY[] = [];
-    for (const q of list) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
-      out.push(q);
-    }
-    out.pop();
-    return out;
-  };
-  return [...half(p), ...half(p.reverse())];
-}
-
-function turned(pts: XY[], degrees: number) {
-  const r = (degrees * Math.PI) / 180;
-  const [c, s] = [Math.cos(r), Math.sin(r)];
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of pts) {
-    const [u, v] = [x * c - y * s, x * s + y * c];
-    x0 = Math.min(x0, u);
-    x1 = Math.max(x1, u);
-    y0 = Math.min(y0, v);
-    y1 = Math.max(y1, v);
-  }
-  return { c, s, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
-}
-
-/** Work out the scale and the turn of a plan on a sheet. */
-export function layoutSheet(plan: Plan, options: SheetOptions): SheetLayout {
-  const sheet = SHEETS[options.sheet];
-  const area = { x: sheet.margin, y: sheet.margin + sheet.strip, w: sheet.width - 2 * sheet.margin, h: sheet.height - 2 * sheet.margin - sheet.strip };
-  const framed: XY[] = [];
-  for (const p of plan.points) if (!options.focus || options.focus.has(p.index)) framed.push([p.x, p.y]);
-  // Lines belong to the frame only when it is the whole plan: a line can run
-  // well outside the points that were asked for.
-  if (!options.focus) for (const l of plan.lines) for (const q of l.pts) framed.push(q);
-  for (const q of options.hold ?? []) framed.push(q);
-  if (!framed.length) for (const p of plan.points) framed.push([p.x, p.y]);
-  if (!framed.length) framed.push([0, 0]);
-  const outline = hull(framed);
-
-  const scales = standardScales(plan.unit);
-  const [roomW, roomH] = [area.w - 2 * PAD, area.h - 2 * PAD];
-  /** The largest standard scale a box of this size fits at. */
-  const largest = (w: number, h: number) => scales.find((s) => w * s.mmPerUnit <= roomW && h * s.mmPerUnit <= roomH) ?? scales[scales.length - 1];
-
-  let rotation = 0;
-  let box = turned(outline, 0);
-  let scale = largest(box.w, box.h);
-  if ((options.rotation ?? 'fit') === 'fit' && outline.length >= 2) {
-    // The tightest box around an outline lies along one of its edges, so
-    // those are the turns worth trying, with the edge level or upright.
-    for (let i = 0; i < outline.length; i++) {
-      const [a, b] = [outline[i], outline[(i + 1) % outline.length]];
-      const edge = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-      for (const turn of [-edge, 90 - edge]) {
-        // North stays in the upper half of the sheet.
-        const t = ((((turn + 90) % 180) + 180) % 180) - 90;
-        const candidate = turned(outline, t);
-        const s = largest(candidate.w, candidate.h);
-        const better = s.mmPerUnit > scale.mmPerUnit * 1.0001;
-        const same = Math.abs(s.mmPerUnit - scale.mmPerUnit) <= scale.mmPerUnit * 0.0001;
-        // Only a turn that plots larger is worth losing north-up for, and
-        // of those the smallest turn.
-        if (better || (same && rotation !== 0 && Math.abs(t) < Math.abs(rotation))) {
-          rotation = t;
-          box = candidate;
-          scale = s;
-        }
-      }
-    }
-  }
-  if (options.scale) scale = plotScale(plan.unit, options.scale);
-  const k = scale.mmPerUnit;
-  const fits = box.w * k <= roomW + 1e-6 && box.h * k <= roomH + 1e-6;
-  const [mx, my] = [area.x + area.w / 2, area.y + area.h / 2];
-  const { c, s, cx, cy } = box;
-  const toSheet = (x: number, y: number): XY => [mx + (x * c - y * s - cx) * k, my + (x * s + y * c - cy) * k];
-  const toPlan = (x: number, y: number): XY => {
-    const [u, v] = [(x - mx) / k + cx, (y - my) / k + cy];
-    return [u * c + v * s, -u * s + v * c];
-  };
-  // Grid ticks about two inches apart on paper, at a round interval.
-  const grid = roundUp(45 / k);
-  return { sheet, area, scale, rotation, fits, grid, toSheet, toPlan };
-}
-
-/** The smallest of 1, 2 or 5 times a power of ten that is at least `v`. */
-function roundUp(v: number): number {
-  const e = 10 ** Math.floor(Math.log10(v));
-  return [1, 2, 5, 10].map((m) => m * e).find((r) => r >= v * (1 - 1e-9))!;
-}
-
-/** The largest of 1, 2 or 5 times a power of ten that is at most `v`. */
-function roundDown(v: number): number {
-  const e = 10 ** Math.floor(Math.log10(v));
-  return [5, 2, 1].map((m) => m * e).find((r) => r <= v * (1 + 1e-9))!;
-}
-
 // ---------------------------------------------------------------- drawing
 
 const BLACK: Rgb = [0, 0, 0];
@@ -274,9 +71,6 @@ export function ink(css: string | undefined): Rgb {
   return light > 0.6 ? (rgb.map((v) => (v * 0.6) / light) as Rgb) : rgb;
 }
 
-function trim(v: number, decimals = 3): string {
-  return Number(v.toFixed(decimals)).toString();
-}
 
 function grouped(v: number, decimals: number): string {
   return v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
@@ -335,14 +129,23 @@ export interface SheetResult {
   layout: SheetLayout;
   /** Point labels drawn, of the points on the sheet: the rest had no room. */
   labels: { shown: number; wanted: number };
+  /** What the drafting asked for that couldn't be drawn, and why. */
+  problems: string[];
+  /** The drafting's own marks, as drawn. */
+  marks: Mark[];
 }
 
-/** Draw a plan on a sheet. */
+/** Draw a plan on a sheet, as a PDF. */
 export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
   const layout = layoutSheet(plan, options);
-  const { sheet, area, toSheet } = layout;
+  const pdf = new Pdf(layout.sheet.width, layout.sheet.height, { title: options.title, subject: `Plan at ${layout.scale.text}`, now: options.now });
+  return { pdf, ...drawSheetOn(pdf, plan, options, layout) };
+}
+
+/** Draw a plan on a sheet: a PDF page, or the preview's canvas. */
+export function drawSheetOn(pdf: Page, plan: Plan, options: SheetOptions, layout = layoutSheet(plan, options)): Omit<SheetResult, 'pdf'> {
+  const { area, toSheet } = layout;
   const color = options.color !== false;
-  const pdf = new Pdf(sheet.width, sheet.height, { title: options.title, subject: `Plan at ${layout.scale.text}`, now: options.now });
   // Labels keep clear of other labels and of points. They keep clear of
   // linework too where they can, but a label over a line beats no label.
   const taken = new Taken();
@@ -364,9 +167,10 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
   pdf.layer('Linework', () =>
     pdf.clipped(area.x, area.y, area.w, area.h, () => {
       let budget = 60000;
-      for (const line of plan.lines) {
+      for (const line of plan.lines as (PlanLine & { look?: LineLook })[]) {
+        if (line.look?.hidden) continue;
         const pts = line.pts.map(([x, y]) => toSheet(x, y));
-        drawLine(pdf, line, pts, color, options.library);
+        drawLine(pdf, line, pts, color, options.library, line.look);
         for (let i = 1; i < pts.length && budget > 0; i++) {
           if (!inArea(pts[i][0], pts[i][1]) && !inArea(pts[i - 1][0], pts[i - 1][1])) continue;
           budget -= Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -376,7 +180,10 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
     }),
   );
 
-  const placed = plan.points.map((p) => ({ p, at: toSheet(p.x, p.y), reach: 0 })).filter(({ at }) => inArea(at[0], at[1]));
+  const placed = (plan.points as (PlanPoint & { look?: PointLook })[])
+    .filter((p) => !p.look?.hidden)
+    .map((p) => ({ p, at: toSheet(p.x, p.y), reach: 0 }))
+    .filter(({ at }) => inArea(at[0], at[1]));
   pdf.layer('Points', () => {
     for (const point of placed) {
       const { p, at } = point;
@@ -385,29 +192,81 @@ export function drawSheet(plan: Plan, options: SheetOptions): SheetResult {
     }
   });
 
+  // The drafting's own marks: notes, leaders, lines, bearings, the notes block and the legend. Labels keep clear of them.
+  const drafted = options.drafting ? draftMarks(options.drafting, plan, layout) : { marks: [], problems: [] };
+  if (drafted.marks.length) {
+    pdf.layer('Drafting', () => pdf.clipped(area.x, area.y, area.w, area.h, () => drawMarks(pdf, drafted.marks, color)));
+    for (const m of drafted.marks) if (m.box) taken.add(m.box);
+    for (const m of drafted.marks) for (const part of m.parts) if (part.kind === 'line') for (let i = 1; i < part.pts.length; i++) linework.addLine(part.pts[i - 1], part.pts[i]);
+  }
+
   const want = options.labels ?? { name: true };
   const labels = { shown: 0, wanted: 0 };
-  if (want.name || want.elevation || want.code) {
-    const decimals = isFeet(plan.unit) ? 2 : 3;
-    pdf.layer('Point labels', () => {
-      for (const { p, at, reach } of placed) {
-        const lines: { text: string; font: Font }[] = [];
-        if (want.name && p.name) lines.push({ text: p.name, font: 'Helvetica-Bold' });
-        if (want.elevation && p.z !== undefined) lines.push({ text: p.z.toFixed(decimals), font: 'Helvetica' });
-        if (want.code && p.code) lines.push({ text: p.code, font: 'Helvetica-Oblique' });
-        if (!lines.length) continue;
-        labels.wanted++;
-        if (labelPoint(pdf, at, reach, lines, taken, linework, area)) labels.shown++;
-      }
-    });
-  }
+  const decimals = isFeet(plan.unit) ? 2 : 3;
+  pdf.layer('Point labels', () => {
+    for (const { p, at, reach } of placed) {
+      const look = (p as { look?: PointLook }).look;
+      const these = { ...want, ...look?.labels };
+      const lines: { text: string; font: Font }[] = [];
+      if (these.name && p.name) lines.push({ text: p.name, font: 'Helvetica-Bold' });
+      if (these.elevation && p.z !== undefined) lines.push({ text: p.z.toFixed(decimals), font: 'Helvetica' });
+      if (these.code && p.code) lines.push({ text: p.code, font: 'Helvetica-Oblique' });
+      if (!lines.length) continue;
+      labels.wanted++;
+      const cap = look?.textMm ?? options.labelCap;
+      if (labelPoint(pdf, at, reach, lines, taken, linework, area, cap ? cap / CAPS : LABEL)) labels.shown++;
+    }
+  });
 
   if (imagery) {
     pdf.layer('Imagery', () => pdf.text(area.x + area.w - 1.2, area.y + 1.2, imagery.credit, { size: CREDIT, align: 'right', color: [0.25, 0.25, 0.25] }));
     pdf.textHalo = 0;
   }
   pdf.layer('Border and title', () => drawFrame(pdf, plan, layout, options, labels));
-  return { pdf, layout, labels };
+  return { layout, labels, problems: drafted.problems, marks: drafted.marks };
+}
+
+/** A CSS color as a PDF color. */
+function rgbOf(css: string): Rgb {
+  const hex = colorOf(css) ?? '#000000';
+  return [0, 2, 4].map((i) => parseInt(hex.slice(1 + i, 3 + i), 16) / 255) as Rgb;
+}
+
+/** Draw the drafting's marks, in millimeters on the sheet. */
+export function drawMarks(pdf: Page, marks: Mark[], color: boolean) {
+  for (const m of marks) {
+    const ink = color ? rgbOf(m.color) : BLACK;
+    for (const part of m.parts) drawPart(pdf, part, ink);
+  }
+}
+
+function drawPart(pdf: Page, part: MarkPart, ink: Rgb) {
+  switch (part.kind) {
+    case 'mask':
+      pdf.fill([1, 1, 1]);
+      pdf.path(part.pts, true).paint('fill');
+      break;
+    case 'fill':
+      pdf.fill(ink);
+      pdf.path(part.pts, true).paint('fill');
+      break;
+    case 'line':
+      pdf.stroke(ink, part.weight, part.dash ? part.dash.map((v) => Math.max(v, 0.01)) : undefined);
+      pdf.line(part.pts, part.closed);
+      break;
+    case 'circle':
+      if (part.fill) {
+        pdf.fill(ink);
+        pdf.arc(part.x, part.y, part.r).paint('fill');
+      } else {
+        pdf.stroke(ink, part.weight);
+        pdf.arc(part.x, part.y, part.r).paint('stroke');
+      }
+      break;
+    case 'text':
+      pdf.text(part.x, part.y, part.text, { size: part.cap / CAPS, font: part.font, angle: part.angle, align: part.align, color: ink });
+      break;
+  }
 }
 
 /** Text height of point labels and grid values, in millimeters (the size of the type, not of its capitals). */
@@ -500,8 +359,8 @@ function clipLine(p: XY, d: XY, r: { x: number; y: number; w: number; h: number 
   return t1 > t0 && Number.isFinite(t0) && Number.isFinite(t1) ? [t0, t1] : undefined;
 }
 
-function drawLine(pdf: Pdf, line: PlanLine, pts: XY[], color: boolean, library: FeatureLibrary | undefined) {
-  const stroke = color ? ink(line.color) : BLACK;
+function drawLine(pdf: Page, line: PlanLine, pts: XY[], color: boolean, library: FeatureLibrary | undefined, look?: LineLook) {
+  const stroke = color ? ink(look?.color ?? line.color) : BLACK;
   if (line.polygon && line.fill) {
     pdf.save();
     pdf.fill(color ? ink(line.fill) : GRAY);
@@ -511,17 +370,24 @@ function drawLine(pdf: Pdf, line: PlanLine, pts: XY[], color: boolean, library: 
   }
   const style = line.style;
   const k = line.styleScale || 1;
+  const weight = look?.weight ?? LINE;
+  // A line type from the drafting stands in for the library's dashes, and its ticks and text go with them.
+  if (look?.dash !== undefined) {
+    pdf.stroke(stroke, weight, look.dash ? look.dash.map((v) => Math.max(v, 0.01)) : undefined);
+    pdf.line(pts);
+    return;
+  }
   const base = style?.base ?? 'solid';
   if (base !== 'none') {
     // A dot in a line style is a dash of no length: the round ends draw it.
-    pdf.stroke(stroke, LINE, Array.isArray(base) ? base.map((v) => Math.max(v * k, 0.01)) : undefined);
+    pdf.stroke(stroke, weight, Array.isArray(base) ? base.map((v) => Math.max(v * k, 0.01)) : undefined);
     pdf.line(pts);
   }
   if (style?.decorations.length) decorate(pdf, style, k, pts, stroke, library);
 }
 
 /** Repeat a line style's ticks, crosses and text along a line. */
-function decorate(pdf: Pdf, style: LineStyle, k: number, pts: XY[], color: Rgb, library: FeatureLibrary | undefined) {
+function decorate(pdf: Page, style: LineStyle, k: number, pts: XY[], color: Rgb, library: FeatureLibrary | undefined) {
   const period = style.period * k;
   if (period < 0.5) return;
   let total = 0;
@@ -545,7 +411,7 @@ function decorate(pdf: Pdf, style: LineStyle, k: number, pts: XY[], color: Rgb, 
 }
 
 /** Draw one stroke of a line style or a symbol, in its own units. */
-function drawStroke(pdf: Pdf, s: Stroke, color: Rgb, width: number, library: FeatureLibrary | undefined, depth = 0) {
+function drawStroke(pdf: Page, s: Stroke, color: Rgb, width: number, library: FeatureLibrary | undefined, depth = 0) {
   switch (s.kind) {
     case 'line': {
       const [a, b] = [s.points[0], s.points[s.points.length - 1]];
@@ -597,16 +463,24 @@ function reachOf(s: Stroke, library: FeatureLibrary | undefined, depth = 0): num
 const SYMBOL = 1.5;
 
 /** Draw a point and say how far its mark reaches. */
-function drawPoint(pdf: Pdf, p: PlanPoint, at: XY, color: boolean, library: FeatureLibrary | undefined): number {
-  const c = color ? ink(p.color) : BLACK;
-  const symbol = p.symbol ? library?.symbols.get(p.symbol) : undefined;
+function drawPoint(pdf: Page, p: PlanPoint & { look?: PointLook }, at: XY, color: boolean, library: FeatureLibrary | undefined): number {
+  const look = p.look;
+  const c = color ? ink(look?.color ?? p.color) : BLACK;
+  const half = look?.symbolMm ? look.symbolMm / 2 : SYMBOL;
+  // A shape the drafting names, drawn as the drafting's own marks are.
+  if (isShape(look?.symbol)) {
+    for (const part of shapeParts(look.symbol, at, half * 2, look.weight ?? 0.2)) drawPart(pdf, part, c);
+    return look.symbol === 'none' ? 0 : half;
+  }
+  const name = look?.symbol ?? p.symbol;
+  const symbol = name ? library?.symbols.get(name) : undefined;
   const reach = symbol ? Math.max(...symbol.strokes.map((s) => reachOf(s, library))) : 0;
   if (symbol && reach > 0) {
-    const k = SYMBOL / reach;
+    const k = half / reach;
     pdf.placed(at[0], at[1], 0, k, () => {
-      for (const s of symbol.strokes) drawStroke(pdf, s, c, 0.2 / k, library);
+      for (const s of symbol.strokes) drawStroke(pdf, s, c, (look?.weight ?? 0.2) / k, library);
     });
-    return SYMBOL;
+    return half;
   }
   // A vertex of a line is a small dot, so the line stays the thing you see.
   const r = p.onLine ? 0.3 : 0.5;
@@ -616,9 +490,9 @@ function drawPoint(pdf: Pdf, p: PlanPoint, at: XY, color: boolean, library: Feat
 }
 
 /** Put a point's label where there is room beside it. False when there is none. */
-function labelPoint(pdf: Pdf, at: XY, reach: number, lines: { text: string; font: Font }[], taken: Taken, linework: Taken, area: SheetLayout['area']): boolean {
-  const lead = LABEL * 1.18;
-  const w = Math.max(...lines.map((l) => textWidth(l.text, l.font, LABEL)));
+function labelPoint(pdf: Page, at: XY, reach: number, lines: { text: string; font: Font }[], taken: Taken, linework: Taken, area: SheetLayout['area'], size = LABEL): boolean {
+  const lead = size * 1.18;
+  const w = Math.max(...lines.map((l) => textWidth(l.text, l.font, size)));
   const h = lines.length * lead;
   // Clear of the point's own mark.
   const d = reach + 0.4;
@@ -640,8 +514,8 @@ function labelPoint(pdf: Pdf, at: XY, reach: number, lines: { text: string; font
       if (taken.hit(box) || (clearOfLines && linework.hit(box))) continue;
       taken.add(box);
       lines.forEach((l, i) => {
-        const baseline = y0 + h - (i + 1) * lead + LABEL * 0.28;
-        pdf.text(right ? x0 + w : x0, baseline, l.text, { size: LABEL, font: l.font, align: right ? 'right' : 'left' });
+        const baseline = y0 + h - (i + 1) * lead + size * 0.28;
+        pdf.text(right ? x0 + w : x0, baseline, l.text, { size, font: l.font, align: right ? 'right' : 'left' });
       });
       return true;
     }
@@ -708,6 +582,7 @@ export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options:
       : `No grid coordinates in the job: a flat plane about its middle, in ${unitName(plan.unit)}.`;
   // What a reader must know first: the strip only has room for a few lines.
   const more = [
+    ...(options.subtitle ?? []),
     what,
     ...(layout.fits ? [] : ['The job is larger than the sheet at this scale.']),
     ...(labels.shown < labels.wanted ? [`${labels.shown} of ${labels.wanted} point labels shown: the rest had no room at this scale.`] : []),

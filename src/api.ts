@@ -242,6 +242,9 @@ export const api = {
   /** Delete the AI layers filed under a run of days (either end open). */
   deleteAiLayers: (id: string, from?: string, to?: string) =>
     call<{ ok: true; deleted: number }>('DELETE', `/books/${id}/ai?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(!from && !to ? { from: '0000-00-00' } : {}) })}`),
+  /** The owner changes the plan's drafting (an item taken off), or takes the last change back. */
+  saveDrafting: (id: string, drafting: unknown, madeBy?: string) => call<{ layer: AiLayer; file: unknown }>('PUT', `/books/${id}/drafting`, { drafting, madeBy }),
+  undoDrafting: (id: string) => call<{ layer: AiLayer; file: unknown }>('POST', `/books/${id}/drafting/undo`),
   makeAiKey: (id: string, label?: string) => call<{ key: string; keys: AiKey[] }>('POST', `/books/${id}/ai-keys`, { label }),
   deleteAiKey: (id: string, key: number) => call<{ ok: true }>('DELETE', `/books/${id}/ai-keys/${key}`),
 
