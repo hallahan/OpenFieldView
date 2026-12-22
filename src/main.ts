@@ -686,9 +686,9 @@ map.on('click', (e) => {
   // While measuring or drawing, every tap is for that.
   if (measure.active()) return void measure.handleClick(e);
   if (sketch.active()) return void sketch.handleClick(e);
+  // A drawn pin is on top of everything, so a tap on it is for the pin, whatever is under it.
+  if (sketch.handleClick(e, true)) return;
   const point = nearestPoint(e.point);
-  // A drawn pin stands up off the map: a tap on it is for the pin, unless a survey point is right under the finger.
-  if (!(point && point.d <= POINT_HIT) && sketch.handleClick(e, true)) return;
   const line = point && point.d <= POINT_HIT ? undefined : nearestLine(e.point);
   if (line && (!point || line.d < point.d)) selectLine(line.fid, false);
   else if (point) select(point.index, false);
