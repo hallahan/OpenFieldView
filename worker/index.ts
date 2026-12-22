@@ -7,7 +7,8 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { ToolError } from '../src/pointtable';
 import { checkPassword, hashPassword, hex, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256, sha256Hex } from './crypto';
 import { SOURCE } from '../src/toolspec';
-import { handleMcp, type McpBackend, type McpFile } from './mcp';
+import { answerLink, guideResponse, handleMcp, type McpBackend, type McpFile } from './mcp';
+import { bookText, PAGE_POINTS, PAGE_TABLE_BYTES, partOfTable, tablesToRead, type TextTable } from './booktext';
 import { linkPreview, type PreviewBook } from './linkpreview';
 import { fileArrived, readReport, reportBody, reportTitle } from './report';
 import { ensureSchema } from './schema';
@@ -385,6 +386,9 @@ const fileJson = (f: FileRow) => ({
 
 /** Where a survey file's table of points is kept: beside the file. */
 export const pointsKey = (f: Pick<FileRow, 'r2_key'>) => `${f.r2_key}.points.tsv`;
+
+/** A file as the connector and the book's page text see it. */
+const mcpFile = (f: FileRow): McpFile => ({ id: f.id, logicalId: f.logical_id, name: f.name, kind: f.kind, size: f.size, day: f.day, stamp: f.stamp, pointsSize: f.points_size });
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A real calendar date no later than tomorrow (UTC), so any time zone's today fits. */
@@ -1425,7 +1429,7 @@ function mcpBackend(c: Ctx): McpBackend {
         ...(access ? { access } : {}),
         summary: shown.summary && typeof shown.summary === 'object' ? (shown.summary as Record<string, unknown>) : null,
         updatedAt: book.updated_at,
-        files: results.map((f): McpFile => ({ id: f.id, logicalId: f.logical_id, name: f.name, kind: f.kind, size: f.size, day: f.day, stamp: f.stamp, pointsSize: f.points_size })),
+        files: results.map(mcpFile),
       };
     },
     async points(file) {
@@ -1449,6 +1453,24 @@ app.all('/mcp', async (c) => {
     await ensureSchema(c.env.DB);
   }
   return handleMcp(c.req.raw, mcpBackend(c));
+});
+
+// The same tools as plain links under a book's address, for an assistant that
+// can open web pages but has no connector added (worker/mcp.ts, answerLink).
+// The book's page links to them with its own days, files and codes filled in.
+const BOOK_CODE = /^[a-z0-9]{3,32}$/;
+
+app.get('/b/:code/tools', (c) => {
+  const code = bookId(c.req.param('code'));
+  if (!BOOK_CODE.test(code)) return c.text('There is no field book at that address.', 404);
+  return guideResponse(new URL(c.req.url).origin, code);
+});
+
+app.get('/b/:code/tools/:tool', async (c) => {
+  if (!c.env.DB || !c.env.BUCKET) return c.json({ error: 'This copy of OpenFieldView has no database, so it has no field books to read.' }, 503);
+  await ensureSchema(c.env.DB);
+  const url = new URL(c.req.url);
+  return answerLink(url.origin, bookId(c.req.param('code')), c.req.param('tool'), url.searchParams, mcpBackend(c));
 });
 
 // ------------------------------------------------------------------ thumbnails
@@ -1524,19 +1546,17 @@ const mapPage = (c: Ctx) => c.env.ASSETS.fetch(new Request(new URL('/book', c.re
 
 const BOOK_ADDRESS = /^\/b\/([a-z0-9]+)(?:\/(\d{4}-\d{2}-\d{2}))?\/?$/i;
 
-/** What the page of a book needs for its link: the book, and what it holds. Null when there's no such book. */
-async function previewBook(db: D1Database, id: string): Promise<PreviewBook | null> {
-  const row = await db
-    .prepare(
-      `SELECT b.id, b.name, b.summary, b.view_pass_hash, b.link_card_at, b.has_thumb, b.updated_at,
-         (SELECT COUNT(DISTINCT f.logical_id) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS file_count,
-         (SELECT COUNT(DISTINCT f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS day_count,
-         (SELECT MAX(f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS last_day
-       FROM books b WHERE b.id = ?`,
-    )
-    .bind(id)
-    .first<BookRow & { file_count: number; day_count: number; last_day: string | null }>();
+/** What a book's page needs: the book, and every version of its files, oldest first. Null when there's no such book. */
+async function pageBook(db: D1Database, id: string): Promise<{ row: BookRow; files: FileRow[] } | null> {
+  const row = await db.prepare('SELECT * FROM books WHERE id = ?').bind(id).first<BookRow>();
   if (!row) return null;
+  const { results } = await db.prepare('SELECT * FROM files WHERE book_id = ? AND ready = 1 ORDER BY day, stamp, id').bind(id).all<FileRow>();
+  return { row, files: results };
+}
+
+/** What a link to the book shows. */
+function previewOf(row: BookRow, files: FileRow[]): PreviewBook {
+  const days = [...new Set(files.map((f) => f.day))].sort();
   return {
     id: row.id,
     name: row.name,
@@ -1545,47 +1565,101 @@ async function previewBook(db: D1Database, id: string): Promise<PreviewBook | nu
     linkCardAt: row.link_card_at,
     hasThumb: !!row.has_thumb,
     updatedAt: row.updated_at,
-    files: row.file_count,
-    days: row.day_count,
-    lastDay: row.last_day,
+    files: new Set(files.map((f) => f.logical_id)).size,
+    days: days.length,
+    lastDay: days[days.length - 1] ?? null,
   };
 }
 
 /**
- * A book's page: the map page, with the tags that make a link to it show the
- * book's card, name and what it holds when it's texted or posted. Chat apps
- * and social sites read these without running the page. Anything that goes
- * wrong leaves the page as it is: the tags are a nicety.
+ * The points that go in the page's text: the start of each survey file's
+ * table, newest file first, up to PAGE_TABLE_BYTES read in all and
+ * PAGE_POINTS kept. Read side by side, since each is a trip to the bucket.
+ */
+async function pageTables(bucket: R2Bucket, rows: FileRow[], files: McpFile[]): Promise<TextTable[]> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  let left = PAGE_TABLE_BYTES;
+  const plan: { file: McpFile; length: number }[] = [];
+  for (const file of files) {
+    if (left < 4096) break;
+    const length = Math.min(file.pointsSize!, left);
+    plan.push({ file, length });
+    left -= length;
+  }
+  const texts = await Promise.all(
+    plan.map(async ({ file, length }) => {
+      const whole = length >= file.pointsSize!;
+      const object = await bucket.get(pointsKey(byId.get(file.id)!), whole ? undefined : { range: { offset: 0, length } });
+      return object ? object.text() : undefined;
+    }),
+  );
+  const tables: TextTable[] = [];
+  let points = PAGE_POINTS;
+  plan.forEach(({ file, length }, i) => {
+    const text = texts[i];
+    if (text === undefined || points <= 0) return;
+    const table = partOfTable(file, text, length, file.pointsSize!, points);
+    if (!table) return;
+    tables.push(table);
+    points -= table.count;
+  });
+  return tables;
+}
+
+/**
+ * A book's page: the map page, with what makes it readable without running
+ * it. In <head>, the tags that make a link to it show the book's card, name
+ * and what it holds when it's texted or posted (worker/linkpreview.ts). At
+ * the top of <body>, the book as text, for an AI assistant given the link
+ * (worker/booktext.ts). Anything that goes wrong leaves the page as it is.
  */
 async function bookPage(c: Ctx): Promise<Response> {
   const page = await mapPage(c);
   const at = BOOK_ADDRESS.exec(new URL(c.req.url).pathname);
   if (!at || page.status !== 200 || !c.env.DB) return page;
+  const origin = new URL(c.req.url).origin;
   let tags: { title: string; tags: string };
+  let text = '';
   try {
     await ensureSchema(c.env.DB);
     // The tags name the book, so a run of addresses with no book behind them is
     // someone looking for other people's books, as in GET /api/books/:book.
     const misses = `page-miss:${clientIp(c)}`;
     if (await over(c.env.DB, misses, MAX_MISSES, 600)) return page;
-    const book = await previewBook(c.env.DB, bookId(at[1]));
-    if (!book) {
+    const found = await pageBook(c.env.DB, bookId(at[1]));
+    if (!found) {
       await allow(c.env.DB, misses, MAX_MISSES, 600);
       return page;
     }
-    tags = linkPreview(book, new URL(c.req.url).origin, at[2]);
+    const { row, files } = found;
+    tags = linkPreview(previewOf(row, files), origin, at[2]);
+    try {
+      const open = await canView(c, row);
+      const shown = files.map(mcpFile);
+      const summary = bookJson(row).summary;
+      const book = { id: row.id, name: row.name, summary: summary && typeof summary === 'object' ? (summary as Record<string, unknown>) : null, hasPassword: !!row.view_pass_hash, files: shown };
+      const tables = open && c.env.BUCKET ? await pageTables(c.env.BUCKET, files, tablesToRead(book, at[2])) : [];
+      text = bookText({ origin, book, open, day: at[2], tables });
+    } catch (e) {
+      console.warn('No text for this page', e);
+    }
   } catch (e) {
     console.warn('No link tags for this page', e);
     return page;
   }
-  const out = new HTMLRewriter()
+  let out = new HTMLRewriter()
     .on('title', { element: (el) => void el.setInnerContent(tags.title) })
-    .on('head', { element: (el) => void el.append(tags.tags, { html: true }) })
-    .transform(page);
-  const headers = new Headers(out.headers);
-  // The page is no longer the file the tag was made for.
+    .on('head', { element: (el) => void el.append(tags.tags, { html: true }) });
+  if (text) out = out.on('body', { element: (el) => void el.prepend(text, { html: true }) });
+  const shown = out.transform(page);
+  const headers = new Headers(shown.headers);
+  // The page is no longer the file the tag was made for, and what it says
+  // depends on the visitor: a book with a password shows its points only to a
+  // browser that has unlocked it.
   headers.delete('etag');
-  return new Response(out.body, { status: out.status, headers });
+  headers.delete('last-modified');
+  headers.set('Cache-Control', 'private, no-cache');
+  return new Response(shown.body, { status: shown.status, headers });
 }
 
 app.get('/b/*', bookPage);

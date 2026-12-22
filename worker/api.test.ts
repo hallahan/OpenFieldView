@@ -580,6 +580,55 @@ describe('the connector for AI apps', () => {
     expect((await tool('list_points', { book })).total).toBe(3);
   });
 
+  it('reads the book from its address alone, for an assistant with no connector', async () => {
+    const page = async (path: string, headers: Record<string, string> = {}) => {
+      const res = await worker.fetch(`${ORIGIN}${path}`, { headers });
+      return { html: await res.text(), headers: res.headers };
+    };
+    // The page says what the book holds, first thing in its body, points and all.
+    const shown = await page(`/b/${book}`);
+    expect(shown.headers.get('cache-control')).toBe('private, no-cache');
+    expect(shown.html).toMatch(/<body><section id="book-text" class="book-text"/);
+    expect(shown.html).toContain('<td>3</td><td>5100</td><td>5100</td><td>100</td><td>EP1</td>');
+    expect(shown.html).toContain(`href="${ORIGIN}/b/${book}/tools/what_changed?day=2026-12-19"`);
+    expect(shown.html).toContain(`href="${ORIGIN}/api/books/${book}/files/${job.two}"`);
+    expect(shown.html).toContain("control.csv: its points haven't been listed for assistants yet");
+    // A day of it, as it stood.
+    const before = await page(`/b/${book}/2026-12-18`);
+    expect(before.html).toContain('as it stood on Dec 18, 2026');
+    expect(before.html).toContain('<td>2</td><td>5000</td><td>5100</td>');
+    expect(before.html).not.toContain('<td>3</td>');
+
+    // The links it gives answer as the connector's tools do.
+    const link = async (path: string) => {
+      const res = await worker.fetch(`${ORIGIN}/b/${book}/tools/${path}`);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return { status: res.status, type: res.headers.get('content-type'), body: (await res.json()) as any };
+    };
+    expect(await link('what_changed?day=2026-12-19')).toMatchObject({ status: 200, type: 'application/json; charset=utf-8', body: { compared_with: '2026-12-18', added: 1, moved: 1 } });
+    expect((await link('list_points?code=EP')).body).toMatchObject({ file: 'Oak Ave.job', total: 2 });
+    expect((await link('measure?points=1,2')).body.length).toBe(100.5);
+    expect((await link('read_file?file=control.csv')).body.text).toBe(CSV);
+    expect((await link('get_field_book')).body.name).toBe('12-345 Oak Ave');
+    const guide = await worker.fetch(`${ORIGIN}/b/${book}/tools`);
+    expect(guide.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(await guide.text()).toContain(`## what_changed: Changes between days\n\n${ORIGIN}/b/${book}/tools/what_changed\n`);
+    expect((await worker.fetch(`${ORIGIN}/b/no!/tools`)).status).toBe(404);
+
+    // Behind a password: the name and the facts the link shows anyway, nothing more, until the password is given.
+    await owner.patch(`/books/${book}`, { viewPassword: 'crew' });
+    const locked = await page(`/b/${book}`);
+    expect(locked.html).toContain('This field book has a view password.');
+    expect(locked.html).not.toMatch(/<td>3<\/td>|Oak Ave\.job|control\.csv|\/api\/books\/[^"]+\/files/);
+    expect((await link('list_points')).body.error).toContain('view password');
+    expect((await link('list_points?password=crew')).body.total).toBe(3);
+    // A browser that has been given it sees the points in the page too.
+    const crew = client();
+    expect((await crew.post(`/books/${book}/unlock`, { password: 'crew' })).status).toBe(200);
+    expect((await page(`/b/${book}`, { cookie: crew.cookie() })).html).toContain('<td>3</td>');
+    await owner.patch(`/books/${book}`, { viewPassword: null });
+  });
+
   it('throws the tables away with the file, and when the coordinate system changes', async () => {
     const used = async () => (await owner.get(`/books/${book}`)).data.usage.usedBytes as number;
     const before = await used();

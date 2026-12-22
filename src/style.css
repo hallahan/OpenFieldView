@@ -1008,6 +1008,17 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 }
 .point-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 8px 0; }
 .point-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
+/*
+  The field book as text, which the server puts first in a book's page
+  (worker/booktext.ts) for whatever reads the page without running it: an AI
+  assistant given the link, a screen reader. Out of sight here, but not
+  hidden from either, and off the screen so the browser can skip laying out
+  its tables (content-visibility) on a slow controller.
+*/
+.book-text {
+  position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden;
+  content-visibility: auto; contain-intrinsic-size: 1px 1px;
+}
 #book-lock {
   position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px);
