@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { encodePoints, ToolError, type PointRow } from '../src/pointtable';
 import { bookCode, handleMcp, TOOLS, wholeCharacters, type McpBackend, type McpBook, type McpFile } from './mcp';
+import { memoryAiStore } from './testing/aistore';
 
 const ORIGIN = 'https://fieldview.example';
 const URL_ = `${ORIGIN}/mcp`;
@@ -58,6 +59,7 @@ function backend(more: Partial<McpBook> = {}, files: Stored[] = FILES): McpBacke
   return {
     asked,
     origin: ORIGIN,
+    ai: memoryAiStore(ORIGIN),
     async open(code, password) {
       asked.push(code);
       if (code !== 'k3x9wq') throw new ToolError(`There is no field book at ${ORIGIN}/b/${code}.`);
@@ -160,7 +162,7 @@ describe('the MCP address', () => {
       expect(res.status).toBe(400);
       expect(((await res.json()) as { error: { code: number } }).error.code).toBe(-32600);
     }
-    expect((await post(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { pad: 'x'.repeat(70_000) } }))).status).toBe(413);
+    expect((await post(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { pad: 'x'.repeat(600_000) } }))).status).toBe(413);
   });
 
   it('takes notifications and stray answers without replying', async () => {
@@ -193,7 +195,21 @@ describe('the older protocol (initialize)', () => {
   it('lists and runs the tools, with or without a version header', async () => {
     for (const version of ['2025-11-25', '2025-06-18', '2025-03-26', null]) {
       const list = await legacy('tools/list', undefined, version);
-      expect(list.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['get_field_book', 'describe_points', 'list_points', 'measure', 'what_changed', 'read_file']);
+      expect(list.body.result.tools.map((t: { name: string }) => t.name)).toEqual([
+        'get_field_book',
+        'describe_points',
+        'list_points',
+        'measure',
+        'what_changed',
+        'read_file',
+        // The tools that add AI layers (worker/aitools.ts).
+        'add_ai_layer',
+        'add_ai_image',
+        'place_ai_image',
+        'copy_points_with_edits',
+        'get_ai_layer',
+        'delete_ai_layer',
+      ]);
       // Nothing of the newer protocol in an answer to the older one.
       expect(list.body.result).not.toHaveProperty('resultType');
       expect(list.body.result).not.toHaveProperty('ttlMs');
@@ -238,11 +254,28 @@ describe('the newer protocol (no handshake)', () => {
       expect(t.description.length).toBeGreaterThan(80);
       expect(t.inputSchema).toMatchObject({ type: 'object', additionalProperties: false });
       expect(t.inputSchema.required).toContain('book');
-      expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      // Only the tools that add AI layers change anything, and only delete_ai_layer takes anything away.
+      const adds = /_ai_|copy_points/.test(t.name) && t.name !== 'get_ai_layer';
+      expect(t.annotations).toMatchObject({ readOnlyHint: !adds, destructiveHint: t.name === 'delete_ai_layer' });
       for (const p of Object.values(t.inputSchema.properties) as { type: string; description?: string }[]) {
         expect(p.type).toBeTruthy();
         if (p.type !== 'object') expect(p.description).toBeTruthy();
       }
+      // What every assistant's function calling takes, Gemini's and Copilot's included: every
+      // object says what it holds, every list what it is a list of, and nothing is "one of these shapes".
+      const walk = (schema: Record<string, unknown>, where: string) => {
+        expect(Array.isArray(schema.type), where).toBe(false);
+        for (const banned of ['anyOf', 'oneOf', 'allOf', '$ref', 'not']) expect(schema, where).not.toHaveProperty(banned);
+        if (schema.type === 'object') {
+          expect(Object.keys(schema.properties as object).length, where).toBeGreaterThan(0);
+          for (const [k, v] of Object.entries(schema.properties as Record<string, Record<string, unknown>>)) walk(v, `${where}.${k}`);
+        }
+        if (schema.type === 'array') {
+          expect(schema.items, where).toBeTruthy();
+          walk(schema.items as Record<string, unknown>, `${where}[]`);
+        }
+      };
+      walk(t.inputSchema, t.name);
     }
   });
 
