@@ -5,9 +5,10 @@
 
 import proj4 from 'proj4';
 import { detectCrs, type CrsInfo } from './crs';
-import { calibrationFromJob, type Calibration } from './calibration';
+import { calibrationFromJob, verticalAdjustment, type Calibration } from './calibration';
 import { applyPlaneAdjustment } from './datum';
-import { combinedScaleAt } from './projection';
+import type { Geoid } from './geoid';
+import { combinedScaleAt, gridScaleAt } from './projection';
 import { attrEntries, child, children, flatten, num, text_, type Attrs } from './xml';
 import { reduceTotalStation, type Grid, type TsContext } from './totalstation';
 import { humanize, observationProperties, RecordIndex, type PropGroup } from './properties';
@@ -117,6 +118,13 @@ export interface ParseOptions {
    * total station setups on the grid. Defaults to the detected coordinate system.
    */
   proj4?: string;
+  /**
+   * The job's geoid model. The scale along a total station shot depends on
+   * its height above the ellipsoid, and a point with only an elevation needs
+   * the geoid height for that; without it the elevation stands in, which is
+   * 5 parts per million out where the geoid is 32 m from the ellipsoid.
+   */
+  geoid?: Geoid;
 }
 
 export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument {
@@ -148,10 +156,28 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
   // Positions of every FieldBook record, reducing total station shots that
   // don't carry their own coordinates. Records are processed in file order so
   // a setup on a previously observed point can use that point's position.
+  const vRecord = fieldBook ? children(fieldBook, 'VerticalAdjustmentRecord').at(-1) : undefined;
+  const vertical = vRecord && verticalAdjustment(vRecord);
+  /**
+   * Height above the ellipsoid of a grid position: its own, else its
+   * elevation plus the geoid height, less the calibration's inclined plane
+   * (Trimble's elevation is the ellipsoid height less the geoid height plus
+   * that plane). Else the elevation itself.
+   */
+  const ellipsoidHeight = (g: Grid): number | undefined => {
+    if (g.height !== undefined || g.elevation === undefined || !gridDef || !options.geoid || !vertical?.type.includes('Geoid')) return g.height ?? g.elevation;
+    const { lat, lon } = gridScaleAt(gridDef, crs.adjustment, g.north, g.east);
+    const n = options.geoid.height(lat, lon);
+    if (n === undefined) return g.elevation;
+    const plane = vertical.type.includes('InclinedPlane')
+      ? vertical.constant + vertical.slopeNorth * (g.north - (vertical.originNorth ?? g.north)) + vertical.slopeEast * (g.east - (vertical.originEast ?? g.east))
+      : 0;
+    return g.elevation + n - plane;
+  };
   const ts: TsContext = {
     records: index,
     gridByName: new Map(),
-    scaleAt: gridDef ? (g) => combinedScaleAt(gridDef, crs.adjustment, g.north, g.east, g.height ?? g.elevation) : undefined,
+    scaleAt: gridDef ? (g) => combinedScaleAt(gridDef, crs.adjustment, g.north, g.east, ellipsoidHeight(g)) : undefined,
   };
   // Of several records with one name, Reductions has the one that is the
   // point, which is the one a setup on that name uses.

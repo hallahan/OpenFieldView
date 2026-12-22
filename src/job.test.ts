@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { readGgf } from './geoid';
 import { crc16, decodePoint, groundUnderAntenna, isJob, jobGeoidFile, jobToJxl, JobParseError, parseJob, readJob } from './job';
-import { combinedScaleAt } from './projection';
+import { combinedScaleAt, gridScaleAt } from './projection';
 
 const NULL = new Uint8Array([0xa0, 0xc8, 0xeb, 0x85, 0xf3, 0xcc, 0xe1, 0x7f]);
 const RAD = Math.PI / 180;
@@ -293,10 +293,11 @@ const backsight = (from: string, to: string, face1: number | null, face2: number
 
 // A setup on CP1 backsighting CP2, 100 m due north, with the circle reading
 // 30° on the backsight, and a topo shot on each face.
-function totalStationJob(): Uint8Array {
+function totalStationJob(more?: (add: (r: Uint8Array) => void) => void): Uint8Array {
   const observation = (ha: number, va: number, sd: number, target: number) =>
     new Bytes().u8(0).f64(ha * RAD).f64(va * RAD).f64(sd).u16(1).f64(1e-5).f64(1e-5).f64(0.002).u16(2).f64(null).u32(50).u32(target).u32(51).u16(0x854).bytes;
   return sampleJob((add) => {
+    more?.(add);
     add(record(NEW, 0, 2, 45, point('CP2', [], 'KI', 1, 0, 4)));
     add(record(CHILD, 45, 17, 46, new Bytes().u8(0).f64(600100).f64(1900000).f64(24).bytes));
     add(record(NEW, 0, 26, 49, atmosphere(10)));
@@ -350,6 +351,27 @@ describe('a total station setup', () => {
     // The corrections are small but there: 0.5 mm of distance, 0.25 mm of height.
     expect(level - 50.01 * Math.sin(80 * RAD)).toBeCloseTo(0.00049, 4);
     expect(rise - 50.01 * Math.cos(80 * RAD)).toBeCloseTo(0.00025, 4);
+  });
+
+  it("takes the geoid height into the scale along the shot when the job's geoid model is at hand", () => {
+    // The same job with a vertical adjustment naming the plane geoid model below (about -29 m here).
+    const vertical = new Bytes().u8(0).chars('CB').u16(3).f64(null).f64(null).f64(0).f64(0).f64(0).str('plane').i32(-1);
+    const bytes = totalStationJob((add) => add(record(NEW, 0, 40, 44, vertical.bytes)));
+    const geoid = readGgf(planeGgf());
+    const p = parseJob(bytes, { geoid }).points.find((x) => x.name === '200')!;
+    const { level, rise } = reduce(50.01, 80, 10, 0.142);
+    const def = doc.crs.projection!.proj4;
+    const half = { north: 600000, east: 1900000 + level / 2 };
+    const { lat, lon } = gridScaleAt(def, undefined, half.north, half.east);
+    const n = geoid.height(lat, lon)!;
+    expect(n).toBeCloseTo(-28.9, 1);
+    // The prism is 25 + 1.5 + rise above the geoid, so n less than that above the ellipsoid.
+    const k = combinedScaleAt(def, undefined, half.north, half.east, 25 + n + 1.5 + rise);
+    expect(p.coords.east).toBeCloseTo(1900000 + level * k, 6);
+    // 4.5 parts per million longer than with the elevation standing in.
+    const before = doc.points.find((x) => x.name === '200')!;
+    expect(((p.coords.east! - before.coords.east!) / level) * 1e6).toBeCloseTo(4.5, 1);
+    expect(p.coords.elevation).toBeCloseTo(before.coords.elevation!, 9);
   });
 
   it('puts a face 2 shot on the same side of the instrument as its face 1 twin', () => {

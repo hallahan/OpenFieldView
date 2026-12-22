@@ -161,7 +161,12 @@ const SECTIONS: Section[] = [
               </td>
               <td>
                 Straight off the controller, no export needed: points, codes and attributes, GNSS and total station shots, the site calibration and the RTK bases.
-                Elevations need the job's geoid model: add its <code>.ggf</code> file from the controller's <code>Trimble Data/System Files</code> once.
+                Elevations come from the job's geoid model, which OpenFieldView brings itself: GEOID18 and GEOID12B (NOAA) in the US, CGG2013a and HTv2.0 in
+                Canada (Natural Resources Canada, under the{' '}
+                <a href="https://open.canada.ca/en/open-government-licence-canada" target="_blank" rel="noopener">
+                  Open Government Licence – Canada
+                </a>
+                ). For any other model, add its <code>.ggf</code> file from the controller's <code>Trimble Data/System Files</code> once.
               </td>
             </tr>
             <tr>

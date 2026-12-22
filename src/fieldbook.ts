@@ -41,8 +41,8 @@ import {
 } from './bookdiff';
 import { pointTable } from './agenttools';
 import { PRESETS } from './crs';
-import type { GeoidGrid } from './geoid';
-import { encodePoints } from './pointtable';
+import type { Geoid } from './geoid';
+import { decodePoints, encodePoints } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
@@ -98,8 +98,8 @@ export interface FieldBookHost {
   before(): string | undefined;
   alignToImagery(): boolean;
   epoch: number;
-  /** The geoid model a binary job names, if this device has it. */
-  geoid(name: string): Promise<GeoidGrid | undefined>;
+  /** The geoid model a binary job names: one opened on this device, else the site's own. */
+  geoid(name: string): Promise<Geoid | undefined>;
   /** What the open file is, for the book's card. */
   summary(): BookSummary | undefined;
   /** Show this part of the world, [west, south, east, north], at once. */
@@ -154,6 +154,8 @@ const latestLabel = (day: string) => (day.startsWith(String(new Date().getFullYe
 const pickerDay = (day: string) => (day.startsWith(String(new Date().getFullYear())) ? weekDay(day) : formatDay(day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }));
 /** Survey files given a table of points on one visit: reading a large job takes a moment. */
 const TABLES_PER_VISIT = 12;
+/** How a points table without GNSS elevations starts its note. */
+const NO_GEOID = 'GNSS points have no elevations here:';
 /** The changed points listed before "and N more". */
 const CHANGES_LISTED = 300;
 /** The order changes are listed in: the few that need a look ahead of the many that were added. */
@@ -563,20 +565,54 @@ export function initFieldBook(host: FieldBookHost) {
           setPref(`book.${book}.nopoints`, JSON.stringify([...empty].slice(-200)));
           continue;
         }
-        const grid = doc.crs.projection;
-        const system = !grid ? undefined : doc.gridOnlyCount && !gridFitsProjection(doc.points, grid.proj4) ? 'Assumed coordinates' : grid.label;
-        const geoid = noGeoid.get(f.id);
-        const table = pointTable(doc.points, unitOf(doc.crs.distanceUnits), system);
-        if (geoid) table.note = `GNSS points have no elevations here: the job uses the geoid model ${geoid}, which wasn't on the device that made this table.`;
-        try {
-          await api.sendPoints(book, f.id, encodePoints(table));
-          f.hasPoints = true;
-        } catch {
-          // Over the account's limit, or offline: the connector does without this one for now.
-        }
+        await sendTable(book, f, doc);
       }
+      await retableWithGeoid(book);
     } finally {
       tabling = false;
+    }
+  }
+
+  async function sendTable(book: string, f: BookFile, doc: JxlDocument) {
+    const grid = doc.crs.projection;
+    const system = !grid ? undefined : doc.gridOnlyCount && !gridFitsProjection(doc.points, grid.proj4) ? 'Assumed coordinates' : grid.label;
+    const geoid = noGeoid.get(f.id);
+    const table = pointTable(doc.points, unitOf(doc.crs.distanceUnits), system);
+    if (geoid) table.note = `${NO_GEOID} the job uses the geoid model ${geoid}, which the device that made this table couldn't get.`;
+    try {
+      await api.sendPoints(book, f.id, encodePoints(table));
+      f.hasPoints = true;
+    } catch {
+      // Over the account's limit, or offline: the connector does without this one for now.
+    }
+  }
+
+  /**
+   * Tables of .job files made before the site served geoid models, or on a
+   * device that couldn't fetch one, have no elevations for GNSS points. Make
+   * those again, a few a visit; each file is looked at once on a device.
+   */
+  async function retableWithGeoid(book: string) {
+    const key = `book.${book}.geoidtables`;
+    const checked = new Set<number>(JSON.parse(pref(key) || '[]') as number[]);
+    const jobs = view!.files.filter((f) => f.kind === 'survey' && f.hasPoints && /\.job$/i.test(f.name) && !checked.has(f.id) && !tabled.has(f.id));
+    for (const f of jobs.slice(0, TABLES_PER_VISIT)) {
+      tabled.add(f.id);
+      let note: string | undefined;
+      try {
+        const res = await fetch(`/api/books/${encodeURIComponent(book)}/files/${f.id}/points`);
+        if (!res.ok) continue;
+        note = decodePoints(await res.text()).note;
+      } catch {
+        continue;
+      }
+      if (note?.startsWith(NO_GEOID)) {
+        const doc = await readFile(f);
+        if (!doc || noGeoid.has(f.id)) continue;
+        await sendTable(book, f, doc);
+      }
+      checked.add(f.id);
+      setPref(key, JSON.stringify([...checked].slice(-500)));
     }
   }
 
