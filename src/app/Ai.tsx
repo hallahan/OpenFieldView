@@ -1,12 +1,15 @@
 // "Use with AI": how to hand a field book to an AI assistant: its link alone
 // (the page's text, worker/booktext.ts), in a chat app with the connector
-// (worker/mcp.ts), or on the map page itself (src/agent.ts).
+// (worker/mcp.ts), or on the map page itself (src/agent.ts); and how an
+// assistant adds AI layers to a book without touching its field data
+// (worker/aitools.ts).
 
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { TOOLS as CONNECTOR_TOOLS } from '../../worker/mcp';
 import { TOOLS as PAGE_TOOLS } from '../agenttools';
 import { SOURCE } from '../toolspec';
+import { Icon } from './icons';
 
 /** A line of text to copy, with a button that copies it. */
 function Copy({ text, label }: { text: string; label: string }) {
@@ -42,8 +45,9 @@ export function Ai() {
           <p className="ai-kicker">Use with AI</p>
           <h1>Put an AI assistant on the job</h1>
           <p className="lede">
-            OpenFieldView works with Gemini, ChatGPT, Claude and other AI assistants. Paste your field book's link into a chat and ask in plain words: what
-            was shot today, how far it is between two points, what moved since yesterday. An assistant that works in your browser can drive the map as well.
+            OpenFieldView works with Claude, ChatGPT, Gemini and other AI assistants. Paste your field book's link into a chat and ask in plain words: what
+            was shot today, how far it is between two points, what moved since yesterday. Give it the book's AI key and it can add to the book too: a record
+            map placed on the ground, notes on the map, a corrected copy of the points, each kept apart from what was measured in the field.
           </p>
           <div className="hero-actions">
             <a className="btn primary big" href="#link">
@@ -51,6 +55,9 @@ export function Ai() {
             </a>
             <a className="btn big" href="#chat">
               Add it to a chat app
+            </a>
+            <a className="btn big" href="#layers">
+              Let it add layers
             </a>
             <a className="btn big" href="#map">
               Use it on the map
@@ -83,6 +90,70 @@ export function Ai() {
         </figure>
       </section>
 
+      <section className="ai-layers-show" id="layers">
+        <div className="ai-layers-words">
+          <p className="ai-kicker">
+            <Icon name="ai" /> AI layers
+          </p>
+          <h2>Let an assistant add to the field book</h2>
+          <p>
+            Ask your assistant to place a record map on the ground from its corners, mark where to search for a missing monument, or fix the codes the crew
+            fat-fingered. What it makes lands in the field book as an <strong>AI layer</strong>, drawn on the map with the violet AI mark, listed on the
+            book's <strong>AI</strong> tab with notes on what it did and what it used, and packed in the zip in a folder of its own.
+          </p>
+          <p className="ai-rule">
+            <strong>The rule: an assistant can never change your survey data.</strong> It has no way to edit, replace or delete a field file. When it
+            "fixes" a point, the fix goes into an <strong>AI copy</strong> of the points with every change listed beside the original value, and the file
+            the crew uploaded stays exactly as it was.
+          </p>
+          <ol>
+            <li>
+              Open your field book and its <strong>AI</strong> tab, and press <strong>Make an AI key</strong>. The key lets an assistant add and remove AI
+              layers in this one book, and nothing else.
+            </li>
+            <li>
+              Press <strong>Claude</strong>, <strong>ChatGPT</strong> or <strong>Gemini</strong>. The assistant opens with a message that introduces the
+              book and carries the key. In Claude and ChatGPT it is filled in, ready to send; in Gemini, paste it.
+            </li>
+            <li>Ask. The layer shows up on the open map within a few seconds, and the assistant gives you a link to it.</li>
+          </ol>
+          <ul className="ai-asks">
+            <Ask>Place “RM 123 sheet 2.png” from this field book on the ground. I've attached it: its lot corners are points 9, 10, 11 and 4.</Ask>
+            <Ask>Mark where to search for the two corners we didn't find, from the record map's bearings and distances.</Ask>
+            <Ask>Points 137 and 145 are coded EP but the notes say they're fence corners. Fix them.</Ask>
+          </ul>
+        </div>
+        <div className="ai-layers-side">
+          <figure className="shot">
+            <img src="/docs/ai-layers.jpg" alt="A field book's AI tab: a record map placed on the ground, search marks and an AI copy of the points, each with the AI mark" loading="lazy" />
+            <figcaption>Made-up data. Everything an assistant added is listed on the AI tab and drawn with the violet mark.</figcaption>
+          </figure>
+          <ul className="ai-layers-facts">
+            <li>
+              <strong>Three kinds.</strong> Shapes and notes on the map, an image placed on the ground (a record map, a plan sheet, an orthophoto), and an AI
+              copy of a survey file's points with changes.
+            </li>
+            <li>
+              <strong>Pictures go in the book first.</strong> A chat app can't hand a big picture to the connector. Add the picture to the field book as a
+              PNG or JPEG (save a PDF page as an image), attach it to the chat as well so the assistant can see it, and say which points its corners or
+              monuments are. The assistant reports how far off each one lands; a placement is only as good as those. It can also take a picture from a
+              public web address.
+            </li>
+            <li>
+              <strong>One button takes them away.</strong> On the AI tab the owner can remove every AI layer of the day being shown, for when the book has
+              to hold field data only. Each layer has its own Delete and Download too.
+            </li>
+            <li>
+              <strong>The key is yours to turn off.</strong> Anyone holding it can add and remove AI layers in that book and read it, view password or not.
+              Turn it off on the AI tab when the work is done.
+            </li>
+          </ul>
+          <p className="muted small">
+            <Link to="/docs#ai-layers">More about AI layers in the docs</Link>
+          </p>
+        </div>
+      </section>
+
       <section className="ai-ways">
         <article className="card" id="link">
           <p className="badge">Nothing to set up</p>
@@ -112,10 +183,17 @@ export function Ai() {
             list the book's days and files, look through the points, measure between them, tell you what changed between days and read the text files, all
             without opening the page.
           </p>
+          <p>
+            The quickest way in is from the field book itself: <strong>Share</strong> has a button for Claude, ChatGPT and Gemini under the QR code. One
+            press opens the assistant with a message that introduces the book.
+          </p>
           <h3>The connector's address</h3>
           <Copy text={address} label="Copy the connector's address" />
 
-          <h3>Claude</h3>
+          <h3>
+            Claude <span className="ai-rec">Recommended</span>
+          </h3>
+          <p className="muted small ai-why">Takes the connector on every plan, the free one included, and fills in the message from the button.</p>
           <ol>
             <li>
               Open <b>Customize</b>, then <b>Connectors</b>.
@@ -128,6 +206,7 @@ export function Ai() {
             </li>
           </ol>
           <h3>ChatGPT</h3>
+          <p className="muted small ai-why">On ChatGPT's paid plans.</p>
           <ol>
             <li>
               In <b>Settings</b>, under <b>Security and login</b>, turn on <b>Developer mode</b>.
@@ -139,7 +218,29 @@ export function Ai() {
               Name it OpenFieldView, paste the address above as the <b>Server URL</b>, set <b>Authentication</b> to <b>No Auth</b> and press <b>Create</b>.
             </li>
           </ol>
-          <p className="muted small ai-other">Any other assistant that takes the address of a remote MCP server works the same way.</p>
+          <h3>Gemini</h3>
+          <p className="muted small ai-why">For personal Google accounts, in English for now. Set it up on a computer; after that it works on the phone too.</p>
+          <ol>
+            <li>
+              At gemini.google.com open <b>Settings</b>, then <b>Connected apps</b>.
+            </li>
+            <li>
+              Under <b>Custom apps</b> choose <b>Add a custom app</b>.
+            </li>
+            <li>Paste the address above and go on to the end.</li>
+          </ol>
+          <h3>Microsoft Copilot and others</h3>
+          <p>
+            Copilot takes a connector from your IT department, who add it for everyone in Copilot Studio: <b>Tools</b>, <b>Add a tool</b>, <b>New tool</b>,{' '}
+            <b>Model Context Protocol</b>, with the address above and no authentication. Until they do, paste a field book's link into Copilot and it reads
+            the page. Grok and any other assistant that takes the address of a remote MCP server work the same way as the three above.
+          </p>
+          <h3>The map, in the chat</h3>
+          <p>
+            Apps that show a connector's own windows, Claude and ChatGPT among them, put the field book's map in the conversation when the assistant opens
+            the book or adds to it: field points and AI layers apart, a tap on either for its details, and a button to the full map. Gemini doesn't show
+            these windows yet, so there the assistant gives you a link to the map instead.
+          </p>
 
           <h3>Then ask</h3>
           <ul className="ai-asks">
@@ -189,17 +290,19 @@ export function Ai() {
         <h2>Good to know</h2>
         <div className="features">
           <article>
-            <h3>It can't change your field book</h3>
+            <h3>It can't change your field data</h3>
             <p>
-              The connector only reads. On the map an assistant can look, measure, move the map, draw and save a plan. It can't upload, delete or change
-              anything in a field book, and what it draws stays on your device until you save it yourself.
+              Without the book's AI key the connector only reads. With it, an assistant can add AI layers and take them away, and that is all: no tool
+              uploads, replaces, changes or deletes a field file. On the map an assistant can look, measure, move the map, draw and save a plan, and what
+              it draws stays on your device until you save it yourself.
             </p>
           </article>
           <article>
             <h3>Passwords still count</h3>
             <p>
               A field book without a password can be read by anyone who has its address, and that includes an assistant. For one with a view password the
-              assistant asks you for it. Being signed in to OpenFieldView gives it nothing extra.
+              assistant asks you for it, unless it has the book's AI key, which opens the book as well. Being signed in to OpenFieldView gives it nothing
+              extra.
             </p>
           </article>
           <article>
@@ -233,15 +336,37 @@ export function Ai() {
           <h3>The connector</h3>
           <p>
             <code>{address}</code> is a Model Context Protocol server over Streamable HTTP. It needs no sign-in, keeps no session and reads no cookies. It
-            speaks protocol version 2026-07-28 (no handshake) and answers <code>initialize</code> for 2025-03-26 to 2025-11-25. Its tools:
+            speaks protocol version 2026-07-28 (no handshake) and answers <code>initialize</code> for 2025-03-26 to 2025-11-25. The tools that add or
+            delete an AI layer take the book's AI key as <code>key</code>; an app can send it with every request instead, as{' '}
+            <code>Authorization: Bearer</code> or <code>?key=</code> on the address. Its tools:
           </p>
           <ul className="ai-tools">
-            {CONNECTOR_TOOLS.map((t) => (
+            {CONNECTOR_TOOLS.filter((t) => t.name !== 'map_data').map((t) => (
               <li key={t.name}>
                 <code>{t.name}</code> {t.title}
               </li>
             ))}
           </ul>
+          <h3>AI layers</h3>
+          <p>
+            A layer is GeoJSON (longitude and latitude, or northings and eastings on a survey file's grid), an image (PNG, JPEG or WebP, up to 25 MB,
+            placed by its corners or by spots tied to point names, with the misfit at each spot given back), or a copy of a survey file's points with edits.
+            An image comes from a public address, from a picture already in the book, or by <code>PUT</code> to a one-time address the tool gives, good
+            for an hour. A PDF has to be turned into an image first. A book holds up to 100 AI layers, and they count toward the owner's storage. None of
+            the tools that add or delete answers at a plain link.
+          </p>
+          <h3>The map window</h3>
+          <p>
+            The connector offers one MCP Apps page, <code>ui://openfieldview/field-book-map.html</code>, named on <code>get_field_book</code> and on the
+            tools that add a layer. Apps that support the <code>io.modelcontextprotocol/ui</code> extension show it beside the tool's answer. It draws the
+            book's points and AI layers from the app-only tool <code>map_data</code>.
+          </p>
+          <h3>Coding agents</h3>
+          <p>
+            Claude Code: <code>claude mcp add --transport http openfieldview {address}</code>. Gemini CLI: an entry under <code>mcpServers</code> in its
+            settings with <code>httpUrl</code> set to the address. An agent with a shell can send an image straight to the one-time address, so a PDF on
+            your disk can go from page to placed layer in one ask.
+          </p>
           <h3>Plain links</h3>
           <p>
             A field book's page starts with the book as text, before the map's buttons, for anything that reads it without running it. The connector's tools

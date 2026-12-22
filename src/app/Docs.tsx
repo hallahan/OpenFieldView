@@ -112,7 +112,7 @@ const SECTIONS: Section[] = [
         <h3>Sharing</h3>
         <p>
           A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
-          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
+          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code are buttons that open the book in Claude, ChatGPT or Gemini (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
           <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
         </p>
         <p>
@@ -252,6 +252,10 @@ const SECTIONS: Section[] = [
             added here.
           </li>
           <li>
+            <strong>AI</strong>, the tab with the violet sparkle, lists what an AI assistant added to the book and is where the owner lets one in. See{' '}
+            <a href="#ai-layers">AI layers</a>.
+          </li>
+          <li>
             <strong>Features</strong>, on the right, lists the points of every job switched on. Tap one, there or on the map, and its details open in the same place.
           </li>
           <li>
@@ -270,7 +274,7 @@ const SECTIONS: Section[] = [
         <p>
           The top bar has the book's buttons as icons. Under it, one row holds everything for the map: <strong>Basemap</strong>, <strong>Measure</strong>,{' '}
           <strong>Draw</strong>, <strong>3D</strong>, zoom out and in, north up and <strong>Find my location</strong>, so nothing floats over the map.
-          The menu is a drawer under the map. <strong>Files</strong>, <strong>Layers</strong> and <strong>Features</strong> stay at the foot of the screen:
+          The menu is a drawer under the map. <strong>Files</strong>, <strong>Layers</strong>, <strong>Features</strong> and <strong>AI</strong> stay at the foot of the screen:
           each opens the drawer on itself, and tapping the one that's showing puts the drawer away for all of the map. Drag the bar over the menu to
           share the screen your way, or use its arrows: up gives the menu more, down gives the map more. The book's name and the day picker are at the top of
           Files.
@@ -630,11 +634,102 @@ const SECTIONS: Section[] = [
     icon: 'ai',
     title: 'Use with AI',
     body: (
-      <p>
-        Claude, ChatGPT and other assistants can read a field book: give one the link and ask what was shot, how far apart two points are, or what moved since
-        yesterday. An assistant that works in your browser can drive the map too: look, measure, draw and draft a plan while you watch. It can't upload, delete or
-        change a field book. <Link to="/ai">How to set it up</Link>.
-      </p>
+      <>
+        <p>
+          Claude, ChatGPT, Gemini and other assistants can read a field book: give one the link and ask what was shot, how far apart two points are, or what
+          moved since yesterday. An assistant that works in your browser can drive the map too: look, measure, draw and draft a plan while you watch.{' '}
+          <Link to="/ai">How to set it up</Link>.
+        </p>
+        <p>
+          <strong>Share</strong> has a button for each of the three under the QR code. One press opens the assistant on the book with a message that
+          introduces it: filled in and ready to send in Claude and ChatGPT, copied for you to paste in Gemini. Claude is the one we recommend: it takes
+          OpenFieldView's connector on every plan, and it is one of the apps that can show the book's map inside the chat.
+        </p>
+        <p>
+          An assistant can never upload, replace, change or delete a field file. With the book's AI key it can add to the book in <a href="#ai-layers">AI layers</a>,
+          and that is all.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'ai-layers',
+    icon: 'ai',
+    title: 'AI layers',
+    body: (
+      <>
+        <p>
+          An AI layer is something an assistant added to a field book: a record map placed on the ground, an orthophoto, marks and notes on the map, a
+          corrected copy of the points. AI layers live on the book's <strong>AI</strong> tab, beside Files and Layers, and never among the field files.
+        </p>
+        <h3>The rule</h3>
+        <p>
+          <strong>An assistant can never change the survey data.</strong> It has no tool that edits, replaces or deletes a field file, and its key doesn't
+          reach them. When you ask it to fix something, a wrong code or a bad rod height, it makes an <strong>AI copy</strong>: the file's points with its
+          changes, each change listed with the value before, the value after and why. The file the crew uploaded stays exactly as it was, and both are in
+          the book.
+        </p>
+        <h3>The AI mark</h3>
+        <p>
+          Everything an assistant made carries the violet AI mark, a four-point sparkle: the tab, each layer in the list, the shapes and labels it drew, and
+          a small badge on every point an AI copy changed. Nothing measured in the field is ever drawn in that color. Tap anything with the mark and the
+          card that opens starts with <strong>AI layer</strong>, the layer's name and who made it, so nobody takes it for a shot. Tap the survey point
+          under a badge and you still get the point as it was measured.
+        </p>
+        <h3>What an assistant can add</h3>
+        <ul>
+          <li>
+            <strong>Shapes and notes</strong>: points, lines, areas and labels, in longitude and latitude or on the job's own grid. Where to search for a
+            monument, a line that looks out of place, a note for the crew.
+          </li>
+          <li>
+            <strong>An image on the ground</strong>: a record map, a plan sheet or an orthophoto, placed by its corners or by spots tied to points in the
+            book. The assistant reports how far off each spot lands, and the layer has a slider for how see-through it is. A placement is only as good as
+            the spots it was tied to: check them before you trust it.
+          </li>
+          <li>
+            <strong>An AI copy of the points</strong>: a survey file's points with changes. Changed points are ringed on the map with a line from where a
+            moved point was, points left out are crossed, and <strong>How it was made</strong> lists every change.
+          </li>
+        </ul>
+        <h3>Letting an assistant add</h3>
+        <ol>
+          <li>
+            On the <strong>AI</strong> tab press <strong>Make an AI key</strong>. Only the book's owner can. The key lets an assistant add and remove AI
+            layers in this one book; it also opens the book if it has a view password.
+          </li>
+          <li>
+            Press <strong>Claude</strong> (recommended), <strong>ChatGPT</strong> or <strong>Gemini</strong>. The assistant opens with a message that
+            carries the book's link, the key and the rule. Add OpenFieldView's connector to the assistant once, as <Link to="/ai#chat">Use with AI</Link>{' '}
+            shows.
+          </li>
+          <li>
+            Ask in plain words. New layers appear on the open map within a few seconds, marked <strong>New</strong>, and every layer says which assistant
+            made it, on which day, and what it used.
+          </li>
+        </ol>
+        <p>
+          For a picture, add it to the field book first as a PNG or JPEG (save a PDF page as an image) and attach it to the chat too, so the assistant can
+          see it; then say which points its corners or monuments are. A chat app can't pass a large picture to the connector itself. A coding agent, such as
+          Claude Code or Gemini CLI, can send one straight from your disk.
+        </p>
+        <p>
+          <strong>Turn it off</strong> under <strong>The key and the message</strong> stops a key working at once. Treat a key like a password: anyone who
+          has it can add and remove AI layers in that book until you do.
+        </p>
+        <h3>Days, and taking them away</h3>
+        <p>
+          An AI layer is filed under the day it was made and shows from that day on, like a file. Each layer has <strong>Download</strong> and, for the
+          owner, <strong>Delete</strong>. <strong>Remove all AI layers</strong> at the foot of the list takes away every AI layer of the day you're
+          looking at in one go, for when a book has to hold field data only. The field files are not touched by any of it.
+        </p>
+        <h3>In the zip</h3>
+        <p>
+          <strong>Download all as a zip</strong> packs the AI layers in a folder of their own, <strong>AI layers</strong>, apart from the field files: shapes
+          as GeoJSON and KML, an image with a world file for CAD and a KML that places it in Google Earth, an AI copy as a points CSV beside a list of its
+          changes. The first page in the folder says none of it was measured in the field.
+        </p>
+      </>
     ),
   },
   {
@@ -799,7 +894,19 @@ const STEPS: Step[] = [
         password under <strong>Settings</strong> if the job calls for one, and Share shows it too.
       </p>
     ),
-    shot: { src: '/docs/tour-share.jpg', alt: 'Share: the whole link, the password and a big QR code' },
+    shot: { src: '/docs/tour-share.jpg', alt: 'Share: the whole link, a big QR code, and buttons that open the book in Claude, ChatGPT or Gemini' },
+  },
+  {
+    title: 'Bring in an assistant',
+    body: (
+      <p>
+        Under the QR code, <strong>Claude</strong>, <strong>ChatGPT</strong> and <strong>Gemini</strong> open the book in your AI assistant: ask what was
+        shot or what changed. On the <strong>AI</strong> tab, <strong>Make an AI key</strong> lets it add to the book as well: a record map placed on the
+        ground, marks where to search, a corrected copy of the points. Whatever it adds is an <a href="/docs#ai-layers">AI layer</a> with the violet AI
+        mark, kept apart from the field files. An assistant can never change the survey data.
+      </p>
+    ),
+    shot: { src: '/docs/tour-ai.jpg', alt: 'The AI tab: a record map placed on the ground, search marks and an AI copy of the points, each with the AI mark' },
   },
   {
     title: 'In the field, on a phone',
@@ -823,7 +930,7 @@ export function Tour() {
           <Link to="/docs">Docs</Link> › Getting Started
         </p>
         <h1>Getting Started</h1>
-        <p className="lede">From the first file to a plan for the office, in ten steps and about five minutes.</p>
+        <p className="lede">From the first file to a plan for the office, in eleven steps and about five minutes.</p>
       </header>
       <ol className="tour-steps">
         {STEPS.map((s, i) => (
