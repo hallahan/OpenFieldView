@@ -16,9 +16,10 @@
 //   grid with the combined scale factor at the prism's height, half way along
 //   the line.
 //
-// The ellipsoid height needs a geoid model, so the elevation usually stands in
-// for it: about 5 parts per million of the distance where the geoid is 30 m
-// from the ellipsoid.
+// The ellipsoid height of a setup known only by its elevation needs the geoid
+// model, which `scaleAt` brings in (parseJxl's `geoid`). Without it the
+// elevation stands in: about 5 parts per million of the distance where the
+// geoid is 30 m from the ellipsoid.
 
 import type { RecordIndex } from './properties';
 import { child, num, text_ } from './xml';
@@ -100,7 +101,9 @@ export function reduceTotalStation(record: Element, ctx: TsContext): Partial<Gri
   let out = end(ctx.scaleAt?.(from) ?? 1);
   if (ctx.scaleAt) {
     const prism = base === undefined ? undefined : base + hi + rise;
-    out = end(ctx.scaleAt({ north: (from.north + out.north) / 2, east: (from.east + out.east) / 2, elevation: prism, height: prism }));
+    // The prism's height is above the ellipsoid if the setup's is, else an elevation, for scaleAt to turn into one.
+    const half = { north: (from.north + out.north) / 2, east: (from.east + out.east) / 2 };
+    out = end(ctx.scaleAt(from.height !== undefined ? { ...half, height: prism } : { ...half, elevation: prism }));
   }
 
   const ht = target ? (num(target, 'TargetHeight') ?? 0) : 0;

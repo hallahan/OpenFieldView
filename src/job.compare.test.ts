@@ -7,20 +7,22 @@
 //   JOB_PAIRS=~/jobs npx vitest run src/job.compare.test.ts
 //
 // A JXL exported earlier than its JOB is fine: points the JXL doesn't have yet
-// are skipped. Add JOB_GEOID=<path to the job's geoid .ggf> to check
-// elevations too; without it the JOB reader has none to compare.
+// are skipped. Elevations are worked out with the geoid model the site serves
+// (public/geoid/), or with JOB_GEOID=<path to the job's .ggf> instead.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readGgf } from './geoid';
-import { parseJob } from './job';
+import { readGgf, type Geoid } from './geoid';
+import { servedGeoid, withTiles } from './geoidtiles';
+import { jobGeoidFile, parseJob } from './job';
 import { parseJxl, type JxlPoint } from './jxl';
 
 const dir = process.env.JOB_PAIRS;
 const pairs = dir ? readdirSync(dir).filter((f) => /\.job$/i.test(f)).map((f) => f.replace(/\.job$/i, '')) : [];
 
-const geoid = process.env.JOB_GEOID ? readGgf(new Uint8Array(readFileSync(process.env.JOB_GEOID))) : undefined;
+const ggf = process.env.JOB_GEOID ? readGgf(new Uint8Array(readFileSync(process.env.JOB_GEOID))) : undefined;
+const fromRepo = async (path: string) => new Uint8Array(readFileSync(join(__dirname, '..', 'public', 'geoid', path)));
 
 /** Numbers to the nearest 0.01 mm (or 1e-5 of whatever they are), so two reductions of the same thing compare equal. */
 function rounded(value: unknown): unknown {
@@ -39,8 +41,11 @@ const SKIPPED = new Set(['Warnings at storage']);
 
 describe.skipIf(!pairs.length)('JOB against JXL', () => {
   for (const name of pairs) {
-    it(name, () => {
-      const job = parseJob(new Uint8Array(readFileSync(join(dir!, `${name}.job`))), { geoid });
+    it(name, { timeout: 60_000 }, async () => {
+      const bytes = new Uint8Array(readFileSync(join(dir!, `${name}.job`)));
+      const wanted = jobGeoidFile(bytes);
+      const geoid: Geoid | undefined = ggf ?? (wanted ? await servedGeoid(wanted, fromRepo) : undefined);
+      const job = await withTiles(geoid, (g) => parseJob(bytes, { geoid: g }));
       const jxl = parseJxl(readFileSync(join(dir!, `${name}.jxl`), 'utf8'));
       const byId = new Map(job.points.map((p) => [p.id, p]));
       const problems: string[] = [];

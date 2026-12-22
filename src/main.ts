@@ -32,7 +32,8 @@ import { terrainUrls } from './terrain';
 import { contourNote, topoStyle, type ContourUnit } from './topo';
 import { lineGroups, linesAtPoint } from './lineprops';
 import { gridFitsProjection, projectGrid, resolveProjection, toMeterOf } from './projection';
-import { isGgf, readGgf, type GeoidGrid } from './geoid';
+import { isGgf, readGgf, type Geoid, type GeoidGrid } from './geoid';
+import { ServedGeoid, servedGeoid, withTiles } from './geoidtiles';
 import { geoidKey, getGeoid, saveGeoid } from './geoidstore';
 import { isJob, jobGeoidFile, jobToJxl } from './job';
 import { isVce, readVce, vceToJxl } from './vce';
@@ -926,16 +927,17 @@ async function addSketch(file: File) {
 
 // A binary Trimble Access job is read as the JobXML it translates to. The job
 // stores ellipsoid heights and names a geoid model; elevations need that
-// model's file, which is kept on the device once it has been opened.
+// model. The site serves the usual ones (src/geoidtiles.ts), and a model's
+// .ggf file opened here is kept on the device and used ahead of them.
 /** The point the page's address asks to open on, until a file with it has been opened. */
 let askedPoint = new URLSearchParams(location.search).get('point') ?? undefined;
-let openJob: { bytes: Uint8Array; name: string; size: number } | undefined;
+let openJob: { bytes: Uint8Array; name: string; size: number; geoid?: Geoid } | undefined;
 /** Set by loadJob for the load() it is about to make. */
 let nextJob: { job: typeof openJob; note: string } | undefined;
 const sessionGeoids = new Map<string, GeoidGrid>();
 
-/** The geoid model of this name, if it was opened this visit or is kept on the device. */
-async function findGeoid(wanted: string): Promise<GeoidGrid | undefined> {
+/** The geoid model of this name: one opened this visit or kept on the device, else the site's own. */
+async function findGeoid(wanted: string): Promise<Geoid | undefined> {
   let geoid = sessionGeoids.get(geoidKey(wanted));
   if (!geoid) {
     const stored = await getGeoid(wanted).catch(() => undefined);
@@ -944,19 +946,32 @@ async function findGeoid(wanted: string): Promise<GeoidGrid | undefined> {
       sessionGeoids.set(geoidKey(wanted), geoid);
     }
   }
-  return geoid;
+  return geoid ?? (await servedGeoid(wanted));
 }
 
 async function loadJob(bytes: Uint8Array, name: string, size: number) {
   try {
     const wanted = jobGeoidFile(bytes);
     const geoid = wanted ? await findGeoid(wanted) : undefined;
-    const note =
-      wanted && !geoid
+    const xml = await withTiles(
+      geoid,
+      (g) => jobToJxl(bytes, { geoid: g }),
+      () => setStatus(`Fetching the geoid model, ${esc(geoid!.name)}…`),
+    );
+    const note = !wanted
+      ? ''
+      : !geoid
         ? `GNSS points have no elevations yet. This job uses the geoid model ${wanted}: open ${wanted}.ggf from the controller's System Files folder once, and it's kept on this device.`
-        : '';
-    nextJob = { job: { bytes, name, size }, note };
-    load(jobToJxl(bytes, { geoid }), name, size);
+        : geoid instanceof ServedGeoid && geoid.failed.size
+          ? `GNSS points have no elevations yet: ${geoid.family} couldn't be fetched (offline?). Open the job again with a connection, or open ${wanted}.ggf from the controller's System Files folder.`
+          : '';
+    nextJob = { job: { bytes, name, size, geoid }, note };
+    load(xml, name, size);
+    // The scale along a total station shot asks for the geoid height at its setup, which can need a tile the GNSS points didn't.
+    if (geoid instanceof ServedGeoid && geoid.wanted.size) {
+      await geoid.load();
+      if (openJob?.bytes === bytes) load(xml, name, size);
+    }
   } catch (e) {
     setStatus(esc((e as Error).message), true);
   } finally {
@@ -1123,10 +1138,12 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
           });
     } else {
       if (isUnknownText(name, text)) throw new Error(unknownFile(name));
-      lead = parseJxl(text, { proj4: gridDef?.proj4 });
+      // A JOB's geoid model, for the scale along its total station shots.
+      const geoid = nextJob?.job?.geoid ?? (loaded?.text === text ? openJob?.geoid : undefined);
+      lead = parseJxl(text, { proj4: gridDef?.proj4, geoid });
       if (fromBook && !lead.crs.projection && lead.gridOnlyCount) {
         gridDef = fromBook;
-        lead = parseJxl(text, { proj4: gridDef.proj4 });
+        lead = parseJxl(text, { proj4: gridDef.proj4, geoid });
       }
     }
   } catch (e) {

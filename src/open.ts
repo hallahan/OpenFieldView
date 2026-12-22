@@ -4,7 +4,8 @@
 
 import { PRESETS } from './crs';
 import { nad83ToWgs84 } from './datum';
-import type { GeoidGrid } from './geoid';
+import type { Geoid } from './geoid';
+import { ServedGeoid, withTiles } from './geoidtiles';
 import { isJob, jobGeoidFile, jobToJxl } from './job';
 import { parseJxl, type JxlDocument } from './jxl';
 import { gridFitsProjection, projectGrid } from './projection';
@@ -23,11 +24,12 @@ export interface ReadOptions {
   align?: boolean;
   epoch?: number;
   /**
-   * Finds the geoid model a binary job names ("g18us"), if this device has
-   * it. A JOB stores ellipsoid heights, so without it GNSS points get no
-   * elevation. `missing` is told the name of one that couldn't be found.
+   * Finds the geoid model a binary job names ("g18us"): one opened on this
+   * device, else one the site serves. A JOB stores ellipsoid heights, so
+   * without it GNSS points get no elevation. `missing` is told the name of
+   * one that couldn't be found, or whose tiles couldn't be fetched.
    */
-  geoid?: (name: string) => Promise<GeoidGrid | undefined>;
+  geoid?: (name: string) => Promise<Geoid | undefined>;
   missing?: (geoid: string) => void;
 }
 
@@ -80,8 +82,8 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
   if (isJob(bytes)) {
     const wanted = o.geoid ? jobGeoidFile(bytes) : undefined;
     const geoid = wanted ? await o.geoid!(wanted) : undefined;
-    if (wanted && !geoid) o.missing?.(wanted);
-    doc = parseJxl(jobToJxl(bytes, { geoid }), {});
+    doc = await withTiles(geoid, (g) => parseJxl(jobToJxl(bytes, { geoid: g }), { geoid: g }));
+    if (wanted && (!geoid || (geoid instanceof ServedGeoid && geoid.failed.size))) o.missing?.(wanted);
   }
   else if (isDwg(bytes)) {
     const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
