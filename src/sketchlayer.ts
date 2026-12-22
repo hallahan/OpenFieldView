@@ -449,6 +449,8 @@ export function initSketch(host: SketchHost) {
     const picked: maplibregl.FilterSpecification = ['all', ['==', ['get', 'id'], active && selected ? selected : ''], ['==', ['get', 'layer'], 'own'], ['!=', ['get', 'draw'], 'label']];
     map.setFilter('sketch-glow', picked);
     map.setFilter('sketch-arrows', picked);
+    // A picked pin stands taller: it is dragged by itself, with no handle at its tip.
+    map.setLayoutProperty('sketch-pin', 'icon-size', ['case', picked, 1.25, 1]);
     redrawDraft();
   }
 
@@ -558,6 +560,9 @@ export function initSketch(host: SketchHost) {
       rim?.on('dragend', dragEnd);
       return;
     }
+
+    // A pin is moved by dragging the pin itself: a handle at its tip would look like a second pin.
+    if (f.kind === 'pin') return;
 
     f.coords.forEach((c, i) => {
       const first = i === 0 && canReverse(f);
@@ -973,7 +978,8 @@ export function initSketch(host: SketchHost) {
           ${corner ? `<button type="button" data-act="corner" ${f.coords.length <= LEAST[f.kind] ? 'disabled' : ''}>Remove corner ${vertex! + 1}</button>` : ''}
           <button type="button" data-act="erase" class="danger">Delete</button>
         </div>
-        ${canReverse(f) ? `<p class="draw-hint muted">Arrows show its direction${isClosed(f) ? '' : ', from the filled handle'}. Drag a handle to move a corner, a small one to add one.</p>` : ''}`;
+        ${canReverse(f) ? `<p class="draw-hint muted">Arrows show its direction${isClosed(f) ? '' : ', from the filled handle'}. Drag a handle to move a corner, a small one to add one.</p>` : ''}
+        ${f.kind === 'pin' ? '<p class="draw-hint muted">Drag the pin to move it.</p>' : ''}`;
       return;
     }
     el.innerHTML = `<p class="draw-prompt muted">${own.features.length ? 'Pick a tool, or tap something you drew to change it.' : 'Pick a tool and tap the map. A tap on a survey point uses its exact position.'}</p>`;

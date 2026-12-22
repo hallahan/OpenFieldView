@@ -770,11 +770,12 @@ const STEPS: Step[] = [
     title: 'Draw for the crew',
     body: (
       <p>
-        Press <strong>Draw</strong> to mark tomorrow's work: a rectangle around it, a note where to park. Tap the map, or type a command such as{' '}
-        <K>REC 101 @100,60</K>. Press <strong>Save to the field book</strong> and the crew sees it too.
+        Press <strong>Draw</strong> to mark tomorrow's work: a rectangle around it, a note, a <strong>Pin</strong> where to park. Tap the map, or type a
+        command such as <K>REC 101 @100,60</K>. Press <strong>Save to the field book</strong> and the crew sees it too: a tap on the pin opens it in
+        Google Maps, Apple Maps or Organic Maps.
       </p>
     ),
-    shot: { src: '/docs/tour-draw.jpg', alt: 'A work area and a note drawn on the map, with the drawing tools' },
+    shot: { src: '/docs/tour-draw.jpg', alt: 'A work area, a note and a pin where to park drawn on the map, with the drawing tools' },
   },
   {
     title: 'Draft a plan',
