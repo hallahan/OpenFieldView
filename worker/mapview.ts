@@ -153,6 +153,8 @@ const SCRIPT = String.raw`
     var s = parse(result);
     if (result.isError || !s) {
       var why = result.content && result.content[0] && result.content[0].text;
+      // What the tool says is written for the assistant; the person is told what to do themselves.
+      if (/view password/.test(String(why))) return say(/isn't/.test(String(why)) ? "That isn't this field book's view password. Give your assistant the right one and the map will show here." : 'This field book has a view password. Give your assistant the password and the map will show here.');
       return say(why ? String(why).slice(0, 300) : "The field book couldn't be opened.");
     }
     if (s.points && s.ai_layers && s.address) return show(s);

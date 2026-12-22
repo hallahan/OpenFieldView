@@ -1172,7 +1172,7 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .ai-empty p { margin: 0 0 6px; font-size: 14px; }
 .ai-asks { margin: 0; padding-left: 18px; font-size: 14px; font-style: italic; color: var(--muted); }
 .ai-clear { display: flex; flex-direction: column; gap: 3px; }
-.ai-clear p, .ai-connect p, .ai-foot { margin: 0; font-size: 13.5px; }
+.ai-clear p, .ai-connect p, .ai-foot, #pane-ai .ai-earlier { margin: 0; font-size: 13.5px; }
 .ai-connect { gap: 8px; }
 .ai-connect > p:not(.muted) { font-size: 14.5px; }
 /* Three assistants: one press opens the field book in the person's own. The recommended one is first, filled and as wide as the other two together. */

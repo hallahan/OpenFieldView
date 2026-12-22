@@ -215,6 +215,26 @@ describe('AI layers', () => {
     expect(listed.files).toHaveLength(1);
   });
 
+  it('gives the map window its data, names AI layers in the page as text, and adds nothing from a plain link', async () => {
+    const map = await tool('map_data', { book });
+    expect(map.points).toHaveLength(4);
+    expect(map.ai_layers.map((l: { kind: string }) => l.kind).sort()).toEqual(['features', 'image', 'points']);
+    const picture = map.ai_layers.find((l: { kind: string }) => l.kind === 'image').image;
+    const got = await worker.fetch(picture.url);
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-type')).toBe('image/png');
+    // The page as text names them apart from the files.
+    const page = await (await worker.fetch(`${ORIGIN}/b/${book}`)).text();
+    expect(page).toContain('<h3>AI layers</h3>');
+    expect(page).toContain(`/b/${book}/tools/get_ai_layer?layer=${shapes}`);
+    // A link is never enough to add or delete: what a crawler or a link preview opens changes nothing.
+    const before = (await owner.get(`/books/${book}/ai`)).data.layers.length;
+    const add = await worker.fetch(`${ORIGIN}/b/${book}/tools/add_ai_layer?key=${key}&name=x&notes=y&geojson=${encodeURIComponent('{"type":"Point","coordinates":[-122.3,37.5]}')}`);
+    expect(add.status).toBe(404);
+    expect((await worker.fetch(`${ORIGIN}/b/${book}/tools/delete_ai_layer?key=${key}&layer=${shapes}`)).status).toBe(404);
+    expect((await owner.get(`/books/${book}/ai`)).data.layers).toHaveLength(before);
+  });
+
   it('opens a book with a view password to its key, and to nothing less', async () => {
     expect((await owner.patch(`/books/${book}`, { viewPassword: 'crew' })).status).toBe(200);
     expect((await tool('get_ai_layer', { book, layer: shapes })).error).toContain('view password');

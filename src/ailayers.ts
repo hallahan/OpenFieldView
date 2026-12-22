@@ -596,6 +596,11 @@ export function initAiLayers(host: AiHost) {
           ? `<div class="ai-clear"><button type="button" class="link danger" data-ai-clear>Remove ${mine.length === 1 ? 'the AI layer' : `all ${mine.length} AI layers`}${day ? ` of ${shortDay(day)}` : ''}</button><p class="muted">For when the book has to hold field data only. The field files are not touched.</p><div data-ai-confirm></div></div>`
           : ''
       }
+      ${
+        ctx.book.owner && list.length > mine.length
+          ? `<p class="muted ai-earlier">${list.length - mine.length === 1 ? 'The AI layer from an earlier day stays' : `The ${list.length - mine.length} AI layers from earlier days stay`} until you open that day and remove ${list.length - mine.length === 1 ? 'it' : 'them'} there, or delete ${list.length - mine.length === 1 ? 'it' : 'each'} under How it was made.</p>`
+          : ''
+      }
       ${connectHtml()}
       <p class="muted ai-foot"><a href="/docs#ai-layers">How AI layers work</a> · <a href="/ai">Use with AI</a></p>`;
     for (const d of el.querySelectorAll<HTMLElement>('.ai-layer')) if (open.has(d.dataset.id)) d.querySelector('details')?.setAttribute('open', '');

@@ -521,7 +521,8 @@ describe('the connector for AI apps', () => {
     // It never starts a session or sets a cookie.
     expect(hello.headers.get('mcp-session-id')).toBeNull();
     expect(hello.headers.getSetCookie()).toEqual([]);
-    expect((await mcp('tools/list')).body.result.tools).toHaveLength(6);
+    // Six that read a book, six for AI layers, and the map window's own.
+    expect((await mcp('tools/list')).body.result.tools).toHaveLength(13);
 
     const modern = await worker.fetch(`${ORIGIN}/mcp`, {
       method: 'POST',
