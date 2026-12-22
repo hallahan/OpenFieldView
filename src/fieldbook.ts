@@ -53,6 +53,7 @@ import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
 import { latestVersions, planBookZip, STORED } from './bookzip';
 import { writeZip, type ZipFile } from './zip';
+import { qrSvg } from './qr';
 import { kindOf, packSignature } from '../worker/versions';
 
 export interface FieldBookHost {
@@ -1004,16 +1005,31 @@ export function initFieldBook(host: FieldBookHost) {
     if (!view) return;
     const { book } = view;
     const link = `${location.origin}${bookPath(book)}`;
+    // Share shows the crew all they need to open the book: the link, its QR code and the password.
+    const password = book.hasPassword ? (book.viewPassword ?? null) : null;
     $('#book-share-text').innerHTML = book.hasPassword
       ? 'Anyone with this link <strong>and the password</strong> can view this field book.'
-      : 'Anyone with this link can view this field book. Add a password below to keep it to the crew.';
-    $<HTMLInputElement>('#book-link').value = link;
+      : `Anyone with this link can view this field book.${book.owner ? ' Set a password under <strong>Settings</strong> to keep it to the crew.' : ''}`;
+    // Where it wraps, it wraps before a slash of the path, never inside the site's name or the code.
+    $('#book-link').innerHTML = esc(link).replace(/(?<!\/)\/(?!\/)/g, '<wbr>/');
+    // A password set before passwords were kept can't be shown until the owner sets it again.
+    $('#book-pass-item').hidden = !book.hasPassword || (!password && !book.owner);
+    $('#book-pass').textContent = password ?? 'Set it again under Settings to show it here.';
+    $('#book-pass').classList.toggle('unknown', !password);
+    $('#book-qr').innerHTML = qrSvg(link, `QR code for the link to ${book.name}`);
+    $('#book-qr-text').textContent = book.hasPassword
+      ? 'Point a phone’s camera at this code to open the field book, then type the password.'
+      : 'Point a phone’s camera at this code to open the field book.';
     $('#book-share').hidden = false;
     $('#book-settings-btn').hidden = !book.owner;
     if (!book.owner) return;
     $<HTMLInputElement>('#book-crs').value = projection?.input ?? '';
     $('#book-crs-presets').innerHTML = PRESETS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('');
-    $('#book-password-state').textContent = book.hasPassword ? 'A password is set. Type a new one to change it.' : 'No password: the link is all anyone needs.';
+    $('#book-password-state').textContent = !book.hasPassword
+      ? 'No password: the link is all anyone needs.'
+      : password
+        ? `The password is “${password}”. Type a new one to change it.`
+        : 'A password is set. Type a new one to change it.';
     $('#book-password-remove').hidden = !book.hasPassword;
   }
 
@@ -1421,12 +1437,13 @@ export function initFieldBook(host: FieldBookHost) {
     // Sharing and settings open from the top bar, like its other buttons (main.ts).
     $('#book-zip').addEventListener('click', () => void downloadAll());
     $('#book-copy').addEventListener('click', async () => {
-      const input = $<HTMLInputElement>('#book-link');
+      const link = $('#book-link');
       try {
-        await navigator.clipboard.writeText(input.value);
+        await navigator.clipboard.writeText(link.textContent ?? '');
         $('#book-copy').textContent = 'Copied';
       } catch {
-        input.select();
+        // No clipboard (an old browser, or a page not served over https): select it for the person to copy.
+        getSelection()?.selectAllChildren(link);
       }
     });
     $('#book-rename-form').addEventListener('submit', (e) => {

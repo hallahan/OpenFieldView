@@ -108,6 +108,14 @@ export const MIGRATIONS: string[][] = [
     // 'm'. Null until they choose, which shows US survey feet.
     `ALTER TABLE users ADD COLUMN units TEXT`,
   ],
+  [
+    // A book's view password as the owner typed it, so Share can show it to
+    // the crew beside the link and QR code. It's a simple word told out loud,
+    // not an account password, and only goes to those who can already open
+    // the book. view_pass_hash still checks it. Null for a password set
+    // before this was kept, until the owner sets it again.
+    `ALTER TABLE books ADD COLUMN view_pass TEXT`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();
