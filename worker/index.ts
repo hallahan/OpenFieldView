@@ -1590,10 +1590,10 @@ const BOOK_ADDRESS = /^\/b\/([a-z0-9]+)(?:\/(\d{4}-\d{2}-\d{2}))?\/?$/i;
 
 /** What a book's page needs: the book, and every version of its files, oldest first. Null when there's no such book. */
 async function pageBook(db: D1Database, id: string): Promise<{ row: BookRow; files: FileRow[] } | null> {
-  const row = await db.prepare('SELECT * FROM books WHERE id = ?').bind(id).first<BookRow>();
-  if (!row) return null;
-  const { results } = await db.prepare('SELECT * FROM files WHERE book_id = ? AND ready = 1 ORDER BY day, stamp, id').bind(id).all<FileRow>();
-  return { row, files: results };
+  // One trip to the database for both: the page waits on it before it starts.
+  const [books, files] = await db.batch([db.prepare('SELECT * FROM books WHERE id = ?').bind(id), db.prepare('SELECT * FROM files WHERE book_id = ? AND ready = 1 ORDER BY day, stamp, id').bind(id)]);
+  const row = (books.results as BookRow[])[0];
+  return row ? { row, files: files.results as FileRow[] } : null;
 }
 
 /** What a link to the book shows. */

@@ -97,8 +97,12 @@ const ARROW = 'sketch-arrow';
 /** A pin's picture is named for its color: sketch-pin-d6336c. */
 const PIN = 'sketch-pin-';
 /** Layers a tap is tried against: a shape is picked by its outline, so a big working area doesn't take every tap inside it. */
-const HIT_LAYERS = ['sketch-label', 'sketch-pin', 'sketch-dot', 'sketch-line'];
+const HIT_LAYERS = ['sketch-pin-label', 'sketch-pin', 'sketch-label', 'sketch-dot', 'sketch-line'];
+/** Layers of a tool in use, kept over the pins: the shape being drawn, a measurement. */
+const TOOL_LAYER = /^(sketch-draft-|measure-)/;
 const TAP = 12;
+/** How far from a pin's picture or label a tap still lands on it, ahead of what is under it. */
+const PIN_REACH = 3;
 
 const TOOLS: { name: ToolName | 'select'; label: string; title: string; icon: string }[] = [
   { name: 'select', label: 'Select', title: 'Tap something drawn to change it', icon: '<path d="M4 2l10 6.5-4.4 1L12 15l-2 1-2.4-5.4L4 13z"/>' },
@@ -142,6 +146,36 @@ export function sketchStyleLayers(): LayerSpecification[] {
       filter: ['==', ['get', 'draw'], 'dot'],
       paint: { 'circle-radius': 5.5, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
     },
+    {
+      id: 'sketch-label',
+      type: 'symbol',
+      source: SOURCE,
+      filter: ['all', ['==', ['get', 'draw'], 'label'], ['!', pin]],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['case', ['==', ['get', 'kind'], 'text'], 15, 13],
+        'text-max-width': 14,
+        'text-anchor': ['case', ['==', ['get', 'kind'], 'point'], 'top', 'center'],
+        'text-offset': ['case', ['==', ['get', 'kind'], 'point'], ['literal', [0, 0.7]], ['literal', [0, 0]]],
+        // A note for the crew is never dropped to make room for a street name.
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
+    },
+  ];
+}
+
+/**
+ * The pins and their labels: over everything else on the map, the job's
+ * points and lines and every file's layers included, so where to park is
+ * never hidden. Only a tool in use (a shape being drawn, a measurement) goes
+ * over them.
+ */
+export function pinStyleLayers(): LayerSpecification[] {
+  const pin: maplibregl.ExpressionSpecification = ['==', ['get', 'kind'], 'pin'];
+  return [
     // A pin stands on its place, its tip on the spot. Its picture is made in its color when the map first asks for it.
     {
       id: 'sketch-pin',
@@ -156,21 +190,20 @@ export function sketchStyleLayers(): LayerSpecification[] {
         'icon-ignore-placement': true,
       },
     },
+    // Its label in bold beside its head, where it reads like a place on a maps app.
     {
-      id: 'sketch-label',
+      id: 'sketch-pin-label',
       type: 'symbol',
       source: SOURCE,
-      filter: ['==', ['get', 'draw'], 'label'],
+      filter: ['all', ['==', ['get', 'draw'], 'label'], pin],
       layout: {
         'text-field': ['get', 'label'],
-        // A pin's label is bold beside its head, where it reads like a place on a maps app.
-        'text-font': ['case', pin, ['literal', ['Noto Sans Bold']], ['literal', ['Noto Sans Regular']]],
-        'text-size': ['case', ['==', ['get', 'kind'], 'text'], 15, pin, PIN_LABEL_SIZE, 13],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': PIN_LABEL_SIZE,
         'text-max-width': 14,
-        'text-anchor': ['case', ['==', ['get', 'kind'], 'point'], 'top', pin, 'left', 'center'],
-        'text-justify': 'auto',
-        'text-offset': ['case', ['==', ['get', 'kind'], 'point'], ['literal', [0, 0.7]], pin, ['literal', PIN_LABEL_OFFSET], ['literal', [0, 0]]],
-        // A note for the crew is never dropped to make room for a street name.
+        'text-anchor': 'left',
+        'text-justify': 'left',
+        'text-offset': PIN_LABEL_OFFSET,
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
@@ -405,9 +438,36 @@ export function initSketch(host: SketchHost) {
     map.addSource(DRAFT, { type: 'geojson', data: EMPTY, maxzoom: 24 });
     const before = host.above().find((id) => map.getLayer(id));
     for (const layer of sketchStyleLayers()) map.addLayer(layer, before);
+    for (const layer of pinStyleLayers()) map.addLayer(layer);
     for (const layer of draftStyleLayers()) map.addLayer(layer);
     return true;
   }
+
+  let raising = false;
+  /**
+   * Keep the pins on top: layers added since (a job opened, a file of the
+   * book shown, a surface made) go over them, so they are moved back up,
+   * under only the layers of a tool in use.
+   */
+  function raisePins() {
+    if (raising || !map.getLayer('sketch-pin') || !map.getLayer('sketch-pin-label')) return;
+    const order = map.getLayersOrder();
+    const rest = order.filter((id) => !TOOL_LAYER.test(id));
+    if (rest[rest.length - 2] === 'sketch-pin' && rest[rest.length - 1] === 'sketch-pin-label') return;
+    raising = true;
+    try {
+      map.moveLayer('sketch-pin');
+      map.moveLayer('sketch-pin-label');
+      // The layers of a tool in use go back over them, in the order they were in.
+      for (const id of order) if (TOOL_LAYER.test(id)) map.moveLayer(id);
+    } finally {
+      raising = false;
+    }
+  }
+  // Every change of the map's layers is a chance something went over them. Moving them changes the layers too, once.
+  map.on('styledata', () => {
+    if (styleReady) raisePins();
+  });
 
   /** The shape being drawn goes over everything, whatever was added to the map since. */
   function raiseDraft() {
@@ -1118,19 +1178,21 @@ export function initSketch(host: SketchHost) {
   // ------------------------------------------------------------ the map's taps and keys
 
   function featureAt(point: maplibregl.Point, ownOnly: boolean, pinsOnly = false) {
-    const ids = (pinsOnly ? ['sketch-pin'] : HIT_LAYERS).filter((id) => map.getLayer(id));
+    const ids = (pinsOnly ? ['sketch-pin', 'sketch-pin-label'] : HIT_LAYERS).filter((id) => map.getLayer(id));
     if (!ids.length) return undefined;
     const rank: Record<string, number> = { pin: 0, dot: 0, label: 0, line: 1, area: 1 };
+    // A pin on top of everything takes a tap on itself, not one beside it that may be meant for what is there.
+    const reach = pinsOnly ? PIN_REACH : TAP;
     return map
-      .queryRenderedFeatures([[point.x - TAP, point.y - TAP], [point.x + TAP, point.y + TAP]], { layers: ids })
+      .queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ids })
       .filter((f) => !ownOnly || f.properties.layer === 'own')
       .sort((a, b) => rank[a.properties.draw] - rank[b.properties.draw])[0];
   }
 
   /**
    * A tap on the map. True when the sketch took it. With `pinsOnly`, only a
-   * tap on a pin is taken: a pin stands up off the map, so a tap on it is for
-   * the pin even where the job's linework runs under it.
+   * tap on a pin or its label is taken: pins are drawn over everything, so a
+   * tap on one is for the pin, whatever is under it.
    */
   function handleClick(e: { point: maplibregl.Point; lngLat: maplibregl.LngLat }, pinsOnly = false): boolean {
     if (pinsOnly && active) return false;
