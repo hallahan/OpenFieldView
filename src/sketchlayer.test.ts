@@ -14,7 +14,7 @@ describe('the sketch on the map', () => {
 
   it('draws the fill under the line, the line under dots and labels, and the shape being drawn on top', () => {
     const ids = layers.map((l) => l.id);
-    const order = ['sketch-fill', 'sketch-glow', 'sketch-casing', 'sketch-line', 'sketch-arrows', 'sketch-dot', 'sketch-label', 'sketch-draft-fill', 'sketch-draft-line', 'sketch-draft-ring', 'sketch-draft-point'];
+    const order = ['sketch-fill', 'sketch-glow', 'sketch-casing', 'sketch-line', 'sketch-arrows', 'sketch-dot', 'sketch-pin', 'sketch-label', 'sketch-draft-fill', 'sketch-draft-line', 'sketch-draft-ring', 'sketch-draft-point', 'sketch-draft-pin'];
     expect(ids.filter((id) => order.includes(id))).toEqual(order);
   });
 
@@ -26,11 +26,12 @@ describe('the sketch on the map', () => {
         { id: 'c', kind: 'circle', frame: 'map', coords: [[0, 0]], radius: 10 },
         { id: 'd', kind: 'point', frame: 'map', coords: [[0, 0]] },
         { id: 'e', kind: 'text', frame: 'map', coords: [[0, 0]], label: 'Gate code 4411' },
+        { id: 'f', kind: 'pin', frame: 'map', coords: [[0, 0]], label: 'Park here', color: '#1c7ed6' },
       ],
     };
     const drawn = new Set(sketchGeoJson(sketch, (_, pos) => pos).data.features.map((f) => f.properties!.draw as string));
     const filters = JSON.stringify(sketchStyleLayers().map((l) => ('filter' in l ? l.filter : null)));
     for (const draw of drawn) expect(filters).toContain(`"${draw}"`);
-    expect([...drawn].sort()).toEqual(['area', 'dot', 'label', 'line']);
+    expect([...drawn].sort()).toEqual(['area', 'dot', 'label', 'line', 'pin']);
   });
 });

@@ -352,9 +352,9 @@ export const TOOLS: ToolSpec[] = [
     title: 'Draw on the map',
     description:
       "Draws on the map with the page's own typed commands, one per line, and opens the drawing bar so the person sees the result and can undo it. " +
-      'LINE (L) and POLYGON (POL) take points; RECTANGLE (REC) two opposite corners; CIRCLE (C) a center and a radius; POINT (PO) a place; TEXT (T) a place and then the words. ' +
+      'LINE (L) and POLYGON (POL) take points; RECTANGLE (REC) two opposite corners; CIRCLE (C) a center and a radius; POINT (PO) a place; PIN a place and then its label, for a place to go to such as where to park (a tap on a pin offers it in Google, Apple and Organic Maps); TEXT (T) a place and then the words. ' +
       "A point is `northing,easting` in the page's unit (no space after the comma), the name of one of the job's points, `@north,east` for a step from the last point, or `@distance<azimuth` (azimuth from grid north, as 45.5, 45-30-00 or N45-30E). " +
-      'Examples: `L 101 102 103`, `POL 5000,5000 5000,5100 5100,5100`, `REC 5000,5000 @100,50`, `C 101 25`, `T 101 Stay off the fresh concrete`. A `C` at the end of a line closes it into a polygon. ' +
+      'Examples: `L 101 102 103`, `POL 5000,5000 5000,5100 5100,5100`, `REC 5000,5000 @100,50`, `C 101 25`, `PIN 101 Park here`, `T 101 Stay off the fresh concrete`. A `C` at the end of a line closes it into a polygon. ' +
       'With no job open, places are `latitude,longitude`. `label` and `color` are put on everything these commands draw. ' +
       "In a field book the drawing stays on this device until the book's owner presses Save to the field book: that step is left to the person.",
     inputSchema: obj(
@@ -370,7 +370,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'list_drawn',
     title: 'What is drawn on the map',
-    description: "Lists what has been drawn on the map by hand (or by `draw`): each thing's id, kind, name, color, corners in the page's unit, and its length or area.",
+    description: "Lists what has been drawn on the map by hand (or by `draw`): each thing's id, kind, name, color, corners in the page's unit, its length or area, and for a pin the links that open it in a maps app.",
     inputSchema: obj({}),
     readOnly: true,
   },

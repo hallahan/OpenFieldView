@@ -8,6 +8,10 @@
 // become handles to drag, and the bar offers a name, a color, Reverse
 // direction and Delete.
 //
+// A pin marks a place to go to, such as where to park: it is drawn as a map
+// pin with its label beside it, and a tap on it offers to open the place in
+// Google Maps, Apple Maps or Organic Maps.
+//
 // The sketch being drawn is kept on the device as it changes. In a field
 // book its owner saves it into the book, as a file like any other, so the
 // crew sees it and each day's version is kept.
@@ -47,6 +51,7 @@ import {
   type Sketch,
   type SketchFeature,
 } from './sketch';
+import { mapLinks } from './maplinks';
 import { COMMAND_HELP, describeFeature, parseCommand, runInline, Tool, type ToolName, type ToolResult } from './sketchtool';
 import { esc } from './util';
 
@@ -89,13 +94,21 @@ export interface SketchKeeping {
 const SOURCE = 'sketch';
 const DRAFT = 'sketch-draft';
 const ARROW = 'sketch-arrow';
+/** A pin's picture is named for its color: sketch-pin-d6336c. */
+const PIN = 'sketch-pin-';
 /** Layers a tap is tried against: a shape is picked by its outline, so a big working area doesn't take every tap inside it. */
-const HIT_LAYERS = ['sketch-label', 'sketch-dot', 'sketch-line'];
+const HIT_LAYERS = ['sketch-label', 'sketch-pin', 'sketch-dot', 'sketch-line'];
 const TAP = 12;
 
 const TOOLS: { name: ToolName | 'select'; label: string; title: string; icon: string }[] = [
   { name: 'select', label: 'Select', title: 'Tap something drawn to change it', icon: '<path d="M4 2l10 6.5-4.4 1L12 15l-2 1-2.4-5.4L4 13z"/>' },
   { name: 'point', label: 'Point', title: 'POINT: tap where each point goes', icon: '<circle cx="9" cy="9" r="3.5"/>' },
+  {
+    name: 'pin',
+    label: 'Pin',
+    title: 'PIN: tap a place to go to, such as where to park, and give it a label',
+    icon: '<path fill-rule="evenodd" d="M9 1.3A5.6 5.6 0 0 0 3.4 6.9c0 4.2 5.6 9.8 5.6 9.8s5.6-5.6 5.6-9.8A5.6 5.6 0 0 0 9 1.3zm0 3.4a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z"/>',
+  },
   { name: 'line', label: 'Line', title: 'LINE: tap point after point, then Done', icon: '<path d="M3 14l5-8 4 5 3-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' },
   { name: 'polygon', label: 'Polygon', title: 'POLYGON: tap each corner, then Done', icon: '<path d="M3 7l6-4.5L15.5 7 13 15H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
   { name: 'rectangle', label: 'Rectangle', title: 'RECTANGLE: tap two opposite corners', icon: '<rect x="2.5" y="4.5" width="13" height="9" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
@@ -107,6 +120,7 @@ const TOOLS: { name: ToolName | 'select'; label: string; title: string; icon: st
 export function sketchStyleLayers(): LayerSpecification[] {
   const outlineOnly: maplibregl.FilterSpecification = ['in', ['get', 'draw'], ['literal', ['line', 'area']]];
   const none: maplibregl.FilterSpecification = ['==', ['get', 'id'], ''];
+  const pin: maplibregl.ExpressionSpecification = ['==', ['get', 'kind'], 'pin'];
   return [
     { id: 'sketch-fill', type: 'fill', source: SOURCE, filter: ['==', ['get', 'draw'], 'area'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12 } },
     // What is being changed glows.
@@ -128,6 +142,20 @@ export function sketchStyleLayers(): LayerSpecification[] {
       filter: ['==', ['get', 'draw'], 'dot'],
       paint: { 'circle-radius': 5.5, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
     },
+    // A pin stands on its place, its tip on the spot. Its picture is made in its color when the map first asks for it.
+    {
+      id: 'sketch-pin',
+      type: 'symbol',
+      source: SOURCE,
+      filter: ['==', ['get', 'draw'], 'pin'],
+      layout: {
+        'icon-image': ['concat', PIN, ['slice', ['get', 'color'], 1]],
+        'icon-anchor': 'bottom',
+        'icon-offset': [0, PIN_SHAPE.below],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    },
     {
       id: 'sketch-label',
       type: 'symbol',
@@ -135,11 +163,13 @@ export function sketchStyleLayers(): LayerSpecification[] {
       filter: ['==', ['get', 'draw'], 'label'],
       layout: {
         'text-field': ['get', 'label'],
-        'text-font': ['Noto Sans Regular'],
-        'text-size': ['case', ['==', ['get', 'kind'], 'text'], 15, 13],
+        // A pin's label is bold beside its head, where it reads like a place on a maps app.
+        'text-font': ['case', pin, ['literal', ['Noto Sans Bold']], ['literal', ['Noto Sans Regular']]],
+        'text-size': ['case', ['==', ['get', 'kind'], 'text'], 15, pin, PIN_LABEL_SIZE, 13],
         'text-max-width': 14,
-        'text-anchor': ['case', ['==', ['get', 'kind'], 'point'], 'top', 'center'],
-        'text-offset': ['case', ['==', ['get', 'kind'], 'point'], ['literal', [0, 0.7]], ['literal', [0, 0]]],
+        'text-anchor': ['case', ['==', ['get', 'kind'], 'point'], 'top', pin, 'left', 'center'],
+        'text-justify': 'auto',
+        'text-offset': ['case', ['==', ['get', 'kind'], 'point'], ['literal', [0, 0.7]], pin, ['literal', PIN_LABEL_OFFSET], ['literal', [0, 0]]],
         // A note for the crew is never dropped to make room for a street name.
         'text-allow-overlap': true,
         'text-ignore-placement': true,
@@ -154,10 +184,11 @@ export function sketchStyleLayers(): LayerSpecification[] {
  * the map so a corner tapped on a survey point isn't hidden under it. Each
  * corner is a dot, the first one filled, and the one just tapped has a ring
  * around it: on a touch screen there is no pointer to follow, so the dots are
- * how a tap is seen to land.
+ * how a tap is seen to land. A pin being placed is shown as the pin.
  */
 export function draftStyleLayers(): LayerSpecification[] {
-  const corner: maplibregl.FilterSpecification = ['==', ['geometry-type'], 'Point'];
+  const pin: maplibregl.ExpressionSpecification = ['==', ['get', 'pin'], true];
+  const corner: maplibregl.FilterSpecification = ['all', ['==', ['geometry-type'], 'Point'], ['!', pin]];
   const first: maplibregl.ExpressionSpecification = ['==', ['get', 'at'], 'first'];
   return [
     { id: 'sketch-draft-fill', type: 'fill', source: DRAFT, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.1 } },
@@ -170,6 +201,13 @@ export function draftStyleLayers(): LayerSpecification[] {
       source: DRAFT,
       filter: corner,
       paint: { 'circle-radius': ['case', first, 7, 6], 'circle-color': ['case', first, ['get', 'color'], '#fff'], 'circle-stroke-color': ['case', first, '#fff', ['get', 'color']], 'circle-stroke-width': 3 },
+    },
+    {
+      id: 'sketch-draft-pin',
+      type: 'symbol',
+      source: DRAFT,
+      filter: ['all', ['==', ['geometry-type'], 'Point'], pin],
+      layout: { 'icon-image': ['concat', PIN, ['slice', ['get', 'color'], 1]], 'icon-anchor': 'bottom', 'icon-offset': [0, PIN_SHAPE.below], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
     },
   ];
 }
@@ -195,6 +233,62 @@ function arrowImage(ratio: number): ImageData | undefined {
   ctx.fill();
   return ctx.getImageData(0, 0, size, size);
 }
+
+/**
+ * A pin's shape in CSS pixels: a round head on a point, with room around it
+ * for its shadow. The tip is `below` pixels above the picture's foot.
+ */
+const PIN_SHAPE = { width: 24, height: 32, pad: 3, radius: 10.5, below: 3 + 1 };
+const PIN_HEAD_Y = PIN_SHAPE.pad + 1.5 + PIN_SHAPE.radius;
+const PIN_TIP_Y = PIN_SHAPE.pad + PIN_SHAPE.height - 1;
+const PIN_LABEL_SIZE = 14;
+/** The label's left end, in ems: just right of the head, level with its middle. */
+const PIN_LABEL_OFFSET: [number, number] = [(PIN_SHAPE.radius + 6) / PIN_LABEL_SIZE, -(PIN_TIP_Y - PIN_HEAD_Y) / PIN_LABEL_SIZE];
+
+/** A map pin in a color, with a white edge, a white dot in its head and a soft shadow. */
+function pinImage(color: string, ratio: number): ImageData | undefined {
+  const { width, height, pad, radius: r } = PIN_SHAPE;
+  const canvas = document.createElement('canvas');
+  canvas.width = (width + 2 * pad) * ratio;
+  canvas.height = (height + 2 * pad) * ratio;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return undefined;
+  ctx.scale(ratio, ratio);
+  const cx = pad + width / 2;
+  const cy = PIN_HEAD_Y;
+  const tip = PIN_TIP_Y;
+  ctx.beginPath();
+  ctx.moveTo(cx, tip);
+  ctx.bezierCurveTo(cx - r * 0.3, tip - (tip - cy) * 0.4, cx - r, cy + r * 0.8, cx - r, cy);
+  ctx.arc(cx, cy, r, Math.PI, 0);
+  ctx.bezierCurveTo(cx + r, cy + r * 0.8, cx + r * 0.3, tip - (tip - cy) * 0.4, cx, tip);
+  ctx.closePath();
+  // The shadow isn't scaled with the drawing.
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 3 * ratio;
+  ctx.shadowOffsetY = 1 * ratio;
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.38, 0, 2 * Math.PI);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+/** Where a pin's pop-up hangs from it: under its tip, or over its head. */
+const PIN_POPUP_OFFSET: Record<maplibregl.PositionAnchor, [number, number]> = (() => {
+  const below: [number, number] = [0, 2];
+  const above: [number, number] = [0, -(PIN_SHAPE.height + 2)];
+  const side = PIN_SHAPE.width / 2 + 2;
+  const middle = -PIN_SHAPE.height / 2;
+  return { top: below, 'top-left': below, 'top-right': below, bottom: above, 'bottom-left': above, 'bottom-right': above, left: [side, middle], right: [-side, middle], center: [0, middle] };
+})();
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -280,6 +374,28 @@ export function initSketch(host: SketchHost) {
 
   const current = () => own.features.find((f) => f.id === selected);
 
+  /** Where a pin is, [longitude, latitude], for a maps app: nothing on the plain grid of assumed coordinates, where latitude and longitude mean nothing. */
+  function whereOnMap(f: SketchFeature): [number, number] | undefined {
+    return host.plain() ? undefined : place(f.frame, f.coords[0]);
+  }
+
+  /**
+   * Links that open a pin in Google Maps, Apple Maps and Organic Maps: three
+   * buttons side by side, each name on two lines, so they fit a pop-up on a
+   * phone and stay big enough for a finger.
+   */
+  function openIn(f: SketchFeature): string {
+    const at = f.kind === 'pin' ? whereOnMap(f) : undefined;
+    if (!at) return '';
+    const apps = mapLinks(at[1], at[0], f.label ?? 'Pin').map(
+      (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${l.app
+        .split(' ')
+        .map((word) => `<span>${esc(word)}</span>`)
+        .join(' ')}</a>`,
+    );
+    return `<span class="open-in-label">Open in</span><span class="open-in-apps">${apps.join('')}</span>`;
+  }
+
   // ------------------------------------------------------------ drawing it on the map
 
   function ensureLayers(): boolean {
@@ -304,8 +420,17 @@ export function initSketch(host: SketchHost) {
     const image = arrowImage(ratio);
     if (image) map.addImage(ARROW, image, { pixelRatio: ratio });
   }
+  /** A pin's picture, made the first time the map wants one in its color. */
+  function addPin(id: string) {
+    const color = `#${id.slice(PIN.length)}`;
+    if (map.hasImage(id) || !/^#[0-9a-f]{6}$/i.test(color)) return;
+    const ratio = Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
+    const image = pinImage(color, ratio);
+    if (image) map.addImage(id, image, { pixelRatio: ratio });
+  }
   map.on('styleimagemissing', (e) => {
     if (e.id === ARROW) addArrow();
+    else if (e.id.startsWith(PIN)) addPin(e.id);
   });
 
   function redraw() {
@@ -341,7 +466,8 @@ export function initSketch(host: SketchHost) {
       if (ring.length >= 3) features.push({ type: 'Feature', properties: { color }, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
       if (line.length >= 2) features.push({ type: 'Feature', properties: { color }, geometry: { type: 'LineString', coordinates: line } });
       const corners = on(shape.points);
-      corners.forEach((p, i) => features.push({ type: 'Feature', properties: { color, at: i === 0 && corners.length > 1 ? 'first' : 'corner', last: i === corners.length - 1 }, geometry: { type: 'Point', coordinates: p } }));
+      const pin = tool.name === 'pin';
+      corners.forEach((p, i) => features.push({ type: 'Feature', properties: { color, at: i === 0 && corners.length > 1 ? 'first' : 'corner', last: i === corners.length - 1, pin }, geometry: { type: 'Point', coordinates: p } }));
     }
     source.setData({ type: 'FeatureCollection', features });
   }
@@ -381,6 +507,13 @@ export function initSketch(host: SketchHost) {
     redraw();
     const measure = document.getElementById('draw-measure');
     if (measure) measure.textContent = describeFeature(next, host.unit());
+    refreshOpenIn(next);
+  }
+
+  /** A picked pin's links follow it as it is dragged or renamed. */
+  function refreshOpenIn(f: SketchFeature) {
+    const el = document.getElementById('draw-open');
+    if (el) el.innerHTML = openIn(f);
   }
 
   function dragEnd() {
@@ -793,7 +926,9 @@ export function initSketch(host: SketchHost) {
     cmd.placeholder = !step
       ? 'Command, or ? for the list'
       : step.expects === 'text'
-        ? 'The note'
+        ? tool!.name === 'pin'
+          ? 'Its label'
+          : 'The note'
         : step.expects === 'radius'
           ? `Radius in ${host.unit().label}, or a point`
           : toolFrame === 'grid'
@@ -826,10 +961,13 @@ export function initSketch(host: SketchHost) {
     const f = current();
     if (f) {
       const corner = vertex !== undefined && f.coords.length > 1;
+      const named = f.kind === 'text' ? 'The note' : f.kind === 'pin' ? 'Label, such as Park here' : 'Name or note';
+      const links = openIn(f);
       el.innerHTML = `<p class="draw-what" id="draw-measure">${esc(describeFeature(f, host.unit()))}</p>
         <div class="draw-edit">
-          <input id="draw-label" type="text" maxlength="500" autocomplete="off" placeholder="${f.kind === 'text' ? 'The note' : 'Name or note'}" aria-label="${f.kind === 'text' ? 'The note' : 'Name or note'}" value="${esc(f.label ?? '')}" />
+          <input id="draw-label" type="text" maxlength="500" autocomplete="off" placeholder="${named}" aria-label="${named}" value="${esc(f.label ?? '')}" />
         </div>
+        ${links ? `<div class="open-in" id="draw-open">${links}</div>` : ''}
         <div class="draw-actions">
           ${canReverse(f) ? '<button type="button" data-act="reverse" title="Run the line the other way (REVERSE)">Reverse direction</button>' : ''}
           ${corner ? `<button type="button" data-act="corner" ${f.coords.length <= LEAST[f.kind] ? 'disabled' : ''}>Remove corner ${vertex! + 1}</button>` : ''}
@@ -897,8 +1035,16 @@ export function initSketch(host: SketchHost) {
         return;
       }
       switch (b.dataset.act) {
-        case 'finish':
+        case 'finish': {
+          // A pin's label typed in the box counts, whether Done or the keyboard's Go finishes it.
+          const cmd = $<HTMLInputElement>('#draw-cmd');
+          if (tool?.step().expects === 'text' && cmd.value.trim()) {
+            const line = cmd.value;
+            cmd.value = '';
+            return command(line);
+          }
           return tool && took(tool.finish());
+        }
         case 'closeshape':
           return tool && took(tool.close());
         case 'unpick':
@@ -945,11 +1091,13 @@ export function initSketch(host: SketchHost) {
       const label = input.value.trim();
       // A note is its words: it keeps the last ones rather than become nothing.
       if (f.kind === 'text' && !label) return;
-      own = replaceFeature(own, { ...f, label: label || undefined });
+      const next = { ...f, label: label || undefined };
+      own = replaceFeature(own, next);
       dirty = true;
       persist();
       redraw();
       renderKeep();
+      refreshOpenIn(next);
     });
 
     $('#draw-command').addEventListener('submit', (e) => {
@@ -963,18 +1111,23 @@ export function initSketch(host: SketchHost) {
 
   // ------------------------------------------------------------ the map's taps and keys
 
-  function featureAt(point: maplibregl.Point, ownOnly: boolean) {
-    const ids = HIT_LAYERS.filter((id) => map.getLayer(id));
+  function featureAt(point: maplibregl.Point, ownOnly: boolean, pinsOnly = false) {
+    const ids = (pinsOnly ? ['sketch-pin'] : HIT_LAYERS).filter((id) => map.getLayer(id));
     if (!ids.length) return undefined;
-    const rank: Record<string, number> = { dot: 0, label: 0, line: 1, area: 1 };
+    const rank: Record<string, number> = { pin: 0, dot: 0, label: 0, line: 1, area: 1 };
     return map
       .queryRenderedFeatures([[point.x - TAP, point.y - TAP], [point.x + TAP, point.y + TAP]], { layers: ids })
       .filter((f) => !ownOnly || f.properties.layer === 'own')
       .sort((a, b) => rank[a.properties.draw] - rank[b.properties.draw])[0];
   }
 
-  /** A tap on the map. True when the sketch took it. */
-  function handleClick(e: { point: maplibregl.Point; lngLat: maplibregl.LngLat }): boolean {
+  /**
+   * A tap on the map. True when the sketch took it. With `pinsOnly`, only a
+   * tap on a pin is taken: a pin stands up off the map, so a tap on it is for
+   * the pin even where the job's linework runs under it.
+   */
+  function handleClick(e: { point: maplibregl.Point; lngLat: maplibregl.LngLat }, pinsOnly = false): boolean {
+    if (pinsOnly && active) return false;
     if (active) {
       if (tool) {
         const at = pickNamed(e.point, e.lngLat, toolFrame);
@@ -987,7 +1140,7 @@ export function initSketch(host: SketchHost) {
       select(hit ? String(hit.properties.id) : undefined);
       return true;
     }
-    const hit = featureAt(e.point, false);
+    const hit = featureAt(e.point, false, pinsOnly);
     if (!hit) return false;
     const id = String(hit.properties.id);
     const f = (hit.properties.layer === 'own' ? own : layers.get(String(hit.properties.layer)))?.features.find((x) => x.id === id);
@@ -996,13 +1149,41 @@ export function initSketch(host: SketchHost) {
     el.className = 'context-popup';
     // What is drawn here can be deleted without opening Draw: not another sketch file's, nor on an earlier day's page.
     const mine = hit.properties.layer === 'own' && keeping.editable;
-    el.innerHTML = `${f.label ? `<strong>${esc(f.label)}</strong>` : ''}<div>${esc(describeFeature(f, host.unit()))}</div><div class="muted">Drawn on the map${hit.properties.layer === 'own' ? '' : ` · ${esc(String(hit.properties.layer))}`}</div>${
-      mine ? '<div class="popup-actions"><button type="button" class="danger" data-act="delete">Delete</button></div>' : ''
-    }`;
+    const from = hit.properties.layer === 'own' ? '' : ` · ${esc(String(hit.properties.layer))}`;
+    // A pin is a place to go to: the way there comes first.
+    const links = openIn(f);
+    const about =
+      f.kind === 'pin'
+        ? `${links ? `<div class="open-in">${links}</div>` : ''}<div class="muted">Pin drawn on the map${from}</div>`
+        : `<div>${esc(describeFeature(f, host.unit()))}</div><div class="muted">Drawn on the map${from}</div>`;
+    el.innerHTML = `${f.label ? `<strong>${esc(f.label)}</strong>` : ''}${about}${mine ? '<div class="popup-actions"><button type="button" class="danger" data-act="delete">Delete</button></div>' : ''}`;
     el.querySelector('[data-act="delete"]')?.addEventListener('click', () => void deleteOnMap(f, el));
     popup?.remove();
-    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '280px', focusAfterOpen: false, anchor: anchorFor(e.point) }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
+    // A pin's pop-up hangs from the pin, above its head or below its tip, so the pin stays in sight.
+    const pinAt = f.kind === 'pin' ? place(f.frame, f.coords[0]) : undefined;
+    const anchor = anchorFor(pinAt ? map.project(pinAt) : e.point);
+    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '280px', focusAfterOpen: false, anchor, ...(pinAt ? { offset: PIN_POPUP_OFFSET } : {}) })
+      .setLngLat(pinAt ?? e.lngLat)
+      .setDOMContent(el)
+      .addTo(map);
+    keepInView(popup);
     return true;
+  }
+
+  /**
+   * Move the map, when it must, so a pop-up isn't cut off at its edge. On a
+   * phone with the menu open the map can be shorter than a pin's pop-up is
+   * tall: then the pop-up's top is shown.
+   */
+  function keepInView(p: maplibregl.Popup) {
+    const box = p.getElement().getBoundingClientRect();
+    const edge = map.getContainer().getBoundingClientRect();
+    const gap = 8;
+    const shift = (start: number, end: number, from: number, to: number) =>
+      end - start + 2 * gap > to - from || start < from + gap ? start - from - gap : end > to - gap ? end - to + gap : 0;
+    const dx = shift(box.left, box.right, edge.left, edge.right);
+    const dy = shift(box.top, box.bottom, edge.top, edge.bottom);
+    if (dx || dy) map.panBy([dx, dy], { duration: 250 });
   }
 
   /** Where a pop-up hangs from a tap: toward the middle of the map, clear of the buttons over its top. */
@@ -1276,6 +1457,8 @@ export function initSketch(host: SketchHost) {
     },
     /** Move the map to hold everything drawn. */
     zoomToDrawn: () => zoomTo(),
+    /** Where a pin or point is on the map, [longitude, latitude], when latitude and longitude mean something here. */
+    whereOnMap,
     /** What a tool that is part way through a shape is asking for next. */
     waiting: (): string | undefined => tool?.step().prompt,
     /** Put away a shape that is part way drawn. */

@@ -470,8 +470,12 @@ const SECTIONS: Section[] = [
             The tools take the place of the left panel while you draw (on a phone, of the menu under the map), so the whole map is clear to draw on.
           </li>
           <li>
-            <strong>Tools</strong>: point, line, polygon, rectangle, circle and note. Tap the map for each point, then <strong>Done</strong>. Each corner is marked
+            <strong>Tools</strong>: point, pin, line, polygon, rectangle, circle and note. Tap the map for each point, then <strong>Done</strong>. Each corner is marked
             as you tap it, and the tools say how many there are so far. A tap beside one of the job's points takes its exact coordinates.
+          </li>
+          <li>
+            <strong>Pin</strong> marks a place to go to, such as where to park: tap where it goes and type its label. Anyone who taps the pin can open the place in{' '}
+            <strong>Google Maps</strong>, <strong>Apple Maps</strong> or <strong>Organic Maps</strong> to get there.
           </li>
           <li>
             <strong>Select</strong> to pick something: drag its handles to reshape it, give it a name and one of seven colors, <strong>Reverse direction</strong>,
@@ -513,6 +517,12 @@ const SECTIONS: Section[] = [
                 <K>T 101 Stay off the fresh concrete</K>
               </td>
               <td>a note at point 101</td>
+            </tr>
+            <tr>
+              <td>
+                <K>PIN 101 Park here</K>
+              </td>
+              <td>a pin at point 101 labeled Park here</td>
             </tr>
             <tr>
               <td>
