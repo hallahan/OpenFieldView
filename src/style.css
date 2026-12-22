@@ -1135,7 +1135,7 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .ai-row .check { flex: 1; min-width: 0; }
 .ai-row .icon-btn { margin: -3px -4px 0 0; }
 .ai-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.ai-name .ai-mark { align-self: center; }
+.ai-name .ai-mark { align-self: flex-start; margin-top: .2em; }
 .ai-sub { margin: 2px 0 0 24px; font: 13px/1.35 var(--font-sans); }
 .ai-layer.waiting .ai-sub { margin-left: 0; }
 .ai-strength { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 24px; font: 13px var(--font-sans); color: var(--muted); }

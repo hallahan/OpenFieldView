@@ -252,7 +252,7 @@ export function initAiLayers(host: AiHost) {
         { id: `${s}-path`, type: 'line', source: s, filter: ['==', ['get', 'kind'], 'path'], paint: { 'line-color': AI_COLOR, 'line-width': 2, 'line-dasharray': [2, 1.5] } },
         { id: `${s}-ring`, type: 'circle', source: s, filter: point, paint: { 'circle-radius': 12, 'circle-color': AI_COLOR, 'circle-opacity': 0.12, 'circle-stroke-color': AI_COLOR, 'circle-stroke-width': 2.5 } },
         { id: `${s}-gone`, type: 'symbol', source: s, filter: ['==', ['get', 'kind'], 'deleted'], layout: { 'text-field': '\u00d7', 'text-font': FONT, 'text-size': 24, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': AI_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } },
-        { id: `${s}-badge`, type: 'symbol', source: s, filter: point, layout: { 'icon-image': 'ai-badge', 'icon-offset': [11, -11], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
+        { id: `${s}-badge`, type: 'symbol', source: s, filter: point, layout: { 'icon-image': 'ai-badge', 'icon-offset': [...MARK_OFFSET], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
       ],
       undefined,
     );
@@ -413,16 +413,30 @@ export function initAiLayers(host: AiHost) {
     if (f) showPopup(at, featureHtml(l, f.properties ?? {}));
   }
 
-  /** A tap on the AI mark at the corner of a survey point: what the AI copy changed there. The point itself stays the job's to answer for. */
+  /** Where the AI mark sits from its point, in pixels: up and to the right, clear of the point itself. */
+  const MARK_OFFSET = [11, -11] as const;
+
+  /**
+   * A tap on the AI mark at the corner of a survey point: what the AI copy
+   * changed there. Worked out from where the mark is drawn, so a tap on the
+   * point itself stays the job's to answer for.
+   */
   function handleMark(point: maplibregl.Point): boolean {
     if (!ctx) return false;
-    const ids = [...drawn.values()].flatMap((d) => d.ids).filter((id) => id.endsWith('-badge') && map.getLayer(id));
-    if (!ids.length) return false;
-    const hit = map.queryRenderedFeatures([[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]], { layers: ids })[0];
-    const layer = hit && ctx.layers.find((l) => l.id === hit.properties._layer);
-    if (!hit || !layer) return false;
-    void showFeature(layer, Number(hit.properties._i), map.unproject(point));
-    return true;
+    const reach = window.matchMedia('(pointer: coarse)').matches ? 14 : 10;
+    for (const l of shown()) {
+      if (l.kind !== 'points' || !drawn.get(l.id)?.ids.length) continue;
+      const changes = l.meta.copy?.changes ?? [];
+      for (let i = 0; i < changes.length; i++) {
+        const c = changes[i];
+        if (c.lat === undefined || c.lon === undefined) continue;
+        const at = map.project([c.lon, c.lat]);
+        if (Math.hypot(at.x + MARK_OFFSET[0] - point.x, at.y + MARK_OFFSET[1] - point.y) > reach) continue;
+        showPopup([c.lon, c.lat], changeHtml(l, c));
+        return true;
+      }
+    }
+    return false;
   }
 
   function handleClick(point: maplibregl.Point, tolerance: number): boolean {

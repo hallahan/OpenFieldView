@@ -1413,10 +1413,10 @@ function mcpBackend(c: Ctx): McpBackend {
         await allow(db, misses, MCP_MAX_MISSES, 600);
         throw new ToolError(`There is no field book at ${origin}/b/${code}. Check the address with the person: the code is the six letters and digits after /b/. The book may also have been deleted.`);
       }
-      let access: string | undefined;
+      // What stands in for the password from here on: also what lets the map window in the chat fetch the book's AI images.
+      const access = book.view_pass_hash ? await unlockValue(db, book) : undefined;
       // The book's AI key opens it as its view password does.
-      if (book.view_pass_hash && !(await keyOpens(db, book.id, key))) {
-        access = await unlockValue(db, book);
+      if (access && book.view_pass_hash && !(await keyOpens(db, book.id, key))) {
         if (!password) throw new ToolError('This field book has a view password. Ask the person for it and pass it as `password`.');
         if (!(await sameSecret(password, access))) {
           // Only wrong passwords are counted, so an assistant that passes the right one every time is never held up.

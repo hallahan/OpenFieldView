@@ -166,7 +166,7 @@ export function aboutAiLayers(bookName: string, entries: AiZipEntry[], bookFolde
     '',
   ];
   for (const { layer, folder } of entries) {
-    lines.push(`${folder.slice(bookFolder.length + 1 + AI_FOLDER.length + 1)}`, `  ${KIND_WORDS[layer.kind] ?? layer.kind}. Made by ${layer.madeBy} on ${when(layer.createdAt)}${layer.updatedAt !== layer.createdAt ? `, changed ${when(layer.updatedAt)}` : ''}.`);
+    lines.push(`${folder.slice(bookFolder.length + 1 + AI_FOLDER.length + 1)}`, `  ${KIND_WORDS[layer.kind] ?? layer.kind}. Made by ${layer.madeBy} on ${when(layer.createdAt)}${when(layer.updatedAt) !== when(layer.createdAt) ? `, changed ${when(layer.updatedAt)}` : ''}.`);
     const p = layer.meta.image?.placement;
     if (p?.method === 'control points' && p.rms !== undefined) lines.push(`  Placed by ${p.residuals?.length ?? 0} control points (${p.fit}). Misfit: ${p.rms} rms, ${p.worst} at worst, in ${UNIT_WORDS[p.unit] ?? p.unit}.`);
     if (p?.method === 'corners') lines.push('  Placed by its corners.');
