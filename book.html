@@ -201,6 +201,14 @@
             <div id="book-flash" role="status"></div>
             <div id="book-empty" hidden></div>
             <ul id="book-files"></ul>
+            <!-- Everything at once, as one zip: what most visitors come for, so a button of its own straight under the files. -->
+            <div id="book-zip-row" hidden>
+              <button id="book-zip" type="button" title="The latest version of every file in the field book, side by side in one zip, ready to unzip on the data collector">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5" /><path d="m7 10.5 5 5 5-5" /><path d="M4.5 17v2.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V17" /></svg>
+                <span class="zip-words"><span class="zip-name">Download all as a zip</span><span class="zip-what"></span></span>
+              </button>
+              <p id="book-zip-note" class="muted" role="status"></p>
+            </div>
             <details id="book-photos" hidden>
               <summary>Photos</summary>
               <div id="book-photo-grid"></div>
@@ -217,10 +225,6 @@
               <p id="book-update-chrome" class="muted book-add-hint" hidden></p>
               <p class="muted book-add-hint">Job files, points files, drawings, map layers and photos. Add the job's folder again each day: only what's new is sent.</p>
               <div id="book-upload" hidden></div>
-            </div>
-            <div id="book-zip-row" hidden>
-              <button id="book-zip" type="button" class="link" title="The latest version of every file in the field book, side by side in one zip, ready to unzip on the data collector"></button>
-              <p id="book-zip-note" class="muted" role="status"></p>
             </div>
           </section>
 
@@ -290,6 +294,15 @@
             <ul id="drawing-list"></ul>
           </section>
 
+          <section id="labels-row" class="layer-group">
+            <div class="section-label">Point labels</div>
+            <div id="label-toggles">
+              <label class="check"><input type="checkbox" data-label="name" /><span>Name</span></label>
+              <label class="check"><input type="checkbox" data-label="code" /><span>Code</span></label>
+              <label class="check"><input type="checkbox" data-label="elevation" /><span>Elevation</span></label>
+            </div>
+          </section>
+
           <section id="fxl-row" class="layer-group">
             <input id="fxl-input" type="file" hidden />
             <div class="section-label">Linework</div>
@@ -308,6 +321,18 @@
             </div>
           </section>
 
+          <section id="observations-row" class="layer-group" hidden>
+            <div class="section-label">Field measurements</div>
+            <label id="shots-row" class="check" hidden>
+              <input id="shots-toggle" type="checkbox" />
+              <span><span class="line-key shot"></span>Total station shots <span id="shots-count" class="muted"></span></span>
+            </label>
+            <label id="baselines-row" class="check" hidden>
+              <input id="baselines-toggle" type="checkbox" />
+              <span><span class="line-key baseline"></span>GNSS baselines <span id="baselines-count" class="muted"></span></span>
+            </label>
+          </section>
+
           <section id="dtm-row" class="layer-group" hidden>
             <div class="section-label">Surface</div>
             <p id="dtm-status"></p>
@@ -324,18 +349,6 @@
               <p class="dtm-hint">Tilt the map, or press 3D, to see the surface and the land around it in 3D.</p>
             </div>
             <div id="dtm-crossings"></div>
-          </section>
-
-          <section id="observations-row" class="layer-group" hidden>
-            <div class="section-label">Field measurements</div>
-            <label id="shots-row" class="check" hidden>
-              <input id="shots-toggle" type="checkbox" />
-              <span><span class="line-key shot"></span>Total station shots <span id="shots-count" class="muted"></span></span>
-            </label>
-            <label id="baselines-row" class="check" hidden>
-              <input id="baselines-toggle" type="checkbox" />
-              <span><span class="line-key baseline"></span>GNSS baselines <span id="baselines-count" class="muted"></span></span>
-            </label>
           </section>
         </div>
       </aside>
@@ -382,6 +395,10 @@
         </button>
         <button id="locate-me" class="map-tool icon-tool" type="button" aria-label="Find my location" title="Find my location">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" /></svg>
+        </button>
+        <!-- Wide screens: puts the features and job info on the right away, for more of the map, and brings them back. -->
+        <button id="features-toggle" class="map-tool" type="button" aria-controls="features" aria-expanded="true">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="M15 4.5v15" /><path class="feat-hide" d="m7.5 9.5 2.5 2.5-2.5 2.5" /><path class="feat-show" d="m11 9.5-2.5 2.5 2.5 2.5" /></svg><span>Features</span>
         </button>
       </div>
 
@@ -441,7 +458,6 @@
             <button id="place-done" class="primary">Done</button>
           </div>
         </div>
-        <div id="measure-bar" role="region" aria-label="Measuring" hidden></div>
         <div id="book-lock" hidden>
           <form class="lock-card">
             <img src="/field-book.svg" alt="" />
@@ -468,6 +484,12 @@
           <p id="features-empty" class="muted">Open a job file to list its points and lines here. Tap one on the map for its details.</p>
           <section id="tab-points" class="tab" hidden>
             <div id="point-list" class="tab">
+              <!-- What kind of thing is listed: the job's points, its lines, or everything else on the map. -->
+              <div id="feature-kinds" class="subtabs" role="group" aria-label="Show">
+                <button type="button" data-kind="points" class="active" aria-pressed="true">Points<b class="n"></b></button>
+                <button type="button" data-kind="lines" aria-pressed="false">Lines<b class="n"></b></button>
+                <button type="button" data-kind="other" aria-pressed="false">Other<b class="n"></b></button>
+              </div>
               <div class="points-tools">
                 <input id="search" type="search" placeholder="Filter by name or code" />
                 <div id="color-by" class="segmented" title="Color points by">
@@ -475,10 +497,19 @@
                   <button data-color-by="type">Type</button>
                 </div>
               </div>
-              <table id="points-table">
+              <table id="points-table" class="feature-table">
                 <thead><tr><th>Name</th><th>Code</th></tr></thead>
                 <tbody></tbody>
               </table>
+              <table id="lines-table" class="feature-table" hidden>
+                <thead><tr><th>Code</th><th class="num">Grid length</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <table id="other-table" class="feature-table" hidden>
+                <thead><tr><th>Name</th><th class="num">What</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <p id="kind-empty" class="muted" hidden></p>
             </div>
             <!-- Properties of the selected point, shown in place of the list. -->
             <div id="point-detail" hidden></div>
@@ -490,6 +521,8 @@
 
       <!-- Drawing: the tools take the left panel's place while drawing (under the map on a phone), so the whole map is clear to draw on. Filled in by src/sketchlayer.ts. -->
       <div id="draw-bar" role="region" aria-label="Drawing" hidden></div>
+      <!-- Measuring: the bearing and distances take the left panel's place too (under the map on a phone). Filled in by src/measuretool.ts. -->
+      <div id="measure-bar" role="region" aria-label="Measuring" hidden></div>
 
       <!-- Phones: the panels, always at the foot of the screen. Each opens the menu on itself, or puts it away. -->
       <nav id="dock" aria-label="Panels">
