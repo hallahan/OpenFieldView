@@ -45,6 +45,12 @@ export const KNOWN: Assistant[] = [
  */
 export const LINKED: Assistant['id'][] = ['claude', 'chatgpt', 'gemini'];
 export const ASSISTANTS: Assistant[] = LINKED.map((id) => KNOWN.find((a) => a.id === id)!);
+/**
+ * The one shown first and filled, with "Recommended" on its button. Its link
+ * fills the message in, it takes the connector on every plan, the free one
+ * included, and it is among the apps that show a connector's window in the chat.
+ */
+export const PREFERRED: Assistant['id'] = 'claude';
 
 export interface BookIntro {
   /** The book's address. */

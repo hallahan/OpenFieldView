@@ -12,7 +12,7 @@ import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type Imag
 import type { Feature, FeatureCollection } from 'geojson';
 import { aboutAiLayers, AI_FOLDER, changesText, featuresKml, imageKml, planAiZip, pointsCsv, STYLE_KEYS, worldFile, worldFileExt } from './aiexport';
 import { AI_COLOR, cleanColor, UNIT_WORDS, type AiLayer, type FeatureCollectionLike, type PointChange } from './aigeo';
-import { afterOpening, ASSISTANTS, bookMessage } from './aiopen';
+import { afterOpening, ASSISTANTS, bookMessage, PREFERRED } from './aiopen';
 import { aiLayerUrl, api, type AiKey } from './api';
 import { decodePoints } from './pointtable';
 import { esc, formatBytes } from './util';
@@ -519,12 +519,13 @@ export function initAiLayers(host: AiHost) {
 
   const message = (key?: string) => (ctx ? bookMessage({ link: ctx.book.link, name: ctx.book.name, password: ctx.book.password, key, origin: location.origin }) : '');
 
-  /** The four buttons that open an assistant on this book. `withKey`: the message carries the book's AI key. */
+  /** The buttons that open an assistant on this book, the recommended one first. `withKey`: the message carries the book's AI key. */
   function openButtons(withKey: boolean): string {
     const text = message(withKey ? keys[keys.length - 1]?.key : undefined);
     // Links, not buttons that open a window: a browser never blocks a link, and the press copies the message on its way.
     return `<div class="ai-open" data-with-key="${withKey ? 1 : 0}">${ASSISTANTS.map(
-      (a) => `<a class="ai-open-btn" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book">${SPARKLE}<span>${a.name}</span></a>`,
+      (a) =>
+        `<a class="ai-open-btn${a.id === PREFERRED ? ' preferred' : ''}" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book${a.id === PREFERRED ? ' (recommended)' : ''}">${SPARKLE}<span>${a.name}</span>${a.id === PREFERRED ? '<em class="ai-pick">Recommended</em>' : ''}</a>`,
     ).join('')}</div>`;
   }
 

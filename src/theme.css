@@ -17,6 +17,7 @@
   --link: #c2410c;
   /* Anything an AI assistant made: its mark, its layers, its tab. Never used for field data. */
   --ai: #7c3aed;
+  --on-ai: #fff;
   --selected: #fde68a;
   --sage: #98b3a1;
   --active: #404d45;
@@ -43,6 +44,7 @@
     --panel: #252c28;
     --link: #f0915a;
     --ai: #a78bfa;
+    --on-ai: #1b1238;
     --selected: #5c4813;
     --active: #98b3a1;
     --on-sage: #1b211e;

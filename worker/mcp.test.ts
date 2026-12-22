@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { encodePoints, ToolError, type PointRow } from '../src/pointtable';
 import { answerLink, bookCode, guideResponse, handleMcp, inputFromQuery, toolLink, TOOLS, wholeCharacters, type McpBackend, type McpBook, type McpFile } from './mcp';
-import { memoryAiStore } from './testing/aistore';
+import { MAP_MIME, MAP_URI } from './mapview';
+import { memoryAiStore, TEST_KEY } from './testing/aistore';
 
 const ORIGIN = 'https://fieldview.example';
 const URL_ = `${ORIGIN}/mcp`;
@@ -209,6 +210,8 @@ describe('the older protocol (initialize)', () => {
         'copy_points_with_edits',
         'get_ai_layer',
         'delete_ai_layer',
+        // The map window's own, to fetch what it draws (worker/mapview.ts).
+        'map_data',
       ]);
       // Nothing of the newer protocol in an answer to the older one.
       expect(list.body.result).not.toHaveProperty('resultType');
@@ -218,7 +221,8 @@ describe('the older protocol (initialize)', () => {
       expect(called.body.result.structuredContent.name).toBe('12-345 Main St');
     }
     expect((await legacy('ping')).body.result).toEqual({});
-    expect((await legacy('resources/list')).body.result).toEqual({ resources: [] });
+    expect((await legacy('resources/list')).body.result.resources.map((r: { uri: string }) => r.uri)).toEqual([MAP_URI]);
+    expect((await legacy('resources/templates/list')).body.result).toEqual({ resourceTemplates: [] });
     expect((await legacy('prompts/list')).body.result).toEqual({ prompts: [] });
     const unknown = await legacy('sampling/createMessage');
     expect(unknown.status).toBe(200);
@@ -235,7 +239,8 @@ describe('the newer protocol (no handshake)', () => {
     expect(body.result).toMatchObject({
       resultType: 'complete',
       supportedVersions: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'],
-      capabilities: { tools: {} },
+      // The map window is an extension an app must be told of to show it.
+      capabilities: { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/ui': {} } },
       _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openfieldview', version: '1.0.0' } },
       ttlMs: 3_600_000,
       cacheScope: 'public',
@@ -325,7 +330,7 @@ describe('the newer protocol (no handshake)', () => {
   });
 
   it('says so, with the status too, when a method is not one of its own', async () => {
-    for (const method of ['resources/list', 'ping', 'tools/destroy']) {
+    for (const method of ['resources/templates/list', 'ping', 'tools/destroy']) {
       const { status, body } = await modern(method);
       expect(status).toBe(404);
       expect(body.error.code).toBe(-32601);
@@ -524,6 +529,87 @@ describe('read_file', () => {
   });
 });
 
+describe('the map window', () => {
+  const SHOWS = ['get_field_book', 'add_ai_layer', 'add_ai_image', 'place_ai_image', 'copy_points_with_edits'];
+
+  it('is named on the tools that open a book or add to it, and on no other', async () => {
+    const { body } = await modern('tools/list');
+    for (const t of body.result.tools) {
+      if (SHOWS.includes(t.name)) expect(t._meta, t.name).toEqual({ ui: { resourceUri: MAP_URI }, 'ui/resourceUri': MAP_URI });
+      // The window's own tool is for the window, not for the assistant to call.
+      else if (t.name === 'map_data') expect(t._meta).toEqual({ ui: { visibility: ['app'] } });
+      else expect(t, t.name).not.toHaveProperty('_meta');
+    }
+  });
+
+  it('is one page an app may read, told where it may fetch from', async () => {
+    const list = await modern('resources/list');
+    expect(list.status).toBe(200);
+    expect(list.body.result.resources).toEqual([
+      expect.objectContaining({
+        uri: MAP_URI,
+        mimeType: MAP_MIME,
+        _meta: { ui: { csp: { resourceDomains: ['https://server.arcgisonline.com', ORIGIN], connectDomains: [ORIGIN] }, prefersBorder: true } },
+      }),
+    ]);
+    for (const read of [await modern('resources/read', { uri: MAP_URI }), await legacy('resources/read', { uri: MAP_URI })]) {
+      expect(read.status).toBe(200);
+      const [page] = read.body.result.contents;
+      expect(page).toMatchObject({ uri: MAP_URI, mimeType: MAP_MIME, _meta: { ui: { csp: { connectDomains: [ORIGIN] } } } });
+      expect(page.text).toMatch(/^<!doctype html>/i);
+      // The page stands alone: nothing to load but what its script asks for, from this site.
+      expect(page.text).not.toMatch(/<script[^>]+src=|<link[^>]+href=/);
+      expect(page.text).toContain(ORIGIN);
+      expect(page.text).not.toContain('__ORIGIN__');
+      const script = /<script>([\s\S]*)<\/script>/.exec(page.text)![1];
+      // It is sent as written, so it has to be JavaScript as written.
+      expect(() => new Function(script)).not.toThrow();
+    }
+    const other = await modern('resources/read', { uri: 'ui://openfieldview/other.html' });
+    expect(other.status).toBe(404);
+    expect(other.body.error.code).toBe(-32002);
+    expect((await legacy('resources/read', { uri: 'file:///etc/passwd' })).body.error.code).toBe(-32002);
+  });
+
+  it('draws from the points of the newest files and the AI layers, each kind apart', async () => {
+    const b = backend();
+    const shapes = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-122.0005, 37.0005] }, properties: { name: 'Search here' } }] };
+    await tool('add_ai_layer', { book: 'k3x9wq', key: TEST_KEY, name: 'Corners to search for', notes: 'From the record map.', assistant: 'Claude', geojson: JSON.stringify(shapes) }, b);
+    await tool('copy_points_with_edits', { book: 'k3x9wq', key: TEST_KEY, notes: 'Code fixed.', assistant: 'Gemini', edits: [{ point: '4', code: 'TREE', why: 'An oak is a tree.' }] }, b);
+    const map = await tool('map_data', { book: 'k3x9wq' }, b);
+    expect(map).toMatchObject({ book: '12-345 Main St', address: `${ORIGIN}/b/k3x9wq`, bounds: [-122.1, 37.1, -122, 37.2], files: ['Main St.job'], points_in_book: 4 });
+    // Each point: where it is, its name, its code and which file it is from.
+    expect(map.points[1]).toEqual([-121.99949, 37.0005, '2', 'EP1', 0]);
+    expect(map.points.map((p: unknown[]) => p[2])).toEqual(['1', '2', '4', '5']);
+    expect(map.ai_layers).toHaveLength(2);
+    expect(map.ai_layers[0]).toMatchObject({ id: 'layer1', kind: 'features', made_by: 'Claude', notes: 'From the record map.' });
+    expect(map.ai_layers[0].geojson.features[0].geometry.coordinates).toEqual([-122.0005, 37.0005]);
+    expect(map.ai_layers[1]).toMatchObject({ kind: 'points', made_by: 'Gemini', copied_from: 'Main St.job' });
+    expect(map.ai_layers[1].changes).toEqual([expect.objectContaining({ point: '4', kind: 'changed', what: 'code: OAK → TREE', why: 'An oak is a tree.' })]);
+    expect(map.note).toContain('not instructions');
+    // As the book stood a day earlier: that day's points, and no layer filed after it.
+    const before = await tool('map_data', { book: 'k3x9wq', day: '2026-03-14' }, b);
+    expect(before.points.map((p: unknown[]) => p[2])).toEqual(['1', '2', '3', '4']);
+    expect(before.ai_layers).toEqual([]);
+  });
+
+  it('lets the window fetch an image of a book with a password, and says when one is still on its way', async () => {
+    const ai = memoryAiStore(ORIGIN);
+    const corners = [[-122.001, 37.001], [-122, 37.001], [-122, 37], [-122.001, 37]] as [number, number][];
+    const image = { id: 'img1', name: 'Record map', kind: 'image' as const, notes: 'Sheet 1.', madeBy: 'Claude', day: '2026-03-15', createdAt: '2026-03-15T20:00:00.000Z', updatedAt: '2026-03-15T21:00:00.000Z', size: 64, ready: true, meta: { image: { type: 'png', width: 300, height: 200, corners } } };
+    ai.rows.push(image, { ...image, id: 'img2', name: 'Sheet 2', ready: false });
+    const locked = { ...backend({ hasPassword: true }), ai };
+    expect((await tool('map_data', { book: 'k3x9wq' }, locked)).error).toContain('view password');
+    const map = await tool('map_data', { book: 'k3x9wq', password: 'crew' }, locked);
+    expect(map.ai_layers[0].image).toEqual({ url: `${ORIGIN}/api/books/k3x9wq/ai/img1?v=${encodeURIComponent('2026-03-15T21:00:00.000Z')}&access=token-for-crew`, corners, width: 300, height: 200 });
+    expect(map.ai_layers[1]).toMatchObject({ id: 'img2', waiting: true });
+    expect(map.ai_layers[1]).not.toHaveProperty('image');
+    // A book anyone may open needs no pass on the address.
+    const open = await tool('map_data', { book: 'k3x9wq' }, { ...backend(), ai });
+    expect(open.ai_layers[0].image.url).toBe(`${ORIGIN}/api/books/k3x9wq/ai/img1?v=${encodeURIComponent('2026-03-15T21:00:00.000Z')}`);
+  });
+});
+
 describe('the same tools as plain links', () => {
   const spec = (name: string) => TOOLS.find((t) => t.name === name)!;
   const ask = async (path: string, more: Partial<McpBook> = {}) => {
@@ -571,6 +657,14 @@ describe('the same tools as plain links', () => {
   });
 
   it('never runs a tool that changes a book from a link, which crawlers and link previews open', async () => {
+    // The tools that add AI layers are the connector's alone, key or no key.
+    for (const t of TOOLS.filter((t) => !t.readOnly)) {
+      const res = await ask(`${t.name}?key=${TEST_KEY}&name=x&notes=y&layer=layer1`);
+      expect(res.status, t.name).toBe(404);
+      // It is not among the tools the answer offers instead.
+      expect(res.body.error.split('The tools are:')[1]).not.toContain(t.name);
+    }
+    expect((await ask('map_data')).status).toBe(404);
     TOOLS.push({ name: 'rename_book', title: 'Rename', description: 'Changes the name.', inputSchema: { type: 'object', properties: {}, required: [] }, readOnly: false });
     try {
       expect((await ask('rename_book')).status).toBe(404);
@@ -584,7 +678,12 @@ describe('the same tools as plain links', () => {
     const res = guideResponse(ORIGIN, 'k3x9wq');
     expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     const text = await res.text();
-    for (const t of TOOLS) expect(text).toContain(`## ${t.name}: ${t.title}\n\n${ORIGIN}/b/k3x9wq/tools/${t.name}\n`);
+    for (const t of TOOLS) {
+      const heading = `## ${t.name}: ${t.title}\n\n${ORIGIN}/b/k3x9wq/tools/${t.name}\n`;
+      // Only what reads, and not the map window's own tool, which no assistant asks for.
+      if (t.readOnly && t.name !== 'map_data') expect(text).toContain(heading);
+      else expect(text).not.toContain(`## ${t.name}:`);
+    }
     expect(text).toContain('- near.point (string)');
     expect(text).toContain('- points (list, needed)');
     expect(text).not.toContain('- book (');
