@@ -1088,6 +1088,8 @@ export function initFieldBook(host: FieldBookHost) {
   function showLock() {
     $('#book').hidden = true;
     const lock = $('#book-lock');
+    lock.querySelector('h2')!.textContent = 'This field book needs a password';
+    lock.querySelector('.lock-ask')!.textContent = 'Ask whoever sent you the link.';
     lock.hidden = false;
     const form = lock.querySelector('form')!;
     const input = lock.querySelector('input')!;

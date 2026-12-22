@@ -538,7 +538,7 @@ export function initAiLayers(host: AiHost) {
     if (!key) {
       return `<section class="layer-group ai-connect">
         <div class="section-label">Let an assistant add layers</div>
-        <p>Give Claude, ChatGPT, Gemini or Copilot this field book’s <strong>AI key</strong> and it can add layers here: a record map placed on the ground, notes on the map, a corrected copy of the points.</p>
+        <p>Give ${ASSISTANTS.map((a) => a.name).join(', ').replace(/, ([^,]+)$/, ' or $1')} this field book’s <strong>AI key</strong> and it can add layers here: a record map placed on the ground, notes on the map, a corrected copy of the points.</p>
         <p class="muted">The key can only add and remove AI layers. It can’t change, replace or delete a field file.</p>
         <button type="button" class="primary" data-ai-key-make>Make an AI key</button>
         <p class="muted error-text" data-ai-key-note role="status"></p>
@@ -579,7 +579,7 @@ export function initAiLayers(host: AiHost) {
     el.innerHTML = `
       <div class="ai-head">
         <h2>${SPARKLE}<span>AI layers</span></h2>
-        <p class="ai-rule">Made by an AI assistant, not measured in the field. They are kept apart from the survey data: an assistant can add to a field book, but it can never change a field file.</p>
+        <p class="ai-rule">Made by an AI assistant, not measured in the field. An assistant can add to a field book, but it can never change a field file.</p>
       </div>
       ${
         list.length

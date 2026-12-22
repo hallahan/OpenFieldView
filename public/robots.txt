@@ -1,0 +1,4 @@
+# OpenFieldView: field books for survey crews.
+# For AI assistants: https://openfieldview.org/llms.txt
+User-agent: *
+Allow: /

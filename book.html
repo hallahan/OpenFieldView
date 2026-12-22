@@ -446,8 +446,9 @@
         <div id="book-lock" hidden>
           <form class="lock-card">
             <img src="/field-book.svg" alt="" />
-            <h2>This field book needs a password</h2>
-            <p>Ask whoever sent you the link.</p>
+            <!-- Filled in by the page when it's needed, so a page read without running it doesn't say every book is locked. -->
+            <h2></h2>
+            <p class="lock-ask"></p>
             <input type="password" aria-label="Password" autocomplete="off" required />
             <p class="error-text" role="alert"></p>
             <button class="primary">Open the field book</button>

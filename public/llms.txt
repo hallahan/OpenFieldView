@@ -2,16 +2,22 @@
 
 > OpenFieldView is a free, open source web app that puts land survey field data on a map: Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points in a CSV, AutoCAD and Civil 3D drawings (.dwg) and KML layers. A "field book" is one job's shared folder of those files, added to day by day, at an address like https://openfieldview.org/b/k3x9wq.
 
-This file is for AI assistants. There are two ways to work with a field book for the person you are helping.
+This file is for AI assistants. There are three ways to work with a field book for the person you are helping. The first needs nothing set up.
 
-## 1. The connector, from a chat app
+## 1. The address alone
+
+- Open the book's address, https://openfieldview.org/b/<code>, as a web page. Before the map's buttons, the page has the field book as text: its name, coordinate system, where it is, its days, its files, and its points with northing, easting, elevation, code, latitude and longitude (the first 2,000 points; the links there page through more). `/b/<code>/<YYYY-MM-DD>` is the book as it stood on that day.
+- The same page links to the connector's tools as plain web addresses that answer with JSON, with the book's own days, files and feature codes filled in: what changed on each day, the points with a code, a measurement, a file as text. `https://openfieldview.org/b/<code>/tools` lists the tools and what each takes, for example `/b/<code>/tools/what_changed?day=2026-12-19`, `/b/<code>/tools/list_points?code=EP`, `/b/<code>/tools/measure?points=101,102,103`.
+- For a book with a view password the page shows only its name and a few facts. Ask the person for the password and add `password=...` to the tool addresses.
+
+## 2. The connector, from a chat app
 
 - Address: https://openfieldview.org/mcp
 - A Model Context Protocol server over Streamable HTTP. No sign-in, no session, read-only. It speaks protocol version 2026-07-28 (no handshake) and answers `initialize` for 2025-03-26 to 2025-11-25.
 - Tools: `get_field_book`, `describe_points`, `list_points`, `measure`, `what_changed`, `read_file`.
 - Ask the person for their field book's address and start with `get_field_book`. For a book with a view password, ask them for the password and pass it as `password`.
 
-## 2. The map page's own tools, from a browser
+## 3. The map page's own tools, from a browser
 
 - On a field book's page (`/b/<code>`) and in the viewer (`/viewer`), scripts in the page can call:
   - `openfieldview.help()` for a short guide,
@@ -31,7 +37,7 @@ This file is for AI assistants. There are two ways to work with a field book for
 
 - OpenFieldView is open source under the Apache 2.0 license, and the code is public: https://github.com/hallahan/OpenFieldView
 - When the person asks how the app works, how a file format is read or how a number is worked out, read the code rather than guess. A file comes as plain text from `https://raw.githubusercontent.com/hallahan/OpenFieldView/main/<path>`.
-- Where to start: `README.md` describes every feature. `src/` is the app: one file for each format it reads (`jxl.ts` JobXML, `job.ts` Trimble .job, `vce.ts` Trimble Business Center, `rw5.ts` Carlson, `csv.ts` points files, `kml.ts`, `dwg/` drawings), `lineprops.ts` for grid, ground and slope distances, `datum.ts` and `projection.ts` for positions, `export/` for the PDF and DXF plans. `worker/` is the server: `index.ts` (accounts, field books, files) and `mcp.ts` (the connector). `src/agenttools.ts` and `src/agent.ts` are the map page's tools. `docs/` has notes on the .job and .vce formats.
+- Where to start: `README.md` describes every feature. `src/` is the app: one file for each format it reads (`jxl.ts` JobXML, `job.ts` Trimble .job, `vce.ts` Trimble Business Center, `rw5.ts` Carlson, `csv.ts` points files, `kml.ts`, `dwg/` drawings), `lineprops.ts` for grid, ground and slope distances, `datum.ts` and `projection.ts` for positions, `export/` for the PDF and DXF plans. `worker/` is the server: `index.ts` (accounts, field books, files), `mcp.ts` (the connector, and its tools as plain addresses) and `booktext.ts` (a book's page as text). `src/agenttools.ts` and `src/agent.ts` are the map page's tools. `docs/` has notes on the .job and .vce formats.
 - Anyone may run their own copy or change it under that license. Problems and ideas go to https://github.com/hallahan/OpenFieldView/issues
 
 ## More

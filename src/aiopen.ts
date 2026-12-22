@@ -1,16 +1,18 @@
 // One click from a field book into an AI assistant: the message that
 // introduces the book, and where each assistant takes one.
 //
-// Claude and ChatGPT fill a new chat's message box from the link (the person
-// reads it and presses Send). Gemini takes nothing from a link, and Copilot's
-// isn't documented, so the message is always copied as well: where the chat
-// opens empty, it is pasted. Checked December 2026; none of these links is a
-// promise from its maker, so the copy is what makes the button safe to keep.
+// Claude, ChatGPT and Grok fill a new chat's message from the link (the person
+// reads it and presses Send). Gemini and Kimi take nothing from a link, and
+// Copilot stopped in 2026, so the message is always copied as well: where the
+// chat opens empty, it is pasted. Checked 21 December 2026 by opening each
+// link signed out (Grok, Gemini, Copilot and Kimi; Claude and ChatGPT turn an
+// automated browser away, so theirs are as their users report). None of these
+// links is a promise from its maker: the copy is what makes a button safe to keep.
 //
 // Nothing is imported here: the map page and the app shell both use it.
 
 export interface Assistant {
-  id: 'claude' | 'chatgpt' | 'gemini' | 'copilot';
+  id: 'claude' | 'chatgpt' | 'gemini' | 'copilot' | 'grok';
   name: string;
   /** Who makes it, for the button's tooltip. */
   maker: string;
@@ -25,12 +27,24 @@ export const LINK_MESSAGE_MOST = 1800;
 
 const withMessage = (base: string, message: string) => (message.length > LINK_MESSAGE_MOST ? base.replace(/\?q=$/, '') : base + encodeURIComponent(message));
 
-export const ASSISTANTS: Assistant[] = [
+/** Every assistant a button could open, and what its link does with the message. */
+export const KNOWN: Assistant[] = [
   { id: 'claude', name: 'Claude', maker: 'Anthropic', fills: 'yes', open: (m) => withMessage('https://claude.ai/new?q=', m) },
   { id: 'chatgpt', name: 'ChatGPT', maker: 'OpenAI', fills: 'yes', open: (m) => withMessage('https://chatgpt.com/?q=', m) },
   { id: 'gemini', name: 'Gemini', maker: 'Google', fills: 'no', open: () => 'https://gemini.google.com/app' },
-  { id: 'copilot', name: 'Copilot', maker: 'Microsoft', fills: 'maybe', open: (m) => withMessage('https://copilot.microsoft.com/?q=', m) },
+  // Asks "Send this message?" first, and works signed out.
+  { id: 'grok', name: 'Grok', maker: 'xAI', fills: 'yes', open: (m) => withMessage('https://grok.com/?q=', m) },
+  // Signed out it opens a sign-in page; Microsoft stopped filling the box from a link in 2026.
+  { id: 'copilot', name: 'Copilot', maker: 'Microsoft', fills: 'no', open: () => 'https://copilot.microsoft.com/' },
 ];
+
+/**
+ * The three with a button, on Share and on the AI tab: the ones OpenFieldView
+ * is tried with and its manual covers. The others still work through the
+ * connector's address, or by pasting a field book's link.
+ */
+export const LINKED: Assistant['id'][] = ['claude', 'chatgpt', 'gemini'];
+export const ASSISTANTS: Assistant[] = LINKED.map((id) => KNOWN.find((a) => a.id === id)!);
 
 export interface BookIntro {
   /** The book's address. */

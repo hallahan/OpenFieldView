@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { encodePoints, ToolError, type PointRow } from '../src/pointtable';
-import { bookCode, handleMcp, TOOLS, wholeCharacters, type McpBackend, type McpBook, type McpFile } from './mcp';
+import { answerLink, bookCode, guideResponse, handleMcp, inputFromQuery, toolLink, TOOLS, wholeCharacters, type McpBackend, type McpBook, type McpFile } from './mcp';
 import { memoryAiStore } from './testing/aistore';
 
 const ORIGIN = 'https://fieldview.example';
@@ -521,5 +521,73 @@ describe('read_file', () => {
     expect((await tool('read_file', { book: 'k3x9wq', file: 'missing.csv' })).error).toContain('no file named "missing.csv"');
     const locked = backend({ hasPassword: true });
     expect((await tool('read_file', { book: 'k3x9wq', password: 'crew', file: 'IMG_0001.jpg' }, locked)).error).not.toContain('downloaded from');
+  });
+});
+
+describe('the same tools as plain links', () => {
+  const spec = (name: string) => TOOLS.find((t) => t.name === name)!;
+  const ask = async (path: string, more: Partial<McpBook> = {}) => {
+    const url = new URL(`${ORIGIN}/b/k3x9wq/tools/${path}`);
+    const res = await answerLink(ORIGIN, 'k3x9wq', url.pathname.split('/').pop()!, url.searchParams, backend(more));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { status: res.status, headers: res.headers, body: (await res.json()) as any };
+  };
+
+  it('reads what an address asks as the input each tool takes', () => {
+    const q = (s: string) => new URLSearchParams(s);
+    expect(inputFromQuery(spec('measure'), 'k3x9wq', q('points=1,2&points=4&closed=true'))).toEqual({ book: 'k3x9wq', points: ['1', '2', '4'], closed: true });
+    expect(inputFromQuery(spec('list_points'), 'k3x9wq', q('near.point=2&near.radius=50&limit=10&book=elsewhere'))).toEqual({ book: 'k3x9wq', near: { point: '2', radius: 50 }, limit: 10 });
+    expect(inputFromQuery(spec('list_points'), 'k3x9wq', q('bounds={"min_north":5000,"max_north":5050}'))).toMatchObject({ bounds: { min_north: 5000, max_north: 5050 } });
+    // What isn't a number stays text, for the tool to say what's wrong.
+    expect(inputFromQuery(spec('list_points'), 'k3x9wq', q('limit=lots'))).toMatchObject({ limit: 'lots' });
+    expect(toolLink(ORIGIN, 'k3x9wq', 'measure', { points: ['1', '2'], file: undefined })).toBe(`${ORIGIN}/b/k3x9wq/tools/measure?points=1,2`);
+  });
+
+  it('answers each tool as JSON, as the connector would', async () => {
+    const book = await ask('get_field_book');
+    expect(book.status).toBe(200);
+    expect(book.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(book.headers.get('access-control-allow-origin')).toBe('*');
+    expect(book.headers.get('x-robots-tag')).toBe('noindex');
+    expect(book.body).toMatchObject({ name: '12-345 Main St', address: `${ORIGIN}/b/k3x9wq` });
+    expect((await ask('list_points?code=EP')).body).toMatchObject({ total: 2 });
+    expect((await ask('measure?points=1,2')).body).toMatchObject({ length: 100.1 });
+    expect((await ask('list_points?near.point=1&near.radius=60&sort=distance')).body.points.map((p: { name: string }) => p.name)).toEqual(['1']);
+    expect((await ask('what_changed')).body).toMatchObject({ compared_with: '2026-03-14', moved: 1, removed: 1, added: 1, recoded: 1 });
+    expect((await ask('read_file?file=notes.txt&length=6')).body).toMatchObject({ text: 'Set 2 ', more: true });
+  });
+
+  it('says what went wrong in words, with the page shown, not as a failed page', async () => {
+    const wrong = await ask('list_points?limit=lots');
+    expect(wrong.status).toBe(200);
+    expect(wrong.body.error).toContain('should be an integer');
+    expect(wrong.body.tools).toBe(`${ORIGIN}/b/k3x9wq/tools`);
+    expect((await ask('measure?points=1,99')).body.error).toContain('99');
+    expect((await ask('get_field_book', { hasPassword: true })).body.error).toContain('view password');
+    expect((await ask('get_field_book?password=crew', { hasPassword: true })).body).toMatchObject({ access: 'token-for-crew' });
+    const none = await ask('delete_everything');
+    expect(none.status).toBe(404);
+    expect(none.body.error).toContain('get_field_book');
+  });
+
+  it('never runs a tool that changes a book from a link, which crawlers and link previews open', async () => {
+    TOOLS.push({ name: 'rename_book', title: 'Rename', description: 'Changes the name.', inputSchema: { type: 'object', properties: {}, required: [] }, readOnly: false });
+    try {
+      expect((await ask('rename_book')).status).toBe(404);
+      expect(await guideResponse(ORIGIN, 'k3x9wq').text()).not.toContain('rename_book');
+    } finally {
+      TOOLS.pop();
+    }
+  });
+
+  it('lists the tools with what each takes and how to write it', async () => {
+    const res = guideResponse(ORIGIN, 'k3x9wq');
+    expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    const text = await res.text();
+    for (const t of TOOLS) expect(text).toContain(`## ${t.name}: ${t.title}\n\n${ORIGIN}/b/k3x9wq/tools/${t.name}\n`);
+    expect(text).toContain('- near.point (string)');
+    expect(text).toContain('- points (list, needed)');
+    expect(text).not.toContain('- book (');
+    expect(text).toContain(`${ORIGIN}/b/k3x9wq/tools/list_points?near.point=101&near.radius=50`);
   });
 });

@@ -1,5 +1,6 @@
-// "Use with AI": how to hand a field book to an AI assistant, in a chat app
-// (the connector, worker/mcp.ts) or on the map page itself (src/agent.ts).
+// "Use with AI": how to hand a field book to an AI assistant: its link alone
+// (the page's text, worker/booktext.ts), in a chat app with the connector
+// (worker/mcp.ts), or on the map page itself (src/agent.ts).
 
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -41,11 +42,14 @@ export function Ai() {
           <p className="ai-kicker">Use with AI</p>
           <h1>Put an AI assistant on the job</h1>
           <p className="lede">
-            OpenFieldView works with Claude, ChatGPT and other AI assistants. Give one your field book and ask in plain words: what was shot today, how far it
-            is between two points, what moved since yesterday. An assistant that works in your browser can drive the map as well.
+            OpenFieldView works with Gemini, ChatGPT, Claude and other AI assistants. Paste your field book's link into a chat and ask in plain words: what
+            was shot today, how far it is between two points, what moved since yesterday. An assistant that works in your browser can drive the map as well.
           </p>
           <div className="hero-actions">
-            <a className="btn primary big" href="#chat">
+            <a className="btn primary big" href="#link">
+              Paste the link
+            </a>
+            <a className="btn big" href="#chat">
               Add it to a chat app
             </a>
             <a className="btn big" href="#map">
@@ -80,12 +84,33 @@ export function Ai() {
       </section>
 
       <section className="ai-ways">
+        <article className="card" id="link">
+          <p className="badge">Nothing to set up</p>
+          <h2>Paste the link</h2>
+          <p>
+            Any assistant that can open a web page can read a field book from its link alone. Paste the address into the chat and ask. The page carries the
+            book as text for the assistant: its days, files and points, and links that answer more, such as what changed on a day, every point with a code,
+            or the distance between two points.
+          </p>
+          <h3>Then ask</h3>
+          <ul className="ai-asks">
+            <Ask>{`Read ${book} and tell me what was shot on the last day.`}</Ask>
+            <Ask>List the control points in this field book with their coordinates.</Ask>
+            <Ask>What changed in the job since yesterday?</Ask>
+          </ul>
+          <p className="muted small ai-other">
+            If an assistant says it can't open the link, add the connector to it instead. For a field book with a view password, the page shows only its name
+            until you give the assistant the password.
+          </p>
+        </article>
+
         <article className="card" id="chat">
           <p className="badge">Reads your field book</p>
           <h2>In a chat app</h2>
           <p>
             Add OpenFieldView to your assistant once, as a connector. After that, paste a field book's address into any chat and ask away. The assistant can
-            list the book's days and files, look through the points, measure between them, tell you what changed between days and read the text files.
+            list the book's days and files, look through the points, measure between them, tell you what changed between days and read the text files, all
+            without opening the page.
           </p>
           <h3>The connector's address</h3>
           <Copy text={address} label="Copy the connector's address" />
@@ -194,8 +219,8 @@ export function Ai() {
           <article>
             <h3>Open the book once after uploading</h3>
             <p>
-              The connector answers from a table of each survey file's points, which your field book's page makes when you open it signed in. It handles
-              files of up to about 12,000 points; on the map there is no limit.
+              An assistant reads a survey file's points from a table that your field book's page makes when you open it signed in. The connector handles
+              files of up to about 12,000 points, and the page's text lists the first 2,000; on the map there is no limit.
             </p>
           </article>
         </div>
@@ -217,6 +242,13 @@ export function Ai() {
               </li>
             ))}
           </ul>
+          <h3>Plain links</h3>
+          <p>
+            A field book's page starts with the book as text, before the map's buttons, for anything that reads it without running it. The connector's tools
+            also answer at plain addresses under the book's own, with JSON: <code>/b/&lt;code&gt;/tools</code> lists them, and{' '}
+            <code>/b/&lt;code&gt;/tools/list_points?code=EP</code> runs one. A list is written with commas (<code>points=101,102</code>), and a value inside
+            another with a dot (<code>near.point=101</code>).
+          </p>
           <h3>The map page</h3>
           <p>
             On a field book's page and in the viewer, <code>window.openfieldview</code> has <code>help()</code>, <code>tools()</code> and{' '}

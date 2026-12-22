@@ -1009,6 +1009,17 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 }
 .point-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 8px 0; }
 .point-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
+/*
+  The field book as text, which the server puts first in a book's page
+  (worker/booktext.ts) for whatever reads the page without running it: an AI
+  assistant given the link, a screen reader. Out of sight here, but not
+  hidden from either, and off the screen so the browser can skip laying out
+  its tables (content-visibility) on a slow controller.
+*/
+.book-text {
+  position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden;
+  content-visibility: auto; contain-intrinsic-size: 1px 1px;
+}
 #book-lock {
   position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px);
@@ -1165,11 +1176,11 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .ai-connect { gap: 8px; }
 .ai-connect > p:not(.muted) { font-size: 14.5px; }
 /* The four assistants: one press opens the field book in the person's own. */
-.ai-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ai-open { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 #pane-ai a.ai-open-btn, .ai-open-btn {
-  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 10px;
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 6px;
   border: 1px solid color-mix(in srgb, var(--ai) 45%, var(--border)); border-radius: 8px; background: var(--bg); color: var(--fg);
-  font: 600 15px var(--font-sans); text-decoration: none;
+  font: 600 14.5px var(--font-sans); text-decoration: none; white-space: nowrap;
 }
 .ai-open-btn:hover { border-color: var(--ai); background: color-mix(in srgb, var(--ai) 10%, var(--bg)); }
 .ai-open-btn:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
@@ -1184,12 +1195,12 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-ai-share { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; max-width: 640px; justify-self: center; min-width: 0; }
 #book-ai-share .share-label { margin: 0; display: flex; align-items: center; gap: 6px; }
 #book-ai-open { width: 100%; }
-#book-ai-share .ai-open { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#book-ai-share .ai-open { gap: 10px; }
 #book-ai-share .ai-open-btn { min-height: 50px; font-size: 16px; }
 #book-ai-share .ai-note { margin: 0; text-align: center; }
 @media (max-width: 520px) {
-  #book-ai-share .ai-open { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #book-ai-share .ai-open-btn { min-height: 46px; }
+  #book-ai-share .ai-open { gap: 8px; }
+  #book-ai-share .ai-open-btn { min-height: 48px; font-size: 15px; }
 }
 /* On the map: a tap on something an assistant made says so before anything else. */
 .ai-popup .maplibregl-popup-content { border-top: 3px solid var(--ai); }
