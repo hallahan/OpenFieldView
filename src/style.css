@@ -285,6 +285,32 @@ tr.show-hint .hint { display: block; }
 .detail-head .desc { font-size: 17px; color: var(--muted); }
 .along { display: block; }
 .along + .along { margin-top: 5px; }
+/* Which way a line runs, and turning it round (src/main.ts directionHtml, renderLineTools). */
+.dir-runs { margin: 2px 6px 0; font: 15px/1.45 var(--font-sans); }
+.dir-runs strong { font-family: var(--font-mono); }
+.dir-turned { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--accent); font-weight: 600; }
+.dir-turned .dir-ico { width: 16px; height: 16px; }
+.dir-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 6px 2px; }
+.dir-actions button:not(.link) {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--fg); font: 600 14px var(--font-sans);
+}
+.dir-actions button:not(.link):hover { border-color: var(--fg); }
+.dir-actions button.link { align-self: center; font: 500 14px var(--font-sans); }
+.dir-ico { width: 18px; height: 18px; }
+.dir-mark { display: inline-flex; margin-left: 5px; vertical-align: -3px; color: var(--accent); }
+.dir-mark .dir-ico { width: 15px; height: 15px; }
+.dir-count { font: 500 13px var(--font-sans); }
+.dir-kept p { margin: 6px 6px 0; font: 13.5px/1.45 var(--font-sans); }
+.dir-kept:empty { display: none; }
+.dir-unsaved button.primary { padding: 5px 12px; border-radius: 6px; font: 600 13.5px var(--font-sans); }
+.dir-unsaved button.link { font: 500 13.5px var(--font-sans); }
+.lines-tools { display: flex; flex-direction: column; }
+.lines-tools[hidden] { display: none; }
+.lines-tools .dir-actions { margin: 0; }
+.lines-tools .dir-kept p { margin: 6px 0 0; }
+.dir-note { margin: 6px 0 0; font: 13px/1.45 var(--font-sans); }
+
 /* Rows that open a point or a line. */
 tr.link-row { cursor: pointer; }
 tr.link-row:hover { background: var(--panel); }
@@ -495,6 +521,9 @@ a { color: var(--accent); }
   details.group > summary { padding: 12px 0 6px; }
   .row-link { font-size: 16px; }
   select { padding: 11px 14px; }
+  .dir-actions button:not(.link) { padding: 10px 14px; font-size: 15px; }
+  .dir-actions button.link, .dir-unsaved button.link { padding: 8px 0; font-size: 15px; }
+  .dir-unsaved button.primary { padding: 9px 14px; font-size: 15px; }
 }
 
 /* Phones, from the top: the top bar (the app's name and the field book's

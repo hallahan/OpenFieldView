@@ -58,8 +58,10 @@ export function measureFigure(fig: LineFigure, figures: LineFigure[], points: Jx
   const nodes = base.nodes.map((n, i) =>
     flat ? { ...n, ...flat.toXY(coords[i].mapLat!, coords[i].mapLon!) } : { ...n, x: coords[i].east! - o.east!, y: coords[i].north! - o.north! },
   );
-  let outline = figureOutline({ ...base, nodes }, MEASURE_DETAIL);
-  if (fig.offset) outline = offsetPolyline(outline, fig.offset.line.offset);
+  // Measured the way it was shot, so the heights meet the outline in order. Run
+  // the other way, an offset line is on the other side.
+  let outline = figureOutline({ ...base, nodes, reversed: false }, MEASURE_DETAIL);
+  if (fig.offset) outline = offsetPolyline(outline, (base.reversed ? -1 : 1) * fig.offset.line.offset);
   const ring = isRing(fig, base);
   if (ring && outline.length > 2 && !samePoint(outline[0], outline[outline.length - 1])) outline.push(outline[0]);
 

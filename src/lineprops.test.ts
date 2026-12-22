@@ -78,6 +78,23 @@ describe('measureFigure', () => {
     expect(m.area).toBeUndefined();
     // With a ground distance, the rise and fall is added to that.
     expect(measureFigure(lw.figures[0], lw.figures, pts, 0.5).slopeLength).toBeCloseTo(10 + Math.hypot(24, 5), 9);
+    // Drawn the other way, it measures the same.
+    const back = buildLinework(pts, lib, 1, undefined, new Set(['EGL@1']));
+    expect(back.figures[0].reversed).toBe(true);
+    expect(measureFigure(back.figures[0], back.figures, pts)).toEqual(m);
+  });
+
+  it('measures an offset line on the side it is drawn, the other side when its line is reversed', () => {
+    // A gutter round a corner: its back of curb, half a meter to the left, is on the inside of the corner.
+    const pts = points([
+      { name: '1', code: 'GUT BL', e: 0, n: 0 },
+      { name: '2', code: 'GUT', e: 10, n: 0 },
+      { name: '3', code: 'GUT EL', e: 10, n: 10 },
+    ]);
+    const lw = buildLinework(pts, lib);
+    expect(measureFigure(lw.figures[1], lw.figures, pts).length).toBeCloseTo(19, 6);
+    const back = buildLinework(pts, lib, 1, undefined, new Set(['GUT@1']));
+    expect(measureFigure(back.figures[1], back.figures, pts).length).toBeCloseTo(21, 6);
   });
 
   it("works out ground distance from the points' heights above the ellipsoid, as Trimble Access does", () => {

@@ -381,6 +381,18 @@ const SECTIONS: Section[] = [
           feature as it defines it: colors, dashes, guardrail posts and fence crosses, symbols, fills and offset lines. A library is kept on the device, and a job
           that names the library it was coded with picks it up by itself. The site's admin can also share libraries with everyone; they're listed as "(shared)".
         </p>
+        <h3 id="line-direction">Which way a line runs</h3>
+        <p>
+          A line runs from the first point shot on it to the last, and a line style with marks on one side puts them by that: guardrail posts, a tree
+          line's scallops, the back of a curb. When the crew shot a line the other way, tap it and press <strong>Reverse</strong> under{' '}
+          <strong>Direction</strong>, or <strong>Reverse all</strong> for every line of that code. <strong>Features › Lines</strong> reverses every line
+          listed, or the ones the filter finds, and puts them back as measured. <strong>Layers › Linework › Arrows</strong> shows which way each line runs.
+        </p>
+        <p>
+          The map, the PDF plan and the DXF and DWG drawings all follow it, marks and offset lines included. The job file is never changed. In a field book
+          the owner presses <strong>Save to the field book</strong>, which keeps the reversed lines in a small file of its own, <em>Line directions.json</em>,
+          a new version each time; anyone else's changes last their visit. Outside a field book they're kept on the device.
+        </p>
       </>
     ),
   },

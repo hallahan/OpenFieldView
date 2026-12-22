@@ -158,6 +158,12 @@ Tap a line or polygon to see its properties, as for a point:
 
 A point's properties list the lines through it in the same way. A tap within a few pixels of a point picks the point; further along a line, the line.
 
+### Which way a line runs
+
+A line runs from the first point shot on it to the last, and a line style's marks on one side (guardrail posts, a tree line's scallops) and its offset lines go by that. When a line was shot the other way, its panel's **Direction** says which way it runs and has **Reverse**, and **Reverse all** for every line of the same code; **Features › Lines** reverses every line listed (or the ones the filter finds) and puts them back as measured. **Layers › Linework** has arrows along every line. The map, the PDF plan and the DXF and DWG drawings follow it: the line's vertices run the other way, and the drawings now carry the style's marks along each line too, as a block put down every repeat. The job file is never changed.
+
+A reversed line is named by its file, its code and the point it starts at (`GR1@1012`), so it stays reversed when a later version of the job adds points to it. In a field book the owner saves them with **Save to the field book** into `Line directions.json`, a new version each time, so each day keeps the directions it had; anyone else's last their visit, and outside a field book they're kept on the device. Dropping a `Line directions.json` on the viewer applies it.
+
 Grid distance is horizontal, between the points' grid coordinates. Ground distance is horizontal too, worked out the way Trimble Access does it: the distance on the ellipsoid between the points' latitudes and longitudes, scaled up to their average height above the ellipsoid. That's grid ÷ a combined scale factor for each line, so it follows the ground's height across the job instead of a single project height. Where points have no latitude, longitude and ellipsoid height (total station shots in an RW5 file, say), the job's own scale factor is used: the combined scale factor in a JobXML file, or SF in an RW5 file's MO record. Slope distance adds the rise and fall between points to the ground distance.
 
 ## Surface (DTM)

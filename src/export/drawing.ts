@@ -5,7 +5,7 @@
 // paper space layout: a viewport onto the model at the plot scale, turned as
 // the PDF plan is turned, inside the same border and title strip.
 
-import type { FeatureLibrary, Stroke } from '../fxl';
+import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
 import { draftMarks, isShape, LINETYPES, shapeParts, type LineLook, type Mark, type PointLook } from './drafting';
 import { Dxf, type Cad, type CadSpace, type Look, type Rgb255 } from './dxf';
 import type { Font, Rgb, TextOptions } from './pdf';
@@ -87,8 +87,13 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions): DrawingRes
     const pts = closed ? line.pts.slice(0, -1) : line.pts;
     const style = line.style;
     const base = style?.base ?? 'solid';
-    if (base === 'none' && d?.dash === undefined) continue;
+    // The style's ticks, posts and crosses, along the line the way it runs, as on the PDF.
+    const marks = d?.dash === undefined && !!style?.decorations.length && !!options.library;
+    if (base === 'none' && d?.dash === undefined && !marks) continue;
     const l = look(d?.cadLayer ?? line.layer, d?.color ?? line.color);
+    if (marks) decorate(dxf, style!, options.library!, line.pts, (line.styleScale || 1) * k, l);
+    // A style that is all marks (a tree line's scallops) has no line under them.
+    if (base === 'none' && d?.dash === undefined) continue;
     if (d?.weight) l.weight = d.weight;
     if (d?.dash !== undefined) {
       // The drafting's line type, in drawing units at the plot's scale.
@@ -287,6 +292,47 @@ function symbolBlock(dxf: Cad, name: string, library: FeatureLibrary, depth = 0)
   const l: Look = { layer: '0' };
   for (const s of symbol.strokes) drawStroke(dxf, space, s, l, reach, library, depth);
   return { name: blockName, reach };
+}
+
+/**
+ * A line style's marks off the line (guardrail posts, fence crosses, a tree
+ * line's scallops) repeated along it, as the PDF plan draws them: one repeat
+ * is a block, in paper millimeters, put down every period and turned to run
+ * with the line. A line run the other way has them on its other side.
+ * `scale` is drawing units to a millimeter of the style.
+ */
+function decorate(dxf: Cad, style: LineStyle, library: FeatureLibrary, pts: [number, number][], scale: number, l: Look) {
+  const period = style.period * scale;
+  if (!(period > 0)) return;
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  // As on the PDF: a line far too long for its marks to be seen gets none.
+  if (total / period > 3000) return;
+  const block = decorationBlock(dxf, style, library);
+  if (!block) return;
+  let next = 0;
+  let walked = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!length) continue;
+    const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+    for (; next <= walked + length; next += period) {
+      const t = (next - walked) / length;
+      dxf.model.insert(block, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, scale, angle, l);
+    }
+    walked += length;
+  }
+}
+
+/** One repeat of a line style's marks, as a block on layer 0, in the style's millimeters. */
+function decorationBlock(dxf: Cad, style: LineStyle, library: FeatureLibrary): string | undefined {
+  const reach = Math.max(0, ...style.decorations.map((s) => reachOf(s, library)));
+  if (!(reach > 0)) return undefined;
+  const name = dxf.blockName(`LS_${style.name}`);
+  const { space, made } = dxf.block(name);
+  if (made) for (const s of style.decorations) drawStroke(dxf, space, s, { layer: '0' }, reach, library, 0);
+  return name;
 }
 
 function drawStroke(dxf: Cad, space: CadSpace, s: Stroke, l: Look, size: number, library: FeatureLibrary, depth: number) {

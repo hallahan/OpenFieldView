@@ -242,6 +242,27 @@ describe('a drafted plan as files', () => {
     expect(model.some((r) => r.type === 'TEXT' && r.get(1) === '130' && r.get(8) === 'PT_NAME-HIDDEN')).toBe(true);
   });
 
+  it("draws a line style's marks in the DWG too, along the line the way it runs", () => {
+    const doc = codedJob();
+    const fenceMarks = (reversed?: Set<string>) => {
+      const made = planDwg(buildPlan(doc, lineworkFor(doc, library, FOOT, undefined, reversed), library, colors), base, new Uint8Array(readFileSync('src/dwg/seed/blank-2018.dwg')));
+      const dwg = openDwg(made.bytes);
+      expect(dwg.notes).toEqual([]);
+      // Each repeat of the fence style has its F.
+      return (modelSpace(dwg).prims.filter((p) => p.k === 'text' && (p as { text: string }).text === 'F') as unknown as { at: [number, number]; rotation: number }[]).map((p) => ({
+        at: p.at.map((v) => Math.round(v)),
+        turn: Math.round((((p.rotation * 180) / Math.PI) % 360 + 360) % 360),
+      }));
+    };
+    const along = fenceMarks();
+    const back = fenceMarks(new Set(['FENCL@110']));
+    expect(along.length).toBeGreaterThan(10);
+    expect(back).toHaveLength(along.length);
+    // Run the other way, each F faces the other way: turned half round from the way the fence ran.
+    const turns = (marks: typeof along) => [...new Set(marks.map((m) => m.turn))].sort((a, b) => a - b);
+    expect(turns(back)).toEqual(turns(along).map((t) => (t + 180) % 360).sort((a, b) => a - b));
+  });
+
   it('draws as a DWG that reads back: the same layers, linework, text and the sheet as a layout with its viewport', () => {
     const made = planDwg(drafted.plan, drafted.options, new Uint8Array(readFileSync('src/dwg/seed/blank-2018.dwg')));
     if (process.env.DRAFT_OUT) writeFileSync(`${process.env.DRAFT_OUT}/drafted-11x17.dwg`, made.bytes);

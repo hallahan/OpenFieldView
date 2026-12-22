@@ -37,6 +37,8 @@ export interface LineProps {
   /** Library line style name, and its scale. */
   lineStyle: string;
   scale: number;
+  /** Drawn the other way from how it was measured. */
+  reversed?: boolean;
 }
 
 export interface CodeToken {
@@ -83,6 +85,18 @@ export interface LineFigure {
    */
   lead?: [number, number];
   trail?: [number, number];
+  /**
+   * What names the figure from one build of the linework to the next, within
+   * its file: its code and the point it starts at (figureKey). An offset line
+   * has the key of the figure it runs beside.
+   */
+  key: string;
+  /**
+   * Drawn the other way from how its points were measured, so the marks of a
+   * line style (guardrail posts, a tree line's scallops) and its offset lines
+   * fall on the other side. Its nodes stay in the order they were measured.
+   */
+  reversed?: boolean;
 }
 
 export interface Linework {
@@ -127,13 +141,28 @@ function isNumber(s: string) {
 }
 
 /** A figure still being collected. */
-type Draft = Omit<LineFigure, 'fid' | 'polygon'>;
+type Draft = Omit<LineFigure, 'fid' | 'polygon' | 'key'>;
+
+/**
+ * The name a figure keeps from one build of the linework to the next: its
+ * code and the point it starts at, as measured, such as "GR1@1012". A join
+ * adds the point it joins to, a rectangle or circle its shape. Points added
+ * at the end of a line on a later day leave its key as it was.
+ */
+export function figureKey(f: Pick<LineFigure, 'code' | 'shape' | 'nodes'>): string {
+  const at = `${f.code}@${f.nodes[0]?.name ?? ''}`;
+  if (f.shape === 'join') return `join:${at}>${f.nodes[1]?.name ?? ''}`;
+  return f.shape === 'line' ? at : `${f.shape}:${at}`;
+}
+
+/** Which of a file's figures are drawn the other way, by figureKey. */
+export type Reversed = ReadonlySet<string>;
 
 /**
  * Join the job's points into lines. `unit` is meters per job distance unit,
  * for the sizes keyed after rectangle and circle codes.
  */
-export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit = 1, shared?: Plane): Linework {
+export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit = 1, shared?: Plane, reversed?: Reversed): Linework {
   const located = points.filter(isLocated);
   const plane = shared ?? localPlane(located);
   const parsed = located.map((p) => ({ p, tokens: parseCode(p.code, library) }));
@@ -146,7 +175,7 @@ export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit
   const open = new Map<string, Draft>();
   const shapes = new Map<string, Draft>();
   const byName = new Map<string, FigureNode>();
-  const { figures, features, emit } = emitter(plane);
+  const { figures, features, emit } = emitter(plane, reversed);
   const undefinedCodes = new Set<string>();
   const onLines = new Set<number>();
 
@@ -224,14 +253,22 @@ export function buildLinework(points: JxlPoint[], library?: FeatureLibrary, unit
 }
 
 
-/** Turns figures into map features, with the library's styles and offset lines. */
-function emitter(plane: Plane) {
+/** Turns figures into map features, with the library's styles and offset lines, each the way it runs. */
+function emitter(plane: Plane, reversed?: Reversed) {
   const figures: LineFigure[] = [];
   const features: Feature<LineString | Polygon, LineProps>[] = [];
+  // Two figures with the same code starting at the same point are told apart by the order they were made in.
+  const keys = new Map<string, number>();
   const emit = (draft: Draft) => {
-    const coords = figureOutline(draft);
+    let key = figureKey(draft);
+    const seen = (keys.get(key) ?? 0) + 1;
+    keys.set(key, seen);
+    if (seen > 1) key += `#${seen}`;
+    const turned = !!reversed?.has(key);
+    const coords = figureOutline({ ...draft, reversed: turned });
     if (coords.length < 2) return;
-    const f: LineFigure = { ...draft, fid: figures.length, polygon: draft.def?.kind === 'polygon' && coords.length >= 3 };
+    const f: LineFigure = { ...draft, key, fid: figures.length, polygon: draft.def?.kind === 'polygon' && coords.length >= 3 };
+    if (turned) f.reversed = true;
     figures.push(f);
     const ring = coords.map(([x, y]) => plane.toLonLat(x, y));
     const style = f.def?.style;
@@ -245,6 +282,7 @@ function emitter(plane: Plane) {
       scale: style?.lineStyleScale ?? 1,
     };
     if (style?.color) props.color = style.color;
+    if (turned) props.reversed = true;
     if (f.polygon && style?.fill) {
       props.fill = style.fill;
       props.fillOpacity = style.fillOpacity ?? 0.5;
@@ -277,11 +315,11 @@ function emitter(plane: Plane) {
  * styled from the library by feature code. A smooth segment at either end of
  * a line carries on from a line that meets it there.
  */
-export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Linestring[], library?: FeatureLibrary, shared?: Plane): Linework {
+export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Linestring[], library?: FeatureLibrary, shared?: Plane, reversed?: Reversed): Linework {
   const located = points.filter(isLocated);
   const plane = shared ?? localPlane(located);
   const byId = new Map(located.map((p) => [p.id, p]));
-  const { figures, features, emit } = emitter(plane);
+  const { figures, features, emit } = emitter(plane, reversed);
   const undefinedCodes = new Set<string>();
   const onLines = new Set<number>();
   const nodesOf = (l: Linestring) =>
@@ -319,9 +357,14 @@ export function buildLineworkFromLinestrings(points: JxlPoint[], linestrings: Li
   return { lines: { type: 'FeatureCollection', features }, figures, undefinedCodes: [...undefinedCodes].sort(), onLines };
 }
 
-/** The job's linework: the office's lines when the file has them, else built from the field codes. */
-export function lineworkFor(doc: { points: JxlPoint[]; linestrings?: Linestring[] }, library?: FeatureLibrary, unit = 1, plane?: Plane): Linework {
-  return doc.linestrings?.length ? buildLineworkFromLinestrings(doc.points, doc.linestrings, library, plane) : buildLinework(doc.points, library, unit, plane);
+/**
+ * The job's linework: the office's lines when the file has them, else built
+ * from the field codes. `reversed` names the figures drawn the other way.
+ */
+export function lineworkFor(doc: { points: JxlPoint[]; linestrings?: Linestring[] }, library?: FeatureLibrary, unit = 1, plane?: Plane, reversed?: Reversed): Linework {
+  return doc.linestrings?.length
+    ? buildLineworkFromLinestrings(doc.points, doc.linestrings, library, plane, reversed)
+    : buildLinework(doc.points, library, unit, plane, reversed);
 }
 
 /**
@@ -331,15 +374,15 @@ export function lineworkFor(doc: { points: JxlPoint[]; linestrings?: Linestring[
  * plane, the one a plan of all of them is drawn in, and numbered as one set.
  * `unit` is each file's own unit, in meters, for the sizes typed after a code.
  */
-export function lineworkForFiles(files: { points: JxlPoint[]; linestrings?: Linestring[]; unit?: number }[], library?: FeatureLibrary): Linework {
-  if (files.length === 1) return lineworkFor(files[0], library, files[0].unit);
+export function lineworkForFiles(files: { points: JxlPoint[]; linestrings?: Linestring[]; unit?: number; reversed?: Reversed }[], library?: FeatureLibrary): Linework {
+  if (files.length === 1) return lineworkFor(files[0], library, files[0].unit, undefined, files[0].reversed);
   const plane = localPlane(files.flatMap((f) => f.points.filter(isLocated)));
   const lines: Linework['lines'] = { type: 'FeatureCollection', features: [] };
   const figures: LineFigure[] = [];
   const undefinedCodes = new Set<string>();
   const onLines = new Set<number>();
   for (const file of files) {
-    const own = lineworkFor(file, library, file.unit, plane);
+    const own = lineworkFor(file, library, file.unit, plane, file.reversed);
     // A figure's fid is its place in both lists, so each file's are moved up past the ones before.
     const by = figures.length;
     for (const f of own.figures) figures.push({ ...f, fid: f.fid + by, ...(f.offset && { offset: { ...f.offset, of: f.offset.of + by } }) });
@@ -358,7 +401,13 @@ const isLocated = (p: JxlPoint) => !p.deleted && p.coords.mapLat !== undefined &
  * completed. `detail` multiplies the number of vertices on curves: the map
  * needs few, measuring along a curve more.
  */
-export function figureOutline(f: Pick<LineFigure, 'shape' | 'nodes' | 'closed' | 'value' | 'lead' | 'trail'>, detail = 1): [number, number][] {
+export function figureOutline(f: Pick<LineFigure, 'shape' | 'nodes' | 'closed' | 'value' | 'lead' | 'trail' | 'reversed'>, detail = 1): [number, number][] {
+  const coords = measuredOutline(f, detail);
+  // The same shape, run the other way: curves are worked out from the points in the order they were measured.
+  return f.reversed ? coords.reverse() : coords;
+}
+
+function measuredOutline(f: Pick<LineFigure, 'shape' | 'nodes' | 'closed' | 'value' | 'lead' | 'trail'>, detail: number): [number, number][] {
   const pts = f.nodes.map((n): [number, number] => [n.x, n.y]);
   if (f.shape === 'join') return pts;
   if (f.shape !== 'line') return shapeRing(f, detail) ?? pts;

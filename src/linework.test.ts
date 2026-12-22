@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { LineString, Polygon, Position } from 'geojson';
 import { parseFxl } from './fxl';
 import type { JxlPoint } from './jxl';
-import { buildLinework, buildLineworkFromLinestrings, lineworkFor, offsetPolyline, parseCode, rectangle } from './linework';
+import { buildLinework, buildLineworkFromLinestrings, figureKey, lineworkFor, lineworkForFiles, offsetPolyline, parseCode, rectangle } from './linework';
 
 const lib = parseFxl(readFileSync(resolve(__dirname, 'fixtures/library.fxl'), 'utf8'), 'library.fxl');
 
@@ -228,6 +228,79 @@ describe('buildLinework', () => {
     ]);
     pts[1].deleted = true;
     expect(coordsOf(buildLinework(pts, lib).lines.features[0].geometry)).toEqual([[0, 0], [10, 0]]);
+  });
+});
+
+describe('lines drawn the other way', () => {
+  const guardrail = () =>
+    points([
+      ['1', 'GUT BL', 0, 0],
+      ['2', 'GUT', 10, 0],
+      ['3', 'GUT EL', 20, 5],
+      ['4', 'PCC1 BL', 0, 30],
+      ['5', 'PCC1 BC', 10, 30],
+      ['6', 'PCC1', 15, 33],
+      ['7', 'PCC1 EC', 20, 40],
+      ['8', 'BLDG', 0, 50],
+      ['9', 'BLDG', 10, 50],
+      ['10', 'BLDG', 10, 60],
+      ['11', 'PCC JP 1', 30, 0],
+    ]);
+
+  it('names each figure by its code and the point it starts at, the same from one build to the next', () => {
+    const lw = buildLinework(guardrail(), lib);
+    expect(lw.figures.map((f) => [f.key, !!f.offset])).toEqual([
+      ['GUT@1', false],
+      ['GUT@1', true],
+      ['join:PCC@11>1', false],
+      ['PCC1@4', false],
+      ['BLDG@8', false],
+    ]);
+    // Points added at the end of a line later on leave its name as it was.
+    const more = guardrail();
+    more.splice(3, 0, { ...more[2], index: 3, name: '3a', code: 'GUT', coords: { ...more[2].coords, mapLon: more[2].coords.mapLon! + 5 * M_LON } });
+    more.forEach((p, i) => (p.index = i));
+    expect(buildLinework(more, lib).figures[0].key).toBe('GUT@1');
+  });
+
+  it('tells apart two figures of a code that start at the same point', () => {
+    const pts = points([
+      ['1', 'EGL BL', 0, 0],
+      ['2', 'EGL EL', 10, 0],
+      ['1', 'EGL BL', 0, 0],
+      ['3', 'EGL EL', 0, 10],
+    ]);
+    expect(buildLinework(pts, lib).figures.map((f) => f.key)).toEqual(['EGL@1', 'EGL@1#2']);
+    expect(figureKey({ code: 'TREE', shape: 'circleCenter', nodes: [{ index: 0, name: 'T1', x: 0, y: 0 }] })).toBe('circleCenter:TREE@T1');
+  });
+
+  it('runs a reversed line from its last point to its first, curves and all, with its offset line on the other side', () => {
+    const plain = buildLinework(guardrail(), lib);
+    const lw = buildLinework(guardrail(), lib, 1, undefined, new Set(['GUT@1', 'PCC1@4']));
+    const [gut, back, , pcc, bldg] = lw.lines.features;
+    expect(coordsOf(gut.geometry)).toEqual([[20, 5], [10, 0], [0, 0]]);
+    expect(gut.properties.reversed).toBe(true);
+    expect(lw.figures[0].reversed).toBe(true);
+    // The nodes stay in the order they were measured: attributes along it and stepping through its points follow the crew.
+    expect(lw.figures[0].nodes.map((n) => n.name)).toEqual(['1', '2', '3']);
+    // The same curve, the other way round.
+    expect(coordsOf(pcc.geometry)).toEqual(coordsOf(plain.lines.features[3].geometry).reverse());
+    // The back of curb is half a meter to the left of the line as it runs: south of it, now it runs west.
+    expect(back.properties.reversed).toBe(true);
+    expect(coordsOf(back.geometry)[coordsOf(back.geometry).length - 1]).toEqual([0, -0.5]);
+    expect(coordsOf(plain.lines.features[1].geometry)[0]).toEqual([0, 0.5]);
+    // Lines not named are as measured.
+    expect(bldg.properties.reversed).toBeUndefined();
+    expect(coordsOf(bldg.geometry)).toEqual(coordsOf(plain.lines.features[4].geometry));
+  });
+
+  it('turns round each file of several by its own names', () => {
+    const a = guardrail();
+    const b = guardrail();
+    const lw = lineworkForFiles([{ points: a }, { points: b, reversed: new Set(['GUT@1']) }], lib);
+    const guts = lw.figures.filter((f) => f.code === 'GUT' && !f.offset);
+    expect(guts.map((f) => !!f.reversed)).toEqual([false, true]);
+    expect(lineworkForFiles([{ points: a, reversed: new Set(['BLDG@8']) }], lib).figures.find((f) => f.code === 'BLDG')!.reversed).toBe(true);
   });
 });
 
