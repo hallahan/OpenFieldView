@@ -15,7 +15,6 @@ describe('the link card', () => {
         { icon: 'calendar', text: '3 days, last Dec 19, 2026' },
       ],
       foot: 'CA Zone 3',
-      credit: undefined,
     });
     expect(bookCardText({ name: 'Photos', files: 1, days: 1, lastDay: '2026-12-19' }).rows).toEqual([
       { icon: 'file', text: '1 file' },
@@ -45,7 +44,7 @@ describe('the link card', () => {
   it('keeps everything on the panel inside the card', () => {
     const name = 'A field book with a very long name that goes on and on past where any crew would stop typing it, 12-345';
     const layout = layoutPanel(
-      { title: name, rows: bookCardText({ name, points: 9, files: 1, days: 2, lastDay: '2026-12-19' }).rows, foot: 'NAD83(2011) / California zone 3 (ftUS) · NAD83(2011) epoch 2017.50', credit: 'Map: © OpenMapTiles © OpenStreetMap contributors' },
+      { title: name, rows: bookCardText({ name, points: 9, files: 1, days: 2, lastDay: '2026-12-19' }).rows, foot: 'NAD83(2011) / California zone 3 (ftUS) · NAD83(2011) epoch 2017.50' },
       (font, s) => fixed(sizeOf(font))(s),
     );
     const titleBottom = layout.title.top + layout.title.lines.length * layout.title.lineHeight;
@@ -53,8 +52,7 @@ describe('the link card', () => {
     expect(layout.rows[0].middle).toBeGreaterThan(titleBottom);
     expect(layout.rows[1].middle + 22).toBeLessThan(layout.foot.top);
     expect(layout.foot.lines).toHaveLength(2);
-    expect(layout.foot.top + layout.foot.lines.length * 24).toBeLessThanOrEqual(layout.credit.top);
-    expect(layout.credit.top + layout.credit.lines.length * 17).toBeLessThan(CARD.height);
+    expect(layout.foot.top + layout.foot.lines.length * 24).toBeLessThan(CARD.height - 20);
     for (const row of layout.rows) expect(fixed(sizeOf(row.font))(row.text)).toBeLessThanOrEqual(CARD.panel - 88);
   });
 });

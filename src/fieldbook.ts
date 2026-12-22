@@ -1329,9 +1329,8 @@ export function initFieldBook(host: FieldBookHost) {
         days: new Set(files.map((f) => f.day)).size,
         lastDay: latestDay(),
         crs: summary?.crs ?? book.summary?.crs,
-        credit: picture.credit,
       });
-      const jpeg = await cardJpeg(await renderCard(text, { map: picture.canvas }));
+      const jpeg = await cardJpeg(await renderCard(text, { map: picture }));
       if (jpeg && (await sendLinkCard(book.id, jpeg))) {
         view.book.hasLinkCard = true;
         setPref(`book.${book.id}.link`, state);

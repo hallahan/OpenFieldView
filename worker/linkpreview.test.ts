@@ -56,12 +56,12 @@ describe('link previews', () => {
     expect(none['og:image']).toBe('https://openfieldview.org/cards/openfieldview.jpg');
   });
 
-  it('gives nothing away about a book behind a password', () => {
-    const { title, tags } = linkPreview(book({ locked: true, name: 'Secret Ranch' }), 'https://openfieldview.org');
-    expect(title + tags).not.toContain('Secret');
-    expect(tags).not.toContain('points');
-    expect(tags).not.toContain('link-card');
-    expect(tagsOf(tags)['og:image']).toBe('https://openfieldview.org/cards/locked.jpg');
+  it('shows a book behind a password like any other', () => {
+    const locked = tagsOf(linkPreview(book({ locked: true }), 'https://openfieldview.org').tags);
+    expect(locked['og:title']).toBe('12-345 Main St');
+    expect(locked['og:image']).toContain('/link-card.jpg');
+    // Its list picture needs the password, so the site card stands in until the link card is drawn.
+    expect(tagsOf(linkPreview(book({ locked: true, linkCardAt: null }), 'https://openfieldview.org').tags)['og:image']).toBe('https://openfieldview.org/cards/openfieldview.jpg');
   });
 
   it('keeps a name from breaking out of its tag', () => {

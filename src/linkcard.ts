@@ -5,8 +5,8 @@
 //
 // The owner's page draws it (src/fieldbook.ts, keepLinkCard) and keeps it
 // with the book; the Worker names it in the book page's tags
-// (worker/linkpreview.ts). The site's own card and the card of a book behind
-// a password (public/cards/) were drawn with drawCard too.
+// (worker/linkpreview.ts). The site's own card (public/cards/) was drawn with
+// drawCard too.
 
 /** The card's size in pixels, what chat apps and social sites show best, and the panel's width. */
 export const CARD = { width: 1200, height: 630, panel: 460 } as const;
@@ -42,10 +42,8 @@ const ICONS = {
   points: [circle(6, 7, 2), circle(17, 6, 2), circle(9, 17, 2), circle(18, 16, 2)].join(''),
   file: 'M6 3h9l4 4v14H6V3Z M14 3v5h5',
   calendar: `${box(3.5, 5, 17, 15.5, 2)} M3.5 10h17M8 3v4M16 3v4`,
-  lock: `${box(5, 10.5, 14, 10, 2)} M8 10.5V7.5a4 4 0 0 1 8 0v3`,
   collector: `${box(5.5, 2.5, 13, 19, 2)} ${box(8, 5, 8, 6.5, 0.5)} M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 17.5h.01M12 17.5h.01M15 17.5h.01`,
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z M9 4v14M15 6v14',
 } as const;
 export type CardIcon = keyof typeof ICONS;
 
@@ -60,8 +58,6 @@ export interface CardText {
   rows: CardRow[];
   /** Small print at the foot of the panel, such as the coordinate system. */
   foot?: string;
-  /** Whose the map is, in the smallest print. */
-  credit?: string;
 }
 
 /** What a book's card says about it. */
@@ -76,7 +72,6 @@ export interface BookFacts {
   lastDay?: string;
   /** The coordinate system its data is in, in short. */
   crs?: string;
-  credit?: string;
 }
 
 const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
@@ -93,7 +88,7 @@ export function bookCardText(f: BookFacts): CardText {
   if (f.points) rows.push({ icon: 'points', text: f.files ? `${count(f.points, 'point')} in ${count(f.files, 'file')}` : count(f.points, 'point') });
   else if (f.files) rows.push({ icon: 'file', text: count(f.files, 'file') });
   if (f.lastDay) rows.push({ icon: 'calendar', text: f.days > 1 ? `${count(f.days, 'day')}, last ${cardDay(f.lastDay)}` : `Uploaded ${cardDay(f.lastDay)}` });
-  return { title: f.name, rows, foot: f.crs, credit: f.credit };
+  return { title: f.name, rows, foot: f.crs };
 }
 
 export type Measure = (text: string) => number;
@@ -164,20 +159,14 @@ const ICON = 26;
 const TITLE_GAP = 24;
 const FOOT_FONT = 19;
 const FOOT_LEADING = 24;
-const CREDIT_FONT = 13;
-const CREDIT_LEADING = 17;
 
 /** Where everything on the panel goes. Pure, for the tests; `measure` gives a width for a font and text. */
 export function layoutPanel(text: CardText, measure: (font: string, text: string) => number) {
   const inner = CARD.panel - 2 * PAD;
-  const creditFont = `400 ${CREDIT_FONT}px ${FONTS.sans}`;
-  const credit = text.credit ? wrapText((s) => measure(creditFont, s), text.credit, inner, 2).lines : [];
-  // The credit's last line sits at the foot of the card.
-  const creditTop = CARD.height - 18 - credit.length * CREDIT_LEADING;
   const footFont = `500 ${FOOT_FONT}px ${FONTS.mono}`;
   const foot = text.foot ? wrapText((s) => measure(footFont, s), text.foot, inner, 2).lines : [];
-  // The foot's last line sits over the credit, or where it would be.
-  const footBottom = credit.length ? creditTop - 12 : CARD.height - 34;
+  // No map credit on the card: Nick wants credits tucked away, never in sight (see the menu's small print).
+  const footBottom = CARD.height - 34;
   const footTop = footBottom - foot.length * FOOT_LEADING;
   const middleBottom = (foot.length ? footTop : footBottom) - 24;
   const rowsHeight = text.rows.length * ROW_STEP;
@@ -195,16 +184,15 @@ export function layoutPanel(text: CardText, measure: (font: string, text: string
       return { ...row, text: wrapText((s) => measure(font, s), row.text, width, 1).lines[0] ?? '', font, middle: rowTop + i * ROW_STEP + ROW_STEP / 2 };
     }),
     foot: { lines: foot, font: footFont, top: footTop },
-    credit: { lines: credit, font: creditFont, top: creditTop },
   };
 }
 
-function drawIcon(ctx: CanvasRenderingContext2D, icon: CardIcon, x: number, y: number, size: number, color: string, width = 2) {
+function drawIcon(ctx: CanvasRenderingContext2D, icon: CardIcon, x: number, y: number, size: number, color: string) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 24, size / 24);
   ctx.strokeStyle = color;
-  ctx.lineWidth = width;
+  ctx.lineWidth = 2;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke(new Path2D(ICONS[icon]));
@@ -214,8 +202,6 @@ function drawIcon(ctx: CanvasRenderingContext2D, icon: CardIcon, x: number, y: n
 export interface CardPictures {
   /** The map, drawn to fill the right of the card (CARD.width - CARD.panel by CARD.height). */
   map?: CanvasImageSource;
-  /** Where there is no map: an icon in the middle of plain paper. */
-  emptyIcon?: CardIcon;
   /** The OpenFieldView logo (public/binoculars.svg). */
   logo?: CanvasImageSource;
 }
@@ -243,19 +229,6 @@ export function drawCard(ctx: CanvasRenderingContext2D, text: CardText, pictures
       ctx.lineTo(W, y);
     }
     ctx.stroke();
-    if (pictures.emptyIcon) {
-      // On a round seal of the panel's paper.
-      const size = 150;
-      const [cx, cy] = [P + (W - P) / 2, H / 2];
-      ctx.beginPath();
-      ctx.arc(cx, cy, 128, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.panel;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = COLORS.border;
-      ctx.stroke();
-      drawIcon(ctx, pictures.emptyIcon, cx - size / 2, cy - size / 2 - 4, size, COLORS.muted, 1.5);
-    }
   }
   // The panel throws a soft shadow on the map, as the menu does on the map page.
   const shade = ctx.createLinearGradient(P, 0, P + 16, 0);
@@ -291,14 +264,12 @@ export function drawCard(ctx: CanvasRenderingContext2D, text: CardText, pictures
   ctx.font = layout.foot.font;
   ctx.fillStyle = COLORS.muted;
   layout.foot.lines.forEach((line, i) => ctx.fillText(line, PAD, layout.foot.top + (i + 0.5) * FOOT_LEADING));
-  ctx.font = layout.credit.font;
-  layout.credit.lines.forEach((line, i) => ctx.fillText(line, PAD, layout.credit.top + (i + 0.5) * CREDIT_LEADING));
   ctx.restore();
 }
 
 /** Wait for the card's fonts, so that it isn't drawn in the fallbacks. */
 export async function loadCardFonts(): Promise<void> {
-  const fonts = [`600 60px ${FONTS.head}`, `600 23px ${FONTS.sans}`, `500 19px ${FONTS.mono}`, `700 36px ${FONTS.brand}`, `400 13px ${FONTS.sans}`];
+  const fonts = [`600 60px ${FONTS.head}`, `600 23px ${FONTS.sans}`, `500 19px ${FONTS.mono}`, `700 36px ${FONTS.brand}`];
   await Promise.all(fonts.map((f) => document.fonts.load(f).catch(() => [])));
 }
 

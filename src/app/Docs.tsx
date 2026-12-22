@@ -116,9 +116,8 @@ const SECTIONS: Section[] = [
           <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
         </p>
         <p>
-          Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was. Your page draws that
-          picture again whenever you open the book after its files, name or coordinate system have changed, from the basemap you have on. A book with a password shows none of
-          that, not even its name: only that it's a field book that needs a password.
+          Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was, with or without a password.
+          Your page draws that picture again whenever you open the book after its files, name or coordinate system have changed, from the basemap you have on.
         </p>
         <h3>Settings</h3>
         <ul>

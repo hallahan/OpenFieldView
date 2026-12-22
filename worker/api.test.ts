@@ -309,13 +309,12 @@ describe('field books', () => {
     expect(shown.html).toContain('29 points, 3 files, 2 days, last upload Dec 19, 2026. California Zone 3.');
     expect((await page(`/b/${book}/2026-12-18`)).html).toContain('<meta property="og:title" content="12-345 Main St · Dec 18, 2026" />');
 
-    // Behind a password: nothing about the book, not even its name.
+    // Behind a password: the same, and chat apps can fetch the card without the password.
     await owner.patch(`/books/${book}`, { viewPassword: 'crew' });
     const locked = await page(`/b/${book}`);
-    expect(locked.html).not.toContain('Main St');
-    expect(locked.html).toContain('<meta property="og:image" content="http://example.com/cards/locked.jpg" />');
-    expect((await client().get(`/books/${book}/link-card.jpg`)).status).toBe(404);
-    expect((await owner.get(`/books/${book}/link-card.jpg`)).headers.get('cache-control')).toContain('private');
+    expect(locked.html).toContain('<meta property="og:title" content="12-345 Main St" />');
+    expect((await client().get(`/books/${book}/link-card.jpg`)).headers.get('content-type')).toBe('image/jpeg');
+    expect((await client().get(`/books/${book}/files/${(await owner.get(`/books/${book}`)).data.files[0].id}`)).status).toBe(401);
     await owner.patch(`/books/${book}`, { viewPassword: null });
 
     // No book: the page as it is, which says so itself.

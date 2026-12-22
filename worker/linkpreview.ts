@@ -5,7 +5,8 @@
 //
 // The picture is the book's link card, drawn by its owner's browser
 // (src/linkcard.ts): the map of the data beside the book's name and what it
-// holds. A book behind a password shows none of that, not even its name.
+// holds. A book behind a password shows the same (Nick, 2026-12-22): the
+// password keeps the files to the crew, not the preview.
 
 /** What the Worker knows about a book for its link. */
 export interface PreviewBook {
@@ -13,6 +14,7 @@ export interface PreviewBook {
   name: string;
   /** The book's summary as stored (JSON), from its owner's page. */
   summary: string | null;
+  /** It has a view password, so its list picture can't be fetched by a chat app. */
   locked: boolean;
   /** When its link card was last drawn; null before it has been. */
   linkCardAt: string | null;
@@ -23,10 +25,9 @@ export interface PreviewBook {
   lastDay: string | null;
 }
 
-/** The site's own card, for a book with no picture yet, and the card of a book behind a password. Both are in public/cards/. */
+/** The site's own card (public/cards/), for a book with no picture yet. */
 export const SITE_CARD = '/cards/openfieldview.jpg';
-export const LOCKED_CARD = '/cards/locked.jpg';
-/** The size of a link card, and of the two above: what chat apps and social sites show best. */
+/** The size of a link card, and of the site's: what chat apps and social sites show best. */
 export const CARD_SIZE = { width: 1200, height: 630 };
 /** The card on the book's list, a crop of the map: used until the owner's page has drawn the link card. */
 const THUMB_SIZE = { width: 640, height: 360 };
@@ -78,24 +79,14 @@ export interface LinkPreview {
  */
 export function linkPreview(book: PreviewBook, origin: string, day?: string): LinkPreview {
   const url = `${origin}/b/${book.id}${day ? `/${day}` : ''}`;
-  let title: string;
-  let description: string;
-  let image: { url: string; width: number; height: number; alt: string };
-  if (book.locked) {
-    // Not the name, the map or what it holds: only those with the password see those.
-    title = 'A field book on OpenFieldView';
-    description = 'This field book needs a password. Ask whoever sent the link for it.';
-    image = { url: `${origin}${LOCKED_CARD}`, ...CARD_SIZE, alt: 'A field book that needs a password' };
-  } else {
-    title = day ? `${book.name} · ${longDay(day)}` : book.name;
-    description = describeBook(book);
-    const alt = `Map of ${book.name}`;
-    image = book.linkCardAt
-      ? { url: `${origin}/api/books/${book.id}/link-card.jpg?v=${encodeURIComponent(book.linkCardAt)}`, ...CARD_SIZE, alt }
-      : book.hasThumb
-        ? { url: `${origin}/api/books/${book.id}/thumbnail?v=${encodeURIComponent(book.updatedAt)}`, ...THUMB_SIZE, alt }
-        : { url: `${origin}${SITE_CARD}`, ...CARD_SIZE, alt: 'OpenFieldView' };
-  }
+  const title = day ? `${book.name} · ${longDay(day)}` : book.name;
+  const description = describeBook(book);
+  const alt = `Map of ${book.name}`;
+  const image = book.linkCardAt
+    ? { url: `${origin}/api/books/${book.id}/link-card.jpg?v=${encodeURIComponent(book.linkCardAt)}`, ...CARD_SIZE, alt }
+    : book.hasThumb && !book.locked
+      ? { url: `${origin}/api/books/${book.id}/thumbnail?v=${encodeURIComponent(book.updatedAt)}`, ...THUMB_SIZE, alt }
+      : { url: `${origin}${SITE_CARD}`, ...CARD_SIZE, alt: 'OpenFieldView' };
   const meta = (key: 'name' | 'property', name: string, content: string | number) => `<meta ${key}="${name}" content="${esc(String(content))}" />`;
   const tags = [
     meta('name', 'description', description),

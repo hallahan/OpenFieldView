@@ -1498,16 +1498,17 @@ app.put('/api/books/:book/link-card.jpg', async (c) => {
   return c.json({ ok: true, linkCardAt: at });
 });
 
+// Anyone may see it, a book with a password too: chat apps fetch it without the password (Nick, 2026-12-22).
 app.get('/api/books/:book/link-card.jpg', async (c) => {
   const book = await findBook(c);
-  if (!book || !(await canView(c, book))) return fail(c, 404, 'No picture.');
+  if (!book) return fail(c, 404, 'No picture.');
   const object = book.link_card_at ? await c.env.BUCKET.get(linkCardKey(await ownerEmail(c.env.DB, book), book)) : null;
   if (!object) return fail(c, 404, 'No picture.');
   return new Response(object.body, {
     headers: {
       'Content-Type': 'image/jpeg',
-      // Its address changes with each new picture (?v=). One behind a password is only for its owner.
-      'Cache-Control': book.view_pass_hash ? 'private, max-age=60' : 'public, max-age=86400',
+      // Its address changes with each new picture (?v=).
+      'Cache-Control': 'public, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
     },
   });

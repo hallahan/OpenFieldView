@@ -3,13 +3,7 @@
 // book's link card (src/linkcard.ts).
 
 import maplibregl, { type LngLatBoundsLike } from 'maplibre-gl';
-import { mergeCredits } from './credits';
 
-export interface MapPicture {
-  canvas: HTMLCanvasElement;
-  /** Whose the map is, in words, for the small print beside the picture. */
-  credit: string;
-}
 
 export interface PictureSize {
   /** In CSS pixels: the map draws its labels and symbols at the size they have on a screen. */
@@ -29,7 +23,7 @@ const MAX_ZOOM = 19;
  * `frame` and seen from straight above with north up. Undefined when it can't
  * be drawn, or hasn't finished drawing in `waitMs`.
  */
-export async function pictureOfMap(from: maplibregl.Map, frame: LngLatBoundsLike, size: PictureSize, waitMs = 25_000): Promise<MapPicture | undefined> {
+export async function pictureOfMap(from: maplibregl.Map, frame: LngLatBoundsLike, size: PictureSize, waitMs = 25_000): Promise<HTMLCanvasElement | undefined> {
   const style = from.getStyle();
   // Flat: hills in 3D would hide the data and the picture is seen from above.
   delete style.terrain;
@@ -72,7 +66,7 @@ export async function pictureOfMap(from: maplibregl.Map, frame: LngLatBoundsLike
     canvas.width = map.getCanvas().width;
     canvas.height = map.getCanvas().height;
     canvas.getContext('2d')!.drawImage(map.getCanvas(), 0, 0);
-    return { canvas, credit: creditOf(map) };
+    return canvas;
   } catch (e) {
     console.warn('No picture of the map', e);
     return undefined;
@@ -80,19 +74,4 @@ export async function pictureOfMap(from: maplibregl.Map, frame: LngLatBoundsLike
     picture?.remove();
     box.remove();
   }
-}
-
-/** Each source's credit, said once, as the menu's small print has them (src/main.ts, renderCredits). */
-function creditOf(map: maplibregl.Map): string {
-  const credits: string[] = [];
-  const seen = new Set<string>();
-  for (const id of map.getLayersOrder()) {
-    const source = map.getLayer(id)?.source;
-    if (!source || seen.has(source)) continue;
-    seen.add(source);
-    const credit = (map.getSource(source) as { attribution?: string } | undefined)?.attribution;
-    if (credit) credits.push(credit);
-  }
-  const lines = mergeCredits(credits);
-  return lines.length ? `Map: ${lines.map((pieces) => pieces.map((p) => p.text).join('')).join(' · ')}` : '';
 }
