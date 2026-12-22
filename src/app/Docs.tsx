@@ -112,7 +112,7 @@ const SECTIONS: Section[] = [
         <h3>Sharing</h3>
         <p>
           A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
-          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code are buttons that open the book in Claude, ChatGPT or Gemini (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
+          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code, <strong>Open in Claude</strong> hands the book to an AI assistant (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
           <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
         </p>
         <p>
@@ -646,9 +646,9 @@ const SECTIONS: Section[] = [
           <Link to="/ai">How to set it up</Link>.
         </p>
         <p>
-          <strong>Share</strong> has a button for each of the three under the QR code. One press opens the assistant on the book with a message that
-          introduces it: filled in and ready to send in Claude and ChatGPT, copied for you to paste in Gemini. Claude is the one we recommend: it takes
-          OpenFieldView's connector on every plan, and it is one of the apps that can show the book's map inside the chat.
+          <strong>Share</strong> has an <strong>Open in Claude</strong> button under the QR code. One press opens Claude on the book with a message that
+          introduces it, ready to send. Claude takes OpenFieldView's connector on every plan, and it is one of the apps that can show the book's map
+          inside the chat. The message is copied as well, so it can be pasted into another assistant.
         </p>
         <p>
           An assistant can never upload, replace, change or delete a field file. With the book's AI key it can add to the book in <a href="#ai-layers">AI layers</a>,
@@ -704,9 +704,8 @@ const SECTIONS: Section[] = [
             layers in this one book; it also opens the book if it has a view password.
           </li>
           <li>
-            Press <strong>Claude</strong> (recommended), <strong>ChatGPT</strong> or <strong>Gemini</strong>. The assistant opens with a message that
-            carries the book's link, the key and the rule. Add OpenFieldView's connector to the assistant once, as <Link to="/ai#chat">Use with AI</Link>{' '}
-            shows.
+            Press <strong>Open in Claude</strong>. Claude opens with a message that carries the book's link, the key and the rule. Add OpenFieldView's
+            connector to Claude once, as <Link to="/ai#chat">Use with AI</Link> shows.
           </li>
           <li>
             Ask in plain words. New layers appear on the open map within a few seconds, marked <strong>New</strong>, and every layer says which assistant
@@ -899,13 +898,13 @@ const STEPS: Step[] = [
         password under <strong>Settings</strong> if the job calls for one, and Share shows it too.
       </p>
     ),
-    shot: { src: '/docs/tour-share.jpg', alt: 'Share: the whole link, a big QR code, and buttons that open the book in Claude, ChatGPT or Gemini' },
+    shot: { src: '/docs/tour-share.jpg', alt: 'Share: the whole link, a big QR code, and a button that opens the book in Claude' },
   },
   {
     title: 'Bring in an assistant',
     body: (
       <p>
-        Under the QR code, <strong>Claude</strong>, <strong>ChatGPT</strong> and <strong>Gemini</strong> open the book in your AI assistant: ask what was
+        Under the QR code, <strong>Open in Claude</strong> hands the book to an AI assistant: ask what was
         shot or what changed. On the <strong>AI</strong> tab, <strong>Make an AI key</strong> lets it add to the book as well: a record map placed on the
         ground, marks where to search, a corrected copy of the points. Whatever it adds is an <a href="/docs#ai-layers">AI layer</a> with the violet AI
         mark, kept apart from the field files. An assistant can never change the survey data.

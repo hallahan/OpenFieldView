@@ -17,11 +17,10 @@ Geoid models (public/geoid/), as tiles made by scripts/geoids.mjs:
   licensed under the Open Government Licence - Canada
   (https://open.canada.ca/en/open-government-licence-canada).
 
-Trademarks. The icons in public/ai/ (claude.png, chatgpt.png, gemini.png)
-are the app icons of Claude, ChatGPT and Gemini, copied from their makers'
-own sites and only made smaller. Claude is a trademark of Anthropic, PBC;
-ChatGPT of OpenAI; Gemini of Google LLC. They are shown on the buttons that
-open a field book in those apps, to say which app each one opens. They are
-not covered by the Apache License, and OpenFieldView is not affiliated with,
-sponsored by or endorsed by those companies. If you run your own copy, your
-use of them is under their owners' brand terms, not this license.
+Trademarks. The icon in public/ai/ (claude.png) is the app icon of Claude,
+copied from its maker's own site and only made smaller. Claude is a
+trademark of Anthropic, PBC. The icon is shown on the button that opens a
+field book in Claude, to say which app it opens. It is not covered by the
+Apache License, and OpenFieldView is not affiliated with, sponsored by or
+endorsed by Anthropic. If you run your own copy, your use of it is under its
+owner's brand terms, not this license.

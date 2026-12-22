@@ -1,33 +1,31 @@
-// One click from a field book into an AI assistant: the message that
-// introduces the book, and where each assistant takes one.
+// One click from a field book into Claude: the message that introduces the
+// book, and the link that opens a new chat with it.
 //
-// Claude, ChatGPT and Grok fill a new chat's message from the link (the person
-// reads it and presses Send). Gemini and Kimi take nothing from a link, and
-// Copilot stopped in 2026, so the message is always copied as well: where the
-// chat opens empty, it is pasted. Checked 21 December 2026 by opening each
-// link signed out (Grok, Gemini, Copilot and Kimi; Claude and ChatGPT turn an
-// automated browser away, so theirs are as their users report). None of these
-// links is a promise from its maker: the copy is what makes a button safe to keep.
+// Claude is the one assistant with a button for now; another is one more
+// entry in ASSISTANTS. The connector's address and a field
+// book's own link still work in any assistant: the person pastes the message.
 //
-// Each button carries its app's own icon, a small copy of the file the app's
-// maker serves (public/ai/, fetched 21 December 2026): claude.ai's
-// apple-touch-icon, chatgpt.com's favicon and gemini.google.com's favicon.
-// They are made smaller and nothing else. They are their makers' trademarks,
-// shown only to say which app a button opens; NOTICE says so.
+// Claude fills a new chat's message from the link (the person reads it and
+// presses Send). That is as its users report, not a promise from its maker,
+// and other apps take nothing from a link, so the message is always copied as
+// well: where a chat opens empty, it is pasted.
+//
+// The button carries Claude's own app icon, a small copy of the file its maker
+// serves (public/ai/claude.png, claude.ai's apple-touch-icon, fetched 21
+// December 2026), made smaller and nothing else. It is Anthropic's trademark,
+// shown only to say which app the button opens; NOTICE says so.
 //
 // Nothing is imported here: the map page and the app shell both use it.
 
 export interface Assistant {
-  id: 'claude' | 'chatgpt' | 'gemini' | 'copilot' | 'grok';
+  id: 'claude';
   name: string;
   /** Who makes it, for the button's tooltip. */
   maker: string;
-  /** Where a new chat opens, with the message when the app takes one from a link. */
+  /** Where a new chat opens, with the message in the link when it fits in one. */
   open(message: string): string;
-  /** The link fills the message box: 'yes', 'no' (paste it), or 'maybe' (not documented, so say to paste if it's empty). */
-  fills: 'yes' | 'no' | 'maybe';
-  /** The app's own icon, for its button. Only the assistants with a button have one. */
-  icon?: string;
+  /** The app's own icon, for its button: a file this site serves itself. */
+  icon: string;
 }
 
 /** Mobile browsers and QR scanners cut long links; a message past this is copied only. */
@@ -35,30 +33,8 @@ export const LINK_MESSAGE_MOST = 1800;
 
 const withMessage = (base: string, message: string) => (message.length > LINK_MESSAGE_MOST ? base.replace(/\?q=$/, '') : base + encodeURIComponent(message));
 
-/** Every assistant a button could open, and what its link does with the message. */
-export const KNOWN: Assistant[] = [
-  { id: 'claude', name: 'Claude', maker: 'Anthropic', fills: 'yes', icon: '/ai/claude.png', open: (m) => withMessage('https://claude.ai/new?q=', m) },
-  { id: 'chatgpt', name: 'ChatGPT', maker: 'OpenAI', fills: 'yes', icon: '/ai/chatgpt.png', open: (m) => withMessage('https://chatgpt.com/?q=', m) },
-  { id: 'gemini', name: 'Gemini', maker: 'Google', fills: 'no', icon: '/ai/gemini.png', open: () => 'https://gemini.google.com/app' },
-  // Asks "Send this message?" first, and works signed out.
-  { id: 'grok', name: 'Grok', maker: 'xAI', fills: 'yes', open: (m) => withMessage('https://grok.com/?q=', m) },
-  // Signed out it opens a sign-in page; Microsoft stopped filling the box from a link in 2026.
-  { id: 'copilot', name: 'Copilot', maker: 'Microsoft', fills: 'no', open: () => 'https://copilot.microsoft.com/' },
-];
-
-/**
- * The three with a button, on Share and on the AI tab: the ones OpenFieldView
- * is tried with and its manual covers. The others still work through the
- * connector's address, or by pasting a field book's link.
- */
-export const LINKED: Assistant['id'][] = ['claude', 'chatgpt', 'gemini'];
-export const ASSISTANTS: Assistant[] = LINKED.map((id) => KNOWN.find((a) => a.id === id)!);
-/**
- * The one shown first and filled, with "Recommended" on its button. Its link
- * fills the message in, it takes the connector on every plan, the free one
- * included, and it is among the apps that show a connector's window in the chat.
- */
-export const PREFERRED: Assistant['id'] = 'claude';
+/** The assistants with a button, on Share and on the AI tab. */
+export const ASSISTANTS: Assistant[] = [{ id: 'claude', name: 'Claude', maker: 'Anthropic', icon: '/ai/claude.png', open: (m) => withMessage('https://claude.ai/new?q=', m) }];
 
 export interface BookIntro {
   /** The book's address. */
@@ -95,10 +71,8 @@ export function bookMessage(b: BookIntro): string {
   return lines.join('\n\n');
 }
 
-/** What to tell the person after the click, by what the assistant's link does. */
+/** What to tell the person after the click: the message is in the chat's box, or it is theirs to paste. */
 export function afterOpening(a: Assistant, copied: boolean, message: string): string {
-  const long = message.length > LINK_MESSAGE_MOST;
-  if (a.fills === 'yes' && !long) return copied ? `${a.name} opens with the message ready: press Send. It's copied too, in case the box is empty.` : `${a.name} opens with the message ready: press Send.`;
-  if (!copied) return `${a.name} is open, but the message couldn't be copied on this device. Copy it below and paste it in.`;
-  return a.fills === 'maybe' && !long ? `Message copied. If ${a.name} opens with an empty box, paste it in and press Send.` : `Message copied. Paste it into ${a.name} and press Send.`;
+  if (message.length <= LINK_MESSAGE_MOST) return copied ? `${a.name} opens with the message ready: press Send. It's copied too, in case the box is empty.` : `${a.name} opens with the message ready: press Send.`;
+  return copied ? `Message copied. Paste it into ${a.name} and press Send.` : `${a.name} is open, but the message couldn't be copied on this device. Copy it below and paste it in.`;
 }

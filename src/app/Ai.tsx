@@ -112,8 +112,8 @@ export function Ai() {
               layers in this one book, and nothing else.
             </li>
             <li>
-              Press <strong>Claude</strong>, <strong>ChatGPT</strong> or <strong>Gemini</strong>. The assistant opens with a message that introduces the
-              book and carries the key. In Claude and ChatGPT it is filled in, ready to send; in Gemini, paste it.
+              Press <strong>Open in Claude</strong>. Claude opens with a message that introduces the book and carries the key, ready to send. For another
+              assistant, copy the message under <strong>The key and the message</strong> and paste it in.
             </li>
             <li>Ask. The layer shows up on the open map within a few seconds, and the assistant gives you a link to it.</li>
           </ol>
@@ -184,8 +184,8 @@ export function Ai() {
             without opening the page.
           </p>
           <p>
-            The quickest way in is from the field book itself: <strong>Share</strong> has a button for Claude, ChatGPT and Gemini under the QR code. One
-            press opens the assistant with a message that introduces the book.
+            The quickest way in is from the field book itself: <strong>Share</strong> has an <strong>Open in Claude</strong> button under the QR code. One
+            press opens Claude with a message that introduces the book.
           </p>
           <h3>The connector's address</h3>
           <Copy text={address} label="Copy the connector's address" />
@@ -329,8 +329,8 @@ export function Ai() {
         </div>
         <p className="muted small">AI apps move their menus around. The steps above were right in December 2026.</p>
         <p className="muted small">
-          Claude, ChatGPT and Gemini, and their icons on the buttons that open them, are trademarks of Anthropic, OpenAI and Google. OpenFieldView is not
-          affiliated with or endorsed by them.
+          Claude, and its icon on the button that opens it, are trademarks of Anthropic. ChatGPT, Gemini and Copilot are trademarks of OpenAI, Google and
+          Microsoft. OpenFieldView is not affiliated with or endorsed by any of them.
         </p>
       </section>
 

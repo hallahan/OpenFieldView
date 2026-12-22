@@ -350,7 +350,7 @@ function Books({ user }: { user: User }) {
           <aside className="ai-tip">
             <Icon name="ai" />
             <p>
-              <strong>Ask an AI assistant about a field book.</strong> Share opens it in Claude, ChatGPT or Gemini: ask what was shot or what changed, or have it place a record map as an AI layer.
+              <strong>Ask an AI assistant about a field book.</strong> Share opens it in Claude: ask what was shot or what changed, or have it place a record map as an AI layer.
             </p>
             <Link className="btn ai-btn" to="/ai">
               Use with AI

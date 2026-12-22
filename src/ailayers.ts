@@ -12,7 +12,7 @@ import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type Imag
 import type { Feature, FeatureCollection } from 'geojson';
 import { aboutAiLayers, AI_FOLDER, changesText, featuresKml, imageKml, planAiZip, pointsCsv, STYLE_KEYS, worldFile, worldFileExt } from './aiexport';
 import { AI_COLOR, cleanColor, UNIT_WORDS, type AiLayer, type FeatureCollectionLike, type PointChange } from './aigeo';
-import { afterOpening, ASSISTANTS, bookMessage, PREFERRED } from './aiopen';
+import { afterOpening, ASSISTANTS, bookMessage } from './aiopen';
 import { aiLayerUrl, api, type AiKey } from './api';
 import { decodePoints } from './pointtable';
 import { esc, formatBytes } from './util';
@@ -519,13 +519,13 @@ export function initAiLayers(host: AiHost) {
 
   const message = (key?: string) => (ctx ? bookMessage({ link: ctx.book.link, name: ctx.book.name, password: ctx.book.password, key, origin: location.origin }) : '');
 
-  /** The buttons that open an assistant on this book, the recommended one first. `withKey`: the message carries the book's AI key. */
+  /** The button that opens Claude on this book. `withKey`: the message carries the book's AI key. */
   function openButtons(withKey: boolean): string {
     const text = message(withKey ? keys[keys.length - 1]?.key : undefined);
-    // Links, not buttons that open a window: a browser never blocks a link, and the press copies the message on its way.
+    // A link, not a button that opens a window: a browser never blocks a link, and the press copies the message on its way.
     return `<div class="ai-open" data-with-key="${withKey ? 1 : 0}">${ASSISTANTS.map(
       (a) =>
-        `<a class="ai-open-btn${a.id === PREFERRED ? ' preferred' : ''}" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book${a.id === PREFERRED ? ' (recommended)' : ''}">${a.icon ? `<img class="ai-app ai-app-${a.id}" src="${a.icon}" alt="" width="24" height="24" decoding="async">` : SPARKLE}<span>${a.name}</span>${a.id === PREFERRED ? '<em class="ai-pick">Recommended</em>' : ''}</a>`,
+        `<a class="ai-open-btn" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book"><img class="ai-app" src="${a.icon}" alt="" width="28" height="28" decoding="async"><span>Open in ${a.name}</span></a>`,
     ).join('')}</div>`;
   }
 
@@ -539,7 +539,7 @@ export function initAiLayers(host: AiHost) {
     if (!key) {
       return `<section class="layer-group ai-connect">
         <div class="section-label">Let an assistant add layers</div>
-        <p>Give ${ASSISTANTS.map((a) => a.name).join(', ').replace(/, ([^,]+)$/, ' or $1')} this field book’s <strong>AI key</strong> and it can add layers here: a record map placed on the ground, notes on the map, a corrected copy of the points.</p>
+        <p>Give Claude this field book’s <strong>AI key</strong> and it can add layers here: a record map placed on the ground, notes on the map, a corrected copy of the points.</p>
         <p class="muted">The key can only add and remove AI layers. It can’t change, replace or delete a field file.</p>
         <button type="button" class="primary" data-ai-key-make>Make an AI key</button>
         <p class="muted error-text" data-ai-key-note role="status"></p>
@@ -547,7 +547,7 @@ export function initAiLayers(host: AiHost) {
     }
     return `<section class="layer-group ai-connect">
       <div class="section-label">Let an assistant add layers</div>
-      <p>One press opens the assistant on this field book, with the AI key that lets it add layers.</p>
+      <p>One press opens Claude on this field book, with the AI key that lets it add layers.</p>
       ${openButtons(true)}
       <p class="muted" data-ai-open-note role="status">${esc(openNote)}</p>
       <details class="ai-key-box">
@@ -653,7 +653,7 @@ export function initAiLayers(host: AiHost) {
     }
   }
 
-  /** A press on one of the four links: the link opens the assistant, and this copies the message and says what to do there. */
+  /** A press on the link: the link opens the assistant, and this copies the message and says what to do there. */
   function assistantPressed(id: string, withKey: boolean, noteEl?: HTMLElement | null) {
     const a = ASSISTANTS.find((x) => x.id === id);
     if (!a || !ctx) return;
@@ -881,7 +881,7 @@ export function initAiLayers(host: AiHost) {
     onChange(f: () => void) {
       listeners.push(f);
     },
-    /** The four buttons that open an assistant on the book without a key, for Share. */
+    /** The button that opens Claude on the book without a key, for Share. */
     shareButtons: () => openButtons(false),
     assistantPressed,
     handleMark,
