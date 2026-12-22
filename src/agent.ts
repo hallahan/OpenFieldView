@@ -87,6 +87,7 @@ export interface AgentHost {
     restyle(ids: string[], style: { label?: string; color?: string }): SketchFeature[];
     remove(ids: string[]): number;
     zoomToDrawn(): void;
+    whereOnMap(f: SketchFeature): [number, number] | undefined;
   };
 }
 
@@ -154,6 +155,9 @@ export function initAgent(host: AgentHost) {
     if (f.kind === 'circle') row.radius = inUnit(f.radius ?? 0, unit);
     if (f.kind === 'line' || isClosed(f)) row.length = inUnit(lengthOf(f), unit);
     if (isClosed(f)) row.area = Math.round((areaOf(f) / unit.meters ** 2) * 100) / 100;
+    // A pin is a place to go to, such as where to park: the links a tap on it offers.
+    const at = f.kind === 'pin' ? host.sketch.whereOnMap(f) : undefined;
+    if (at) row.open_in = Object.fromEntries(mapLinks(at[1], at[0], f.label ?? 'Pin').map((l) => [l.app, l.url]));
     return row;
   }
 

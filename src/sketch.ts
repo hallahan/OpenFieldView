@@ -17,13 +17,13 @@ import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geo
 export type Frame = 'grid' | 'map';
 /** grid: [east, north] in meters. map: [longitude, latitude]. */
 export type Pos = [number, number];
-export type SketchKind = 'point' | 'line' | 'polygon' | 'circle' | 'text';
+export type SketchKind = 'point' | 'pin' | 'line' | 'polygon' | 'circle' | 'text';
 
 export interface SketchFeature {
   id: string;
   kind: SketchKind;
   frame: Frame;
-  /** point, text and circle: one position (a circle's center). line: two or more. polygon: three or more, not closed. */
+  /** point, pin, text and circle: one position (a circle's center). line: two or more. polygon: three or more, not closed. */
   coords: Pos[];
   /** A circle's radius in meters. */
   radius?: number;
@@ -39,13 +39,13 @@ export interface Sketch {
 /** Colors that stand out on streets and on imagery, and from the job's own linework. */
 export const SKETCH_COLORS = ['#d6336c', '#e8590c', '#f08c00', '#2f9e44', '#1c7ed6', '#7048e8', '#212529'] as const;
 export const DEFAULT_COLOR: string = SKETCH_COLORS[0];
-export const KIND_NAMES: Record<SketchKind, string> = { point: 'Point', line: 'Line', polygon: 'Polygon', circle: 'Circle', text: 'Note' };
+export const KIND_NAMES: Record<SketchKind, string> = { point: 'Point', pin: 'Pin', line: 'Line', polygon: 'Polygon', circle: 'Circle', text: 'Note' };
 
 export const MAX_FEATURES = 5000;
 export const MAX_VERTICES = 50000;
 export const MAX_LABEL = 500;
 /** Fewest positions a feature of each kind can have. */
-export const LEAST: Record<SketchKind, number> = { point: 1, text: 1, circle: 1, line: 2, polygon: 3 };
+export const LEAST: Record<SketchKind, number> = { point: 1, pin: 1, text: 1, circle: 1, line: 2, polygon: 3 };
 
 const RAD = Math.PI / 180;
 const A = 6378137;
@@ -291,7 +291,7 @@ export function serializeSketch(s: Sketch, meta: SketchMeta = {}): string {
   );
 }
 
-const KINDS: SketchKind[] = ['point', 'line', 'polygon', 'circle', 'text'];
+const KINDS: SketchKind[] = ['point', 'pin', 'line', 'polygon', 'circle', 'text'];
 
 /** Read a sketch file. Throws, in words for the person, if it isn't one. Anything it doesn't know is dropped. */
 export function parseSketch(text: string): Sketch {
@@ -319,7 +319,7 @@ export function parseSketch(text: string): Sketch {
       coords.push([Number(c[0]), Number(c[1])]);
     }
     if (coords.length < LEAST[kind]) continue;
-    if (kind === 'point' || kind === 'text' || kind === 'circle') coords.length = 1;
+    if (kind === 'point' || kind === 'pin' || kind === 'text' || kind === 'circle') coords.length = 1;
     vertices += coords.length;
     if (vertices > MAX_VERTICES) break;
     const f: SketchFeature = { id: typeof raw.id === 'string' && /^[\w-]{1,40}$/.test(raw.id) && !ids.has(raw.id) ? raw.id : newId(), kind, frame, coords };
@@ -344,8 +344,8 @@ export type PlaceOnMap = (frame: Frame, pos: Pos) => [number, number] | undefine
 
 export interface SketchMapProps {
   id: string;
-  /** What is drawn: a line, a filled shape, a dot, or the words of a label. */
-  draw: 'line' | 'area' | 'dot' | 'label';
+  /** What is drawn: a line, a filled shape, a dot, a pin, or the words of a label. */
+  draw: 'line' | 'area' | 'dot' | 'pin' | 'label';
   kind: SketchKind;
   color: string;
   label?: string;
@@ -373,6 +373,7 @@ export function sketchGeoJson(s: Sketch, place: PlaceOnMap, layer = ''): { data:
     if (f.kind === 'line') features.push({ type: 'Feature', properties: props('line'), geometry: { type: 'LineString', coordinates: placed } satisfies LineString });
     else if (isClosed(f)) features.push({ type: 'Feature', properties: props('area'), geometry: { type: 'Polygon', coordinates: [[...placed, placed[0]]] } satisfies Polygon });
     else if (f.kind === 'point') features.push({ type: 'Feature', properties: props('dot'), geometry: { type: 'Point', coordinates: placed[0] } satisfies Point });
+    else if (f.kind === 'pin') features.push({ type: 'Feature', properties: props('pin'), geometry: { type: 'Point', coordinates: placed[0] } satisfies Point });
     if (f.label) features.push({ type: 'Feature', properties: props('label'), geometry: { type: 'Point', coordinates: at } satisfies Point });
   }
   return { data: { type: 'FeatureCollection', features }, unplaced };

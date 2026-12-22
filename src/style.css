@@ -988,6 +988,24 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 @media (pointer: coarse) {
   .context-popup .popup-actions button { padding: 10px 18px; font-size: 15px; }
 }
+/* A pin's way there: Google, Apple and Organic Maps as three buttons a finger can find, in its pop-up and in the Draw panel. */
+.open-in { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
+.open-in-label { font-size: 13px; color: var(--muted); }
+.open-in-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 220px; }
+.open-in-apps a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 4px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--link);
+  font: 600 13.5px/1.2 var(--font-sans); text-align: center; text-decoration: none;
+}
+.open-in-apps a:hover { border-color: var(--link); }
+/* The pop-up is light whatever the page's theme. */
+.context-popup .open-in-label { color: #5b6a60; }
+.context-popup .open-in-apps a { background: #f5eedb; border-color: #ddd5c0; color: #c2410c; }
+.context-popup .open-in-apps a:hover { border-color: #c2410c; }
+.context-popup .popup-actions button { background: #f5eedb; border-color: #ddd5c0; color: #1e1b4b; }
+@media (pointer: coarse) {
+  .open-in-apps a { padding: 9px 4px; font-size: 14.5px; }
+}
 .point-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 8px 0; }
 .point-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
 #book-lock {

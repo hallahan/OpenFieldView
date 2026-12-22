@@ -18,7 +18,7 @@ import { parseAngle } from './placement';
 import { formatArea, formatLength, type Unit } from './properties';
 import { areaOf, azimuth, circleRing, delta, distance, KIND_NAMES, lengthOf, newId, offset, rectangle, type Frame, type Pos, type SketchFeature } from './sketch';
 
-export type ToolName = 'point' | 'line' | 'polygon' | 'rectangle' | 'circle' | 'text';
+export type ToolName = 'point' | 'pin' | 'line' | 'polygon' | 'rectangle' | 'circle' | 'text';
 
 export interface ToolContext {
   /** The frame new features are drawn in. */
@@ -126,6 +126,11 @@ export class Tool {
     switch (this.name) {
       case 'point':
         return { ...base, prompt: `Tap where each point goes, ${how}.`, canFinish: true, canUndo: false };
+      case 'pin':
+        // A tap moves it while its label is typed, so there is no point to take back.
+        return n === 0
+          ? { ...base, prompt: `Tap where the pin goes, ${how}.` }
+          : { ...base, expects: 'text', prompt: 'Type its label, such as Park here, then Done. A tap moves the pin.', canFinish: true, canUndo: false };
       case 'text':
         return n === 0 ? { ...base, prompt: `Tap where the note goes, ${how}.` } : { ...base, expects: 'text', prompt: 'Type the note.' };
       case 'rectangle':
@@ -148,6 +153,10 @@ export class Tool {
     switch (this.name) {
       case 'point':
         return { made: [this.feature('point', [at])], done: false };
+      case 'pin':
+        // Another tap while the label is being typed puts the pin there instead.
+        this.picked.splice(0, this.picked.length, at);
+        return { made: [], done: false };
       case 'text':
         if (this.picked.length) return { made: [], done: false, error: 'Type the note for the place you picked.' };
         this.picked.push(at);
@@ -183,6 +192,8 @@ export class Tool {
     const t = text.trim();
     const step = this.step();
     if (step.expects === 'text') {
+      // A pin can go without a label; Done with nothing typed leaves it unnamed.
+      if (this.name === 'pin') return t ? { made: [this.feature('pin', [this.picked[0]], { label: t.slice(0, 500) })], done: true } : this.finish();
       if (!t) return { made: [], done: false, error: 'Type the note, or Cancel.' };
       return { made: [this.feature('text', [this.picked[0]], { label: t.slice(0, 500) })], done: true };
     }
@@ -202,6 +213,7 @@ export class Tool {
   finish(): ToolResult {
     const n = this.picked.length;
     if (this.name === 'point') return { made: [], done: true };
+    if (this.name === 'pin') return n ? { made: [this.feature('pin', [this.picked[0]])], done: true } : { made: [], done: false, error: this.step().prompt };
     if (this.name === 'line') return n >= 2 ? { made: [this.feature('line', [...this.picked])], done: true } : { made: [], done: false, error: 'A line needs two points.' };
     if (this.name === 'polygon') return n >= 3 ? { made: [this.feature('polygon', [...this.picked])], done: true } : { made: [], done: false, error: 'A polygon needs three corners.' };
     return { made: [], done: false, error: this.step().prompt };
@@ -257,6 +269,7 @@ const TOOL_WORDS: Record<string, ToolName> = {
   rec: 'rectangle', rect: 'rectangle', rectang: 'rectangle', rectangle: 'rectangle', box: 'rectangle',
   c: 'circle', circle: 'circle',
   po: 'point', point: 'point', pt: 'point',
+  pin: 'pin',
   t: 'text', text: 'text', dt: 'text', mtext: 'text', note: 'text',
 };
 const OTHER_WORDS: Record<string, Exclude<Command, { error: string } | { run: 'tool' }>['run']> = {
@@ -271,8 +284,8 @@ const OTHER_WORDS: Record<string, Exclude<Command, { error: string } | { run: 't
 
 /** What to show for "?" and for a word that isn't a command. */
 export const COMMAND_HELP =
-  'LINE (L), POLYGON (POL), RECTANGLE (REC), CIRCLE (C), POINT (PO), TEXT (T), REVERSE (REV), ERASE (E), UNDO (U), REDO, ZOOM (Z). ' +
-  "A whole shape can go on one line: L 101 102 103, REC 5000,5000 @100,50, C 101 25, T 101 Stay off the fresh concrete. " +
+  'LINE (L), POLYGON (POL), RECTANGLE (REC), CIRCLE (C), POINT (PO), PIN, TEXT (T), REVERSE (REV), ERASE (E), UNDO (U), REDO, ZOOM (Z). ' +
+  "A whole shape can go on one line: L 101 102 103, REC 5000,5000 @100,50, C 101 25, PIN 101 Park here, T 101 Stay off the fresh concrete. " +
   'Where a point is wanted: northing,easting, a point’s name, @north,east or @distance<azimuth from the last point.';
 
 /** Read a line typed at the command box when no tool is running. */
@@ -307,6 +320,8 @@ export function runInline(tool: Tool, args: string[]): ToolResult {
     return { made: [...made, ...r.made], done: true, error: r.error };
   }
   if (tool.name === 'point' && made.length) return { made, done: true };
+  // A pin given a place and no label is a pin with no label.
+  if (tool.name === 'pin' && tool.step().canFinish) return tool.finish();
   return { made, done: false };
 }
 

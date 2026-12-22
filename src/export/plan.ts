@@ -192,7 +192,7 @@ export const SKETCH_LAYER = 'SKETCH';
 
 /**
  * What was drawn on the map by hand, as lines of the plan: lines, polygons
- * and circles drawn on the job's grid. Notes and single points aren't lines,
+ * and circles drawn on the job's grid. Notes, pins and single points aren't lines,
  * and something drawn in latitude and longitude has no place on a grid plan.
  */
 export function sketchLines(features: SketchFeature[], plan: Pick<Plan, 'unit' | 'frame'>): PlanLine[] {

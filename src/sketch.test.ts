@@ -154,6 +154,7 @@ describe('the sketch file', () => {
       { id: 'c1', kind: 'circle', frame: 'grid', coords: [[5, 5]], radius: 2.5 },
       { id: 't1', kind: 'text', frame: 'map', coords: [[-122.061234567891, 37.901234567891]], label: 'Gate code 4411' },
       { id: 'pt', kind: 'point', frame: 'map', coords: [[-122.06, 37.9]] },
+      { id: 'pin', kind: 'pin', frame: 'grid', coords: [[1830050, 650020]], label: 'Park here', color: '#1c7ed6' },
     ],
   };
 
@@ -167,6 +168,7 @@ describe('the sketch file', () => {
     expect(back.features[0]).toMatchObject({ label: 'Limit of work', color: '#1c7ed6' });
     expect(back.features[2].radius).toBe(2.5);
     expect(back.features[3].coords[0][0]).toBeCloseTo(-122.061234568, 9);
+    expect(back.features[5]).toEqual(sketch.features[5]);
   });
 
   it('is known by its name', () => {
@@ -197,17 +199,20 @@ describe('the sketch file', () => {
         { id: 'odd', kind: 'spline', frame: 'grid', coords: [[0, 0], [1, 1]] },
         { id: 'where', kind: 'point', frame: 'moon', coords: [[0, 0]] },
         { id: '<script>', kind: 'point', frame: 'grid', coords: [[3, 4], [5, 6]], label: 'x'.repeat(900) },
+        { id: 'pin2', kind: 'pin', frame: 'map', coords: [[-122.06, 37.9], [-122.07, 37.9]] },
         null,
       ],
     });
     const s = parseSketch(text);
-    expect(s.features).toHaveLength(3);
+    expect(s.features).toHaveLength(4);
     expect(s.features[0]).toEqual({ id: 'ok', kind: 'line', frame: 'grid', coords: [[0, 0], [1, 1]] });
     // The same id twice: the second gets one of its own.
     expect(s.features[1].id).not.toBe('ok');
     expect(s.features[2].id).toMatch(/^[\w-]+$/);
     expect(s.features[2].coords).toEqual([[3, 4]]);
     expect(s.features[2].label).toHaveLength(500);
+    // A pin with no label is still a pin, at one place.
+    expect(s.features[3]).toEqual({ id: 'pin2', kind: 'pin', frame: 'map', coords: [[-122.06, 37.9]] });
   });
 });
 
@@ -215,7 +220,7 @@ describe('a sketch on the map', () => {
   // Grid meters to a made-up map: a hundred-thousandth of a degree a meter.
   const place = (frame: 'grid' | 'map', [x, y]: Pos): [number, number] | undefined => (frame === 'map' ? [x, y] : x < 0 ? undefined : [x / 1e5, y / 1e5]);
 
-  it('draws lines, shapes, dots and labels', () => {
+  it('draws lines, shapes, dots, pins and labels', () => {
     const sketch: Sketch = {
       features: [
         line([[0, 0], [100, 0]], { label: 'Limit of work' }),
@@ -223,6 +228,7 @@ describe('a sketch on the map', () => {
         { id: 'c1', kind: 'circle', frame: 'grid', coords: [[50, 50]], radius: 5 },
         { id: 'pt', kind: 'point', frame: 'map', coords: [[-122.06, 37.9]], label: 'Gate' },
         { id: 't1', kind: 'text', frame: 'map', coords: [[-122.07, 37.91]], label: 'Gate code 4411' },
+        { id: 'pin', kind: 'pin', frame: 'grid', coords: [[200, 300]], label: 'Park here', color: '#1c7ed6' },
       ],
     };
     const { data, unplaced } = sketchGeoJson(sketch, place, 'own');
@@ -241,6 +247,11 @@ describe('a sketch on the map', () => {
     // A note is its words and nothing else.
     expect(of('t1', 'dot')).toBeUndefined();
     expect(of('t1', 'label')!.properties!.label).toBe('Gate code 4411');
+    // A pin stands on its place, its label beside it.
+    expect((of('pin', 'pin')!.geometry as Point).coordinates).toEqual([0.002, 0.003]);
+    expect(of('pin', 'pin')!.properties).toMatchObject({ kind: 'pin', color: '#1c7ed6' });
+    expect(of('pin', 'label')!.properties).toMatchObject({ kind: 'pin', label: 'Park here' });
+    expect(of('pin', 'dot')).toBeUndefined();
   });
 
   it('leaves out and counts a feature that has no place on the map', () => {

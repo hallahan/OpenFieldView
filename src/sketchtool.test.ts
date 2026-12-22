@@ -178,6 +178,27 @@ describe('the drawing tools', () => {
     expect(r.made[0]).toMatchObject({ kind: 'text', label: '101', coords: [POINTS.CP1] });
   });
 
+  it('a pin is a place and then its label, which can be left off', () => {
+    const t = new Tool('pin', grid);
+    expect(t.step()).toMatchObject({ expects: 'point', canFinish: false });
+    expect(t.finish().error).toMatch(/Tap where the pin goes/);
+    t.typed('101');
+    expect(t.step()).toMatchObject({ expects: 'text', canFinish: true, canUndo: false });
+    // A tap while the label is being typed moves the pin.
+    expect(t.point(POINTS.CP1)).toEqual({ made: [], done: false });
+    expect(t.picked).toEqual([POINTS.CP1]);
+    const r = t.typed(' Park here ');
+    expect(r.done).toBe(true);
+    expect(r.made[0]).toMatchObject({ kind: 'pin', label: 'Park here', coords: [POINTS.CP1], color: '#1c7ed6' });
+    // Done with nothing typed: a pin with no label.
+    const u = new Tool('pin', grid);
+    u.point(POINTS['102']);
+    const v = u.typed('');
+    expect(v.done).toBe(true);
+    expect(v.made[0]).toMatchObject({ kind: 'pin', coords: [POINTS['102']] });
+    expect(v.made[0].label).toBeUndefined();
+  });
+
   it('shows the shape as it grows', () => {
     const l = new Tool('line', grid);
     expect(l.preview([5, 5])).toEqual({ line: [], ring: [], points: [] });
@@ -234,6 +255,7 @@ describe('the command box', () => {
     expect(parseCommand('POL')).toMatchObject({ tool: 'polygon' });
     expect(parseCommand('po')).toMatchObject({ tool: 'point' });
     expect(parseCommand('T')).toMatchObject({ tool: 'text' });
+    expect(parseCommand('PIN')).toMatchObject({ tool: 'pin' });
     expect(parseCommand('e')).toEqual({ run: 'erase' });
     expect(parseCommand('REVERSE')).toEqual({ run: 'reverse' });
     expect(parseCommand('rev')).toEqual({ run: 'reverse' });
@@ -243,6 +265,7 @@ describe('the command box', () => {
     expect(parseCommand('')).toEqual({ error: '' });
     expect((parseCommand('spline') as { error: string }).error).toContain('“spline” isn\'t a command');
     expect(COMMAND_HELP).toMatch(/REVERSE \(REV\)/);
+    expect(COMMAND_HELP).toMatch(/PIN 101 Park here/);
   });
 
   const run = (line: string, ctx = grid) => {
@@ -266,6 +289,11 @@ describe('the command box', () => {
     expect(run('c 101 25').made[0].radius! / FT).toBeCloseTo(25, 9);
     expect(run('PO 5000,6000 5010,6000').made.map((f) => f.kind)).toEqual(['point', 'point']);
     expect(run('T CP1 Stay off the fresh concrete').made[0]).toMatchObject({ kind: 'text', label: 'Stay off the fresh concrete', coords: [POINTS.CP1] });
+    expect(run('PIN 5000,6000 Park here')).toMatchObject({ done: true, made: [{ kind: 'pin', label: 'Park here', coords: [POINTS['101']] }] });
+    // A pin given only its place has no label, and isn't left waiting for one.
+    const bare = run('pin CP1');
+    expect(bare).toMatchObject({ done: true, made: [{ kind: 'pin', coords: [POINTS.CP1] }] });
+    expect(bare.made[0].label).toBeUndefined();
   });
 
   it('half a command waits for the rest', () => {
