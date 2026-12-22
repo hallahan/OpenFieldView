@@ -79,9 +79,22 @@ A `.job` is the controller's own binary file, so it can be opened straight off t
 
 A job stores what was measured, not the coordinates Trimble Access shows, so OpenFieldView reduces each GNSS shot itself (base, vector, antenna height, tilt) and projects it with the job's coordinate system and calibration. On the jobs it has been checked against, positions, grid coordinates and elevations agree with Trimble's JobXML to 0.01 mm.
 
-Elevations need the geoid model, which isn't in the job. The job names it (`g18us` for GEOID18), and the file is in the controller's `Trimble Data/System Files` folder. Open or drop that `.ggf` once and it's kept on the device for every job that uses it. Until then, measured points have a position and an ellipsoid height but no elevation.
+Elevations need the geoid model, which isn't in the job: the job only names it (`g18us` for GEOID18). OpenFieldView serves the usual ones itself, so a job's GNSS points get elevations with nothing to add (see [Geoid models](#geoid-models)). For any other model, open or drop its `.ggf` from the controller's `Trimble Data/System Files` folder once; it's kept on the device and used ahead of the site's own. Without either, measured points have a position and an ellipsoid height but no elevation.
 
-Total station shots are reduced from the setup, backsight and observations the way Trimble Access does it: the prism constant and atmospheric correction on the distance, curvature and refraction, each reading turned from the backsight reading on its own face, and the scale factor along the line. Both faces, rounds (mean turned angles), traverses of many setups and adjusted points are read, and where several records share a point name the point is chosen by Trimble Access's own search rules. On a traverse of 26 setups the 36 points agree with Trimble's JobXML to 2 mm (what is left is the geoid height in the elevation factor, which isn't applied to total station shots yet). Jobs from Trimble Access 2024.10 on can be opened. Not read yet: stakeouts, resections, and a GNSS shot's IMU alignment state; the format notes list what's still open. A field book keeps the `.job` file itself, along with the geoid model if you add it.
+### Geoid models
+
+| Model | Where | From |
+| --- | --- | --- |
+| GEOID18 | Lower 48, Puerto Rico and the Virgin Islands | NOAA National Geodetic Survey |
+| GEOID12B | Lower 48, Alaska, Hawaii, Guam and the Northern Marianas, American Samoa, Puerto Rico and the Virgin Islands | NOAA National Geodetic Survey |
+| CGG2013a (NAD83(CSRS)) | Canada (CGVD2013) | Natural Resources Canada |
+| HTv2.0, epochs 2010, 2002 and 1997 | Canada (CGVD28) | Natural Resources Canada |
+
+They are in `public/geoid/`, cut into tiles of 120 by 120 grid cells (2° for the US models, 4° for Canada's), about 30 MB in all. Opening a job fetches only the tiles around its points, a few kilobytes each, and the region (lower 48, Alaska...) is chosen by where the points are. They're plain static files, so a copy of OpenFieldView deployed anywhere has them, with no setup. Heights are within 0.05 mm of NOAA's grids and as NRCan publishes theirs (whole millimeters), and they're interpolated the way Trimble Access does: on the jobs checked, GNSS elevations match Trimble's JobXML to 0.01 mm.
+
+`node scripts/geoids.mjs` downloads the agencies' grids (NOAA's from geodesy.noaa.gov; NRCan's from the PROJ project's copy on GitHub, since NRCan's own page needs a sign-in), checks each against the SHA-256 the tiles were made from, and writes the tiles; `--check` compares every node with what's committed. To add a model, add it to the list at the top of the script. GEOID18 and GEOID12B are in the public domain. CGG2013a and HTv2.0 contain information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+
+Total station shots are reduced from the setup, backsight and observations the way Trimble Access does it: the prism constant and atmospheric correction on the distance, curvature and refraction, each reading turned from the backsight reading on its own face, and the scale factor along the line. Both faces, rounds (mean turned angles), traverses of many setups and adjusted points are read, and where several records share a point name the point is chosen by Trimble Access's own search rules. On a traverse of 26 setups the 36 points agree with Trimble's JobXML to 0.1 mm: the scale along each shot uses the setup's height above the ellipsoid, its elevation plus the geoid height (without the geoid model the elevation stands in, about 5 parts per million out). Jobs from Trimble Access 2024.10 on can be opened. Not read yet: stakeouts, resections, and a GNSS shot's IMU alignment state; the format notes list what's still open. A field book keeps the `.job` file itself, along with a geoid model's `.ggf` if you add one.
 
 ## Carlson raw data (RW5)
 
@@ -270,7 +283,9 @@ Point names, codes, notes and file contents are what people typed in the field. 
 
 Both also tell the assistant that OpenFieldView is open source and where this repository is: in the connector's instructions and in what `get_field_book` answers, in the page's `help()` and in what `describe` answers, and in `/llms.txt`, which says where to start reading. Asked how a distance is worked out or how a format is read, an assistant can read the code instead of guessing.
 
-Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, linework and photos through the connector, and making a table again when the geoid model a `.job` needs turns up later (a table made without it says its GNSS points have no elevations).
+A `.job`'s table made without its geoid model (made before the site served them, or offline) says its GNSS points have no elevations. The owner's page makes it again, with elevations, on a later visit.
+
+Not built yet: signing an assistant in as the book's owner (so the connector can't upload or see more than a visitor does), drawing and plans through the connector, and linework and photos through the connector.
 
 ## AI layers
 
@@ -374,7 +389,7 @@ The code is in three parts: `worker/` is the API (a Cloudflare Worker written wi
 
 ## License
 
-Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute OpenFieldView or build on it, keep the NOTICE file so the project is credited.
+Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute OpenFieldView or build on it, keep the NOTICE file so the project is credited. The geoid models in `public/geoid/` are the agencies' data, not the project's: see [Geoid models](#geoid-models).
 
 ## Deployment
 

@@ -348,11 +348,12 @@ they match JobXML to 0.01 mm:
   `OrientationCorrection` is that azimuth less the mean of the backsight's
   face 1 reading and its face 2 reading turned 180°.
 - **The ellipsoid height of a total station point.** The elevation factor
-  needs it, and it is the elevation plus the geoid height. The reader uses
-  the elevation alone for now, which is out by 5 parts per million of the
-  distance where the geoid is 34 m from the ellipsoid: 2 mm on the traverse
-  job's longest shot (365 m). With that height put in by hand the shots
-  match JobXML to 0.03 mm.
+  needs it, and it is the elevation plus the geoid height (less the
+  calibration's inclined plane, if any). `parseJxl` works it out when it is
+  given the job's geoid model, at the setup and half way along each shot.
+  On the traverse job this takes the points from 2 mm off JobXML (5 parts
+  per million of the 365 m longest shot, with the elevation standing in) to
+  0.09 mm. Without the geoid model the elevation still stands in.
 
 ## Geoid grid file (.ggf)
 
@@ -375,10 +376,30 @@ Trimble Access interpolates with a quadratic through the three nearest rows
 and columns (**known**: this matches its elevations to 0.01 mm, where
 bilinear interpolation is off by up to 1 mm).
 
+## Geoid models the site serves
+
+The site has the usual models itself (`public/geoid/`, made by
+`scripts/geoids.mjs`, read by `src/geoidtiles.ts`), so a `.ggf` is only
+needed for others. The job's file name picks one:
+
+- `g18us` → GEOID18 (**known**, Nick's jobs). `GEOID18 (Conus) Fixed` is a
+  name Trimble Access gave GEOID18 in one job (**seen**). Built from NGS's
+  big-endian `g2018u0.bin` rounded to 0.1 mm, it gives Trimble's elevations
+  to 0.01 mm on every GNSS point of the samples (**known**), so Trimble's
+  `g18us.ggf` holds the same heights.
+- Anything with `12b` → GEOID12B, `cgg2013` → CGG2013a, `ht2`/`htv2` →
+  HTv2.0, with `1997`, `2002` or else epoch 2010 (**guess**: no sample job
+  uses these, and Trimble's file names for them aren't known).
+- The region (lower 48, Alaska, Hawaii, Puerto Rico...) is the first of the
+  model's grids that holds the point, so `g18us` near Puerto Rico gets
+  GEOID18's Puerto Rico grid (**guess** that Trimble does the same).
+- Canada's grids are interpolated the same quadratic way (**guess**: Trimble
+  is taken to use one method for every `.ggf`). It differs from PROJ's
+  bilinear by up to a few centimeters between nodes in places on HTv2.0.
+
 ## Still to work out
 
 - Resections; stakeouts; types 92, 124, 138 and 220; point method 44.
-- Using the geoid model for the elevation factor of total station shots (above).
 - The two bytes that end an atmosphere record, and the bytes of a target record between its height and its prism constant.
 - What's in the 7 bytes after description 1, using a point with description 2.
 - Enum values not in the samples: other projections, units, methods.

@@ -22,7 +22,7 @@ import proj4 from 'proj4';
 import { verticalAdjustment, type VerticalAdjustment } from './calibration';
 import { detectCrs } from './crs';
 import { applyPlaneAdjustment, removePlaneAdjustment } from './datum';
-import { undulation, type GeoidGrid } from './geoid';
+import type { Geoid } from './geoid';
 import { parseJxl, type JxlDocument, type ParseOptions } from './jxl';
 
 export class JobParseError extends Error {}
@@ -783,7 +783,7 @@ export interface JobOptions {
    * The geoid model the job names (see `jobGeoidFile`). A JOB stores ellipsoid
    * heights only, so without it measured points have no elevation.
    */
-  geoid?: GeoidGrid;
+  geoid?: Geoid;
 }
 
 /** The geoid model file a job's elevations need, without its extension: "g18us". */
@@ -1189,10 +1189,10 @@ function elevationOf(
   north: number,
   east: number,
   v: VerticalAdjustment | undefined,
-  geoid: GeoidGrid | undefined,
+  geoid: Geoid | undefined,
 ): number | undefined {
   if (!v || !geoid || !v.type.includes('Geoid')) return undefined;
-  const n = undulation(geoid, deg(p[0]), deg(p[1]));
+  const n = geoid.height(deg(p[0]), deg(p[1]));
   if (n === undefined) return undefined;
   let elevation = height - n;
   if (v.type.includes('InclinedPlane')) {

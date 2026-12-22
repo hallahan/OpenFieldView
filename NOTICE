@@ -8,6 +8,15 @@ https://github.com/hallahan/OpenFieldView).
 If you redistribute OpenFieldView or software built from it, keep this
 notice, as section 4(d) of the Apache License, Version 2.0 requires.
 
+Geoid models (public/geoid/), as tiles made by scripts/geoids.mjs:
+
+- GEOID18 and GEOID12B, from the NOAA National Geodetic Survey: a work of
+  the United States government, in the public domain.
+- CGG2013a and HTv2.0, from Natural Resources Canada, Canadian Geodetic
+  Survey, by way of the PROJ project's PROJ-data. Contains information
+  licensed under the Open Government Licence - Canada
+  (https://open.canada.ca/en/open-government-licence-canada).
+
 Trademarks. The icons in public/ai/ (claude.png, chatgpt.png, gemini.png)
 are the app icons of Claude, ChatGPT and Gemini, copied from their makers'
 own sites and only made smaller. Claude is a trademark of Anthropic, PBC;

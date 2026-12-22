@@ -27,15 +27,30 @@ const HEADER = 146;
 
 export class GeoidParseError extends Error {}
 
-export interface GeoidGrid {
-  /** Model name from the file's header, such as "GEOID18 (Conus)". */
-  name: string;
+/**
+ * Anything that gives the geoid height at a place: a .ggf file opened on this
+ * device (below), or one of the models the site serves (src/geoidtiles.ts).
+ */
+export interface Geoid {
+  /** The model's name, as JobXML's GeoidName gives it: "GEOID18 (Conus)". */
+  readonly name: string;
+  /** Geoid height (meters above the ellipsoid) at a latitude and longitude in degrees; undefined where the model has none. */
+  height(lat: number, lon: number): number | undefined;
+}
+
+/** Where a grid's nodes are: rows from the south, columns from the west, in degrees. */
+export interface GridShape {
   south: number;
   west: number;
   dLat: number;
   dLon: number;
   rows: number;
   cols: number;
+}
+
+export interface GeoidGrid extends Geoid, GridShape {
+  /** Model name from the file's header, such as "GEOID18 (Conus)". */
+  name: string;
   /** Geoid heights, read in place from the file's bytes. */
   view: DataView;
 }
@@ -53,7 +68,7 @@ export function readGgf(bytes: Uint8Array): GeoidGrid {
     throw new GeoidParseError('This geoid grid file is a kind OpenFieldView cannot read yet, or it is cut short.');
   }
   const name = new TextDecoder('latin1').decode(bytes.subarray(16, 48)).replace(/\0.*$/s, '').trim();
-  return {
+  const g: GeoidGrid = {
     name,
     south: view.getFloat64(48, true),
     west: view.getFloat64(64, true),
@@ -62,7 +77,9 @@ export function readGgf(bytes: Uint8Array): GeoidGrid {
     rows,
     cols,
     view: new DataView(bytes.buffer, bytes.byteOffset + HEADER, rows * cols * 4),
+    height: (lat, lon) => undulation(g, lat, lon),
   };
+  return g;
 }
 
 /**
@@ -73,15 +90,37 @@ export function readGgf(bytes: Uint8Array): GeoidGrid {
  * off by up to 1 mm).
  */
 export function undulation(g: GeoidGrid, lat: number, lon: number): number | undefined {
+  return interpolate(g, (r, c) => g.view.getFloat32(4 * (r * g.cols + c), true), lat, lon);
+}
+
+/** True when a latitude and longitude fall inside a grid. */
+export function covers(g: GridShape, lat: number, lon: number): boolean {
   const y = (lat - g.south) / g.dLat;
   const x = ((((lon - g.west) % 360) + 360) % 360) / g.dLon;
-  if (!(y >= 0 && x >= 0 && y <= g.rows - 1 && x <= g.cols - 1)) return undefined;
+  return y >= 0 && x >= 0 && y <= g.rows - 1 && x <= g.cols - 1;
+}
+
+/**
+ * `undulation` for any grid: `at` gives the height at a node (row from the
+ * south, column from the west), or NaN where there is none. Undefined where
+ * the grid has no height for the place.
+ */
+export function interpolate(g: GridShape, at: (row: number, col: number) => number, lat: number, lon: number): number | undefined {
+  if (!covers(g, lat, lon)) return undefined;
+  const y = (lat - g.south) / g.dLat;
+  const x = ((((lon - g.west) % 360) + 360) % 360) / g.dLon;
   const i = Math.min(Math.max(Math.round(y), 1), g.rows - 2);
   const j = Math.min(Math.max(Math.round(x), 1), g.cols - 2);
   const quadratic = (a: number, b: number, c: number, t: number) => b + (t * (c - a)) / 2 + (t * t * (a - 2 * b + c)) / 2;
-  const at = (r: number, c: number) => g.view.getFloat32(4 * (r * g.cols + c), true);
   const row = (r: number) => quadratic(at(r, j - 1), at(r, j), at(r, j + 1), x - j);
-  return quadratic(row(i - 1), row(i), row(i + 1), y - i);
+  const h = quadratic(row(i - 1), row(i), row(i + 1), y - i);
+  if (!Number.isNaN(h)) return h;
+  // At the edge of a model's area some of the nine nodes have no height: then the four around the place, straight-line.
+  const r0 = Math.min(Math.floor(y), g.rows - 2);
+  const c0 = Math.min(Math.floor(x), g.cols - 2);
+  const [u, v] = [y - r0, x - c0];
+  const b = (1 - u) * ((1 - v) * at(r0, c0) + v * at(r0, c0 + 1)) + u * ((1 - v) * at(r0 + 1, c0) + v * at(r0 + 1, c0 + 1));
+  return Number.isNaN(b) ? undefined : b;
 }
 
 export interface GeoidBounds {

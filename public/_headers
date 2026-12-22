@@ -2,3 +2,8 @@
 # Vite puts a content hash in every file name under /assets/, so they never change.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Geoid model tiles, made by scripts/geoids.mjs. A model never changes once
+# published, but a rebuild keeps the same names, so a day rather than for good.
+/geoid/*
+  Cache-Control: public, max-age=86400
