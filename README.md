@@ -24,7 +24,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 - **Draw**: lines, polygons, rectangles, circles, points and notes drawn on the map by tapping or by typing CAD-style commands, to mark a working area or leave a note for the crew, see [Drawing on the map](#drawing-on-the-map)
 - **Measure**: tap two points, two corners of anything drawn, or any two places on the map for the bearing between them and the distance on the grid and on the ground, see [Measuring on the map](#measuring-on-the-map)
 - lengths in US survey feet or meters, as each person chooses, see [Units](#units)
-- **Use with AI**: Claude, ChatGPT and other assistants can read a field book through a connector, and an assistant working in the browser can drive the map, see [Use with AI](#use-with-ai)
+- **Use with AI**: Gemini, ChatGPT, Claude and other assistants can read a field book from its link alone or through a connector, and an assistant working in the browser can drive the map, see [Use with AI](#use-with-ai)
 - a Calibration tab for GNSS jobs: site calibration parameters, the point pairs and their residuals, checkshots on control, and the RTK bases (mount point, virtual base, reference station) the job was measured from
 
 Files are always parsed in the browser. Only the files you add to a field book are uploaded.
@@ -44,7 +44,7 @@ A field book is a light collection of everything for one job: data collector fil
 - **Layers.** Every file has a checkbox to switch it on and off. Every job file and points file switched on is shown in full, all at once: points colored by code, linework, details on a tap, shot lines, calibration and the surface. Under **Features** each file's points are listed under its name, and a point's details say which file it's in. A line is only ever built from one file's points, so a line coded across two days' files stops where each file does. One of them leads: its coordinate system, units and placing are the page's (a job ahead of a points file, then the latest and biggest). A file switched off leaves the map.
 - **Photos.** Photos are listed in the book and shown with the point whose attributes name them. To save space they're shrunk to 2000 pixels on the long side before upload, keeping the EXIF and XMP data (time, GPS position, camera). **Keep original photos** on the Account page turns that off.
 - **A sketch.** What the owner draws on the map with **Draw** is saved into the book as `Sketch.sketch.json`, a file like any other: everyone who opens the book sees it, each save is a new version, and an earlier day's address shows the sketch as it stood then. See [Drawing on the map](#drawing-on-the-map).
-- **An AI assistant can read it.** Give an assistant the book's address and it can list the days and files, look through the points, measure and say what changed. See [Use with AI](#use-with-ai).
+- **An AI assistant can read it.** Paste the book's address into a chat with an assistant that can open web pages and it can list the days and files, look through the points, measure and say what changed. See [Use with AI](#use-with-ai).
 - **A whole folder at once.** **Add a folder** takes a job folder from the controller, photos included, and uploads only what the book doesn't have yet. Chrome on Android remembers the folder, so the next day is **Add again** and one tap to allow it. Dropping a folder on the page does the same on a desktop.
 - **All of it as one zip.** **Download all as a zip**, under the list of files, saves the latest version of every file in the book side by side in one folder (`<book name>/<file>`), with a page that lists what each file is. That is the field package: unzip it on the data collector. Earlier versions stay in the book. Anyone who can open the book can take it, and an earlier day's address gives the book as it stood at the end of that day. The zip is put together in the browser from the same downloads the page offers one by one, so a book over 2 GB has to be taken file by file.
 
@@ -235,7 +235,15 @@ Lengths are shown in **US survey feet** unless you choose **Meters**: coordinate
 
 ## Use with AI
 
-OpenFieldView has two sets of tools for an AI assistant: a connector that a chat app such as Claude or ChatGPT talks to, and tools on the map page for an assistant that works in the browser. The **Use with AI** page (`/ai`) has the setup steps for people; [`/llms.txt`](public/llms.txt) is the summary for assistants.
+OpenFieldView works with an AI assistant three ways: a field book's link alone, which any assistant that can open a web page can read; a connector that a chat app such as Claude or ChatGPT talks to; and tools on the map page for an assistant that works in the browser. The **Use with AI** page (`/ai`) has the setup steps for people; [`/llms.txt`](public/llms.txt) is the summary for assistants.
+
+### The link alone
+
+The map page is drawn in the browser, so an assistant that reads a page without running it (Gemini, ChatGPT or Claude given a link in a chat) used to find only empty buttons. Now the Worker puts the book as text first in the page's body (`worker/booktext.ts`): its name, coordinate system, where it is, its days, its files with download links, and the points of its newest survey files with northing, easting, elevation, code, how each was measured, latitude and longitude. It reads up to 256 KB of the points tables and shows up to 2,000 points; links page through the rest. `/b/<code>/<day>` shows the book as it stood that day. The section stays in the page out of sight (`.book-text`), for screen readers and assistants that read the page in a browser.
+
+The page also links to the connector's tools as plain addresses that answer with JSON, with the book's own days, files and codes filled in: what changed on each day a survey file was uploaded again, the points with each feature code, a measurement, each text file. `/b/<code>/tools` lists the tools and what each takes; `/b/<code>/tools/<tool>?name=value` runs one (`worker/mcp.ts`, `answerLink`). A list is written with commas (`points=101,102`), a value inside another with a dot (`near.point=101`), and a book with a view password needs `password=...`. They read no cookies, carry `X-Robots-Tag: noindex`, and answer a mistake the assistant can fix with status 200 and an `error`, since some assistants are shown nothing of a page that fails.
+
+A book with a view password shows only its name and a few facts (as its link preview does) unless the browser has unlocked it. The password box's own words are no longer in the page's HTML, so a page read without running it doesn't say every book is locked.
 
 ### The connector
 
