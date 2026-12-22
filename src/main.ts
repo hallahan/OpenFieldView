@@ -248,6 +248,25 @@ function holdMapStill() {
   map.resize();
   map.panBy([moved / 2, 0], { animate: false });
 }
+/**
+ * On a phone, drawing and measuring each put their panel under the map in the
+ * menu's place, and that panel's height changes as it is used: Draw's with
+ * what it holds, Measure's as it is dragged. Meanwhile what is at the top of
+ * the map stays where it is, and only its bottom edge comes and goes. Going in
+ * or out of either changes the map's height too, so the moment after counts.
+ */
+let mapHeight = map.getContainer().clientHeight;
+let steadyUntil = 0;
+const keepMapTop = () => {
+  steadyUntil = performance.now() + 1000;
+};
+map.on('resize', () => {
+  const height = map.getContainer().clientHeight;
+  const grew = height - mapHeight;
+  mapHeight = height;
+  const panelUnder = document.body.classList.contains('drawing') || document.body.classList.contains('measuring');
+  if (grew && isSheet() && (panelUnder || performance.now() < steadyUntil)) map.panBy([0, grew / 2], { animate: false });
+});
 let fitFrame = 0;
 const fitSoon = () => {
   cancelAnimationFrame(fitFrame);
@@ -377,6 +396,7 @@ const sketch = initSketch({
     // The drawing tools take the menu's place while drawing, even where it was put away.
     menuToggle.disabled = on;
     holdMapStill();
+    keepMapTop();
   },
 });
 // Measuring between places on the map: the bearing, and the distance on the grid and on the ground.
@@ -401,7 +421,12 @@ const measure = initMeasure({
   busy: () => aligning || placing,
   isSheet: () => isSheet(),
   setSheet: (expanded) => setSheet(expanded),
-  changed: (on) => on && sketch.setActive(false),
+  readPref,
+  writePref,
+  changed: (on) => {
+    if (on) sketch.setActive(false);
+    keepMapTop();
+  },
 });
 // The field book this page is showing, when its address is one.
 const fieldBook = initFieldBook({
