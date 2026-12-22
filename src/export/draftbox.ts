@@ -66,6 +66,8 @@ export function initDraftBox(host: DraftHost) {
   let pasting = false;
   let timer: number | undefined;
   let flash = false;
+  /** Whether the box was last drawn with the book's AI key (the button differs), undefined until it is drawn. */
+  let shownKey: boolean | undefined;
 
   const prefKey = (what: string) => `draft.${what}.${host.scope()}`;
   const useIt = () => host.readPref(prefKey('use')) !== 'false';
@@ -100,6 +102,8 @@ export function initDraftBox(host: DraftHost) {
   async function layersChanged() {
     loadLocal();
     const book = host.book();
+    // The book's AI key can come after its layers (the owner's list of keys, or a key just made): the button changes with it.
+    if (shownKey !== undefined && shownKey !== !!(book?.owner && host.key())) render();
     const layer = book ? host.layers().filter((l) => l.kind === 'drafting' && l.ready).pop() : undefined;
     if (!book || !layer) {
       if (fromBook) {
@@ -197,6 +201,11 @@ export function initDraftBox(host: DraftHost) {
     loadLocal();
     const book = host.book();
     const key = book?.owner ? host.key() : undefined;
+    shownKey = !!key;
+    // A drafting can arrive while the person is typing: keep what they typed, where they were typing it.
+    const typing = el.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement ? document.activeElement : undefined;
+    const at = typing ? { name: typing.hasAttribute('data-draft-paste') ? 'data-draft-paste' : 'data-draft-words', from: typing.selectionStart, to: typing.selectionEnd } : undefined;
+    const pasted = el.querySelector<HTMLTextAreaElement>('[data-draft-paste]')?.value ?? '';
     const ask =
       book?.owner && !key
         ? `<button type="button" class="ai-open-btn draft-claude" data-draft-key><img class="ai-app ai-app-claude" src="${claude.icon}" alt="" width="28" height="28" decoding="async"><span>Let Claude draft this plan</span></button>
@@ -218,6 +227,13 @@ export function initDraftBox(host: DraftHost) {
           : `<p><button type="button" class="link" data-draft-paste-open>Paste a drafting from an assistant</button></p>`
       }`;
     el.hidden = false;
+    const paste = el.querySelector<HTMLTextAreaElement>('[data-draft-paste]');
+    if (paste) paste.value = pasted;
+    if (at) {
+      const t = el.querySelector<HTMLTextAreaElement>(`[${at.name}]`);
+      t?.focus();
+      t?.setSelectionRange(at.from, at.to);
+    }
     if (flash) setTimeout(() => ((flash = false), el.querySelector('.draft-head')?.classList.remove('fresh')), 6000);
   }
 

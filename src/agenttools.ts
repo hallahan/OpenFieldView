@@ -384,12 +384,12 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'save_plan',
-    title: 'Save a PDF or DXF plan',
+    title: 'Save a PDF, DXF or DWG plan',
     description:
-      "Saves the open job as a survey plan in its own grid coordinates, which downloads a file in the person's browser: a PDF to print, or a DXF drawing for CAD. It is drawn with the drafting there is (draft_plan), which can set the sheet, scale and turn itself. `sheet` is letter, 11x17 or 18x26 (the California record of survey sheet); `area` is the whole job or what the map shows now; `scale` is the plot scale (feet to an inch for a job in feet, 1:N for meters) and is the largest that fits unless given.",
+      "Saves the open job as a survey plan in its own grid coordinates, which downloads a file in the person's browser: a PDF to print, or a DXF or DWG drawing for CAD. It is drawn with the drafting there is (draft_plan), which can set the sheet, scale and turn itself. `sheet` is letter, 11x17 or 18x26 (the California record of survey sheet); `area` is the whole job or what the map shows now; `scale` is the plot scale (feet to an inch for a job in feet, 1:N for meters) and is the largest that fits unless given.",
     inputSchema: obj(
       {
-        format: str('pdf or dxf.', { enum: ['pdf', 'dxf'] }),
+        format: str('pdf, dxf or dwg (AutoCAD 2018 format).', { enum: ['pdf', 'dxf', 'dwg'] }),
         sheet: str('The sheet size.', { enum: [...SHEETS] }),
         area: str('`job` for the whole job, `view` for what the map shows now.', { enum: ['job', 'view'] }),
         scale: number('Plot scale: feet to the inch, or N of 1:N for a metric job. One the page offers; the largest that fits unless given.'),
@@ -414,7 +414,7 @@ export const TOOLS: ToolSpec[] = [
     name: 'draft_plan',
     title: 'Draft the plan',
     description:
-      "Sets how the plan is drafted, here on this device: the plan the person saves from Draft a plan as a PDF or a DXF. The survey data is never changed. Send the whole drafting each time; get_drafting gives the one there is. The Draft a plan card opens and shows the sheet, and lists what couldn't be drawn. The drafting stays on this device; a field book's owner can save it into the book from the card. Sizes are millimeters on the printed sheet: text_mm is the height of capitals, weight_mm a line weight, symbol_mm a symbol's width. A place is a point by name, a northing and easting on the job's grid in the survey file's unit, or a corner of the sheet, with dx and dy in millimeters right and up on the sheet as printed. The format in full: /ai/drafting.txt.",
+      "Sets how the plan is drafted, here on this device: the plan the person saves from Draft a plan as a PDF, a DXF or a DWG. The survey data is never changed. Send the whole drafting each time; get_drafting gives the one there is. The Draft a plan card opens and shows the sheet, and lists what couldn't be drawn. The drafting stays on this device; a field book's owner can save it into the book from the card. Sizes are millimeters on the printed sheet: text_mm is the height of capitals, weight_mm a line weight, symbol_mm a symbol's width. A place is a point by name, a northing and easting on the job's grid in the survey file's unit, or a corner of the sheet, with dx and dy in millimeters right and up on the sheet as printed. The format in full: /ai/drafting.txt.",
     inputSchema: obj(
       {
         drafting: { ...draftingSchema(), description: 'The drafting, whole: everything left out goes back to how the plan draws it on its own.' },

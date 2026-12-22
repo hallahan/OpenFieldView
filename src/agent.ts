@@ -563,7 +563,7 @@ export function initAgent(host: AgentHost) {
 
     async save_plan(args) {
       job();
-      const format = args.format as 'pdf' | 'dxf';
+      const format = args.format as 'pdf' | 'dxf' | 'dwg';
       const button = $<HTMLButtonElement>(`#export-${format}`);
       const [sheet, area, scale] = [$<HTMLSelectElement>('#export-sheet'), $<HTMLSelectElement>('#export-area'), $<HTMLSelectElement>('#export-scale')];
       const note = $('#export-note');

@@ -15,7 +15,8 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
 - the measurements behind the points, each with its own switch under **Field measurements** in **Layers** (both start off, and stay on once you switch them on): a line from every total station setup to each point shot from it (dashed to a backsight that was only sighted), and the GNSS baseline from the base to each point measured from it
 - a surface (DTM) of the ground shots and breaklines, as contours, elevation colors or hillshade, flat or tilted in 3D, with crossing breaklines marked, see below
-- a plan of the job as a PDF, or as a DXF drawing for CAD, at a standard scale on a letter, 11 × 17 or record of survey sheet, see below
+- a plan of the job as a PDF, or as a DXF or DWG drawing for CAD, at a standard scale on a letter, 11 × 17 or record of survey sheet, with the sheet shown as it will be saved, see below
+- **Draft with AI**: tell Claude how the plan should be drafted (line weights and types, symbols, labels, the sheet's turn, notes, leaders, bearings and distances, a legend) and watch the sheet change; the drafting never changes the survey data, see [Draft with AI](#draft-with-ai)
 - a searchable point list with each point's position, field-captured feature attributes, and every raw attribute in the file
 - links that open a point, or the job, in Google Maps, Apple Maps or Organic Maps, see below
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
@@ -199,6 +200,19 @@ One sheet per file for now: a job too large for the scale you pick is cut off at
 
 Not in the drawing yet: a library's fills and the marks along a line such as a fence's, true arcs (a curve is short chords through the shots), 3D polylines and the surface.
 
+**Save as DWG** saves the same drawing as an AutoCAD 2018-format DWG, made in the browser by `src/export/dwgout.ts` with the DWG writer of `c3d-dwg` (`src/dwg/author.js`). It starts from a blank AutoCAD drawing (`src/dwg/seed/blank-2018.dwg`, from ACadSharp, MIT license, see `src/dwg/seed/NOTICE.md`) fetched the first time a DWG is saved, so the file carries AutoCAD's own defaults; the DXF and the DWG are drawn by the same code (`planCad` in `src/export/drawing.ts`). Its layout is always in inches, and its fills are hatches. The file says it was last saved by c3d-dwg, so AutoCAD may say it was saved by another program. Its points are AutoCAD points, not Civil 3D COGO points: those would need a Civil 3D drawing to start from.
+
+## Draft with AI
+
+**Draft a plan** shows the sheet as it will be saved (`src/export/preview.ts` draws it on a canvas with the calls that make the PDF), and a press shows it full screen. Under it, **Draft with AI** (`src/export/draftbox.ts`) lets Claude draft the sheet: the person writes what they want and presses **Draft it with Claude**, which opens Claude with their words, the field book and its AI key (the owner's first press makes the key).
+
+- **A drafting** (`src/export/drafting.ts`) is JSON that says how the plan is drawn: the sheet, scale and turn (to fit, north up, an angle, or a line between two points run across the sheet), the title and lines under it, point labels and their size; styles by code (with the code's numbered kin and wildcards), CAD layer or point name: color, weight, line type, symbol and its size, labels, text size, CAD layer, a legend entry, or hidden; and the drafter's own marks: notes, leaders, lines with text, grid bearings and distances, a numbered notes block and a legend in a corner. Sizes are millimeters on paper. Its format is written out for assistants at [`/ai/drafting.txt`](public/ai/drafting.txt), made from the same schema as the tools' input (`src/export/draftschema.ts`; a test checks the two agree).
+- **The rule.** The drafting never changes the survey data, only how the plan draws it. It is kept in the book as an AI layer of kind `drafting` (a JSON file with the last 12 versions, for Undo), listed on the AI tab and in the zip, and removable by the owner.
+- **The loop.** Claude reads the drafting there is and the job's codes with `get_drafting` and writes the whole drafting with `draft_plan` (the book's AI key; the answer lists it in words and checks it from the book's points: marks off the sheet or over each other, notes over points, styles that match nothing, names not found). The open card asks every five seconds and when the window gets focus again, and the sheet changes when Claude is done. The person says what to fix, and Claude sends the drafting again.
+- **On the card** the drafting is listed item by item with an ✕ each (the owner's PUT `/api/books/<code>/drafting`), **Undo the last change** (POST `…/drafting/undo`), **Remove the drafting**, and **Use it** to see the plan without it. The card's choices it sets are greyed and show its values.
+- **Without the connector** (in the Viewer, a visitor, an assistant that can't reach the connector) Claude answers with the drafting as JSON, and **Paste a drafting from an assistant** keeps it on the device; the owner can save it into the book. The map page's own tools `get_drafting` and `draft_plan` do the same for an assistant at work in the browser.
+- **On the plan.** The PDF, the DXF and the DWG are drawn with it: the marks are worked out once in sheet millimeters and drawn by each, in model space where they belong to the ground (leaders, lines, bearings) and on the sheet where they belong to it (the notes block, the legend), on their own CAD layers (`ANNO-NOTE`, `ANNO-LEADER`, `ANNO-LINE`, `ANNO-BRG-DIST`, `SHEET-NOTES`, `SHEET-LEGEND`). A label the drafting shows or hides against the card goes on a `-SHOWN` or `-HIDDEN` layer of its own. A note's white box hides what is under it on the PDF; CAD has no white paint, so there it is only the frame.
+
 ## Drawing on the map
 
 **Draw**, beside the basemap buttons, opens the tools for marking up the map: the limits of the working area, a route in, where to park, a note for the crew that works there tomorrow. It isn't survey data. Nothing drawn is added to the job's points or linework.
@@ -249,7 +263,7 @@ Lengths are shown in **US survey feet** unless you choose **Meters**: coordinate
 
 ## Use with AI
 
-OpenFieldView works with an AI assistant three ways: a field book's link alone, which any assistant that can open a web page can read; a connector that a chat app such as Claude, ChatGPT or Gemini talks to; and tools on the map page for an assistant that works in the browser. The **Use with AI** page (`/ai`) has the setup steps for people; [`/llms.txt`](public/llms.txt) is the summary for assistants. With a book's AI key the connector can also add [AI layers](#ai-layers).
+OpenFieldView works with an AI assistant three ways: a field book's link alone, which any assistant that can open a web page can read; a connector that a chat app such as Claude, ChatGPT or Gemini talks to; and tools on the map page for an assistant that works in the browser. The **Use with AI** page (`/ai`) has the setup steps for people; [`/llms.txt`](public/llms.txt) is the summary for assistants. With a book's AI key the connector can also add [AI layers](#ai-layers) and draft the book's plan ([Draft with AI](#draft-with-ai)).
 
 ### The link alone
 
@@ -275,7 +289,7 @@ On a field book's page and in the viewer, `window.openfieldview` has `help()`, `
 
 - **Looking.** `describe` (what is open, the unit, the coordinate system, the book's days and files), `list_points`, `get_point` (everything about one point, with its photos and map links), `measure` (grid, ground and slope distances, as a line's properties give them), `list_lines`, `read_file`, `what_changed`.
 - **Working the map.** `set_view`, `select_point`, `set_basemap`, `set_layer` (linework, shot lines, baselines, contours, elevation colors, hill shading, 3D, the changes, a book's files).
-- **Drawing and plans.** `draw` runs the typed commands of [Drawing on the map](#drawing-on-the-map), `list_drawn` and `remove_drawn` manage what was drawn, and `save_plan` saves the PDF or DXF plan as **Save as PDF** and **Save as DXF** do.
+- **Drawing and plans.** `draw` runs the typed commands of [Drawing on the map](#drawing-on-the-map), `list_drawn` and `remove_drawn` manage what was drawn, `save_plan` saves the PDF, DXF or DWG plan as the card's buttons do, and `get_drafting` and `draft_plan` read and set the plan's drafting on the device ([Draft with AI](#draft-with-ai)).
 - **What it can't do.** The tools do what the person at the screen could do with the page open. They don't upload, delete or change anything in a field book, and what an assistant draws stays on the device until the person saves it.
 - **A link to a point.** `…/b/<code>?point=101` opens a book on that point.
 

@@ -136,7 +136,7 @@ export function draftingReference(): string {
   return [
     'OpenFieldView: how a plan is drafted',
     '',
-    'A drafting says how OpenFieldView draws a survey plan: the sheet, scale and turn, line weights and line types, point symbols, labels, notes, leaders, bearing and distance labels, a notes block and a legend. It never changes the survey data, only how the plan draws it. The plan is saved from Draft a plan on a field book or in the viewer, as a PDF or a DXF.',
+    'A drafting says how OpenFieldView draws a survey plan: the sheet, scale and turn, line weights and line types, point symbols, labels, notes, leaders, bearing and distance labels, a notes block and a legend. It never changes the survey data, only how the plan draws it. The plan is saved from Draft a plan on a field book or in the viewer, as a PDF, a DXF or a DWG.',
     '',
     'Write it as one JSON object, in a code block. Every field can be left out: what is left out is drawn the way OpenFieldView draws it on its own. The person pastes it into Draft a plan ("Paste a drafting from an assistant"), sees the sheet, and tells you what to change. Send the whole drafting each time, not only what changed.',
     '',

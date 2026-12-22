@@ -578,8 +578,44 @@ const SECTIONS: Section[] = [
           <li>The title strip gives the days the field data was measured and the day the plan was prepared.</li>
         </ul>
         <p>
-          <strong>Save as PDF</strong> gives a vector PDF with layers. <strong>Save as DXF</strong> gives the job in its own grid coordinates for AutoCAD, Civil 3D
-          or BricsCAD, on the feature library's layers, with the same sheet as a layout.
+          The card shows the sheet as it will be saved, and draws it again at each change. Press it to see it bigger, with <strong>+</strong> and{' '}
+          <strong>−</strong> to zoom in on the labels.
+        </p>
+        <p>
+          <strong>Save as PDF</strong> gives a vector PDF with layers. <strong>Save as DXF</strong> and <strong>Save as DWG</strong> give the job in its own
+          grid coordinates for AutoCAD, Civil 3D or BricsCAD, on the feature library's layers, with the same sheet as a layout: a viewport onto the model
+          at the plot scale, turned as the PDF is. The DWG is in the AutoCAD 2018 format; it is made by OpenFieldView, so AutoCAD may say it was saved by
+          another program. Its points are AutoCAD points with their names and elevations as text, not Civil 3D COGO points.
+        </p>
+        <h3 id="draft-with-ai">Draft with AI</h3>
+        <p>
+          At the foot of the card, <strong>Draft with AI</strong> lets Claude draft the sheet the way you would: heavier edge of pavement, the fence
+          dashed, control as a circle with a cross, labels a size up, the sheet turned so the road runs across, a leader to the iron pipe you found, the
+          bearing and distance between the control points, a block of general notes, a legend. Say what you want in the box and press{' '}
+          <strong>Draft it with Claude</strong>.
+        </p>
+        <ol>
+          <li>
+            In a field book, Claude opens with your words, the book's link and its AI key (the owner's first press makes the key). With OpenFieldView's
+            connector, Claude reads the job's codes and points, writes the drafting and checks it: marks off the sheet, notes over points, codes that match
+            nothing.
+          </li>
+          <li>
+            The card asks every few seconds while it is open, and the sheet changes when Claude is done. Look at it and tell Claude what to fix: “move the
+            notes to the top right”, “the curb lighter”. Each round replaces the drafting, and <strong>Undo the last change</strong> brings the one before
+            back.
+          </li>
+          <li>Save the PDF, DXF or DWG. They are drawn with the drafting, on CAD layers of its own for the notes, leaders and lines it added.</li>
+        </ol>
+        <p>
+          The drafting is listed item by item, each with an ✕ to take it off. <strong>Use it</strong> switches it off to see the plan as it was; the
+          choices on the card it sets are greyed while it is on. It is kept in the book as an AI layer with the AI mark, so the crew's plans use it too,
+          and the owner can remove it. <strong>The drafting never changes the survey data</strong>, only how the plan draws it.
+        </p>
+        <p>
+          With no connector, in the <a href="/viewer">Viewer</a>, or in someone else's book, Claude answers with the drafting as text: press{' '}
+          <strong>Paste a drafting from an assistant</strong> and paste its answer. That drafting stays on your device; the book's owner can save it into
+          the book. The format is written out at <a href="/ai/drafting.txt">/ai/drafting.txt</a> for any assistant to read.
         </p>
       </>
     ),
@@ -652,7 +688,7 @@ const SECTIONS: Section[] = [
         </p>
         <p>
           An assistant can never upload, replace, change or delete a field file. With the book's AI key it can add to the book in <a href="#ai-layers">AI layers</a>,
-          and that is all.
+          and draft its plan (<a href="#draft-with-ai">Draft with AI</a>), and that is all.
         </p>
       </>
     ),
@@ -695,6 +731,10 @@ const SECTIONS: Section[] = [
           <li>
             <strong>An AI copy of the points</strong>: a survey file's points with changes. Changed points are ringed on the map with a line from where a
             moved point was, points left out are crossed, and <strong>How it was made</strong> lists every change.
+          </li>
+          <li>
+            <strong>The plan's drafting</strong>: how Draft a plan draws the sheet, its line weights, symbols, notes and leaders. It isn't drawn on the
+            map; <strong>Open in Draft a plan</strong> shows it on the sheet. See <a href="#draft-with-ai">Draft with AI</a>.
           </li>
         </ul>
         <h3>Letting an assistant add</h3>
@@ -884,10 +924,11 @@ const STEPS: Step[] = [
     title: 'Draft a plan',
     body: (
       <p>
-        <strong>Draft a plan</strong>, in the top bar, makes a PDF to print or a DXF for CAD at an engineer's scale, in the job's own coordinates.
+        <strong>Draft a plan</strong>, in the top bar, shows the sheet and makes a PDF to print, or a DXF or DWG for CAD, at an engineer's scale, in the
+        job's own coordinates. Tell Claude how you want it drafted under <strong>Draft with AI</strong>, and watch the sheet change.
       </p>
     ),
-    shot: { src: '/docs/tour-plan.jpg', alt: 'The Draft a plan card: sheet, area, scale and labels' },
+    shot: { src: '/docs/tour-plan.jpg', alt: 'The Draft a plan card: the sheet as it will be saved, then sheet, area, scale and labels, with the choices a drafting sets greyed, and Save as PDF, DXF and DWG' },
   },
   {
     title: 'Send the link',

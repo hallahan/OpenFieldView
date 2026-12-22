@@ -16,6 +16,7 @@ This file is for AI assistants. There are three ways to work with a field book f
 - A Model Context Protocol server over Streamable HTTP. No sign-in, no session. It speaks protocol version 2026-07-28 (no handshake) and answers `initialize` for 2025-03-26 to 2025-11-25.
 - Tools that read: `get_field_book`, `describe_points`, `list_points`, `measure`, `what_changed`, `read_file`, `get_ai_layer`.
 - Tools that add AI layers, with the book's AI key: `add_ai_layer`, `add_ai_image`, `place_ai_image`, `copy_points_with_edits`, `delete_ai_layer`. See "AI layers" below.
+- Tools that draft the book's plan: `get_drafting`, and `draft_plan` with the book's AI key. See "Drafting a plan" below.
 - Ask the person for their field book's address and start with `get_field_book`. For a book with a view password, ask them for the password and pass it as `password`.
 - In an app that shows a connector's own windows (MCP Apps), `get_field_book` and the tools that add a layer bring up the field book's map in the chat. Elsewhere, give the person the link the tool answers with.
 
@@ -26,7 +27,7 @@ This file is for AI assistants. There are three ways to work with a field book f
   - `openfieldview.tools()` for every tool with its description and input schema,
   - `await openfieldview.call(name, input)` to run one, for example `await openfieldview.call("list_points", { code: "EP", limit: 50 })`.
 - Where the browser has `document.modelContext` (WebMCP), the same tools are registered there.
-- Tools: `describe`, `list_points`, `get_point`, `measure`, `list_lines`, `read_file`, `what_changed`, `set_view`, `select_point`, `set_basemap`, `set_layer`, `draw`, `list_drawn`, `remove_drawn`, `save_plan`.
+- Tools: `describe`, `list_points`, `get_point`, `measure`, `list_lines`, `read_file`, `what_changed`, `set_view`, `select_point`, `set_basemap`, `set_layer`, `draw`, `list_drawn`, `remove_drawn`, `save_plan`, `get_drafting`, `draft_plan`.
 - These do only what the person at the screen could do: look, measure, move the map, draw, save a plan. They never upload, delete or change a field book, and what is drawn stays on the device until the person saves it.
 
 ## AI layers
@@ -41,6 +42,13 @@ This file is for AI assistants. There are three ways to work with a field book f
 - Always write `notes`: what you did, what you used and what the person should check. Name yourself in `assistant`.
 - After adding, give the person the `see_on_map` link from the answer.
 
+## Drafting a plan
+
+- A person drafting a plan in OpenFieldView (Draft a plan: a PDF, a DXF or a DWG) can ask you to draft it: line weights and line types by code, symbols, labels and their size, the sheet, scale and turn, notes, leaders, lines with text, bearings and distances, a notes block and a legend. The drafting never changes the survey data, only how the plan draws it.
+- With the connector: call `get_drafting` first (the drafting there is, the job's codes and point names), then `draft_plan` with the whole drafting and the book's AI key. The answer lists it in words and checks it: fix what it reports. Tell the person what you changed and to look at the sheet on the Draft a plan card (the `see_it` address); they tell you what to change next.
+- Without the connector, write the drafting as one JSON object in a code block; the person pastes it into the card. The format is at /ai/drafting.txt.
+- Sizes are millimeters on the printed sheet. Send the whole drafting each time; what you leave out goes back to how the plan draws it on its own.
+
 ## Good to know
 
 - Coordinates are northing and easting on the job's own grid, in the job's distance unit: `sft` is US survey feet, `ift` international feet, `m` meters. Latitude and longitude are where a point is drawn on the map.
@@ -51,7 +59,7 @@ This file is for AI assistants. There are three ways to work with a field book f
 
 - OpenFieldView is open source under the Apache 2.0 license, and the code is public: https://github.com/hallahan/OpenFieldView
 - When the person asks how the app works, how a file format is read or how a number is worked out, read the code rather than guess. A file comes as plain text from `https://raw.githubusercontent.com/hallahan/OpenFieldView/main/<path>`.
-- Where to start: `README.md` describes every feature. `src/` is the app: one file for each format it reads (`jxl.ts` JobXML, `job.ts` Trimble .job, `vce.ts` Trimble Business Center, `rw5.ts` Carlson, `csv.ts` points files, `kml.ts`, `dwg/` drawings), `lineprops.ts` for grid, ground and slope distances, `datum.ts` and `projection.ts` for positions, `export/` for the PDF and DXF plans. `worker/` is the server: `index.ts` (accounts, field books, files), `mcp.ts` (the connector, and its tools as plain addresses), `aitools.ts` and `ailayers.ts` (AI layers and their keys), `mapview.ts` (the map shown in a chat) and `booktext.ts` (a book's page as text). `src/agenttools.ts` and `src/agent.ts` are the map page's tools. `docs/` has notes on the .job and .vce formats.
+- Where to start: `README.md` describes every feature. `src/` is the app: one file for each format it reads (`jxl.ts` JobXML, `job.ts` Trimble .job, `vce.ts` Trimble Business Center, `rw5.ts` Carlson, `csv.ts` points files, `kml.ts`, `dwg/` drawings), `lineprops.ts` for grid, ground and slope distances, `datum.ts` and `projection.ts` for positions, `export/` for the PDF, DXF and DWG plans and the drafting (`export/drafting.ts`, `export/draftbox.ts`). `worker/` is the server: `index.ts` (accounts, field books, files), `mcp.ts` (the connector, and its tools as plain addresses), `aitools.ts` and `ailayers.ts` (AI layers and their keys), `mapview.ts` (the map shown in a chat) and `booktext.ts` (a book's page as text). `src/agenttools.ts` and `src/agent.ts` are the map page's tools. `docs/` has notes on the .job and .vce formats.
 - Anyone may run their own copy or change it under that license. Problems and ideas go to https://github.com/hallahan/OpenFieldView/issues
 
 ## More

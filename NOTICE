@@ -17,6 +17,31 @@ Geoid models (public/geoid/), as tiles made by scripts/geoids.mjs:
   licensed under the Open Government Licence - Canada
   (https://open.canada.ca/en/open-government-licence-canada).
 
+The blank drawing every DWG plan starts from (src/dwg/seed/blank-2018.dwg)
+is samples/sample_base/empty.dwg from ACadSharp
+(https://github.com/DomCR/ACadSharp), under the MIT License:
+
+  Copyright (c) 2021 Albert Domenech
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 Trademarks. The icon in public/ai/ (claude.png) is the app icon of Claude,
 copied from its maker's own site and only made smaller. Claude is a
 trademark of Anthropic, PBC. The icon is shown on the button that opens a

@@ -11,6 +11,7 @@ import type { FeatureLibrary } from '../fxl';
 import type { JxlDocument, JxlPoint } from '../jxl';
 import type { Linework } from '../linework';
 import { unitOf } from '../properties';
+import seedUrl from '../dwg/seed/blank-2018.dwg?url';
 import { planDxf } from './drawing';
 import type { SketchFeature } from '../sketch';
 import { planToWorld, renderBackdrop, type Tie } from './backdrop';
@@ -77,7 +78,7 @@ export function initExport(host: ExportHost) {
   const boxes = { name: $<HTMLInputElement>('#export-names'), elevation: $<HTMLInputElement>('#export-elevations'), code: $<HTMLInputElement>('#export-codes') };
   const imagery = $<HTMLInputElement>('#export-imagery');
   const strength = $<HTMLInputElement>('#export-strength');
-  const buttons = { pdf: $<HTMLButtonElement>('#export-pdf'), dxf: $<HTMLButtonElement>('#export-dxf') };
+  const buttons = { pdf: $<HTMLButtonElement>('#export-pdf'), dxf: $<HTMLButtonElement>('#export-dxf'), dwg: $<HTMLButtonElement>('#export-dwg') };
   const note = $('#export-note');
   const pop = document.querySelector<HTMLElement>('#plan-pop');
   const thumb = document.querySelector<HTMLCanvasElement>('#plan-preview');
@@ -409,7 +410,7 @@ export function initExport(host: ExportHost) {
     scale.innerHTML = `<option value="">Largest that fits</option>${scales.map((s) => `<option value="${s.value}">${s.text}</option>`).join('')}`;
   }
 
-  async function save(kind: 'pdf' | 'dxf') {
+  async function save(kind: 'pdf' | 'dxf' | 'dwg') {
     const job = host.job();
     if (!job) return;
     for (const b of Object.values(buttons)) b.disabled = true;
@@ -420,18 +421,21 @@ export function initExport(host: ExportHost) {
       const name = options.sheet;
       const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.${kind}`;
       const fitted = fittedCount ? ` ${fittedCount} points had only a latitude and longitude and were placed on the grid from the others.` : '';
-      const drafting = options.drafting ? ' Drafted as the drafting below says.' : '';
+      const drafting = options.drafting ? ' Drawn with the drafting shown below.' : '';
       const problems = (more: string[]) => {
         const all = [...asked, ...more];
         return all.length ? ` ${all.length === 1 ? 'One thing in the drafting wasn’t drawn' : `${all.length} things in the drafting weren’t drawn`}: ${all.join(' ')}` : '';
       };
-      if (kind === 'dxf') {
-        const { bytes, layout, sheet: tab, problems: more } = planDxf(plan, options);
-        download(new Blob([bytes as BlobPart], { type: 'image/vnd.dxf' }), file);
+      if (kind === 'dxf' || kind === 'dwg') {
+        // A DWG starts from a blank AutoCAD drawing, fetched the first time.
+        const { bytes, layout, sheet: tab, problems: more } = kind === 'dwg' ? (await import('./dwgout')).planDwg(plan, options, await seed()) : planDxf(plan, options);
+        download(new Blob([bytes as BlobPart], { type: kind === 'dwg' ? 'image/vnd.dwg' : 'image/vnd.dxf' }), file);
         const turned = Math.abs(layout.rotation) >= 0.05 ? `, its view turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'}` : '';
         const large = layout.fits ? '' : ' The job is larger than the sheet at this scale: the whole of it is in model space.';
-        const noPicture = imagery.checked ? ' The imagery is left out: a DXF holds no pictures.' : '';
-        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${fitted}${noPicture}${drafting}${problems(more)}`;
+        const noPicture = imagery.checked ? ` The imagery is left out: a ${kind.toUpperCase()} from here holds no pictures.` : '';
+        // AutoCAD says when a file was saved by another program; that is expected.
+        const made = kind === 'dwg' ? ' It is in the AutoCAD 2018 format, made by OpenFieldView, so AutoCAD may say it was saved by another program.' : '';
+        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
         return;
       }
       // The imagery is laid under the sheet as it will be drawn, lined up by the job's own points.
@@ -483,6 +487,18 @@ export function initExport(host: ExportHost) {
   }
   buttons.pdf.addEventListener('click', () => void save('pdf'));
   buttons.dxf.addEventListener('click', () => void save('dxf'));
+  buttons.dwg.addEventListener('click', () => void save('dwg'));
+
+  let seedBytes: Promise<Uint8Array> | undefined;
+  /** The blank drawing a DWG starts from: fetched once, kept for the page. */
+  function seed(): Promise<Uint8Array> {
+    seedBytes ??= fetch(seedUrl).then(async (res) => {
+      if (!res.ok) throw new Error(`The blank drawing a DWG starts from couldn't be fetched (${res.status}). Try again when online.`);
+      return new Uint8Array(await res.arrayBuffer());
+    });
+    seedBytes.catch(() => (seedBytes = undefined));
+    return seedBytes;
+  }
 
   return {
     refresh,

@@ -23,6 +23,9 @@ import {
 } from './drafting';
 import { draftingReference, EXAMPLE_DRAFTING } from './draftschema';
 import { planDxf } from './drawing';
+import { planDwg } from './dwgout';
+import { openDwg } from '../dwg/index.js';
+import { modelSpace } from '../dwg/draw/model.js';
 import { buildPlan, type Plan } from './plan';
 import { drawSheet, layoutSheet, type SheetOptions } from './sheet';
 
@@ -237,6 +240,34 @@ describe('a drafted plan as files', () => {
     const layers = new Map(file.section('TABLES').filter((r) => r.type === 'LAYER').map((r) => [r.get(2)!, r]));
     expect(Number(layers.get('PT_NAME-HIDDEN')!.get(62))).toBeLessThan(0);
     expect(model.some((r) => r.type === 'TEXT' && r.get(1) === '130' && r.get(8) === 'PT_NAME-HIDDEN')).toBe(true);
+  });
+
+  it('draws as a DWG that reads back: the same layers, linework, text and the sheet as a layout with its viewport', () => {
+    const made = planDwg(drafted.plan, drafted.options, new Uint8Array(readFileSync('src/dwg/seed/blank-2018.dwg')));
+    if (process.env.DRAFT_OUT) writeFileSync(`${process.env.DRAFT_OUT}/drafted-11x17.dwg`, made.bytes);
+    const dwg = openDwg(made.bytes);
+    expect(dwg.version).toBe('AC1032');
+    expect(dwg.notes).toEqual([]);
+    const model = modelSpace(dwg);
+    const layers = new Map(model.layers.map((l) => [l.name, l]));
+    for (const name of ['ANNO-LEADER', 'ANNO-BRG-DIST', 'PT_NAME', 'SHEET', 'SHEET-NOTES', 'VIEWPORT']) expect(layers.has(name), name).toBe(true);
+    expect(layers.get('PT_NAME-HIDDEN')!.off).toBe(true);
+    const texts = model.prims.filter((p) => p.k === 'text').map((p) => (p as { text: string }).text);
+    expect(texts).toContain('EAST');
+    expect(texts).toContain('LS 4567');
+    expect(texts).toContain('CP1');
+    // The concrete edge at 0.6 mm and the fence dashed.
+    const lines = model.prims.filter((p) => p.k === 'line') as { lw: number; dashed: boolean; layer: string }[];
+    expect(lines.some((l) => l.lw === 60)).toBe(true);
+    expect(lines.some((l) => l.dashed)).toBe(true);
+    // The control symbols are blocks; the sheet is one layout, with the view onto the model, locked at the plot scale.
+    const types = [...dwg.objects.values()].map((o) => o.type);
+    expect(types.filter((t) => t === 'INSERT').length).toBeGreaterThan(0);
+    expect(types.filter((t) => t === 'LAYOUT')).toHaveLength(2);
+    expect(types.filter((t) => t === 'VIEWPORT').length).toBeGreaterThanOrEqual(2);
+    // The same model as the DXF: as many points.
+    const dxfPoints = readDxf(planDxf(drafted.plan, drafted.options).bytes).section('ENTITIES').filter((r) => r.type === 'POINT').length;
+    expect(model.prims.filter((p) => p.k === 'point')).toHaveLength(dxfPoints);
   });
 });
 

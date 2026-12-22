@@ -1,13 +1,13 @@
-// A plan as a CAD drawing (DXF). Model space holds the job in its own
-// coordinates and units, the way it would be drafted: points with their
-// elevations, their names, elevations and codes as text, the linework, and
-// the library's symbols as blocks. The sheet is a paper space layout: a
-// viewport onto the model at the plot scale, turned as the PDF plan is
-// turned, inside the same border and title strip.
+// A plan as a CAD drawing (DXF, or DWG through dwgout.ts). Model space
+// holds the job in its own coordinates and units, the way it would be
+// drafted: points with their elevations, their names, elevations and codes
+// as text, the linework, and the library's symbols as blocks. The sheet is a
+// paper space layout: a viewport onto the model at the plot scale, turned as
+// the PDF plan is turned, inside the same border and title strip.
 
 import type { FeatureLibrary, Stroke } from '../fxl';
 import { draftMarks, isShape, LINETYPES, shapeParts, type LineLook, type Mark, type PointLook } from './drafting';
-import { Dxf, type Look, type Rgb255, type Space } from './dxf';
+import { Dxf, type Cad, type CadSpace, type Look, type Rgb255 } from './dxf';
 import type { Font, Rgb, TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
 import { drawFrame, drawTicks, layoutSheet, type Canvas, type SheetLayout, type SheetOptions } from './sheet';
@@ -30,7 +30,7 @@ const SYMBOL = 1.5;
 const CAPS = 0.716;
 
 export interface DrawingResult {
-  /** The .dxf file. */
+  /** The .dxf or .dwg file. */
   bytes: Uint8Array;
   layout: SheetLayout;
   /** Name of the layout that holds the sheet. */
@@ -51,8 +51,12 @@ const same = (a: Rgb255, b: Rgb255) => a[0] === b[0] && a[1] === b[1] && a[2] ==
 
 /** Draw a plan as a DXF drawing, with the sheet the options ask for as its layout. */
 export function planDxf(plan: Plan, options: SheetOptions): DrawingResult {
+  return planCad(new Dxf(), plan, options);
+}
+
+/** Draw a plan into a CAD drawing: a DXF, or a DWG (planDwg in dwgout.ts, loaded only when one is saved). */
+export function planCad(dxf: Cad, plan: Plan, options: SheetOptions): DrawingResult {
   const layout = layoutSheet(plan, options);
-  const dxf = new Dxf();
   const feet = plan.unit.label !== 'm';
   const color = options.color !== false;
   // Drawing units to a millimeter of paper at the plot scale.
@@ -156,8 +160,9 @@ export function planDxf(plan: Plan, options: SheetOptions): DrawingResult {
   const toModel = (q: readonly [number, number]): [number, number] => layout.toPlan(q[0], q[1]);
 
   // ---- the sheet
-  const paperUnit = feet ? 'in' : 'mm';
-  const mm = feet ? 25.4 : 1;
+  // A metric sheet is in millimeters, but a DWG's layouts are always in inches.
+  const paperUnit = feet || dxf.paperInches ? 'in' : 'mm';
+  const mm = paperUnit === 'in' ? 25.4 : 1;
   const { sheet, area } = layout;
   dxf.layer(LAYERS.sheet);
   dxf.layer(LAYERS.ticks, { rgb: [115, 115, 115] });
@@ -218,7 +223,7 @@ interface Into {
 }
 
 /** One of the drafting's marks, drawn into model or paper space. */
-function drawMark(dxf: Dxf, space: Space, m: Mark, into: Into) {
+function drawMark(dxf: Cad, space: CadSpace, m: Mark, into: Into) {
   const layer = dxf.layer(m.layer, { rgb: into.color ? rgb255(m.color) : [0, 0, 0] });
   const look = (more: Partial<Look> = {}): Look => ({ layer, ...more });
   for (const part of m.parts) {
@@ -233,7 +238,7 @@ function drawMark(dxf: Dxf, space: Space, m: Mark, into: Into) {
         break;
       }
       case 'fill':
-        fan(space, part.pts.map(into.at), look());
+        space.fill(part.pts.map(into.at), look());
         break;
       case 'mask':
         // A CAD drawing has no white paint: masking is left to the CAD program.
@@ -241,7 +246,7 @@ function drawMark(dxf: Dxf, space: Space, m: Mark, into: Into) {
       case 'circle': {
         const [x, y] = into.at([part.x, part.y]);
         const r = part.r * into.size;
-        if (part.fill) fan(space, Array.from({ length: 16 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 8), y + r * Math.sin((i * Math.PI) / 8)] as [number, number]), look());
+        if (part.fill) space.fill(Array.from({ length: 16 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 8), y + r * Math.sin((i * Math.PI) / 8)] as [number, number]), look());
         space.circle(x, y, r, look({ weight: part.weight || undefined }));
         break;
       }
@@ -254,13 +259,8 @@ function drawMark(dxf: Dxf, space: Space, m: Mark, into: Into) {
   }
 }
 
-/** A filled shape as triangles from its first corner. */
-function fan(space: Space, pts: [number, number][], look: Look) {
-  for (let i = 1; i + 1 < pts.length; i++) space.solid([pts[0], pts[i], pts[i + 1]], look);
-}
-
 /** One of the drafting's point shapes as a block one unit across, on layer 0 so it takes the color of where it is inserted. */
-function shapeBlock(dxf: Dxf, shape: string, weight?: number): string | undefined {
+function shapeBlock(dxf: Cad, shape: string, weight?: number): string | undefined {
   if (shape === 'none') return undefined;
   const name = dxf.blockName(`OFV_${shape.toUpperCase()}`);
   const { space, made } = dxf.block(name);
@@ -275,7 +275,7 @@ function shapeBlock(dxf: Dxf, shape: string, weight?: number): string | undefine
  * it is made of as blocks inside it. `reach` is how far it extends from its
  * insertion point.
  */
-function symbolBlock(dxf: Dxf, name: string, library: FeatureLibrary, depth = 0): { name: string; reach: number } | undefined {
+function symbolBlock(dxf: Cad, name: string, library: FeatureLibrary, depth = 0): { name: string; reach: number } | undefined {
   const symbol = library.symbols.get(name);
   if (!symbol?.strokes.length || depth > 2) return undefined;
   const blockName = dxf.blockName(`SYM_${name}`);
@@ -289,7 +289,7 @@ function symbolBlock(dxf: Dxf, name: string, library: FeatureLibrary, depth = 0)
   return { name: blockName, reach };
 }
 
-function drawStroke(dxf: Dxf, space: Space, s: Stroke, l: Look, size: number, library: FeatureLibrary, depth: number) {
+function drawStroke(dxf: Cad, space: CadSpace, s: Stroke, l: Look, size: number, library: FeatureLibrary, depth: number) {
   switch (s.kind) {
     case 'line': {
       const [a, b] = [s.points[0], s.points[s.points.length - 1]];
@@ -346,7 +346,7 @@ class PaperCanvas implements Canvas {
   private pending?: { pts: [number, number][]; closed: boolean };
 
   constructor(
-    private space: Space,
+    private space: CadSpace,
     mmPerUnit: number,
   ) {
     this.m = [1 / mmPerUnit, 0, 0, 1 / mmPerUnit, 0, 0];
@@ -399,8 +399,7 @@ class PaperCanvas implements Canvas {
     // White fill is the paper showing through.
     if (how !== 'stroke' && Math.min(...this.fillRgb) < 250) {
       const look: Look = { layer: this.layer, rgb: Math.max(...this.fillRgb) < 40 ? undefined : this.fillRgb };
-      // A fan of triangles from the first corner fills the shapes a title strip has.
-      for (let i = 1; i + 1 < path.pts.length; i++) this.space.solid([path.pts[0], path.pts[i], path.pts[i + 1]], look);
+      this.space.fill(path.pts, look);
     }
     if (how !== 'fill') this.space.polyline(path.pts, path.closed, this.outline);
   }

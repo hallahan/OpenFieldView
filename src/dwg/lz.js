@@ -117,6 +117,6 @@ export function compress(src) {
     if (lit > 3) literalLength(lit);
     for (let k = litStart; k < next; k++) out.push(src[k]);
   }
-  out.push(0x11);
+  out.push(0x11, 0x00, 0x00); // AutoCAD ends every stream with 11 00 00
   return Uint8Array.from(out);
 }
