@@ -278,6 +278,51 @@ describe('field books', () => {
     expect((await client().get(`/books/${book}/thumbnail`)).headers.get('content-type')).toBe('image/jpeg');
     expect((await client().patch(`/books/${book}`, { name: 'mine now' })).status).toBe(404);
   });
+
+  it("keeps the link card, the picture a link to the book shows, for its owner to change", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 8, 7]);
+    expect((await client().send(`/books/${book}/link-card.jpg`, jpeg)).status).toBe(404);
+    expect((await owner.send(`/books/${book}/link-card.jpg`, bytesOf('<svg>'))).status).toBe(400);
+    expect((await owner.send(`/books/${book}/link-card.jpg`, new Uint8Array(401 * 1024).fill(0xff))).status).toBe(400);
+    expect((await client().get(`/books/${book}/link-card.jpg`)).status).toBe(404);
+    const sent = await owner.send(`/books/${book}/link-card.jpg`, jpeg);
+    expect(sent.status).toBe(200);
+    expect((await owner.get(`/books/${book}`)).data.book.hasLinkCard).toBe(true);
+    const got = await client().get(`/books/${book}/link-card.jpg?v=${encodeURIComponent(sent.data.linkCardAt)}`);
+    expect(got.headers.get('content-type')).toBe('image/jpeg');
+    expect(got.headers.get('cache-control')).toContain('public');
+    expect([...got.data]).toEqual([...jpeg]);
+  });
+
+  it("puts the book's name, what it holds and its card in its page, for chat apps and social sites", async () => {
+    const page = async (path: string) => {
+      const res = await worker.fetch(`${ORIGIN}${path}`);
+      return { status: res.status, html: await res.text(), etag: res.headers.get('etag') };
+    };
+    const shown = await page(`/b/${book.toUpperCase()}`);
+    expect(shown.status).toBe(200);
+    expect(shown.etag).toBeNull();
+    expect(shown.html).toContain('<title>12-345 Main St · OpenFieldView</title>');
+    expect(shown.html).toContain('<meta property="og:title" content="12-345 Main St" />');
+    expect(shown.html).toContain(`<meta property="og:url" content="${ORIGIN}/b/${book}" />`);
+    expect(shown.html).toMatch(new RegExp(`<meta property="og:image" content="${ORIGIN}/api/books/${book}/link-card.jpg\\?v=[^"]+" />`));
+    expect(shown.html).toContain('29 points, 3 files, 2 days, last upload Dec 19, 2026. California Zone 3.');
+    expect((await page(`/b/${book}/2026-12-18`)).html).toContain('<meta property="og:title" content="12-345 Main St · Dec 18, 2026" />');
+
+    // Behind a password: the same, and chat apps can fetch the card without the password.
+    await owner.patch(`/books/${book}`, { viewPassword: 'crew' });
+    const locked = await page(`/b/${book}`);
+    expect(locked.html).toContain('<meta property="og:title" content="12-345 Main St" />');
+    expect((await client().get(`/books/${book}/link-card.jpg`)).headers.get('content-type')).toBe('image/jpeg');
+    expect((await client().get(`/books/${book}/files/${(await owner.get(`/books/${book}`)).data.files[0].id}`)).status).toBe(401);
+    await owner.patch(`/books/${book}`, { viewPassword: null });
+
+    // No book: the page as it is, which says so itself.
+    const missing = await page('/b/zzzzzz');
+    expect(missing.status).toBe(200);
+    expect(missing.html).toContain('<title>OpenFieldView · map</title>');
+    expect(missing.html).not.toContain('og:');
+  });
 });
 
 describe('admin', () => {

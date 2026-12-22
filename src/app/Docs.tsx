@@ -115,6 +115,10 @@ const SECTIONS: Section[] = [
           it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
           <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
         </p>
+        <p>
+          Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was, with or without a password.
+          Your page draws that picture again whenever you open the book after its files, name or coordinate system have changed, from the basemap you have on.
+        </p>
         <h3>Settings</h3>
         <ul>
           <li>
@@ -790,8 +794,8 @@ const STEPS: Step[] = [
     title: 'Send the link',
     body: (
       <p>
-        <strong>Share</strong> fills the screen with the book's whole link, to copy into a text or an email, and a big QR code of it that a phone's camera opens. Anyone with the link can open
-        the book on a controller, a phone or a desktop. Set a
+        <strong>Share</strong> fills the screen with the book's whole link, to copy into a text or an email, and a big QR code of it that a phone's camera opens. In a text the link shows
+        a picture of the book's map with its name. Anyone with the link can open the book on a controller, a phone or a desktop. Set a
         password under <strong>Settings</strong> if the job calls for one, and Share shows it too.
       </p>
     ),

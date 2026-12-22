@@ -49,6 +49,8 @@ export interface Book {
    */
   viewPassword?: string | null;
   hasThumb: boolean;
+  /** Its link card has been drawn: the picture a link to it shows when it's texted or posted (src/linkcard.ts). */
+  hasLinkCard?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -266,6 +268,12 @@ export function sendFile(book: string, fileId: number, bytes: Blob, progress?: (
 
 export async function sendThumbnail(book: string, jpeg: Blob): Promise<void> {
   await fetch(`/api/books/${book}/thumbnail`, { method: 'PUT', body: jpeg, credentials: 'same-origin' });
+}
+
+/** Keep the book's link card. True once the server has it. */
+export async function sendLinkCard(book: string, jpeg: Blob): Promise<boolean> {
+  const res = await fetch(`/api/books/${book}/link-card.jpg`, { method: 'PUT', body: jpeg, credentials: 'same-origin' });
+  return res.ok;
 }
 
 /** A book's address, /b/k7m2xq, or one day of it, /b/k7m2xq/2026-12-19. */

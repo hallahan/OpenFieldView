@@ -1,11 +1,12 @@
 // Only for worker/api.test.ts: the Worker with a throwaway database and
-// bucket, and no built app behind it.
+// bucket, and a stand-in for the built app's map page (test-assets/).
 {
   "name": "openfieldview-test",
   "main": "index.ts",
   "compatibility_date": "2026-12-01",
   "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "test" }],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "test" }],
+  "assets": { "directory": "./test-assets", "binding": "ASSETS" },
   // As pasted into a dashboard: odd capitals, and a line break after the password.
   "vars": { "ADMIN_EMAIL": "Admin@Example.com", "ADMIN_PASSWORD": "admin-setup-1\n" }
 }
