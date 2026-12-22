@@ -17,6 +17,7 @@ import {
   parseBookPath,
   PLAN_SIZE,
   sendFile,
+  sendLinkCard,
   sendThumbnail,
   type BookFile,
   type BookSummary,
@@ -54,6 +55,8 @@ import { esc, formatBytes } from './util';
 import { latestVersions, planBookZip, STORED } from './bookzip';
 import { writeZip, type ZipFile } from './zip';
 import { qrSvg } from './qr';
+import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcard';
+import { pictureOfMap } from './mappicture';
 import { kindOf, packSignature } from '../worker/versions';
 
 export interface FieldBookHost {
@@ -798,6 +801,8 @@ export function initFieldBook(host: FieldBookHost) {
       editName(false);
       showName();
       note(`Renamed “${book.name}”. The link stays the same.`);
+      // The link card has the name on it.
+      if (showingLatest()) void keepCard();
     } catch (e) {
       note((e as Error).message, true);
     }
@@ -1258,7 +1263,10 @@ export function initFieldBook(host: FieldBookHost) {
 
   // ---------------------------------------------------------------- the card
 
-  /** Keep the book's card current: a picture of the map and a line about the data. */
+  /**
+   * Keep the book's cards current: on the list of books, a picture of the map
+   * and a line about the data; for a link to the book, its link card.
+   */
   async function keepCard() {
     if (!view) return;
     const book = view.book;
@@ -1266,17 +1274,73 @@ export function initFieldBook(host: FieldBookHost) {
     const state = entries.map((e) => e.shown.id).join(',');
     // A summary from before the book kept where its map starts is made again once.
     const current = pref(`book.${book.id}.card`) === state && (!!book.summary?.frame || book.summary?.crs === 'Assumed coordinates');
-    if (!state || current) return;
+    // The link card shows the name and what the book holds as well.
+    const linkState = linkCardState(state);
+    const linkCurrent = !!book.hasLinkCard && pref(`book.${book.id}.link`) === linkState;
+    if (!state || (current && linkCurrent)) return;
     await new Promise<void>((resolve) => (map.loaded() ? resolve() : map.once('idle', () => resolve())));
     // Let the fit to the job finish.
     await new Promise((r) => setTimeout(r, 1500));
     await new Promise<void>((resolve) => (map.loaded() && !map.isMoving() ? resolve() : map.once('idle', () => resolve())));
-    const summary = host.summary();
-    // The map shows every job file switched on, so the card counts all their points.
-    if (summary) await api.updateBook(book.id, { summary }).catch(() => {});
-    const jpeg = await snapshot();
-    if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
-    setPref(`book.${book.id}.card`, state);
+    if (!current) {
+      const summary = host.summary();
+      // The map shows every job file switched on, so the card counts all their points.
+      if (summary) await api.updateBook(book.id, { summary }).catch(() => {});
+      const jpeg = await snapshot();
+      if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
+      setPref(`book.${book.id}.card`, state);
+    }
+    if (!linkCurrent) await keepLinkCard(linkState);
+  }
+
+  /** What the link card shows: the files on the map, the name and coordinate system, and the card's design. */
+  const linkCardState = (files: string) => JSON.stringify([CARD_DESIGN, files, view?.book.name, view?.book.crs]);
+
+  let drawingLinkCard = false;
+  /**
+   * The picture a link to the book shows when it's texted or posted: the
+   * data on the map beside the book's name and what it holds. Drawn by a
+   * second map off the screen, framed on the data, the map on the page left
+   * as it is.
+   */
+  async function keepLinkCard(state: string) {
+    if (!view || drawingLinkCard) return;
+    drawingLinkCard = true;
+    try {
+      const book = view.book;
+      const summary = host.summary();
+      // Where the job's points are (all of them, in its own coordinates on a plain background); with no job, what the map was fitted to.
+      const b = map.getBounds();
+      const frame = summary?.frame ?? summary?.bounds ?? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+      // The map half of the card, at about the size the map has on a phone, so its labels read in a small picture.
+      const ratio = 2.5;
+      const picture = await pictureOfMap(map, frame as [number, number, number, number], {
+        width: (CARD.width - CARD.panel) / ratio,
+        height: CARD.height / ratio,
+        pixelRatio: ratio,
+        padding: 30,
+      });
+      if (!picture) return;
+      const files = view.files;
+      const text = bookCardText({
+        name: book.name,
+        points: summary?.points,
+        files: new Set(files.map((f) => f.logicalId)).size,
+        days: new Set(files.map((f) => f.day)).size,
+        lastDay: latestDay(),
+        crs: summary?.crs ?? book.summary?.crs,
+        credit: picture.credit,
+      });
+      const jpeg = await cardJpeg(await renderCard(text, { map: picture.canvas }));
+      if (jpeg && (await sendLinkCard(book.id, jpeg))) {
+        view.book.hasLinkCard = true;
+        setPref(`book.${book.id}.link`, state);
+      }
+    } catch (e) {
+      console.warn("The link card wasn't drawn", e);
+    } finally {
+      drawingLinkCard = false;
+    }
   }
 
   /** The map as a small JPEG. Copied during a draw, the only time the canvas still holds the picture. */

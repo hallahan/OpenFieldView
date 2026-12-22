@@ -8,6 +8,7 @@ import { ToolError } from '../src/pointtable';
 import { checkPassword, hashPassword, hex, hmacHex, needsRehash, randomId, randomToken, sameSecret, sha256, sha256Hex } from './crypto';
 import { SOURCE } from '../src/toolspec';
 import { handleMcp, type McpBackend, type McpFile } from './mcp';
+import { linkPreview, type PreviewBook } from './linkpreview';
 import { fileArrived, readReport, reportBody, reportTitle } from './report';
 import { ensureSchema } from './schema';
 import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
@@ -62,6 +63,8 @@ interface BookRow {
   crs: string | null;
   summary: string | null;
   has_thumb: number;
+  /** When the owner's page last drew the book's link card (link-card.jpg beside its files); null before then. */
+  link_card_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -129,6 +132,11 @@ const DEFAULTS = {
 /** Cloudflare caps a request body at 100 MB on the free and pro plans. */
 const MAX_FILE_BYTES = 95 * MB;
 const MAX_THUMB_BYTES = 400 * 1024;
+/**
+ * The picture a link to a book shows in a chat or a post. Kept small, as
+ * some chat apps leave a big one out; the owner's page saves it to fit.
+ */
+const MAX_LINK_CARD_BYTES = 400 * 1024;
 /** The file someone sends with a problem report. */
 const MAX_REPORT_FILE_BYTES = 50 * MB;
 /** Reports from one network in an hour, and from everyone in a day: each is an issue on GitHub in the project's name. */
@@ -354,6 +362,7 @@ function bookJson(b: BookRow) {
     summary,
     hasPassword: !!b.view_pass_hash,
     hasThumb: !!b.has_thumb,
+    hasLinkCard: !!b.link_card_at,
     createdAt: b.created_at,
     updatedAt: b.updated_at,
   };
@@ -1468,6 +1477,42 @@ app.get('/api/books/:book/thumbnail', async (c) => {
   });
 });
 
+// ------------------------------------------------------------------ link cards
+
+// The picture a link to the book shows when it's texted or posted: the map
+// of its data beside its name and what it holds (src/linkcard.ts). Drawn by
+// the owner's page, since a Worker on the free plan has too little time to
+// draw a map, and named in the book page's tags (bookPage, below).
+
+const linkCardKey = (email: string, book: BookRow) => `${bookPrefix(email, book)}link-card.jpg`;
+
+app.put('/api/books/:book/link-card.jpg', async (c) => {
+  const book = await findBook(c);
+  const user = c.get('user');
+  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.length > MAX_LINK_CARD_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail(c, 400, 'Send a small JPEG.');
+  await c.env.BUCKET.put(linkCardKey(user.email, book), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  const at = now();
+  await c.env.DB.prepare('UPDATE books SET link_card_at = ? WHERE id = ?').bind(at, book.id).run();
+  return c.json({ ok: true, linkCardAt: at });
+});
+
+app.get('/api/books/:book/link-card.jpg', async (c) => {
+  const book = await findBook(c);
+  if (!book || !(await canView(c, book))) return fail(c, 404, 'No picture.');
+  const object = book.link_card_at ? await c.env.BUCKET.get(linkCardKey(await ownerEmail(c.env.DB, book), book)) : null;
+  if (!object) return fail(c, 404, 'No picture.');
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': 'image/jpeg',
+      // Its address changes with each new picture (?v=). One behind a password is only for its owner.
+      'Cache-Control': book.view_pass_hash ? 'private, max-age=60' : 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
 // ------------------------------------------------------------------ pages
 
 app.all('/api/*', (c) => fail(c, 404, 'No such API.'));
@@ -1475,7 +1520,74 @@ app.all('/api/*', (c) => fail(c, 404, 'No such API.'));
 // A field book's page and the local viewer are the map page; every other
 // address is the app shell (sign in, your field books, admin).
 const mapPage = (c: Ctx) => c.env.ASSETS.fetch(new Request(new URL('/book', c.req.url), { headers: c.req.raw.headers }));
-app.get('/b/*', mapPage);
+
+const BOOK_ADDRESS = /^\/b\/([a-z0-9]+)(?:\/(\d{4}-\d{2}-\d{2}))?\/?$/i;
+
+/** What the page of a book needs for its link: the book, and what it holds. Null when there's no such book. */
+async function previewBook(db: D1Database, id: string): Promise<PreviewBook | null> {
+  const row = await db
+    .prepare(
+      `SELECT b.id, b.name, b.summary, b.view_pass_hash, b.link_card_at, b.has_thumb, b.updated_at,
+         (SELECT COUNT(DISTINCT f.logical_id) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS file_count,
+         (SELECT COUNT(DISTINCT f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS day_count,
+         (SELECT MAX(f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS last_day
+       FROM books b WHERE b.id = ?`,
+    )
+    .bind(id)
+    .first<BookRow & { file_count: number; day_count: number; last_day: string | null }>();
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    summary: row.summary,
+    locked: !!row.view_pass_hash,
+    linkCardAt: row.link_card_at,
+    hasThumb: !!row.has_thumb,
+    updatedAt: row.updated_at,
+    files: row.file_count,
+    days: row.day_count,
+    lastDay: row.last_day,
+  };
+}
+
+/**
+ * A book's page: the map page, with the tags that make a link to it show the
+ * book's card, name and what it holds when it's texted or posted. Chat apps
+ * and social sites read these without running the page. Anything that goes
+ * wrong leaves the page as it is: the tags are a nicety.
+ */
+async function bookPage(c: Ctx): Promise<Response> {
+  const page = await mapPage(c);
+  const at = BOOK_ADDRESS.exec(new URL(c.req.url).pathname);
+  if (!at || page.status !== 200 || !c.env.DB) return page;
+  let tags: { title: string; tags: string };
+  try {
+    await ensureSchema(c.env.DB);
+    // The tags name the book, so a run of addresses with no book behind them is
+    // someone looking for other people's books, as in GET /api/books/:book.
+    const misses = `page-miss:${clientIp(c)}`;
+    if (await over(c.env.DB, misses, MAX_MISSES, 600)) return page;
+    const book = await previewBook(c.env.DB, bookId(at[1]));
+    if (!book) {
+      await allow(c.env.DB, misses, MAX_MISSES, 600);
+      return page;
+    }
+    tags = linkPreview(book, new URL(c.req.url).origin, at[2]);
+  } catch (e) {
+    console.warn('No link tags for this page', e);
+    return page;
+  }
+  const out = new HTMLRewriter()
+    .on('title', { element: (el) => void el.setInnerContent(tags.title) })
+    .on('head', { element: (el) => void el.append(tags.tags, { html: true }) })
+    .transform(page);
+  const headers = new Headers(out.headers);
+  // The page is no longer the file the tag was made for.
+  headers.delete('etag');
+  return new Response(out.body, { status: out.status, headers });
+}
+
+app.get('/b/*', bookPage);
 app.get('/viewer', mapPage);
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 

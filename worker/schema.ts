@@ -116,6 +116,12 @@ export const MIGRATIONS: string[][] = [
     // before this was kept, until the owner sets it again.
     `ALTER TABLE books ADD COLUMN view_pass TEXT`,
   ],
+  [
+    // When the owner's page last drew the book's link card, the picture a
+    // link to the book shows when it's texted or posted (link-card.jpg beside
+    // its files). Null until it has.
+    `ALTER TABLE books ADD COLUMN link_card_at TEXT`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();
