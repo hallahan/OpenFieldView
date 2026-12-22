@@ -73,8 +73,6 @@ body.book-owner #book-name { cursor: text; }
 }
 .top-btn[hidden] { display: none; }
 .top-btn:hover, .top-btn[aria-expanded='true'] { background: rgba(255, 251, 240, .55); }
-.top-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.top-btn.primary:hover, .top-btn.primary[aria-expanded='true'] { background: #9a3412; }
 .top-btn.icon-only { width: 38px; padding: 0; }
 /* Cards the top bar's buttons open, under it at the right. */
 .pop {
@@ -114,9 +112,9 @@ body.book-owner #book-name { cursor: text; }
 /* Narrower screens (the controller upright, small laptops): Features becomes the left panel's third tab. */
 @media (min-width: 761px) and (max-width: 1099px) {
   :root { --side-w: 330px; }
-  /* Share and Settings as icons, so the book's name and day keep their room. */
-  #top-actions > .top-btn:not(.primary) { width: 38px; padding: 0; }
-  #top-actions > .top-btn:not(.primary) > span { display: none; }
+  /* Share and Settings as icons, so the book's name and day keep their room. Draft a plan keeps its words. */
+  #top-actions > .top-btn:not(#plan-open) { width: 38px; padding: 0; }
+  #top-actions > .top-btn:not(#plan-open) > span { display: none; }
   /* In a field book, the logo alone: the book's name is what matters here. */
   body.book-mode #brand .brand-name { display: none; }
   #app, body:not(.loaded) #app { grid-template-columns: var(--side-col, var(--side-w)) minmax(0, 1fr); grid-template-areas: 'top top' 'tabs tools' 'side map'; }
@@ -833,6 +831,11 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #map-credits:empty { display: none; }
 #map-credits a { color: inherit; }
 .ai-note { margin: 8px 0 0; font: 13.5px var(--font-sans); color: var(--muted); }
+/* The link as a QR code on the Share card, big enough for a phone to read from a step away. White under it, whatever the theme. */
+#book-qr-card { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#book-qr { width: 200px; height: 200px; }
+#book-qr svg { display: block; width: 100%; height: 100%; border-radius: 6px; box-shadow: 0 0 0 1px var(--border); }
+#book-qr-card figcaption { max-width: 290px; font: 13.5px/1.35 var(--font-sans); color: var(--muted); text-align: center; }
 .book-mode #view-viewer { display: none; }
 #book { display: flex; flex-direction: column; gap: 10px; }
 .book-panel { gap: 14px; }

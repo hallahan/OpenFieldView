@@ -112,7 +112,7 @@ const SECTIONS: Section[] = [
         <h3>Sharing</h3>
         <p>
           A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
-          it from <strong>Share</strong> in the top bar. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
+          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the QR code under it. To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
           <strong>Settings</strong> and tell them what it is. Only you, the owner, can add or remove files, save a sketch or change the settings.
         </p>
         <h3>Settings</h3>
@@ -779,11 +779,12 @@ const STEPS: Step[] = [
     title: 'Send the link',
     body: (
       <p>
-        <strong>Share</strong> has the book's link to copy into a text or an email. Anyone with it can open the book on a controller, a phone or a desktop. Set a
+        <strong>Share</strong> has the book's link to copy into a text or an email, and a QR code of it that a phone's camera opens. Anyone with the link can open
+        the book on a controller, a phone or a desktop. Set a
         password under <strong>Settings</strong> if the job calls for one.
       </p>
     ),
-    shot: { src: '/docs/tour-share.jpg', alt: 'The Share card with the link to copy' },
+    shot: { src: '/docs/tour-share.jpg', alt: 'The Share card with the link to copy and its QR code' },
   },
   {
     title: 'In the field, on a phone',

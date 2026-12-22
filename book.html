@@ -39,7 +39,7 @@
         <div id="book-days" hidden></div>
         <span class="top-gap"></span>
         <div id="top-actions">
-          <button id="plan-open" class="top-btn primary" type="button" aria-controls="plan-pop" aria-expanded="false" title="Draft the job as a plan: a PDF to print, or a DXF for CAD" hidden>
+          <button id="plan-open" class="top-btn" type="button" aria-controls="plan-pop" aria-expanded="false" title="Draft the job as a plan: a PDF to print, or a DXF for CAD" hidden>
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11a2 2 0 0 1 0 4h-1v10a2 2 0 0 1-2 2H5a2 2 0 0 1 0-4h1V6a2 2 0 0 1 2-2Z" /><path d="M5 16h11v2a2 2 0 0 0 2 2M18 8V6a2 2 0 0 0-2-2M10 9h5M10 12h5" /></svg><span>Draft a plan</span>
           </button>
           <button id="book-share" class="top-btn" type="button" aria-controls="book-share-panel" aria-expanded="false" hidden>
@@ -99,6 +99,11 @@
           <div class="pop-head"><h2>Share</h2></div>
           <p id="book-share-text"></p>
           <div class="row"><input id="book-link" readonly aria-label="Link to this field book" /><button id="book-copy">Copy link</button></div>
+          <!-- The same link as a QR code, for someone standing by to photograph with a phone's camera (src/qr.ts). -->
+          <figure id="book-qr-card">
+            <div id="book-qr"></div>
+            <figcaption id="book-qr-text"></figcaption>
+          </figure>
           <p class="ai-note">An AI assistant can take this link too, and tell you what was shot or what changed. <a href="/ai">Use with AI</a></p>
         </section>
         <section id="book-settings" class="pop book-panel" aria-label="Field book settings" hidden>

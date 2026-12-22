@@ -53,6 +53,7 @@ import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes } from './util';
 import { latestVersions, planBookZip, STORED } from './bookzip';
 import { writeZip, type ZipFile } from './zip';
+import { qrSvg } from './qr';
 import { kindOf, packSignature } from '../worker/versions';
 
 export interface FieldBookHost {
@@ -1008,6 +1009,10 @@ export function initFieldBook(host: FieldBookHost) {
       ? 'Anyone with this link <strong>and the password</strong> can view this field book.'
       : 'Anyone with this link can view this field book. Add a password below to keep it to the crew.';
     $<HTMLInputElement>('#book-link').value = link;
+    $('#book-qr').innerHTML = qrSvg(link, `QR code for the link to ${book.name}`);
+    $('#book-qr-text').textContent = book.hasPassword
+      ? 'Or have them point a phone’s camera at this code. They’ll still need the password.'
+      : 'Or have them point a phone’s camera at this code to open the field book.';
     $('#book-share').hidden = false;
     $('#book-settings-btn').hidden = !book.owner;
     if (!book.owner) return;
