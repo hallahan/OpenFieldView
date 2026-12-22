@@ -20,18 +20,20 @@ import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
 import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
 import { initDrawingLayers, type Placing } from './drawinglayer';
-import { isSketchFile } from './sketch';
+import { DEFAULT_COLOR as SKETCH_COLOR, isSketchFile, KIND_NAMES } from './sketch';
+import { describeFeature } from './sketchtool';
 import { initSketch } from './sketchlayer';
 import { initMeasure } from './measuretool';
 import { factor, heightsOf, lineScale, placeHeightNote, type Heights, type MeasureOptions } from './measure';
 import { initAgent } from './agent';
 import { findPoint } from './agenttools';
 import { lineworkForFiles, parseCode, type LineFigure, type Linework } from './linework';
+import { DEFAULT_LABELS, isArea, lineMatches, otherMatches, pointLabel, splitFigures, type FeatureKind, type LabelChoice } from './featurelist';
 import { partOf, partPoints, showTogether, type Part, type ShownFile } from './together';
 import { initSurfaceView } from './surfaceview';
 import { terrainUrls } from './terrain';
 import { contourNote, topoStyle, type ContourUnit } from './topo';
-import { lineGroups, linesAtPoint } from './lineprops';
+import { lineGroups, linesAtPoint, measureFigure, shapeName, type Measures } from './lineprops';
 import { gridFitsProjection, projectGrid, resolveProjection, toMeterOf } from './projection';
 import { isGgf, readGgf, type Geoid, type GeoidGrid } from './geoid';
 import { ServedGeoid, servedGeoid, withTiles } from './geoidtiles';
@@ -60,7 +62,7 @@ import {
   toGrid,
   type Placement,
 } from './placement';
-import { formatProp, latLonDms, unitOf, unitWords, type Prop, type PropGroup, type Unit } from './properties';
+import { formatArea, formatProp, latLonDms, unitOf, unitWords, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
 import { isUnknownText, unknownFile } from './open';
 import { mergeCredits } from './credits';
@@ -143,6 +145,16 @@ const backLine = () => (back && 'line' in back ? back.line : undefined);
 /** Point indices in list order, after the filter, for stepping through them. */
 let listed: number[] = [];
 let colorBy: 'code' | 'type' = 'code';
+/** What the Features list shows: the job's points, its lines, or everything else on the map. */
+let featureKind: FeatureKind = 'points';
+/** What was typed in the list's filter box, kind by kind. */
+const filters: Record<FeatureKind, string> = { points: '', lines: '', other: '' };
+/** What each point is labeled with on the map, kept on the device. */
+const labelChoice: LabelChoice = {
+  name: (readPref('label.name') ?? String(DEFAULT_LABELS.name)) === 'true',
+  code: (readPref('label.code') ?? String(DEFAULT_LABELS.code)) === 'true',
+  elevation: (readPref('label.elevation') ?? String(DEFAULT_LABELS.elevation)) === 'true',
+};
 let alignToImagery = readPref('alignToImagery') !== 'false';
 let showLines = readPref('showLines') !== 'false';
 /** The unit lengths are shown and typed in: the person's choice, not the job's (unitpref.ts). */
@@ -232,23 +244,27 @@ function fitMap() {
   const box = map.getContainer();
   const canvas = map.getCanvas();
   if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight) map.resize();
-  mapLeft = box.getBoundingClientRect().left;
+  ({ left: mapLeft, right: mapRight } = box.getBoundingClientRect());
 }
-/** Where the map's left edge was last seen (holdMapStill). */
+/** Where the map's left and right edges were last seen (holdMapStill). */
 let mapLeft = NaN;
+let mapRight = NaN;
 /**
- * The menu beside the map came or went, so the map's left edge moved. Left
- * to itself the map keeps its middle still and everything on it slides
- * sideways by half the menu; instead keep the job where it was on the screen,
- * and only show more or less of the map at its left.
+ * A panel beside the map came or went (the menu on the left, the features on
+ * the right), so an edge of the map moved. Left to itself the map keeps its
+ * middle still and everything on it slides sideways by half the panel;
+ * instead keep the job where it was on the screen, and only show more or less
+ * of the map at that side.
  */
 function holdMapStill() {
-  const left = map.getContainer().getBoundingClientRect().left;
-  const moved = left - mapLeft;
+  const { left, right } = map.getContainer().getBoundingClientRect();
+  // How far the map's middle moved on the screen.
+  const moved = (left - mapLeft + (right - mapRight)) / 2;
   mapLeft = left;
+  mapRight = right;
   if (!moved || isSheet()) return;
   map.resize();
-  map.panBy([moved / 2, 0], { animate: false });
+  map.panBy([moved, 0], { animate: false });
 }
 /**
  * On a phone, drawing and measuring each put their panel under the map in the
@@ -351,6 +367,12 @@ const exportBox = initExport({
   openPlan: () => openPop('#plan-open'),
 });
 // KML and KMZ context layers, kept under the job's linework, points and pins.
+/** Draw the Features list again once what is on the map has settled: a KML layer or something drawn came, went or changed. */
+let listFrame = 0;
+function listSoon() {
+  cancelAnimationFrame(listFrame);
+  listFrame = requestAnimationFrame(() => renderTable());
+}
 const overlays = initOverlays({
   map,
   alignToImagery: () => alignToImagery,
@@ -359,6 +381,7 @@ const overlays = initOverlays({
   status: (html, error) => setStatus(html, error),
   readPref,
   writePref,
+  changed: listSoon,
 });
 // The linework of AutoCAD and Civil 3D drawings, above the KML layers and under the job.
 const drawings = initDrawingLayers({
@@ -396,11 +419,9 @@ const sketch = initSketch({
   writePref,
   changed: (on) => {
     if (on) measure.setActive(false);
-    // The drawing tools take the menu's place while drawing, even where it was put away.
-    menuToggle.disabled = on;
-    holdMapStill();
-    keepMapTop();
+    toolsTakeMenu();
   },
+  drawnChanged: listSoon,
 });
 // Measuring between places on the map: the bearing, and the distance on the grid and on the ground.
 const measure = initMeasure({
@@ -428,9 +449,18 @@ const measure = initMeasure({
   writePref,
   changed: (on) => {
     if (on) sketch.setActive(false);
-    keepMapTop();
+    toolsTakeMenu();
   },
 });
+/**
+ * Drawing and measuring each take the left panel's place while they last,
+ * even where the menu was put away, so the Menu button rests meanwhile.
+ */
+function toolsTakeMenu() {
+  menuToggle.disabled = sketch.active() || measure.active();
+  holdMapStill();
+  keepMapTop();
+}
 // What AI assistants added to the field book: over the basemap and under the job, never among its data.
 const aiLayers = initAiLayers({
   map,
@@ -640,7 +670,8 @@ function addPointLayers() {
     minzoom: 15,
     layout: {
       ...layout,
-      'text-field': ['get', 'name'],
+      // Name, elevation and code, as chosen under Layers › Point labels: a line each.
+      'text-field': ['get', 'label'],
       'text-font': ['Noto Sans Regular'],
       'text-size': 12,
       'text-offset': [0, 0.8],
@@ -780,6 +811,7 @@ function inside(p: maplibregl.Point, ring: maplibregl.Point[]): boolean {
 function toGeoJSON(): FeatureCollection {
   const color = colorFn();
   const codeColor = codeColorFn();
+  const unit = shown();
   const symbol = (p: JxlPoint) => lineMap.symbolFor(library, p.code.split(/\s+/)[0], codeColor);
   return {
     type: 'FeatureCollection',
@@ -792,6 +824,7 @@ function toGeoJSON(): FeatureCollection {
           index: p.index,
           name: p.name,
           code: p.code,
+          label: pointLabel(p, labelChoice, unit),
           deleted: p.deleted,
           color: color(p),
           symbol: symbol(p),
@@ -890,8 +923,10 @@ function refreshObservations() {
   // File by file: a setup's name means a point of its own job.
   const features: ReturnType<typeof observationFeatures>['features'] = { type: 'FeatureCollection', features: [] };
   const counts = { shots: 0, setups: 0, baselines: 0, bases: 0 };
-  for (const part of doc ? parts : []) {
+  for (const [i, part] of (doc ? parts : []).entries()) {
     const own = observationFeatures(part.source.observations, partPoints(doc!, part));
+    // Which file each line is of, so the one to a picked point is found among points of the same name in other files.
+    for (const f of own.features.features) f.properties.part = i;
     features.features.push(...own.features.features);
     for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] += own.counts[k];
   }
@@ -917,6 +952,17 @@ for (const [id, kind] of [
     observationLines.setVisible(kind, box.checked);
   });
 }
+
+// What each point is labeled with on the map: its name, code and elevation, each switched on and off.
+document.querySelectorAll<HTMLInputElement>('#label-toggles input[data-label]').forEach((box) => {
+  const part = box.dataset.label as keyof LabelChoice;
+  box.checked = labelChoice[part];
+  box.addEventListener('change', () => {
+    labelChoice[part] = box.checked;
+    writePref(`label.${part}`, String(box.checked));
+    (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
+  });
+});
 
 // ---------------------------------------------------------------- loading
 
@@ -1927,6 +1973,29 @@ function setMenuOpen(open: boolean) {
 menuToggle.addEventListener('click', () => setMenuOpen(!menuOpen));
 renderMenu();
 
+// Its twin at the other end of the row does the same for Features and Job
+// info on the right of a wide screen. Each device remembers which. Where
+// Features is the left panel's tab instead (below 1100px) the button isn't
+// there, and Menu puts it away with the rest.
+const featuresToggle = $<HTMLButtonElement>('#features-toggle');
+let featuresOpen = readPref('featuresClosed') !== '1';
+
+function renderFeaturesOpen() {
+  document.body.classList.toggle('features-closed', !featuresOpen);
+  featuresToggle.setAttribute('aria-expanded', String(featuresOpen));
+  featuresToggle.title = featuresOpen ? 'Hide the features and job info, for more of the map' : 'Show the features and job info';
+}
+
+function setFeaturesOpen(open: boolean) {
+  if (open === featuresOpen) return;
+  featuresOpen = open;
+  writePref('featuresClosed', open ? '0' : '1');
+  renderFeaturesOpen();
+  holdMapStill();
+}
+featuresToggle.addEventListener('click', () => setFeaturesOpen(!featuresOpen));
+renderFeaturesOpen();
+
 // On narrow screens the panel is a menu under the map, with a bar between
 // the two that carries the field book's name; the top bar stays at the top.
 // The screen is all map (the menu hidden), shared between them, or all menu.
@@ -2177,11 +2246,74 @@ function showTab(tab: string) {
   $('#tab-calibration').hidden = tab !== 'calibration';
 }
 
-$('#search').addEventListener('input', renderTable);
+// The list's three kinds: the job's points, its lines, and everything else on
+// the map that a tap opens (the job's areas, what was drawn, KML placemarks).
+// Each keeps its own filter.
+const SEARCH_HINT: Record<FeatureKind, string> = {
+  points: 'Filter by name or code',
+  lines: 'Filter by code or description',
+  other: 'Filter by name or kind',
+};
+document.querySelectorAll<HTMLButtonElement>('#feature-kinds button').forEach((b) =>
+  b.addEventListener('click', () => {
+    showingDetail = false;
+    setFeatureKind(b.dataset.kind as FeatureKind);
+    renderDetail();
+  }),
+);
 
+function setFeatureKind(kind: FeatureKind) {
+  if (kind === featureKind) return;
+  featureKind = kind;
+  const search = $<HTMLInputElement>('#search');
+  search.value = filters[kind];
+  search.placeholder = SEARCH_HINT[kind];
+  renderTable();
+}
+
+$('#search').addEventListener('input', () => {
+  filters[featureKind] = $<HTMLInputElement>('#search').value;
+  renderTable();
+});
+
+/** The list as it stands: the kinds with their counts, and the rows of the one picked. */
 function renderTable() {
   if (!doc) return;
-  const q = $<HTMLInputElement>('#search').value.trim().toLowerCase();
+  const figures = splitFigures(linework?.figures ?? []);
+  const sketched = sketch.listed();
+  const placemarks = overlays.listed();
+  const counts: Record<FeatureKind, number> = { points: doc.points.length, lines: figures.lines.length, other: figures.areas.length + sketched.length + placemarks.length };
+  document.querySelectorAll<HTMLButtonElement>('#feature-kinds button').forEach((b) => {
+    const kind = b.dataset.kind as FeatureKind;
+    const on = kind === featureKind;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('.n')!.textContent = counts[kind].toLocaleString('en-US');
+  });
+  $('#points-table').hidden = featureKind !== 'points';
+  $('#lines-table').hidden = featureKind !== 'lines';
+  $('#other-table').hidden = featureKind !== 'other';
+  // Points are colored by their code or by how they were measured; lines and the rest by their own colors.
+  $('#color-by').hidden = featureKind !== 'points';
+  let shownRows: number;
+  if (featureKind === 'points') shownRows = renderPoints();
+  else if (featureKind === 'lines') shownRows = renderLines(figures.lines);
+  else shownRows = renderOther(figures.areas, sketched, placemarks);
+  const empty = $('#kind-empty');
+  const q = filters[featureKind].trim();
+  empty.hidden = shownRows > 0;
+  empty.textContent = q
+    ? `Nothing here matches “${q}”.`
+    : featureKind === 'lines'
+      ? 'No lines. Lines are drawn from the feature codes on the points, or from linework drawn in the office.'
+      : featureKind === 'other'
+        ? 'Nothing else is on the map: no areas, nothing drawn and no KML layers.'
+        : 'No points.';
+}
+
+function renderPoints(): number {
+  if (!doc) return 0;
+  const q = filters.points.trim().toLowerCase();
   const color = colorFn();
   const points = doc.points.filter((p) => !q || [p.name, p.code, p.type, TYPE_SHORT[p.type]].some((s) => s.toLowerCase().includes(q)));
   listed = points.map((p) => p.index);
@@ -2201,11 +2333,132 @@ function renderTable() {
       </tr>`;
     })
     .join('');
+  return points.length;
 }
 
-$('#points-table tbody').addEventListener('click', (e) => {
-  const row = (e.target as HTMLElement).closest<HTMLElement>('tr[data-index]');
-  if (row) select(Number(row.dataset.index), true);
+/** Each line's measures, worked out once for each linework built. */
+const figureMeasures = new WeakMap<LineFigure, Measures>();
+function measuresOf(fig: LineFigure): Measures | undefined {
+  let m = figureMeasures.get(fig);
+  if (!m && linework && doc) {
+    try {
+      m = measureFigure(fig, linework.figures, doc.points, doc.crs.scaleFactor?.value);
+    } catch {
+      return undefined;
+    }
+    figureMeasures.set(fig, m);
+  }
+  return m;
+}
+
+/** A line's or area's first cell: its color, its code, and the library's name for it with its shape under that. */
+function figureCell(fig: LineFigure, codeColor: (code: string) => string): string {
+  const props = linework!.lines.features[fig.fid].properties;
+  const color = lineMap.visibleColor(props.color ?? codeColor(props.code));
+  const about = [props.description, `${shapeName(fig)}, ${fig.nodes.length} point${fig.nodes.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+  return `<span class="line-swatch" style="background:${esc(color)}"></span>${esc(fig.code)}<span class="about">${esc(about)}</span>`;
+}
+
+/** Rows of the job's figures, under each file's name when several files are shown. */
+function figureRows(figs: LineFigure[], last: (fig: LineFigure) => string): string {
+  const codeColor = codeColorFn();
+  const several = parts.length > 1;
+  let file: Part | undefined;
+  return figs
+    .map((fig) => {
+      const part = several ? partOf(parts, fig.nodes[0]?.index ?? -1) : undefined;
+      const head = part && part !== file ? `<tr class="file-head"><td colspan="2">${esc(part.name)}</td></tr>` : '';
+      if (part) file = part;
+      return `${head}<tr data-line="${fig.fid}" class="${fig.fid === selectedLine ? 'selected' : ''}"><td>${figureCell(fig, codeColor)}</td>${last(fig)}</tr>`;
+    })
+    .join('');
+}
+
+function renderLines(lines: LineFigure[]): number {
+  const unit = shown();
+  const shownLines = lines.filter((fig) => lineMatches(linework!.lines.features[fig.fid].properties, filters.lines));
+  $('#lines-table tbody').innerHTML = figureRows(shownLines, (fig) => {
+    const m = measuresOf(fig);
+    return `<td class="num">${m ? esc((m.length / unit.meters).toFixed(unit.meters === 1 ? 3 : 2)) : ''}</td>`;
+  });
+  $('#lines-table th.num').textContent = `${linework && shownLines.some((f) => measuresOf(f)?.grid === false) ? 'Length' : 'Grid length'} (${unit.label})`;
+  return shownLines.length;
+}
+
+/** The most rows Other lists: a KML layer can hold thousands of placemarks. The filter finds the rest. */
+const MOST_OTHER = 1500;
+
+function renderOther(areas: LineFigure[], sketched: ReturnType<typeof sketch.listed>, placemarks: ReturnType<typeof overlays.listed>): number {
+  const unit = shown();
+  const q = filters.other;
+  const head = (title: string) => `<tr class="file-head"><td colspan="2">${esc(title)}</td></tr>`;
+  let rows = '';
+  let count = 0;
+  let cut = 0;
+  /** Whether there's room for one more row; past the most, it's counted instead. */
+  const room = () => {
+    if (count < MOST_OTHER) return true;
+    cut++;
+    return false;
+  };
+
+  // The job's areas: polygons, rectangles and circles drawn from the feature codes.
+  const shownAreas = areas.filter((fig) => {
+    const props = linework!.lines.features[fig.fid].properties;
+    return lineMatches(props, q) || otherMatches([shapeName(fig), 'area'], q);
+  });
+  if (shownAreas.length) {
+    const listedAreas = shownAreas.slice(0, MOST_OTHER);
+    cut += shownAreas.length - listedAreas.length;
+    count += listedAreas.length;
+    rows += head('Areas from feature codes');
+    rows += figureRows(listedAreas, (fig) => {
+      const m = measuresOf(fig);
+      return `<td class="what">${m?.area !== undefined ? esc(formatArea(m.area, unit)) : esc(shapeName(fig))}</td>`;
+    });
+  }
+
+  // What was drawn on the map with Draw: the field book's own sketch, then its other sketch files.
+  let layer: string | undefined;
+  for (const { layer: from, feature: f } of sketched) {
+    const kind = KIND_NAMES[f.kind];
+    if (!otherMatches([f.label, kind, 'drawn', from === 'own' ? undefined : from], q) || !room()) continue;
+    if (from !== layer) rows += head(from === 'own' ? 'Drawn on the map' : `Drawn on the map: ${from}`);
+    layer = from;
+    count++;
+    const what = f.kind === 'pin' || f.kind === 'text' || f.kind === 'point' ? kind : describeFeature(f, unit);
+    rows += `<tr data-sketch="${esc(f.id)}" data-sketch-layer="${esc(from)}"><td><span class="swatch" style="background:${esc(f.color ?? SKETCH_COLOR)}"></span>${esc(f.label || kind)}</td><td class="what">${esc(what)}</td></tr>`;
+  }
+
+  // The placemarks of KML layers, under each layer's name.
+  let file: string | undefined;
+  const KML_KIND = { point: 'Point', line: 'Line', polygon: 'Area' } as const;
+  for (const p of placemarks) {
+    if (!otherMatches([p.name, KML_KIND[p.kind], p.file], q) || !room()) continue;
+    if (p.file !== file) rows += head(p.file);
+    file = p.file;
+    count++;
+    rows += `<tr data-kml="${p.overlay}" data-fid="${p.fid}"><td>${esc(p.name || KML_KIND[p.kind])}</td><td class="what">${KML_KIND[p.kind]}</td></tr>`;
+  }
+  if (cut) rows += `<tr class="file-head"><td colspan="2">${cut.toLocaleString('en-US')} more not listed: type in the box to find them.</td></tr>`;
+  $('#other-table tbody').innerHTML = rows;
+  return count;
+}
+
+// A row opens what it lists: a point's or line's details, or what else is on the map with its pop-up.
+$('#point-list').addEventListener('click', (e) => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('tr');
+  if (!row) return;
+  if (row.dataset.index !== undefined) select(Number(row.dataset.index), true);
+  else if (row.dataset.line !== undefined) selectLine(Number(row.dataset.line), true);
+  else if (row.dataset.sketch !== undefined) {
+    sketch.show(row.dataset.sketchLayer!, row.dataset.sketch);
+    // On a phone the map is under the menu: show both.
+    if (isSheet() && sheetState === 'full') setSheetState('partial');
+  } else if (row.dataset.kml !== undefined) {
+    overlays.show(Number(row.dataset.kml), Number(row.dataset.fid));
+    if (isSheet() && sheetState === 'full') setSheetState('partial');
+  }
 });
 
 /** Show a point's properties. `from` is the line or photo it was opened from, for the back button. */
@@ -2214,6 +2467,8 @@ function select(index: number, fly: boolean, from?: { line: number } | { photo: 
   selected = index;
   selectedLine = undefined;
   back = from;
+  // Back from a point opened on its own goes to the list of points.
+  if (!from || 'photo' in from) setFeatureKind('points');
   showDetail();
   const p = doc.points[index];
   if (fly && p.coords.mapLat !== undefined) map.flyTo({ center: [p.coords.mapLon!, p.coords.mapLat!], zoom: Math.max(map.getZoom(), 17) });
@@ -2226,6 +2481,8 @@ function selectLine(fid: number, fit: boolean, from?: { point: number }) {
   selectedLine = fid;
   selected = undefined;
   back = from;
+  // Back from a line goes to the list it is in.
+  if (!from) setFeatureKind(isArea(linework!.figures[fid]) ? 'other' : 'lines');
   showDetail();
   if (fit) {
     const bounds = new maplibregl.LngLatBounds();
@@ -2241,8 +2498,9 @@ function showDetail() {
   setSelectedFilter();
   // The properties are in the menu, and what they are of is on the map: show both.
   if (isSheet() && sheetState !== 'partial') setSheetState('partial');
-  // Where Features is the menu's third tab, bring the menu back if it was put away.
+  // Where Features is the menu's third tab, bring the menu back if it was put away; where it's on the right, bring that back.
   else if (!isSheet() && !wideQuery.matches) setMenuOpen(true);
+  else if (!isSheet()) setFeaturesOpen(true);
   renderTable();
   renderDetail();
   // Bring the properties to the top of the panel.
@@ -2266,7 +2524,8 @@ function goBack() {
     document.querySelector(`#book-photo-grid figure[data-id="${CSS.escape(photo)}"]`)?.scrollIntoView({ block: 'nearest' });
     return;
   }
-  document.querySelector(`#points-table tr[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+  const row = selectedLine !== undefined ? `tr[data-line="${selectedLine}"]` : `#points-table tr[data-index="${selected}"]`;
+  document.querySelector(`#point-list ${row}`)?.scrollIntoView({ block: 'nearest' });
 }
 
 document.addEventListener('keydown', (e) => {
@@ -2286,13 +2545,22 @@ document.addEventListener('keydown', (e) => {
  */
 function step(by: 1 | -1) {
   if (selectedLine !== undefined) {
-    if (linework?.figures[selectedLine + by]) selectLine(selectedLine + by, true);
+    const order = lineOrder(selectedLine);
+    const next = order[order.indexOf(selectedLine) + by];
+    if (next !== undefined) selectLine(next, true);
     return;
   }
   const order = stepOrder();
   const next = order[order.indexOf(selected ?? -1) + by];
   const line = backLine();
   if (next !== undefined) select(next, true, line === undefined ? undefined : { line });
+}
+
+/** The lines, or the areas, a line steps through: those of its own kind, by fid. */
+function lineOrder(fid: number): number[] {
+  const figures = linework?.figures ?? [];
+  const area = !!figures[fid] && isArea(figures[fid]);
+  return figures.filter((f) => isArea(f) === area).map((f) => f.fid);
 }
 
 function stepOrder(): number[] {
@@ -2302,6 +2570,10 @@ function stepOrder(): number[] {
 
 function setSelectedFilter() {
   if (map.getLayer('points-selected')) map.setFilter('points-selected', ['==', ['get', 'index'], selected ?? -1]);
+  // The shot or baseline that measured the picked point, when those are shown.
+  const p = selected !== undefined ? doc?.points[selected] : undefined;
+  const part = p && partOf(parts, p.index);
+  observationLines.setPicked(p && part ? { part: parts.indexOf(part), name: p.name } : undefined);
   // A point opened from a line keeps the line highlighted.
   lineMap.setSelected(selectedLine ?? backLine());
 }
@@ -2377,15 +2649,17 @@ function renderLineDetail(el: HTMLElement, line: LineFigure) {
   // The color it's drawn in on this basemap.
   const color = lineMap.visibleColor(props.color ?? codeColorFn()(props.code));
   const from = back && 'point' in back ? doc?.points[back.point] : undefined;
-  const count = linework!.figures.length;
+  const area = isArea(line);
+  const order = lineOrder(line.fid);
+  const at = order.indexOf(line.fid);
   el.innerHTML = `
     ${detailHead({
-      back: from ? `‹ ${from.name}` : '‹ Points',
-      backTitle: from ? `Back to point ${from.name}` : 'Back to the point list',
-      position: `Line ${line.fid + 1} of ${count}`,
-      prev: line.fid > 0,
-      next: line.fid < count - 1,
-      noun: 'line',
+      back: from ? `‹ ${from.name}` : area ? '‹ Other' : '‹ Lines',
+      backTitle: from ? `Back to point ${from.name}` : area ? 'Back to the list of areas and other things on the map' : 'Back to the list of lines',
+      position: `${area ? 'Area' : 'Line'} ${at + 1} of ${order.length}`,
+      prev: at > 0,
+      next: at < order.length - 1,
+      noun: area ? 'area' : 'line',
       heading: `<span class="line-swatch" style="background:${esc(color)}"></span><span class="name">${esc(line.code)}</span>${props.description ? ` <span class="desc">${esc(props.description)}</span>` : ''}`,
     })}
     ${groupsHtml(lineGroups(line, linework!, doc!.points, library, unit, doc!.crs.scaleFactor), unit)}
@@ -2515,6 +2789,9 @@ function setUnits(next: UnitChoice, keep: boolean) {
   scaleBar.setUnit(units === 'm' ? 'metric' : 'imperial');
   renderShift();
   rebuildSurface();
+  renderTable();
+  // Elevations on the map's labels.
+  (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
   renderDetail();
   renderMetadata();
   renderCalibration();

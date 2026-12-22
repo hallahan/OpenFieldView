@@ -81,6 +81,8 @@ export interface SketchHost {
   writePref: (key: string, value: string) => void;
   /** Called when drawing starts and stops, for the page to put its own tools away. */
   changed?: (active: boolean) => void;
+  /** What is drawn on the map changed, for a list of what is there. */
+  drawnChanged?: () => void;
 }
 
 /** Where the sketch being drawn is kept. */
@@ -503,6 +505,7 @@ export function initSketch(host: SketchHost) {
     };
     for (const [name, s] of layers) add(s, name);
     if (!ownHidden || active) add(own, 'own');
+    host.drawnChanged?.();
     if (!features.length && !active && !map.getSource(SOURCE)) return;
     if (!ensureLayers()) return;
     (map.getSource(SOURCE) as GeoJSONSource).setData({ type: 'FeatureCollection', features });
@@ -1210,14 +1213,21 @@ export function initSketch(host: SketchHost) {
     }
     const hit = featureAt(e.point, false, pinsOnly);
     if (!hit) return false;
+    const layer = String(hit.properties.layer);
     const id = String(hit.properties.id);
-    const f = (hit.properties.layer === 'own' ? own : layers.get(String(hit.properties.layer)))?.features.find((x) => x.id === id);
+    const f = (layer === 'own' ? own : layers.get(layer))?.features.find((x) => x.id === id);
     if (!f) return false;
+    openPopup(f, layer, e.lngLat, e.point);
+    return true;
+  }
+
+  /** The pop-up of a thing drawn, at a place on it: what it is, the way to a pin, and Delete for one's own. */
+  function openPopup(f: SketchFeature, layer: string, at: maplibregl.LngLat, onScreen: maplibregl.Point) {
     const el = document.createElement('div');
     el.className = 'context-popup';
     // What is drawn here can be deleted without opening Draw: not another sketch file's, nor on an earlier day's page.
-    const mine = hit.properties.layer === 'own' && keeping.editable;
-    const from = hit.properties.layer === 'own' ? '' : ` · ${esc(String(hit.properties.layer))}`;
+    const mine = layer === 'own' && keeping.editable;
+    const from = layer === 'own' ? '' : ` · ${esc(layer)}`;
     // A pin is a place to go to: the way there comes first.
     const links = openIn(f);
     const about =
@@ -1229,13 +1239,35 @@ export function initSketch(host: SketchHost) {
     popup?.remove();
     // A pin's pop-up hangs from the pin, above its head or below its tip, so the pin stays in sight.
     const pinAt = f.kind === 'pin' ? place(f.frame, f.coords[0]) : undefined;
-    const anchor = anchorFor(pinAt ? map.project(pinAt) : e.point);
+    const anchor = anchorFor(pinAt ? map.project(pinAt) : onScreen);
     popup = new maplibregl.Popup({ closeButton: true, maxWidth: '280px', focusAfterOpen: false, anchor, ...(pinAt ? { offset: PIN_POPUP_OFFSET } : {}) })
-      .setLngLat(pinAt ?? e.lngLat)
+      .setLngLat(pinAt ?? at)
       .setDOMContent(el)
       .addTo(map);
     keepInView(popup);
-    return true;
+  }
+
+  /** Everything drawn that is showing, the field book's own sketch first: for a list of what is on the map. */
+  function listed(): { layer: string; feature: SketchFeature }[] {
+    const out: { layer: string; feature: SketchFeature }[] = [];
+    if (!ownHidden || active) for (const f of own.features) out.push({ layer: 'own', feature: f });
+    for (const [name, s] of layers) for (const f of s.features) out.push({ layer: name, feature: f });
+    return out;
+  }
+
+  /** Go to a thing drawn and open its pop-up, as a tap on it would; while drawing, pick it instead. */
+  function show(layer: string, id: string) {
+    const f = (layer === 'own' ? own : layers.get(layer))?.features.find((x) => x.id === id);
+    const b = f && bounds({ features: [f] });
+    if (!f || !b) return;
+    const narrow = host.isSheet();
+    map.fitBounds(b, { padding: narrow ? 30 : 60, maxZoom: Math.max(map.getZoom(), 18), duration: 0 });
+    if (active) {
+      if (layer === 'own') select(id);
+      return;
+    }
+    const at = b.getCenter();
+    openPopup(f, layer, at, map.project(at));
   }
 
   /**
@@ -1537,6 +1569,8 @@ export function initSketch(host: SketchHost) {
       refreshHandles();
       renderBar();
     },
+    listed,
+    show,
     /** Everything drawn that is showing, the field book's other sketch files included: for a plan. */
     drawn: (): SketchFeature[] => [...[...layers.values()].flatMap((s) => s.features), ...(ownHidden && !active ? [] : own.features)],
     /** The basemap style is on the map: put the sketch's layers back. */

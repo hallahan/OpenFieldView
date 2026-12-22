@@ -5,7 +5,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); overscroll-behavior
  * The map page. Wide screens: the bar across the top; under it one row of
  * buttons, the left panel's tabs then the map's own; Files and Layers on
  * the left; the map; the open job's features on the right. The Menu button
- * puts the left panel away, tabs and all, for all of the map.
+ * puts the left panel away, tabs and all, for all of the map, and the
+ * Features button at the other end of the row does the same for the right.
  * 761 to 1099px: Features is the left panel's third tab. Phones: see below.
  */
 :root { --side-w: 340px; --feat-w: 320px; --tools-h: 46px; }
@@ -13,17 +14,22 @@ html, body { margin: 0; height: 100%; background: var(--bg); overscroll-behavior
 @media (pointer: coarse) { :root { --tools-h: 50px; } }
 #app {
   display: grid; height: 100dvh;
-  grid-template-columns: var(--side-col, var(--side-w)) minmax(0, 1fr) var(--feat-w);
+  grid-template-columns: var(--side-col, var(--side-w)) minmax(0, 1fr) var(--feat-col, var(--feat-w));
   grid-template-rows: auto var(--tools-h) minmax(0, 1fr);
   grid-template-areas: 'top top top' 'tabs tools feat' 'side map feat';
 }
 /* No job open: nothing to list on the right, so the map takes its room. */
 body:not(.loaded) #app { grid-template-columns: var(--side-col, var(--side-w)) minmax(0, 1fr) 0; }
 body:not(.loaded) #features { display: none; }
-/* The menu put away: the left column goes, tabs and all. Drawing still takes its place while it lasts. */
+/* The menu put away: the left column goes, tabs and all. Drawing and measuring still take its place while they last. */
 @media (min-width: 761px) {
-  body.menu-closed:not(.drawing) { --side-col: 0px; }
-  body.menu-closed:not(.drawing)[data-pane] :is(#side-tabs, #sidebar) { display: none; }
+  body.menu-closed:not(.drawing, .measuring) { --side-col: 0px; }
+  body.menu-closed:not(.drawing, .measuring)[data-pane] :is(#side-tabs, #sidebar) { display: none; }
+}
+/* Features and job info put away: the right column goes. Where Features is a left tab (below 1100px) the Menu button does this. */
+@media (min-width: 1100px) {
+  body.features-closed { --feat-col: 0px; }
+  body.features-closed #features { display: none; }
 }
 #topbar { grid-area: top; }
 #side-tabs { grid-area: tabs; }
@@ -125,7 +131,7 @@ body.book-owner #book-name { cursor: text; }
   body:not([data-pane='features']) #features { display: none; }
   body[data-pane='features'] #features { display: flex; }
   body[data-pane='features'] #sidebar { display: none; }
-  body.menu-closed:not(.drawing)[data-pane] #features { display: none; }
+  body.menu-closed:not(.drawing, .measuring)[data-pane] #features { display: none; }
   #features #tabs { background: var(--bg); }
 }
 h3 { margin: 16px 0 6px; font: 600 12px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -148,7 +154,7 @@ button.link { background: none; border: none; color: var(--link); padding: 0; al
 #layers-empty { margin: 0; }
 .loaded #layers-empty, #pane-layers:has(#book-layers-row:not([hidden])) #layers-empty,
 #pane-layers:has(#overlay-row.has-overlays) #layers-empty, #pane-layers:has(#overlay-row.has-drawings) #layers-empty { display: none; }
-body:not(.loaded) #fxl-row { display: none; }
+body:not(.loaded) :is(#fxl-row, #labels-row) { display: none; }
 #overlay-row:not(.has-overlays):not(.has-drawings) { display: none; }
 #book-layers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 #book-layers li { padding: 4px 0; overflow-wrap: anywhere; font-family: var(--font-sans); font-size: 14.5px; }
@@ -203,19 +209,35 @@ input[type=search], #proj-input {
 .tab { display: flex; flex-direction: column; gap: 10px; }
 .tab[hidden] { display: none; }
 table { width: 100%; border-collapse: collapse; }
-#points-table th, #points-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
-#points-table th { position: sticky; z-index: 1; top: -16px; background: var(--bg); font: 600 12px var(--font-sans); color: var(--muted); }
-#points-table tbody tr { cursor: pointer; }
-#points-table tbody tr:hover { background: var(--panel); }
-#points-table tr.selected { background: var(--selected) !important; }
-#points-table tr.deleted td { text-decoration: line-through; color: var(--muted); }
+.feature-table th, .feature-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+.feature-table th { position: sticky; z-index: 1; top: -16px; background: var(--bg); font: 600 12px var(--font-sans); color: var(--muted); }
+.feature-table tbody tr { cursor: pointer; }
+.feature-table tbody tr:hover { background: var(--panel); }
+.feature-table tr.selected { background: var(--selected) !important; }
+.feature-table tr.deleted td { text-decoration: line-through; color: var(--muted); }
 /* With several files of a field book shown, each file's points under its name. */
-#points-table tr.file-head { cursor: default; }
-#points-table tr.file-head:hover { background: none; }
-#points-table tr.file-head td { padding: 12px 6px 4px; font: 600 13px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; border-bottom-color: var(--fg); }
+.feature-table tr.file-head { cursor: default; }
+.feature-table tr.file-head:hover { background: none; }
+.feature-table tr.file-head td { padding: 12px 6px 4px; font: 600 13px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; border-bottom-color: var(--fg); }
 #tab-metadata .file-heading, #tab-calibration .file-heading { margin: 18px 0 2px; font-size: 17px; overflow-wrap: anywhere; }
 #tab-calibration .file-heading:first-child { margin-top: 4px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+/* Points, Lines or Other: what the list under them holds, each with how many there are. */
+.subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border); }
+.subtabs button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 5px 4px; border: 0; border-radius: 6px;
+  background: none; color: var(--muted); font: 600 13.5px var(--font-sans); white-space: nowrap;
+}
+.subtabs button:hover { color: var(--fg); }
+.subtabs button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+.subtabs .n { font: 500 12px var(--font-mono); color: var(--muted); }
+.subtabs .n:empty { display: none; }
+.feature-table th.num, .feature-table td.num { text-align: right; white-space: nowrap; }
+/* A line's or area's row: its color, its code, and what the library calls it under them. */
+.feature-table .line-swatch { width: 16px; height: 4px; margin-right: 7px; vertical-align: middle; }
+#point-list .feature-table .about { display: block; margin-top: 1px; font: 400 12.5px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; }
+#other-table td.what { font: 500 13px var(--font-sans); color: var(--muted); }
+#kind-empty { margin: 4px 0; }
 table.kv th, table.kv td { text-align: left; vertical-align: top; padding: 3px 6px; border-bottom: 1px solid var(--border); word-break: break-word; }
 table.kv th { font-family: var(--font-sans); font-size: 13px; font-weight: 500; color: var(--muted); width: 45%; }
 /* Calibration tab. */
@@ -291,7 +313,7 @@ summary { cursor: pointer; color: var(--muted); }
 }
 .map-tool[hidden], #place-job[hidden] { display: none; }
 @media (hover: hover) { .map-tool:hover { background: var(--bg); } }
-.map-tool[aria-expanded='true']:not(#menu-toggle) { background: var(--active); color: var(--bg); }
+.map-tool[aria-expanded='true']:not(#menu-toggle, #features-toggle) { background: var(--active); color: var(--bg); }
 .map-tool.active, #place-job.active { background: var(--accent); color: #fff; }
 .map-tool.icon-tool { min-width: 0; width: 42px; }
 .tool-gap { flex: 1 1 0; }
@@ -304,6 +326,11 @@ summary { cursor: pointer; color: var(--muted); }
 body:not(.menu-closed) #menu-toggle .menu-show, body.menu-closed #menu-toggle .menu-hide { display: none; }
 #menu-toggle { margin-right: 7px; }
 #menu-toggle::after { content: ''; position: absolute; top: 9px; bottom: 9px; right: -5px; border-right: 1px solid var(--border); }
+/* Its twin at the far end puts away the features on the right. Only where they are on the right, and there is a job to list. */
+#features-toggle { display: none; margin-left: 7px; }
+#features-toggle::before { content: ''; position: absolute; top: 9px; bottom: 9px; left: -5px; border-left: 1px solid var(--border); }
+@media (min-width: 1100px) { body.loaded #features-toggle { display: inline-flex; } }
+body:not(.features-closed) #features-toggle .feat-show, body.features-closed #features-toggle .feat-hide { display: none; }
 /* A job in its own coordinates has no basemap to pick. */
 .local-view #basemap-open { display: none; }
 
@@ -442,7 +469,7 @@ a { color: var(--accent); }
   input[type=search], #proj-input { font-size: 16px; padding: 10px; }
   #proj-form button { padding: 12px; }
   #tabs button { padding: 8px; }
-  #points-table td { padding: 11px 6px; }
+  .feature-table td { padding: 11px 6px; }
   table.kv th, table.kv td { padding: 7px 6px; }
   .map-tool, #place-job { min-width: 62px; font-size: 13px; }
   .map-tool .ico { width: 21px; height: 21px; }
@@ -529,7 +556,7 @@ a { color: var(--accent); }
   body[data-pane='features'] #sidebar { display: none; }
   #features #tabs { background: var(--bg); }
   #feature-body { padding: 8px 12px 14px; }
-  #points-table th { top: -8px; }
+  .feature-table th { top: -8px; }
   .detail-head { top: -8px; margin: 0 -12px; padding: 6px 12px 10px; }
   /* The field book's name at the top of Files, the day shown on a row under it. */
   #book-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
@@ -574,12 +601,12 @@ a { color: var(--accent); }
 
 /* Typography and the theoutpost.io look: serif for reading, sans for
    controls, mono for coordinates, codes and other values. */
-button, input, select, textarea, summary, .segmented, #tabs, #points-table td { font-family: var(--font-sans); }
-#points-table td:nth-child(-n+2), table.kv td, #proj-input { font-family: var(--font-mono); font-size: 15px; font-weight: 450; }
+button, input, select, textarea, summary, .segmented, #tabs, .feature-table td { font-family: var(--font-sans); }
+.feature-table td:nth-child(-n+2), table.kv td, #proj-input { font-family: var(--font-mono); font-size: 15px; font-weight: 450; }
 /* Name and code are what the crew looks for: make them the strongest text in the list. */
-#points-table td:first-child { font-weight: 650; }
-#points-table td:nth-child(2) { font-weight: 550; }
-#points-table td, table.kv td { font-variant-numeric: tabular-nums; }
+.feature-table td:first-child { font-weight: 650; }
+.feature-table td:nth-child(2) { font-weight: 550; }
+.feature-table td, table.kv td { font-variant-numeric: tabular-nums; }
 #dropzone strong { font-size: 17px; font-weight: 600; }
 #dropzone { background: var(--panel); border-color: var(--border); }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
@@ -588,7 +615,7 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 /* Touch screens are often used outdoors: a touch more weight survives glare. */
 @media (pointer: coarse) {
   :root { font-weight: 450; }
-  #points-table td:nth-child(-n+2), table.kv td, #proj-input { font-size: 16px; font-weight: 500; }
+  .feature-table td:nth-child(-n+2), table.kv td, #proj-input { font-size: 16px; font-weight: 500; }
 }
 /* Phones, and the controller upright, where the map is only 420px wide. */
 @media (max-width: 900px) {
@@ -691,6 +718,12 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
   #map-tools .map-tool .ico { width: 19px; height: 19px; }
   #map-tools .map-tool.icon-tool { width: 36px; min-width: 0; }
 }
+/* A small laptop: the panels on both sides a little narrower, and the map's buttons as small as a tablet's, so the row fits between them. */
+@media (min-width: 1100px) and (max-width: 1299px) {
+  :root { --side-w: 320px; --feat-w: 300px; }
+  #map-tools .map-tool, #map-tools #place-job { min-width: 48px; padding: 0 2px; font-size: 11px; }
+  #map-tools .map-tool.icon-tool { width: 32px; min-width: 0; }
+}
 /* Where Features is the left panel's third tab, it makes way too. */
 @media (min-width: 761px) and (max-width: 1099px) {
   body.drawing[data-pane] #features { display: none; }
@@ -740,9 +773,9 @@ button, input, select, textarea, summary, .segmented, #tabs, #points-table td { 
 #dtm-row[hidden], #dtm-controls[hidden], #dtm-ramp[hidden], #view-3d[hidden], #dtm-exaggeration[hidden] { display: none; }
 #dtm-status { margin: 0; font-size: 14px; color: var(--muted); }
 #dtm-controls { display: flex; flex-direction: column; gap: 6px; }
-.dtm-toggles { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.dtm-toggles .check { align-items: center; }
-.dtm-toggles .check input { margin-top: 0; }
+.dtm-toggles, #label-toggles { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+:is(.dtm-toggles, #label-toggles) .check { align-items: center; }
+:is(.dtm-toggles, #label-toggles) .check input { margin-top: 0; }
 #dtm-ramp { display: flex; flex-direction: column; gap: 2px; max-width: 280px; }
 #dtm-ramp .ramp-bar { height: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); }
 #dtm-ramp .ramp-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
@@ -959,10 +992,16 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 /* The point a photo belongs to: tapping the photo opens it. */
 #book-photo-grid .bf-photo-point { text-align: left; overflow-wrap: anywhere; }
 #book-add { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
-/* All of a field book as one zip: a quiet button under its files. */
+/* All of a field book as one zip: a button the width of the panel, straight under its files. */
 #book-zip-row { display: flex; flex-direction: column; gap: 4px; }
 #book-zip-row[hidden] { display: none; }
-#book-zip { align-self: flex-start; }
+#book #book-zip { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 13px; text-align: left; }
+#book #book-zip:hover:not(:disabled) { border-color: var(--accent); }
+#book #book-zip:disabled { opacity: .6; cursor: progress; }
+#book-zip .ico { width: 22px; height: 22px; color: var(--accent); }
+.zip-words { display: flex; flex-direction: column; min-width: 0; }
+.zip-what { font: 500 12.5px var(--font-sans); color: var(--muted); overflow-wrap: anywhere; }
+.zip-what:empty { display: none; }
 #book-zip-note { margin: 0; font-size: 13.5px; }
 #book-zip-note:empty { display: none; }
 .book-add-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1059,9 +1098,8 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 /* Measuring on the map: the button, and the bar that gives the bearing and the distances. */
 .measuring .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
 #measure-bar {
-  position: absolute; left: 10px; right: 10px; top: 10px; max-width: 440px; display: flex; flex-direction: column; gap: 8px;
-  padding: 8px 12px 10px; border-radius: 8px; background: var(--bg); color: var(--fg); box-shadow: 0 2px 8px rgba(0,0,0,.35);
-  font: 14.5px var(--font-sans); max-height: calc(100% - 20px); overflow: hidden;
+  display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--bg); color: var(--fg); font: 14.5px var(--font-sans);
 }
 #measure-bar[hidden] { display: none; }
 #measure-bar p, #measure-bar dl { margin: 0; }
@@ -1092,6 +1130,17 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .ms-legs tbody tr { cursor: pointer; }
 .ms-legs tbody tr.on { background: var(--panel); font-weight: 600; }
 .ms-legs tfoot th, .ms-legs tfoot td { font-weight: 600; }
+/* Every screen with the left panel: measuring takes its place, as drawing does, so the whole map is clear to tap on.
+   The bearing and distances on top, the legs under them, and Undo, Clear and Done under those. */
+@media (min-width: 761px) {
+  body.measuring[data-pane] :is(#side-tabs, #sidebar) { display: none; }
+  #measure-bar { grid-column: 1; grid-row: 2 / 4; padding: 10px 14px 18px; border-right: 1px solid var(--border); }
+  #measure-bar .ms-head strong { font: 600 20px/1.25 var(--font-head); }
+}
+/* Where Features is the left panel's third tab, it makes way too. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  body.measuring[data-pane] #features { display: none; }
+}
 /* Phones: measuring takes the panel's place under the map, as drawing does, so the map stays clear. */
 @media (max-width: 760px) {
   body.measuring[data-pane] :is(#sidebar, #features, #sheet-bar, #dock) { display: none; }
@@ -1099,7 +1148,7 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   #measure-bar {
     /* As tall as it is dragged (measuretool.ts, which keeps it to these limits as it goes): half the screen until then,
        never so tall that the map goes nor so short that the buttons do. The page's top bar and the map's buttons are over the map. */
-    position: static; flex: 0 0 auto; box-sizing: border-box; max-width: none; max-height: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border);
+    order: 2; flex: 0 0 auto; border-top: 1px solid var(--border);
     height: clamp(180px, var(--measure-height, 50dvh), calc(100dvh - env(safe-area-inset-top) - var(--top-h) - var(--tools-h) - 96px));
     padding: 0 12px calc(10px + env(safe-area-inset-bottom));
   }

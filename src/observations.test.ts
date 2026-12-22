@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseJxl } from './jxl';
-import { observationFeatures, type Observation } from './observations';
+import { observationFeatures, pickedFilter, type Observation } from './observations';
 import { parseRw5 } from './rw5';
 
 const point = (id: number, name: string, body: string, cls = 'Normal', deleted = false) => `
@@ -91,10 +91,10 @@ describe('observationFeatures', () => {
   it('joins the points where they sit on the map', () => {
     const { features } = observationFeatures(lines, points);
     expect(features.features.map((f) => f.properties)).toEqual([
-      { kind: 'shot', backsight: true },
-      { kind: 'shot', backsight: false },
-      { kind: 'shot', backsight: false },
-      { kind: 'baseline', backsight: false },
+      { kind: 'shot', backsight: true, to: 'B' },
+      { kind: 'shot', backsight: false, to: 'C' },
+      { kind: 'shot', backsight: false, to: 'C' },
+      { kind: 'baseline', backsight: false, to: 'C' },
     ]);
     expect(features.features[0].geometry.coordinates).toEqual([
       [-121, 37],
@@ -135,5 +135,21 @@ describe('the sample files', () => {
     expect(shots.length).toBeGreaterThan(5);
     // Every setup has a line to its backsight.
     for (const from of new Set(shots.map((o) => o.from))) expect(shots.some((o) => o.from === from && o.backsight)).toBe(true);
+  });
+});
+
+describe('the line to the point picked', () => {
+  it('matches the lines measured to it, in its own file, of the kinds switched on', () => {
+    expect(pickedFilter({ part: 1, name: '204' }, ['shot'])).toEqual([
+      'all',
+      ['==', ['get', 'to'], '204'],
+      ['==', ['get', 'part'], 1],
+      ['in', ['get', 'kind'], ['literal', ['shot']]],
+    ]);
+  });
+
+  it('matches nothing with no point picked, or with the lines switched off', () => {
+    expect(pickedFilter(undefined, ['shot', 'baseline'])).toEqual(['==', ['get', 'kind'], '']);
+    expect(pickedFilter({ part: 0, name: '204' }, [])).toEqual(['==', ['get', 'kind'], '']);
   });
 });

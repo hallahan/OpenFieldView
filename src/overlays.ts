@@ -44,6 +44,18 @@ export interface OverlayOptions {
   status: (html: string, error?: boolean) => void;
   readPref: (key: string) => string | null;
   writePref: (key: string, value: string) => void;
+  /** What is on the map changed: a layer added, taken off, or switched on or off. */
+  changed?: () => void;
+}
+
+/** A placemark on the map, for a list of what is there. */
+export interface ListedPlacemark {
+  overlay: number;
+  fid: number;
+  /** The file it came from, by its layer name. */
+  file: string;
+  name: string;
+  kind: KmlPlacemark['kind'];
 }
 
 export { isOverlayFile } from './kmz';
@@ -273,6 +285,7 @@ export function initOverlays(opts: OverlayOptions) {
 
   function refresh(o: Overlay) {
     (map.getSource(`kml-${o.id}`) as GeoJSONSource | undefined)?.setData(features(o));
+    opts.changed?.();
     o.doc.groundOverlays.forEach((g, i) => {
       const id = `kml-${o.id}-image-${i}`;
       if (!map.getLayer(id)) return;
@@ -475,6 +488,33 @@ export function initOverlays(opts: OverlayOptions) {
     const list = $('#overlay-list');
     $('#overlay-row').classList.toggle('has-overlays', overlays.length > 0);
     list.innerHTML = overlays.map(itemHtml).join('');
+    opts.changed?.();
+  }
+
+  /** Every placemark that is showing, layer by layer, for a list of what is on the map. */
+  function listed(): ListedPlacemark[] {
+    return overlays
+      .filter((o) => o.visible)
+      .flatMap((o) => o.doc.placemarks.filter((p) => shown(o, p)).map((p) => ({ overlay: o.id, fid: p.fid, file: o.name, name: p.name, kind: p.kind })));
+  }
+
+  /** Go to a placemark and open its pop-up, as a tap on it would. */
+  function show(overlay: number, fid: number) {
+    const o = overlays.find((x) => x.id === overlay);
+    const p = o?.doc.placemarks[fid];
+    if (!o || !p) return;
+    const b = new maplibregl.LngLatBounds();
+    let any = false;
+    for (const g of p.geometries)
+      eachPosition(moveGeometry(g, project(o)), (c) => {
+        b.extend(c as [number, number]);
+        any = true;
+      });
+    if (!any) return;
+    const narrow = window.matchMedia('(max-width: 700px)').matches;
+    map.fitBounds(b, { padding: narrow ? 40 : 80, maxZoom: Math.max(map.getZoom(), 18), duration: 600 });
+    // The pop-up hangs from its place on the map, so it rides along as the map moves there.
+    showPopup(o, p, b.getCenter());
   }
 
   function itemHtml(o: Overlay): string {
@@ -579,6 +619,8 @@ export function initOverlays(opts: OverlayOptions) {
       for (const o of overlays) if (o.datum === 'nad83') refresh(o);
     },
     count: () => overlays.length,
+    listed,
+    show,
     /** Take a layer off the map by the name of the file it came from. */
     removeFile(fileName: string) {
       const o = overlays.find((x) => x.fileName === fileName);

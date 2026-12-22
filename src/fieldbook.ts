@@ -343,7 +343,7 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-zip-row').hidden = !files.length && !ai.length;
     if (zipping) return;
     const bytes = files.reduce((sum, f) => sum + f.size, 0) + ai.reduce((sum, l) => sum + l.size, 0);
-    $('#book-zip').textContent = `Download all as a zip (${plural(files.length, 'file')}${ai.length ? ` and ${plural(ai.length, 'AI layer')}` : ''}, ${formatBytes(bytes)})`;
+    $('#book-zip .zip-what').textContent = `${plural(files.length, 'file')}${ai.length ? ` and ${plural(ai.length, 'AI layer')}` : ''}, ${formatBytes(bytes)}`;
   }
 
   let zipping = false;

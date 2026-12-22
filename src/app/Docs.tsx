@@ -253,22 +253,24 @@ const SECTIONS: Section[] = [
             <strong>Files</strong>, on the left, is where files go in and where the book's files are listed, each with Download and More.
           </li>
           <li>
-            <strong>Layers</strong>, beside it, switches on and off what is drawn: each file, the linework, the surface and the field measurements. Nothing is
-            added here.
+            <strong>Layers</strong>, beside it, switches on and off what is drawn: each file, the point labels, the linework, the field measurements and the
+            surface. Nothing is added here.
           </li>
           <li>
             <strong>AI</strong>, the tab with the violet sparkle, lists what an AI assistant added to the book and is where the owner lets one in. See{' '}
             <a href="#ai-layers">AI layers</a>.
           </li>
           <li>
-            <strong>Features</strong>, on the right, lists the points of every job switched on. Tap one, there or on the map, and its details open in the same place.
+            <strong>Features</strong>, on the right, lists the points, the lines and everything else on the map. Tap one, there or on the map, and its details open
+            in the same place.
           </li>
           <li>
             <strong>Basemap</strong>, <strong>Measure</strong>, <strong>Draw</strong> and <strong>3D</strong> are in a row of their own under the top bar, with
             zoom out and in, north up and <strong>Find my location</strong> at its far end, so nothing floats over the map.
           </li>
           <li>
-            <strong>Menu</strong>, first in that row, puts the left panel away for all of the map, and brings it back. The device remembers which.
+            <strong>Menu</strong>, first in that row, puts the left panel away for all of the map, and brings it back. <strong>Features</strong>, last in the row,
+            does the same for Features and Job info on the right. The device remembers both, and tapping a point or line brings Features back.
           </li>
         </ul>
         <p>
@@ -294,9 +296,25 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>
-          <strong>Features</strong> lists every point of the jobs switched on, under each file's name when there are several. Type in{' '}
-          <strong>Filter by name or code</strong> to narrow it, and color the points on the map by their <strong>Code</strong> or by their{' '}
-          <strong>Type</strong> (how they were measured: GNSS, total station, keyed in).
+          <strong>Features</strong> has three lists, each with how many there are:
+        </p>
+        <ul>
+          <li>
+            <strong>Points</strong>: every point of the jobs switched on, under each file's name when there are several. Color them on the map by their{' '}
+            <strong>Code</strong> or by their <strong>Type</strong> (how they were measured: GNSS, total station, keyed in).
+          </li>
+          <li>
+            <strong>Lines</strong>: the lines drawn from the feature codes, or from the office's linework, with each one's grid length.
+          </li>
+          <li>
+            <strong>Other</strong>: everything else on the map that a tap opens: areas from the feature codes (polygons, rectangles and circles, with their area),
+            what was drawn with Draw, and the placemarks of KML layers. Tap one to go to it.
+          </li>
+        </ul>
+        <p>
+          Type in the box over a list to narrow it. Under <strong>Layers › Point labels</strong>, choose what the map writes beside each point: its{' '}
+          <strong>Name</strong>, <strong>Code</strong> and <strong>Elevation</strong>, in any mix. With <strong>Total station shots</strong> or{' '}
+          <strong>GNSS baselines</strong> switched on, the one that measured the point picked turns red, on a yellow glow.
         </p>
         <p>A point's details, from a tap on it or on its row:</p>
         <ul>
@@ -378,18 +396,21 @@ const SECTIONS: Section[] = [
             linework and its details on a tap, with each file's points under its name in <strong>Features</strong>. Switch one off and it leaves the map.
           </li>
           <li>
+            <strong>Map layers and drawings</strong>: each KML layer and drawing with its folders or CAD layers to switch on and off, a zoom button, and for KML
+            whether its coordinates are WGS84 or NAD83.
+          </li>
+          <li>
+            <strong>Point labels</strong>: what each point is labeled with on the map: its name, code and elevation, each on or off. Name alone to start with.
+          </li>
+          <li>
             <strong>Linework</strong>: the lines from feature codes, and the feature library they're drawn with.
           </li>
           <li>
-            <strong>Surface</strong>: see <a href="#surface">Surface</a>.
-          </li>
-          <li>
             <strong>Field measurements</strong>: a line from each total station setup to every point shot from it, and each GNSS baseline from the base. Both start
-            off.
+            off. The line to the point picked is red.
           </li>
           <li>
-            <strong>Map layers and drawings</strong>: each KML layer and drawing with its folders or CAD layers to switch on and off, a zoom button, and for KML
-            whether its coordinates are WGS84 or NAD83.
+            <strong>Surface</strong>, last: see <a href="#surface">Surface</a>.
           </li>
         </ul>
       </>
@@ -451,8 +472,9 @@ const SECTIONS: Section[] = [
       <>
         <p>
           <strong>Measure</strong> gives the bearing and distances between places you tap. Tap one, then another; each tap after that adds a leg, with a total.{' '}
-          <strong>Undo</strong> takes the last back, <strong>Clear</strong> starts again and <strong>Done</strong> puts it away. On a phone the Measure
-          panel sits under the map: drag the handle at its top, or its heading, to make it taller or shorter. Your phone remembers the height.
+          <strong>Undo</strong> takes the last back, <strong>Clear</strong> starts again and <strong>Done</strong> puts it away. The Measure panel takes the left
+          panel's place, as Draw does, so the whole map is clear to tap on. On a phone it sits under the map: drag the handle at its top, or its heading, to make
+          it taller or shorter. Your phone remembers the height.
         </p>
         <ul>
           <li>A tap on or beside a point takes the point's own coordinates. Otherwise it takes the nearest corner of anything drawn, or the place tapped.</li>
