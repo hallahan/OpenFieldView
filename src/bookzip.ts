@@ -26,6 +26,8 @@ export interface BookZipOptions {
   system?: string;
   /** What kind of file one is, in words. */
   kindOf: (f: BookFile) => string;
+  /** How many AI layers go in the archive too, in their own folder (src/aiexport.ts). */
+  aiLayers?: number;
 }
 
 /** A name a file system takes, from one a person typed. */
@@ -83,6 +85,13 @@ export function planBookZip(book: { name: string }, files: BookFile[], options: 
     lines.push(`  ${path.slice(folder.length + 1)}  (${options.kindOf(file)}, ${formatBytes(file.size)}, added ${added})`);
   }
   lines.push('');
+  if (options.aiLayers) {
+    lines.push(
+      `The folder "AI layers" holds ${options.aiLayers === 1 ? '1 layer' : `${options.aiLayers} layers`} an AI assistant added to the field book. They are not field data,`,
+      'and no field file was changed to make them: see "About these AI layers.txt" in that folder.',
+      '',
+    );
+  }
   return {
     name: `${folder} ${options.upTo ?? options.today}.zip`,
     entries,

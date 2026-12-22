@@ -335,7 +335,7 @@ export function aiRoutes<C extends Context>(app: AnyApp, h: AiHelpers<C>) {
     });
   });
 
-  // The owner deletes one layer, or every layer filed under one day.
+  // The owner deletes one layer, or every layer filed under a day.
   app.delete('/api/books/:book/ai/:layer', async (c) => {
     const book = await h.findBook(c as C);
     if (!book || !h.owns(c as C, book)) return fail(c, 404, "That field book isn't yours to change.");
@@ -345,9 +345,13 @@ export function aiRoutes<C extends Context>(app: AnyApp, h: AiHelpers<C>) {
   app.delete('/api/books/:book/ai', async (c) => {
     const book = await h.findBook(c as C);
     if (!book || !h.owns(c as C, book)) return fail(c, 404, "That field book isn't yours to change.");
-    const day = c.req.query('day') ?? '';
-    if (!DAY.test(day)) return fail(c, 400, 'Say which day, YYYY-MM-DD.');
-    return c.json({ ok: true, deleted: await removeLayers(env(c), book.id, 'day = ?', [day]) });
+    // One day (?day=), or a run of them (?from=&to=, either end open): a book's
+    // page for a day stands for every day until its next upload.
+    const day = c.req.query('day');
+    const from = day ?? c.req.query('from') ?? '0000-00-00';
+    const to = day ?? c.req.query('to') ?? '9999-99-99';
+    if ((day === undefined && c.req.query('from') === undefined && c.req.query('to') === undefined) || !DAY.test(from) || !DAY.test(to)) return fail(c, 400, 'Say which day or days, YYYY-MM-DD.');
+    return c.json({ ok: true, deleted: await removeLayers(env(c), book.id, 'day >= ? AND day <= ?', [from, to]) });
   });
 
   // Keys: made and turned off by the owner, who can see them again on the AI tab.
