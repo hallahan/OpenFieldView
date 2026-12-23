@@ -57,6 +57,7 @@ import type { AiOpen } from './ailayers';
 import type { AiLayer } from './aigeo';
 import { writeZip, type ZipFile } from './zip';
 import { qrSvg } from './qr';
+import { ASSISTANTS, setupLine, setupPressed, wherePressed, WHERE_CHANGED } from './aiopen';
 import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcard';
 import { pictureOfMap } from './mappicture';
 import { kindOf, packSignature } from '../worker/versions';
@@ -1085,6 +1086,12 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-add-folder').textContent = name ? 'Add a different folder' : 'Add a folder';
   }
 
+  /** Under the QR code: the button that opens the book in Claude, and under it where it opens and the one-time setup for the map in the chat. */
+  function renderShareAi() {
+    $('#book-ai-open').innerHTML = host.ai.shareButtons();
+    $('#book-ai-setup').innerHTML = setupLine(ASSISTANTS[0], location.origin);
+  }
+
   function renderSettings() {
     if (!view) return;
     const { book } = view;
@@ -1104,8 +1111,7 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-qr-text').textContent = book.hasPassword
       ? 'Point a phone’s camera at this code to open the field book, then type the password.'
       : 'Point a phone’s camera at this code to open the field book.';
-    // Under the code: the four assistants, each a press away from reading the book.
-    $('#book-ai-open').innerHTML = host.ai.shareButtons();
+    renderShareAi();
     $('#book-share').hidden = false;
     $('#book-settings-btn').hidden = !book.owner;
     if (!book.owner) return;
@@ -1592,11 +1598,17 @@ export function initFieldBook(host: FieldBookHost) {
         getSelection()?.selectAllChildren(link);
       }
     });
-    // The four assistants under the QR code: the link opens the assistant, and the press copies the message it needs.
-    $('#book-ai-open').addEventListener('click', (e) => {
+    // The button under the QR code: the link opens Claude, and the press copies the message it needs.
+    $('#book-ai-share').addEventListener('click', (e) => {
       const link = (e.target as HTMLElement).closest<HTMLElement>('[data-ai-open]');
       if (link) host.ai.assistantPressed(link.dataset.aiOpen!, false, $('#book-ai-open-note'));
+      const add = (e.target as HTMLElement).closest<HTMLElement>('[data-ai-connect]');
+      if (add) setupPressed(add);
+      const swap = (e.target as HTMLElement).closest<HTMLElement>('[data-ai-where]');
+      if (swap) wherePressed(swap);
     });
+    // Where the chat opens was switched: Share's button gets the other link.
+    window.addEventListener(WHERE_CHANGED, () => view && renderShareAi());
     $('#book-rename-form').addEventListener('submit', (e) => {
       e.preventDefault();
       void rename($<HTMLInputElement>('#book-rename').value);

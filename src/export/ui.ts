@@ -515,6 +515,11 @@ export function initExport(host: ExportHost) {
         box.setLocal(d, by);
         host.openPlan?.();
       },
+      /** The drafting was saved in the field book (the page's draft_plan with the book's AI key): open the card on it. */
+      savedInBook: async () => {
+        host.openPlan?.();
+        await box.savedInBook();
+      },
       /** What the preview could not draw, as last drawn. */
       problems: () => shownProblems,
     },

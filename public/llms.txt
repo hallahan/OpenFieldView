@@ -25,10 +25,11 @@ This file is for AI assistants. There are three ways to work with a field book f
 - On a field book's page (`/b/<code>`) and in the viewer (`/viewer`), scripts in the page can call:
   - `openfieldview.help()` for a short guide,
   - `openfieldview.tools()` for every tool with its description and input schema,
-  - `await openfieldview.call(name, input)` to run one, for example `await openfieldview.call("list_points", { code: "EP", limit: 50 })`.
+  - `await openfieldview.call(name, input)` to run one, for example `await openfieldview.call("list_points", { code: "EP", limit: 50 })`,
+  - in a field book, `await openfieldview.connector(name, input)` to run one of the connector's tools from the page, and `await openfieldview.connectorTools()` to list them. With the book's AI key these add AI layers and draft the plan, so an assistant in the browser (the Claude desktop app's browser, Claude in Chrome) needs no connector added to its app.
 - Where the browser has `document.modelContext` (WebMCP), the same tools are registered there.
 - Tools: `describe`, `list_points`, `get_point`, `measure`, `list_lines`, `read_file`, `what_changed`, `set_view`, `select_point`, `set_basemap`, `set_layer`, `draw`, `list_drawn`, `remove_drawn`, `save_plan`, `get_drafting`, `draft_plan`.
-- These do only what the person at the screen could do: look, measure, move the map, draw, save a plan. They never upload, delete or change a field book, and what is drawn stays on the device until the person saves it.
+- These do only what the person at the screen could do: look, measure, move the map, draw, save a plan. They never upload, delete or change a field file, and what is drawn stays on the device until the person saves it. `draft_plan` with the book's AI key (`key`) saves the drafting in the book as an AI layer instead of on the device.
 
 ## AI layers
 

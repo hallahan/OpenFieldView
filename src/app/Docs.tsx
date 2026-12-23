@@ -705,8 +705,11 @@ const SECTIONS: Section[] = [
         </p>
         <p>
           <strong>Share</strong> has an <strong>Open in Claude</strong> button under the QR code. One press opens Claude on the book with a message that
-          introduces it, ready to send. Claude takes OpenFieldView's connector on every plan, and it is one of the apps that can show the book's map
-          inside the chat. The message is copied as well, so it can be pasted into another assistant.
+          introduces it, ready to send. It opens a chat on claude.ai (on a phone, Claude's phone app), where the book's map shows inside the chat once
+          OpenFieldView is added to Claude: one press on <strong>Add OpenFieldView to Claude</strong>, under the button, and <strong>Add</strong> in
+          Claude. On a computer, <strong>Open it in Cowork</strong> under the button makes it open Cowork in the Claude desktop app instead, where Claude
+          opens the field book in its own browser beside the chat. The message is copied as well, so it can be pasted into another assistant.{' '}
+          <Link to="/ai#claude">The steps</Link>.
         </p>
         <p>
           An assistant can never upload, replace, change or delete a field file. With the book's AI key it can add to the book in <a href="#ai-layers">AI layers</a>,
@@ -766,8 +769,9 @@ const SECTIONS: Section[] = [
             layers in this one book; it also opens the book if it has a view password.
           </li>
           <li>
-            Press <strong>Open in Claude</strong>. Claude opens with a message that carries the book's link, the key and the rule. Add OpenFieldView's
-            connector to Claude once, as <Link to="/ai#chat">Use with AI</Link> shows.
+            Press <strong>Open in Claude</strong>. Claude opens with a message that carries the book's link, the key and the rule. In a chat, add
+            OpenFieldView to Claude once, as <Link to="/ai#claude">Use with AI</Link> shows; in Cowork, Claude adds the layers from the field book in its
+            browser.
           </li>
           <li>
             Ask in plain words. New layers appear on the open map within a few seconds, marked <strong>New</strong>, and every layer says which assistant
