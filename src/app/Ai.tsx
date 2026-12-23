@@ -8,8 +8,11 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { TOOLS as CONNECTOR_TOOLS } from '../../worker/mcp';
 import { TOOLS as PAGE_TOOLS } from '../agenttools';
+import { ASSISTANTS, connectorOf, rememberAdded } from '../aiopen';
 import { SOURCE } from '../toolspec';
 import { Icon } from './icons';
+
+const claude = ASSISTANTS[0];
 
 /** A line of text to copy, with a button that copies it. */
 function Copy({ text, label }: { text: string; label: string }) {
@@ -45,13 +48,16 @@ export function Ai() {
           <p className="ai-kicker">Use with AI</p>
           <h1>Put an AI assistant on the job</h1>
           <p className="lede">
-            OpenFieldView works with Claude, ChatGPT, Gemini and other AI assistants. Paste your field book's link into a chat and ask in plain words: what
-            was shot today, how far it is between two points, what moved since yesterday. Give it the book's AI key and it can add to the book too: a record
+            OpenFieldView works with Claude, ChatGPT, Gemini and other AI assistants. Press <strong>Open in Claude</strong> on a field book and ask in plain
+            words: what was shot today, how far it is between two points, what moved since yesterday. Give it the book's AI key and it can add to the book too: a record
             map placed on the ground, notes on the map, a corrected copy of the points, each kept apart from what was measured in the field. And Claude can
             draft your plan: tell it how the sheet should look, watch it change, and save it as a PDF, DXF or DWG.
           </p>
           <div className="hero-actions">
-            <a className="btn primary big" href="#link">
+            <a className="btn primary big" href="#claude">
+              Open it in Claude
+            </a>
+            <a className="btn big" href="#link">
               Paste the link
             </a>
             <a className="btn big" href="#chat">
@@ -94,6 +100,79 @@ export function Ai() {
         </figure>
       </section>
 
+      <section className="ai-layers-show ai-claude" id="claude">
+        <div className="ai-layers-words">
+          <p className="ai-kicker">
+            <img className="ai-app" src={claude.icon} alt="" width="20" height="20" /> Claude
+          </p>
+          <h2>One press opens the field book in Claude</h2>
+          <p>
+            Open a field book, press <strong>Share</strong>, and press <strong>Open in Claude</strong> under the QR code. Claude opens with a message about
+            the book already typed in. Read it and press <strong>Send</strong>: Claude never sends a message on its own. The AI tab and{' '}
+            <strong>Draft a plan</strong> have the same button.
+          </p>
+          <h3>On claude.ai and on your phone</h3>
+          <p className="badge">One press, once</p>
+          <ol>
+            <li>
+              <a className="btn primary" href={claude.connect(connectorOf(location.origin))} target="_blank" rel="noopener" onClick={() => rememberAdded(claude)}>
+                Add OpenFieldView to Claude
+              </a>{' '}
+              opens Claude's <strong>Add custom connector</strong> box with OpenFieldView's name and address filled in. Press <strong>Add</strong>. There's
+              nothing to sign in to.
+            </li>
+            <li>
+              Back on the field book, press <strong>Open in Claude</strong>, then <strong>Send</strong>.
+            </li>
+            <li>
+              The first time Claude asks to use OpenFieldView, press <strong>Always allow</strong>. The field book's map shows in the chat.
+            </li>
+          </ol>
+          <p className="muted small">
+            You only do this once: it stays on your Claude account, on the web, in the desktop app and in the phone app. Claude's free plan holds one
+            connector like this. On a Team or Enterprise plan, an owner of your organization adds it for everyone. Skip it and the button still works:
+            Claude reads the field book from its page, and tells you how to add the map.
+          </p>
+          <h3>In the Claude desktop app, beside Claude's browser</h3>
+          <p className="badge">Nothing to set up</p>
+          <ol>
+            <li>
+              On a computer, press <strong>Open it in Cowork</strong> under the button, once. From then on, <strong>Open in Claude</strong> opens Cowork in
+              the Claude desktop app, with the message typed in. The first time, your browser asks whether it may open Claude: say yes.
+            </li>
+            <li>
+              Press <strong>Send</strong>. Claude opens the field book in its own browser, beside the chat, and works the map with you: it finds and measures
+              points, switches layers, and drafts the plan right on the sheet.
+            </li>
+          </ol>
+          <p className="muted small">
+            Cowork and its browser come with Claude's paid plans. A chat in the app has no browser, so the button opens Cowork. To go back, press{' '}
+            <strong>Open a Claude chat instead</strong> under the button. No app yet? <a href="https://claude.com/download">Get Claude for Windows, Mac or
+            Linux</a>.
+          </p>
+        </div>
+        <div className="ai-layers-side">
+          <figure className="shot">
+            <img src="/docs/claude-share.jpg" alt="Share on a field book: the link, the QR code, and under it the Open in Claude button, with where it opens and the one-press setup under the button" loading="lazy" />
+            <figcaption>Made-up data. Share on a field book: Open in Claude is under the QR code.</figcaption>
+          </figure>
+          <ul className="ai-layers-facts">
+            <li>
+              <strong>Where it opens.</strong> A new Claude chat on claude.ai, or Claude's app on a phone. On a computer, the line under the button switches it
+              to Cowork in the Claude desktop app and back, and the device remembers.
+            </li>
+            <li>
+              <strong>The message.</strong> It says how to reach the book from wherever the chat is: Claude's browser in Cowork, the connector in a chat, or
+              the page's own text when there is neither.
+            </li>
+            <li>
+              <strong>Draft with Claude.</strong> In Cowork, Claude drafts on the sheet in its browser and saves it in the book with the book's AI key. In a
+              chat the connector does the same. Neither needs any JSON pasted.
+            </li>
+          </ul>
+        </div>
+      </section>
+
       <section className="ai-layers-show ai-drafting-show" id="drafting">
         <div className="ai-layers-words">
           <p className="ai-kicker">
@@ -115,8 +194,9 @@ export function Ai() {
               Open the field book, press <strong>Draft a plan</strong> and write what you want in the <strong>Draft with AI</strong> box.
             </li>
             <li>
-              Press <strong>Draft it with Claude</strong>. Claude opens with your words, the book and its AI key. With OpenFieldView's connector it reads
-              the job's codes, writes the drafting and checks that every note and leader lands on the sheet.
+              Press <strong>Draft it with Claude</strong>. Claude opens with your words, the book and its AI key. In a chat it uses OpenFieldView's
+              connector; in Cowork, in the Claude desktop app, it opens the sheet in its browser beside the chat. Either way it reads the job's codes, writes
+              the drafting and checks that every note and leader lands on the sheet.
             </li>
             <li>Watch the sheet change on the card, and keep talking to Claude until it reads right.</li>
           </ol>
@@ -141,8 +221,9 @@ export function Ai() {
               legend on layers of their own, in model space and on the sheet's layout.
             </li>
             <li>
-              <strong>Without the connector.</strong> Claude can answer with the drafting as text; paste it into the card. That works in the Viewer too,
-              where the file never leaves your device. The format is at <a href="/ai/drafting.txt">/ai/drafting.txt</a>.
+              <strong>The last resort.</strong> With neither Claude's browser nor the connector, Claude answers with the drafting as text to paste into
+              the card. That is also how it works in the Viewer, where the file never leaves your device. The format is at{' '}
+              <a href="/ai/drafting.txt">/ai/drafting.txt</a>.
             </li>
           </ul>
           <p className="muted small">
@@ -255,17 +336,15 @@ export function Ai() {
             Claude <span className="ai-rec">Recommended</span>
           </h3>
           <p className="muted small ai-why">Takes the connector on every plan, the free one included, and fills in the message from the button.</p>
-          <ol>
-            <li>
-              Open <b>Customize</b>, then <b>Connectors</b>.
-            </li>
-            <li>
-              Choose <b>Add custom connector</b> and paste the address above.
-            </li>
-            <li>
-              Press <b>Add</b>. There is nothing to sign in to.
-            </li>
-          </ol>
+          <p>
+            <a className="btn primary" href={claude.connect(connectorOf(location.origin))} target="_blank" rel="noopener" onClick={() => rememberAdded(claude)}>
+              Add OpenFieldView to Claude
+            </a>{' '}
+            and press <b>Add</b> in the box Claude opens. <a href="#claude">The steps, with pictures</a>.
+          </p>
+          <p className="muted small">
+            Or by hand: open <b>Customize</b>, then <b>Connectors</b>, choose <b>Add custom connector</b>, paste the address above and press <b>Add</b>.
+          </p>
           <h3>ChatGPT</h3>
           <p className="muted small ai-why">On ChatGPT's paid plans.</p>
           <ol>
@@ -319,6 +398,11 @@ export function Ai() {
             An assistant that works in your browser gets its tools from the map page itself. It can find and measure points, move the map, switch the basemap
             and layers, draw a working area for the crew and save a plan, while you watch.
           </p>
+          <h3>The Claude desktop app</h3>
+          <p>
+            Switched to <strong>Open it in Cowork</strong>, the button opens Cowork in the Claude desktop app, and Claude opens the field book in its own
+            browser beside the chat (on Claude's paid plans). <a href="#claude">How</a>.
+          </p>
           <h3>Claude in Chrome</h3>
           <ol>
             <li>
@@ -329,8 +413,6 @@ export function Ai() {
             </li>
             <li>Open Claude's side panel and ask.</li>
           </ol>
-          <h3>The Claude desktop app</h3>
-          <p>The browser built into the Claude desktop app can open your field book too: ask Claude to go to its address and work the map from there.</p>
           <h3>Other browsers and assistants</h3>
           <p>
             Any assistant that can run a page's scripts can use the same tools, and browsers that offer a page's tools to their own assistant (WebMCP, which
@@ -412,6 +494,12 @@ export function Ai() {
               </li>
             ))}
           </ul>
+          <h3>Open in Claude</h3>
+          <p>
+            The button is a plain link: <code>https://claude.ai/new?q=</code> with the message, or <code>claude://cowork/new?q=</code> for Cowork in the
+            desktop app. The one-time setup is Claude's install link, <code>https://claude.ai/customize/connectors?modal=add-custom-connector</code> with{' '}
+            <code>connectorName</code> and <code>connectorUrl</code>.
+          </p>
           <h3>AI layers</h3>
           <p>
             A layer is GeoJSON (longitude and latitude, or northings and eastings on a survey file's grid), an image (PNG, JPEG or WebP, up to 25 MB,
@@ -442,7 +530,9 @@ export function Ai() {
           <h3>The map page</h3>
           <p>
             On a field book's page and in the viewer, <code>window.openfieldview</code> has <code>help()</code>, <code>tools()</code> and{' '}
-            <code>call(name, input)</code>. Where the browser has <code>document.modelContext</code> (WebMCP) the same tools are registered there. Adding{' '}
+            <code>call(name, input)</code>. In a field book, <code>connector(name, input)</code> runs the connector's tools from the page, the ones that add
+            to the book with its AI key included, and <code>connectorTools()</code> lists them: an assistant at work in the browser needs no connector in
+            its app. Where the browser has <code>document.modelContext</code> (WebMCP) the same tools are registered there. Adding{' '}
             <code>?point=NAME</code> to a field book's address opens it on that point. The tools:
           </p>
           <ul className="ai-tools">

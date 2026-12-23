@@ -6,7 +6,10 @@
 // written) is for a browser that offers a page's tools to its own assistant.
 // Either way a tool does what the person at the screen could do by hand:
 // look, measure, move the map, draw, save a plan. Nothing here uploads,
-// deletes or changes a field book.
+// deletes or changes a field file. `openfieldview.connector` runs the
+// connector's own tools (worker/mcp.ts) from the page, so an assistant at work
+// in the browser needs no connector in its app: with the book's AI key it can
+// add AI layers and draft the plan, as it could from its app.
 
 import type maplibregl from 'maplibre-gl';
 import {
@@ -39,6 +42,7 @@ import { photosOf } from './photolinks';
 import { formatProp, type PropGroup, type Unit } from './properties';
 import { draftingItems, readDrafting, type Drafting } from './export/drafting';
 import { areaOf, isClosed, lengthOf, type SketchFeature } from './sketch';
+import { callConnector, connectorTools } from './connectorcall';
 
 export interface AgentBook {
   id: string;
@@ -82,6 +86,8 @@ export interface AgentHost {
   plan?: {
     stored(): { drafting: Drafting; where: 'device' | 'book'; by: string; undo: number } | undefined;
     set(d: Drafting, by: string): void;
+    /** The drafting was just saved in the field book with its AI key. */
+    savedInBook(): Promise<void>;
     problems(): string[];
   };
   sketch: {
@@ -550,6 +556,15 @@ export function initAgent(host: AgentHost) {
       if (!host.plan) throw new ToolError('Plans are not offered for what is open just now.');
       const d = readDrafting(args.drafting);
       const by = typeof args.assistant === 'string' && args.assistant.trim() ? args.assistant.trim().slice(0, 80) : 'An assistant on this page';
+      const book = host.book.info();
+      if (typeof args.key === 'string' && args.key.trim()) {
+        // With the book's AI key, the drafting goes into the field book, as the connector's draft_plan puts it there.
+        if (!book) throw new ToolError('A drafting can be saved with an AI key only in a field book. Leave key out to keep it on this device.');
+        const saved = await callConnector('draft_plan', { book: book.id, key: args.key.trim(), drafting: d as unknown as Json, assistant: by });
+        await host.plan.savedInBook();
+        await sleep(600);
+        return { ...(saved as Record<string, Json>), not_drawn: host.plan.problems(), kept: 'In the field book, as an AI layer. The owner sees it on the Draft a plan card on any device.' };
+      }
       host.plan.set(d, by);
       // The card draws the sheet a moment after it opens.
       await sleep(600);
@@ -618,6 +633,10 @@ export function initAgent(host: AgentHost) {
     tools: (): ToolSpec[] => TOOLS.map((t) => ({ ...t })),
     /** Run a tool. Resolves with a plain object; rejects with an Error that says what to change. */
     call,
+    /** Run one of the connector's tools from this page, so an assistant here needs no connector added to its app. */
+    connector: (name: string, input?: unknown) => callConnector(String(name), (input ?? {}) as Record<string, Json>),
+    /** The connector's tools, as an AI app gets them. */
+    connectorTools: () => connectorTools(),
   };
   (window as unknown as { openfieldview: typeof surface }).openfieldview = surface;
   void offerToBrowser(call);

@@ -12,7 +12,7 @@ import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type Imag
 import type { Feature, FeatureCollection } from 'geojson';
 import { aboutAiLayers, AI_FOLDER, changesText, featuresKml, imageKml, planAiZip, pointsCsv, STYLE_KEYS, worldFile, worldFileExt } from './aiexport';
 import { AI_COLOR, cleanColor, UNIT_WORDS, type AiLayer, type FeatureCollectionLike, type PointChange } from './aigeo';
-import { afterOpening, ASSISTANTS, bookMessage } from './aiopen';
+import { afterOpening, ASSISTANTS, bookMessage, launch, setupLine, setupPressed, wherePressed, WHERE_CHANGED, type Where } from './aiopen';
 import { aiLayerUrl, api, type AiKey } from './api';
 import { decodePoints } from './pointtable';
 import { draftingItems, readDraftingFile } from './export/drafting';
@@ -522,22 +522,28 @@ export function initAiLayers(host: AiHost) {
   const extOf = (l: AiLayer) => (l.kind === 'drafting' ? 'json' : l.kind === 'features' ? 'geojson' : l.kind === 'points' ? 'tsv' : l.meta.image?.type === 'jpeg' ? 'jpg' : (l.meta.image?.type ?? 'png'));
   const fileNameOf = (l: AiLayer) => `${l.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'AI layer'}.${extOf(l)}`;
 
-  const message = (key?: string) => (ctx ? bookMessage({ link: ctx.book.link, name: ctx.book.name, password: ctx.book.password, key, origin: location.origin }) : '');
+  const message = (key?: string, where: Where = 'web') => (ctx ? bookMessage({ link: ctx.book.link, name: ctx.book.name, password: ctx.book.password, key, origin: location.origin }, where) : '');
+  /** The message for the desktop app (the book in the browser beside the chat) and for the website. */
+  const messages = (key?: string): Record<Where, string> => ({ app: message(key, 'app'), web: message(key, 'web') });
+  const keyFor = (withKey: boolean) => (withKey ? keys[keys.length - 1]?.key : undefined);
 
-  /** The button that opens Claude on this book. `withKey`: the message carries the book's AI key. */
+  /** The button that opens Claude on this book: in its desktop app on a computer that has it, on the web elsewhere. `withKey`: the message carries the book's AI key. */
   function openButtons(withKey: boolean): string {
-    const text = message(withKey ? keys[keys.length - 1]?.key : undefined);
+    const all = messages(keyFor(withKey));
     // A link, not a button that opens a window: a browser never blocks a link, and the press copies the message on its way.
-    return `<div class="ai-open" data-with-key="${withKey ? 1 : 0}">${ASSISTANTS.map(
-      (a) =>
-        `<a class="ai-open-btn" data-ai-open="${a.id}" href="${esc(a.open(text))}" target="_blank" rel="noopener" title="Open ${a.name} (${a.maker}) on this field book"><img class="ai-app" src="${a.icon}" alt="" width="28" height="28" decoding="async"><span>Open in ${a.name}</span></a>`,
-    ).join('')}</div>`;
+    return `<div class="ai-open" data-with-key="${withKey ? 1 : 0}">${ASSISTANTS.map((a) => {
+      const go = launch(a, all);
+      return `<a class="ai-open-btn" data-ai-open="${a.id}" href="${esc(go.href)}"${go.newTab ? ' target="_blank" rel="noopener"' : ''} title="Open ${a.name} (${a.maker}) on this field book"><img class="ai-app" src="${a.icon}" alt="" width="28" height="28" decoding="async"><span>Open in ${a.name}</span></a>`;
+    }).join('')}</div>`;
   }
+
+  /** Under the button: the one-time setup that brings the book's map into the chat. */
+  const setupHtml = () => `<p class="muted ai-setup" data-ai-setup>${setupLine(ASSISTANTS[0], location.origin)}</p>`;
 
   function connectHtml(): string {
     if (!ctx) return '';
     if (!ctx.book.owner) {
-      return `<section class="layer-group ai-connect"><div class="section-label">Ask an assistant about this field book</div>${openButtons(false)}<p class="muted" data-ai-open-note role="status">${esc(openNote)}</p><p class="muted">Only the field book’s owner can let an assistant add layers.</p></section>`;
+      return `<section class="layer-group ai-connect"><div class="section-label">Ask an assistant about this field book</div>${openButtons(false)}<p class="muted" data-ai-open-note role="status">${esc(openNote)}</p>${setupHtml()}<p class="muted">Only the field book’s owner can let an assistant add layers.</p></section>`;
     }
     if (!ctx.latest) return '';
     const key = keys[keys.length - 1];
@@ -555,6 +561,7 @@ export function initAiLayers(host: AiHost) {
       <p>One press opens Claude on this field book, with the AI key that lets it add layers.</p>
       ${openButtons(true)}
       <p class="muted" data-ai-open-note role="status">${esc(openNote)}</p>
+      ${setupHtml()}
       <details class="ai-key-box">
         <summary>The key and the message</summary>
         ${keys
@@ -662,8 +669,8 @@ export function initAiLayers(host: AiHost) {
   function assistantPressed(id: string, withKey: boolean, noteEl?: HTMLElement | null) {
     const a = ASSISTANTS.find((x) => x.id === id);
     if (!a || !ctx) return;
-    const text = message(withKey ? keys[keys.length - 1]?.key : undefined);
-    openNote = afterOpening(a, copyNow(text), text);
+    const go = launch(a, messages(keyFor(withKey)));
+    openNote = afterOpening(a, copyNow(go.message), go.message, go.where);
     if (noteEl) noteEl.textContent = openNote;
   }
 
@@ -689,6 +696,8 @@ export function initAiLayers(host: AiHost) {
   function wire() {
     const el = pane();
     if (!el) return;
+    // Where the chat opens was switched, here or on Share: the button's link changes.
+    window.addEventListener(WHERE_CHANGED, () => render());
     el.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
       const l = layerOf(t);
@@ -712,6 +721,8 @@ export function initAiLayers(host: AiHost) {
     el.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button, a');
       if (!t || !ctx) return;
+      if (t.matches('[data-ai-connect]')) return setupPressed(t);
+      if (t.matches('[data-ai-where]')) return wherePressed(t);
       if (t.matches('[data-ai-open]')) {
         const group = t.closest<HTMLElement>('.ai-open')!;
         return assistantPressed(t.dataset.aiOpen!, group.dataset.withKey === '1', group.parentElement?.querySelector<HTMLElement>('[data-ai-open-note]'));

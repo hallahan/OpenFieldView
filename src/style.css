@@ -1248,6 +1248,11 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 #book-ai-share .ai-open-btn { min-height: 54px; font-size: 17px; }
 #book-ai-share .ai-app { width: 30px; height: 30px; }
 #book-ai-share .ai-note { margin: 0; text-align: center; }
+/* The line under the button: the one-time setup, or the switch between a chat and Cowork. */
+.ai-setup { margin: 6px 0 0; font: 13px/1.45 var(--font-sans); color: var(--muted); }
+.ai-setup a { color: var(--link); }
+.ai-setup button.link, #book .ai-setup .link, .book-panel .ai-setup .link, #pane-ai .ai-setup .link { font: inherit; display: inline; vertical-align: baseline; }
+#book-ai-share .ai-setup { margin: 0; text-align: center; max-width: 520px; }
 /* On the map: a tap on something an assistant made says so before anything else. */
 .ai-popup .maplibregl-popup-content { border-top: 3px solid var(--ai); }
 .ai-pop-head { display: flex; align-items: center; gap: 6px; margin: 0 28px 6px 0; font: 700 12px var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: var(--ai); overflow-wrap: anywhere; }

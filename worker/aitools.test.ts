@@ -4,7 +4,8 @@
 import proj4 from 'proj4';
 import { describe, expect, it } from 'vitest';
 import { decodePoints, encodePoints, ToolError, type PointRow } from '../src/pointtable';
-import { callTool, type McpBackend, type McpFile } from './mcp';
+import { callTool, handleMcp, type McpBackend, type McpFile } from './mcp';
+import { callConnector, connectorTools } from '../src/connectorcall';
 import { memoryAiStore, TEST_KEY } from './testing/aistore';
 
 const ORIGIN = 'https://fieldview.example';
@@ -237,5 +238,31 @@ describe('fixing survey data', () => {
     const writers = TOOLS.filter((t) => !t.readOnly).map((t) => t.name);
     expect(writers).toEqual(['add_ai_layer', 'add_ai_image', 'place_ai_image', 'copy_points_with_edits', 'draft_plan', 'delete_ai_layer']);
     for (const t of TOOLS.filter((x) => !x.readOnly)) expect(t.description).toMatch(/AI (layer|copy)/);
+  });
+});
+
+describe('from the map page itself', () => {
+  // An assistant at work in the browser (the Claude desktop app's browser) calls the connector from the page, through
+  // openfieldview.connector (src/connectorcall.ts), as these requests do: nothing added to its app.
+  const page = (b: McpBackend) => (url: string, init: RequestInit) => handleMcp(new Request(new URL(url, ORIGIN), init), b);
+
+  it('lists the tools and adds an AI layer with the key, as an app would', async () => {
+    const { b, ai } = backend();
+    const tools = (await connectorTools(page(b))) as { name: string }[];
+    expect(tools.map((t) => t.name)).toContain('add_ai_layer');
+    expect(tools.map((t) => t.name)).not.toContain('map_data');
+    const geojson = JSON.stringify({ type: 'Point', coordinates: toMap(6_120_100, 2_150_100) });
+    const added = (await callConnector('add_ai_layer', { ...BOOK, name: 'Gate', notes: NOTES, geojson }, page(b))) as { layer: string };
+    expect(added.layer).toBe('layer1');
+    expect(ai.rows).toHaveLength(1);
+  });
+
+  it('saves a drafting in the book with the key, and says why when there is none', async () => {
+    const { b, ai } = backend();
+    const drafting = { styles: [{ codes: ['EP'], weight_mm: 0.5 }] };
+    const saved = (await callConnector('draft_plan', { ...BOOK, drafting, assistant: 'Claude' }, page(b))) as { in_words: string[] };
+    expect(saved.in_words.length).toBeGreaterThan(0);
+    expect(ai.rows.map((r) => r.kind)).toEqual(['drafting']);
+    await expect(callConnector('draft_plan', { book: 'k3x9wq', drafting }, page(b))).rejects.toThrow(/needs its AI key/);
   });
 });

@@ -12,7 +12,7 @@
 // can save it into the book.
 
 import type { AiLayer } from '../aigeo';
-import { ASSISTANTS, LINK_MESSAGE_MOST } from '../aiopen';
+import { afterOpening, ASSISTANTS, CONNECTOR_NAME, connectorOf, launch, setupLine, setupPressed, wherePressed, WHERE_CHANGED, type Where } from '../aiopen';
 import { SPARKLE } from '../ailayers';
 import { aiLayerUrl, api } from '../api';
 import { esc } from '../util';
@@ -136,35 +136,51 @@ export function initDraftBox(host: DraftHost) {
 
   // ---------------------------------------------------------------- the message
 
-  function message(key: string | undefined): string {
+  /**
+   * What Claude is sent. In the desktop app (`app`) Claude opens the book's
+   * Draft a plan in its browser beside the chat and drafts with the page's
+   * own tools, the key saving it in the book: nothing to add to Claude and no
+   * JSON to paste. On the web it uses the connector. Without either it
+   * answers with the drafting as JSON, the last resort.
+   */
+  function message(key: string | undefined, where: Where = 'web'): string {
     const book = host.book();
     const want = words.trim() ? `What I want: ${words.trim()}` : 'Ask me how I want it drafted: line weights and types, symbols, labels, notes and leaders, the sheet, scale and turn.';
+    const rule = 'The rule: never change the survey data. The drafting only changes how the plan is drawn, and I can take it away.';
+    const json = `write the drafting as JSON in one code block (its format: ${location.origin}/ai/drafting.txt) and I'll paste it into Draft a plan`;
+    const offer = `end with one line telling me that with ${CONNECTOR_NAME} added to Claude once, free, at ${claude.connect(connectorOf(location.origin))}, you could draft it straight onto the sheet`;
     const lines: string[] = [];
+    // The viewer's file is on this device only: no browser elsewhere can open it, so it is the JSON there.
+    if (!book) where = 'web';
     if (book) {
-      lines.push(`Help me draft the plan of my OpenFieldView field book “${book.name}”: ${book.link}`);
+      lines.push(`Help me draft the plan of my OpenFieldView field book “${book.name}”: ${book.link}${where === 'app' ? '?plan=1' : ''}`);
       if (book.password) lines.push(`Its view password is: ${book.password}`);
     } else lines.push('Help me draft a survey plan in OpenFieldView.');
-    if (key) {
+    if (key) lines.push(`Its AI key, which lets you write the drafting: ${key}`);
+    if (where === 'app') {
       lines.push(
-        `Its AI key, which lets you write the drafting: ${key}`,
-        `Use the OpenFieldView connector (${location.origin}/mcp): call get_drafting to see the plan's drafting and what it has to work with, then draft_plan with the drafting. The rule: never change the survey data. The drafting only changes how the plan is drawn, and I can take it away.`,
-        `If you don't have the connector, write the drafting as JSON in one code block instead (its format: ${location.origin}/ai/drafting.txt) and I'll paste it in.`,
+        `Open that address in your browser, beside our chat: it opens on the Draft a plan card, where we both see the sheet. The page has tools for you (run openfieldview.help() in it): call get_drafting, then draft_plan with the drafting${key ? ' and the key, which saves it in the field book' : ''}. ${rule}`,
+        `If you can't open a browser here, use the ${CONNECTOR_NAME} connector instead: get_drafting, then draft_plan${key ? ' with the key' : ''}. If you have neither, ${json}.`,
       );
+    } else if (key) {
+      lines.push(`Use the ${CONNECTOR_NAME} connector (${connectorOf(location.origin)}): call get_drafting to see the plan's drafting and what it has to work with, then draft_plan with the drafting. ${rule}`, `If you don't have the connector, ${json}. Then ${offer}.`);
     } else {
-      lines.push(`Write the drafting as JSON in one code block (its format: ${location.origin}/ai/drafting.txt), and I'll paste it into Draft a plan.${book ? ` If you have the OpenFieldView connector (${location.origin}/mcp), get_drafting and list_points tell you the plan's codes and points.` : ''}`);
+      lines.push(`${json[0].toUpperCase()}${json.slice(1)}.${book ? ` If you have the ${CONNECTOR_NAME} connector (${connectorOf(location.origin)}), get_drafting and list_points tell you the plan's codes and points.` : ''}`);
       const facts = host.facts();
       if (facts) lines.push(facts);
     }
-    // With the connector, get_drafting gives the drafting there is; written into the message, it would make the link too long to carry it.
+    // With the connector or the page, get_drafting gives the drafting there is; written into the message, it would make the link too long to carry it.
     const now = current();
-    if (now && !key) lines.push(`The drafting there is now:\n${JSON.stringify(now)}`);
-    lines.push(want, "When you're done, tell me in a few lines what you changed. I'll look at the sheet in Draft a plan and tell you what to fix.");
+    if (now && !key && where === 'web') lines.push(`The drafting there is now:\n${JSON.stringify(now)}`);
+    lines.push(want, `When you're done, tell me in a few lines what you changed. I'll look at the sheet${where === 'app' ? '' : ' in Draft a plan'} and tell you what to fix.`);
     return lines.join('\n\n');
   }
 
+  const messages = (key: string | undefined): Record<Where, string> => ({ app: message(key, 'app'), web: message(key, 'web') });
+
   function claudeLink(key: string | undefined): string {
-    const text = message(key);
-    return `<a class="ai-open-btn draft-claude" data-draft-claude href="${esc(claude.open(text))}" target="_blank" rel="noopener" title="Open Claude (Anthropic) with this plan and your words">
+    const go = launch(claude, messages(key));
+    return `<a class="ai-open-btn draft-claude" data-draft-claude href="${esc(go.href)}"${go.newTab ? ' target="_blank" rel="noopener"' : ''} title="Open Claude (Anthropic) with this plan and your words">
       <img class="ai-app ai-app-claude" src="${claude.icon}" alt="" width="28" height="28" decoding="async"><span>Draft it with Claude</span></a>`;
   }
 
@@ -214,7 +230,7 @@ export function initDraftBox(host: DraftHost) {
             key
               ? 'Opens Claude with your words, this field book and its AI key. Claude writes the drafting; the preview above changes when it’s done.'
               : 'Opens Claude with your words. Claude answers with a drafting to paste in here.'
-          }</p>`;
+          }</p>${book ? `<p class="muted ai-setup" data-ai-setup>${setupLine(claude, location.origin)}</p>` : ''}`;
     el.innerHTML = `
       <div class="section-label">${SPARKLE}<span>Draft with AI</span></div>
       ${listHtml()}
@@ -290,7 +306,7 @@ export function initDraftBox(host: DraftHost) {
     host.writePref(prefKey('words'), words);
     const link = el.querySelector<HTMLAnchorElement>('[data-draft-claude]');
     const book = host.book();
-    if (link) link.href = claude.open(message(book?.owner ? host.key() : undefined));
+    if (link) link.href = launch(claude, messages(book?.owner ? host.key() : undefined)).href;
   });
   el?.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
@@ -299,21 +315,25 @@ export function initDraftBox(host: DraftHost) {
     el.querySelector('.draft-items')?.classList.toggle('off', !t.checked);
     host.changed();
   });
+  // Where Claude opens was switched, here or elsewhere on the page: the button gets the other link.
+  window.addEventListener(WHERE_CHANGED, () => render());
   el?.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, a');
     if (!t) return;
     const book = host.book();
+    if (t.matches('[data-ai-connect]')) return setupPressed(t);
+    if (t.matches('[data-ai-where]')) return wherePressed(t);
     if (t.matches('[data-draft-claude]')) {
-      const text = message(book?.owner ? host.key() : undefined);
+      const go = launch(claude, messages(book?.owner ? host.key() : undefined));
       let copied = false;
       try {
         // Copied as well, in case the chat opens with an empty box.
-        void navigator.clipboard?.writeText(text);
+        void navigator.clipboard?.writeText(go.message);
         copied = !!navigator.clipboard;
       } catch {
         copied = false;
       }
-      say(text.length > LINK_MESSAGE_MOST ? 'Message copied: paste it into Claude and press Send.' : `Claude opens with the message ready: press Send.${copied ? ' It’s copied too.' : ''} This card shows the drafting when Claude is done.`);
+      say(`${afterOpening(claude, copied, go.message, go.where)}${book?.owner && host.key() ? ' This card shows the drafting when Claude is done.' : ''}`);
       return;
     }
     if (t.matches('[data-draft-key]')) {
@@ -404,6 +424,16 @@ export function initDraftBox(host: DraftHost) {
     watching,
     /** A drafting from an assistant at work in this browser (the page's tools). */
     setLocal,
+    /** An assistant at work in this browser saved the drafting into the book with its AI key: show the book's, not one kept here. */
+    async savedInBook() {
+      loadLocal();
+      local = undefined;
+      keepLocal();
+      host.writePref(prefKey('use'), 'true');
+      await host.refresh();
+      render();
+      host.changed();
+    },
     /** The drafting there is, wherever it is kept, whether or not it is switched on. */
     stored: (): { drafting: Drafting; where: 'device' | 'book'; by: string; undo: number } | undefined => {
       loadLocal();

@@ -459,3 +459,8 @@ label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; colo
   /* The foot of every page links to GitHub. */
   .top nav a.nav-gh { display: none; }
 }
+/* Open in Claude: the steps for the desktop app and for claude.ai, under Claude's own icon. */
+.ai-claude .ai-kicker .ai-app { width: 20px; height: 20px; border-radius: 5px; background: #fff; }
+.ai-claude .badge { margin: 0 0 2px; background: var(--ai); color: var(--on-ai); }
+.ai-claude h3 { margin-top: 20px; }
+.ai-claude ol .btn { margin: 2px 4px 2px 0; }
