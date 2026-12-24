@@ -45,6 +45,7 @@ import type { Geoid } from './geoid';
 import { decodePoints, encodePoints } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
+import { isDirectionsFile, parseDirections, type DirectionsView } from './linedirections';
 import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
 import { isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
 import type { ShownFile } from './together';
@@ -97,6 +98,11 @@ export interface FieldBookHost {
     addFile(file: File, asOwn?: boolean): Promise<{ features: number }>;
     removeFile(name: string): void;
   };
+  /**
+   * Which coded lines are drawn the other way (src/linedirections.ts): where
+   * changes are kept, and the book's own file of them on the day shown.
+   */
+  directions: Pick<DirectionsView, 'open' | 'setSaved'>;
   /** The layer what changed is drawn beneath: the job's shot lines, linework and points. */
   before(): string | undefined;
   alignToImagery(): boolean;
@@ -227,6 +233,10 @@ export function initFieldBook(host: FieldBookHost) {
   const sketchesShown = new Map<string, string>();
   /** What reading each sketch found, by file id: how much is drawn in it, or why it couldn't be read. */
   const sketchesRead = new Map<number, { features: number; unreadable?: string }>();
+  /** The book's file of line directions as read, by file id: how many lines it turns round, or why it can't be used. */
+  const directionsRead = new Map<number, { lines: number; unreadable?: string }>();
+  /** The file of line directions in force, by id; null when the book has none on the day shown. */
+  let directionsShown: number | null | undefined;
   const supported = new Set<number>();
   /** The file opened in full (the lead), by file id. */
   let opened: number | undefined;
@@ -288,6 +298,8 @@ export function initFieldBook(host: FieldBookHost) {
     entries = entriesOn(day);
     // Drawing is on the book as it stands now; its owner saves what's drawn into the book, anyone else keeps theirs on the device.
     host.sketches.open(`book.${book.id}`, { editable: showingLatest(), save: owner() && showingLatest() ? saveSketch : undefined });
+    // So are the lines turned round to run the other way: the owner saves them into the book, anyone else has them for the visit.
+    host.directions.open(`book.${book.id}`, { editable: showingLatest(), save: owner() && showingLatest() ? saveDirections : undefined });
     // A link can carry the day to compare with; otherwise changes are shown if they were last time.
     const asked = new URLSearchParams(location.search).get('since') ?? '';
     since = earlierDays().includes(asked) ? asked : pref(`book.${book.id}.changes`) === '1' ? earlierDays()[0] : undefined;
@@ -362,7 +374,7 @@ export function initFieldBook(host: FieldBookHost) {
       today: localDay(),
       upTo: showingLatest() ? undefined : day,
       system: view.book.summary?.crs,
-      kindOf: (f) => (/\.csv$/i.test(f.name) ? 'Points file' : isSketchFile(f.name) ? 'Sketch' : (KIND_LABEL[f.kind] ?? 'File')),
+      kindOf: (f) => (/\.csv$/i.test(f.name) ? 'Points file' : isSketchFile(f.name) ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File')),
       aiLayers: aiInZip().length,
     });
     const aiBytes = aiInZip().reduce((sum, l) => sum + l.size, 0);
@@ -499,6 +511,8 @@ export function initFieldBook(host: FieldBookHost) {
         sketchesShown.delete(e.logicalId);
       }
     }
+    // Which lines run the other way: before the job files, so their linework is drawn once, the right way.
+    await applyDirections();
     // Every survey file switched on is shown in full.
     const surveys: Entry[] = [];
     for (const e of entries) {
@@ -539,6 +553,23 @@ export function initFieldBook(host: FieldBookHost) {
     renderFiles();
     await compare();
     void keepPointTables();
+  }
+
+  /** Give the page the book's file of line directions, as it stood on the day shown. */
+  async function applyDirections() {
+    const e = entries.find((x) => isDirectionsFile(x.shown.name));
+    const id = e?.shown.id ?? null;
+    if (id === directionsShown) return;
+    directionsShown = id;
+    if (!e) return host.directions.setSaved(undefined);
+    try {
+      const d = parseDirections(await (await download(e.shown)).text());
+      directionsRead.set(e.shown.id, { lines: Object.values(d.files).reduce((n, keys) => n + keys.length, 0) });
+      host.directions.setSaved(d);
+    } catch (err) {
+      directionsRead.set(e.shown.id, { lines: 0, unreadable: (err as Error).message });
+      host.directions.setSaved(undefined);
+    }
   }
 
   // ---------------------------------------------------------------- what changed
@@ -988,8 +1019,9 @@ export function initFieldBook(host: FieldBookHost) {
     const toggles = hasSwitch(e);
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
+    const turned = isDirectionsFile(f.name) ? directionsRead.get(f.id) : undefined;
     const meta = [
-      unread ? 'File' : /\.csv$/i.test(f.name) ? 'Points file' : sketch ? 'Sketch' : (KIND_LABEL[f.kind] ?? 'File'),
+      unread ? 'File' : /\.csv$/i.test(f.name) ? 'Points file' : sketch ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File'),
       e.versions.length > 1 ? `version ${n} of ${e.versions.length}` : '',
       formatBytes(f.size),
       `uploaded ${shortDay(f.day)}`,
@@ -999,6 +1031,12 @@ export function initFieldBook(host: FieldBookHost) {
     const stored =
       f.kind === 'library' || f.kind === 'geoid'
         ? 'Used for the job files in this field book.'
+        : turned
+          ? turned.unreadable
+            ? `Not used: ${esc(turned.unreadable)}`
+            : `${plural(turned.lines, 'line')} drawn the other way from how ${turned.lines === 1 ? 'it was' : 'they were'} measured. The job files are unchanged.${
+                owner() && showingLatest() ? ' Reverse a line from its details, or all of them under <strong>Features › Lines</strong>.' : ''
+              }`
         : !toggles
           ? unread
             ? `Kept with the field book. Not on the map: ${esc(unread)}`
@@ -1289,6 +1327,30 @@ export function initFieldBook(host: FieldBookHost) {
    * was saved.
    */
   async function saveSketch(file: File): Promise<void> {
+    const saved = await saveIntoBook(file);
+    if (saved) {
+      sketchesShown.set(saved.logicalId, saved.shown.name);
+      sketchesRead.set(saved.shown.id, { features: parseSketch(await file.text()).features.length });
+    }
+    renderSaved();
+  }
+
+  /**
+   * Save which lines run the other way into the book, as a new version of
+   * its file of line directions. The map already shows them so.
+   */
+  async function saveDirections(file: File): Promise<void> {
+    const saved = await saveIntoBook(file);
+    if (saved) {
+      directionsShown = saved.shown.id;
+      const d = parseDirections(await file.text());
+      directionsRead.set(saved.shown.id, { lines: Object.values(d.files).reduce((n, keys) => n + keys.length, 0) });
+    }
+    renderSaved();
+  }
+
+  /** Upload a file the page made into the book, on today's date, and read the book again. The file as it is now in the book, if it is. */
+  async function saveIntoBook(file: File): Promise<Entry | undefined> {
     if (!view || !owner()) throw new Error('Only the owner of a field book can save into it.');
     const book = view.book;
     try {
@@ -1303,15 +1365,17 @@ export function initFieldBook(host: FieldBookHost) {
     day = at?.day ?? latestDay() ?? localDay();
     entries = entriesOn(day);
     const saved = entries.find((x) => x.shown.name === file.name);
-    if (saved) {
-      sketchesShown.set(saved.logicalId, saved.shown.name);
-      sketchesRead.set(saved.shown.id, { features: parseSketch(await file.text()).features.length });
-      downloads.set(saved.shown.id, Promise.resolve(file));
-    }
+    if (saved) downloads.set(saved.shown.id, Promise.resolve(file));
+    return saved;
+  }
+
+  function renderSaved() {
     renderDays();
     renderChanges();
     renderFiles();
     renderAdd();
+    // One more file for the zip.
+    renderZip();
   }
 
   const bar = (fraction: number) => `<div class="upload-bar"><span style="width:${Math.round(Math.min(1, fraction) * 100)}%"></span></div>`;

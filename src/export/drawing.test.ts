@@ -146,13 +146,14 @@ describe('a plan as a DXF drawing', () => {
 
   it('draws a library symbol once, as a block, and places it on each point', () => {
     const blocks = file.section('BLOCKS');
-    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'SYM_Circle']);
+    // The fence's marks along it are a block too (below).
+    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'SYM_Circle']);
     const start = blocks.findIndex((r) => r.get(2) === 'SYM_Circle');
     expect(blocks[start + 1].type).toBe('CIRCLE');
     // On layer 0, so the symbol takes the layer it is placed on.
     expect(blocks[start + 1].get(8)).toBe('0');
     const reach = blocks[start + 1].num(40);
-    const inserts = model(file).filter((r) => r.type === 'INSERT');
+    const inserts = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'SYM_Circle');
     expect(inserts.map((r) => [r.get(2), r.get(8), r.num(10), r.num(20)])).toEqual([
       ['SYM_Circle', 'Vegetation', 6000220, 2000190],
       ['SYM_Circle', 'Vegetation', 6000300, 2000110],
@@ -231,8 +232,53 @@ describe('a plan as a DXF drawing', () => {
     for (const x of texts) expect(x.num(50)).toBeCloseTo((((-rotation % 360) + 360) % 360), 4);
     // No layer is off when every kind of text is asked for.
     for (const layer of [LAYERS.names, LAYERS.elevations, LAYERS.codes]) expect(layers(f).get(layer)!.num(62)).toBeGreaterThan(0);
-    // The symbols are turned level too.
-    for (const x of model(f).filter((y) => y.type === 'INSERT')) expect(x.num(50)).toBeCloseTo((((-rotation % 360) + 360) % 360), 4);
+    // The symbols are turned level too; a line's marks run with the line.
+    for (const x of model(f).filter((y) => y.type === 'INSERT' && y.get(2)!.startsWith('SYM_'))) expect(x.num(50)).toBeCloseTo((((-rotation % 360) + 360) % 360), 4);
+  });
+
+  it("puts a line style's marks along the line, every repeat, turned to run with it", () => {
+    // The fence's crosses and F: one repeat of the style is a block in paper millimeters, on layer 0.
+    const blocks = file.section('BLOCKS');
+    const start = blocks.findIndex((r) => r.type === 'BLOCK' && r.get(2) === 'LS_Fence');
+    const inBlock = blocks.slice(start + 1, blocks.findIndex((r, i) => i > start && r.type === 'ENDBLK'));
+    expect(inBlock.map((r) => [r.type, r.get(8)])).toEqual([
+      ['LINE', '0'],
+      ['TEXT', '0'],
+    ]);
+    const marks = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'LS_Fence');
+    // Every 5 mm of paper at the style's scale of 3, along 140 + 157 feet of fence.
+    const period = 5 * 3 * k;
+    expect(marks.length).toBe(Math.floor((Math.hypot(140, 2) + Math.hypot(150, 32)) / period) + 1);
+    // On the fence's layer, scaled from millimeters to feet at the plot scale, from its first point, along its first leg.
+    expect(marks[0].get(8)).toBe('Roadside');
+    expect([marks[0].num(10), marks[0].num(20)]).toEqual([6000040, 2000030]);
+    expect(marks[0].num(41)).toBeCloseTo(3 * k, 6);
+    expect(marks[0].num(50)).toBeCloseTo(360 + (Math.atan2(-2, 140) * 180) / Math.PI, 4);
+    expect(marks.at(-1)!.num(50)).toBeCloseTo((Math.atan2(32, 150) * 180) / Math.PI, 4);
+  });
+
+  it('draws the marks of a style that has no line under them, such as a tree line', () => {
+    const marksOnly = { ...plan, lines: plan.lines.map((l) => (l.style?.name === 'Fence' ? { ...l, style: { ...l.style, base: 'none' as const } } : l)) };
+    const f = readDxf(planDxf(marksOnly, options).bytes);
+    expect(model(f).filter((r) => r.type === 'LWPOLYLINE').map((r) => r.get(8))).toEqual(['Roadbed', 'Structures']);
+    expect(model(f).filter((r) => r.type === 'INSERT' && r.get(2) === 'LS_Fence').length).toBeGreaterThan(10);
+  });
+
+  it('runs the marks the other way along a line drawn the other way', () => {
+    const doc = codedJob();
+    const lw = lineworkFor(doc, library, FOOT, undefined, new Set(['FENCL@110']));
+    expect(lw.figures.find((f) => f.code === 'FENCL')!.reversed).toBe(true);
+    const back = readDxf(planDxf(buildPlan(doc, lw, library, colors), options).bytes);
+    const fence = model(back).filter((r) => r.type === 'LWPOLYLINE' && r.get(8) === 'Roadside')[0];
+    expect(corners(fence)).toEqual([
+      [6000330, 2000060],
+      [6000180, 2000028],
+      [6000040, 2000030],
+    ]);
+    const marks = model(back).filter((r) => r.type === 'INSERT' && r.get(2) === 'LS_Fence');
+    expect([marks[0].num(10), marks[0].num(20)]).toEqual([6000330, 2000060]);
+    // Pointing back along the fence: the crosses and the F lean the other way, and anything on one side is on the other.
+    expect(marks[0].num(50)).toBeCloseTo(180 + (Math.atan2(32, 150) * 180) / Math.PI, 4);
   });
 
   it('keeps north up when asked', () => {

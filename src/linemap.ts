@@ -6,11 +6,15 @@ import type { FeatureCollection, LineString, Polygon } from 'geojson';
 import { lookupFeature, type FeatureLibrary } from './fxl';
 import type { LineProps } from './linework';
 import { dashArray, decorationImage, decorationSize, LINE_WIDTH, symbolImage } from './linestyle';
+import { arrowImage } from './arrow';
 
 type Basemap = 'streets' | 'satellite' | string;
 
 /** Every layer this module adds, for showing and hiding. */
-export const LINE_LAYERS = ['lines-fill', 'lines-selected', 'lines-solid', 'lines-dash', 'lines-deco', 'lines-label'];
+export const LINE_LAYERS = ['lines-fill', 'lines-selected', 'lines-solid', 'lines-dash', 'lines-deco', 'lines-arrows', 'lines-label'];
+
+/** The arrowheads that show which way a line runs. */
+const ARROW = 'ofv-arrow';
 
 /** Highlight of the selected line, the yellow of the selected point's ring. */
 const SELECTED_COLOR = '#ffd43b';
@@ -23,10 +27,13 @@ export function initLineMap(map: maplibregl.Map) {
   let data: FeatureCollection<LineString | Polygon, LineProps & Record<string, unknown>> = { type: 'FeatureCollection', features: [] };
   let dashes = new Map<string, number[]>();
   let selected = -1;
+  /** Arrows on every line, not only the one picked. */
+  let allArrows = false;
 
   // Line style and symbol images are drawn the first time the map asks for them.
   map.on('styleimagemissing', (e) => {
     const id = e.id;
+    if (id === ARROW) return addArrow();
     if (!library || !id.startsWith('ofv-') || map.hasImage(id)) return;
     const [kind, a, b, c] = id.split('|').map(decodeURIComponent);
     let image;
@@ -88,6 +95,23 @@ export function initLineMap(map: maplibregl.Map) {
         paint: { 'line-pattern': ['get', 'deco'], 'line-width': ['get', 'decoH'] },
       },
       {
+        // Which way the picked line runs, or every line when asked: a line style's marks fall by it.
+        id: 'lines-arrows',
+        type: 'symbol',
+        source: 'lines',
+        filter: arrowFilter(),
+        layout: {
+          visibility,
+          'symbol-placement': 'line',
+          'symbol-spacing': 70,
+          'icon-image': ARROW,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'icon-rotation-alignment': 'map',
+          'icon-padding': 0,
+        },
+      },
+      {
         id: 'lines-label',
         type: 'symbol',
         source: 'lines',
@@ -105,6 +129,16 @@ export function initLineMap(map: maplibregl.Map) {
       },
     ];
     for (const layer of layers) map.addLayer(layer, before && map.getLayer(before) ? before : undefined);
+  }
+
+  function addArrow() {
+    if (map.hasImage(ARROW)) return;
+    const image = arrowImage(pixelRatio());
+    if (image) map.addImage(ARROW, image, { pixelRatio: pixelRatio() });
+  }
+
+  function arrowFilter(): maplibregl.FilterSpecification {
+    return allArrows ? ['has', 'fid'] : ['==', ['get', 'fid'], selected];
   }
 
   /** A per-style dash array, chosen by each line's dashKey. */
@@ -155,6 +189,13 @@ export function initLineMap(map: maplibregl.Map) {
   function setSelected(fid: number | undefined) {
     selected = fid ?? -1;
     if (map.getLayer('lines-selected')) map.setFilter('lines-selected', ['==', ['get', 'fid'], selected]);
+    if (map.getLayer('lines-arrows')) map.setFilter('lines-arrows', arrowFilter());
+  }
+
+  /** Arrows along every line, or only along the one picked. */
+  function setAllArrows(on: boolean) {
+    allArrows = on;
+    if (map.getLayer('lines-arrows')) map.setFilter('lines-arrows', arrowFilter());
   }
 
   /** The icon id for a point's symbol, or '' when its code has none. */
@@ -177,6 +218,7 @@ export function initLineMap(map: maplibregl.Map) {
     update,
     setVisible,
     setSelected,
+    setAllArrows,
     symbolFor,
     setBasemap: (b: Basemap) => (basemap = b),
     visibleColor: (css: string) => visibleColor(css, basemap),

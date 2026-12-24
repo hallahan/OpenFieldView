@@ -150,6 +150,7 @@ export function measurePoints(points: JxlPoint[], names: string[], closed: boole
   }
   const fig: LineFigure = {
     fid: 0,
+    key: '',
     code: '',
     shape: 'line',
     polygon: closed,

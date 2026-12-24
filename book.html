@@ -329,6 +329,10 @@
               <input id="lines-toggle" type="checkbox" checked />
               <span>Lines from feature codes <span id="lines-count" class="muted"></span></span>
             </label>
+            <label id="arrows-row" class="check">
+              <input id="arrows-toggle" type="checkbox" />
+              <span>Arrows for the way each line runs</span>
+            </label>
             <div class="fxl-head">
               <label for="fxl-select">Feature library</label>
               <select id="fxl-select"></select>
@@ -520,6 +524,8 @@
                 <thead><tr><th>Name</th><th>Code</th></tr></thead>
                 <tbody></tbody>
               </table>
+              <!-- Turn every line listed round, or put them back as measured (src/main.ts renderLineTools). -->
+              <div id="lines-tools" class="lines-tools" hidden></div>
               <table id="lines-table" class="feature-table" hidden>
                 <thead><tr><th>Code</th><th class="num">Grid length</th></tr></thead>
                 <tbody></tbody>

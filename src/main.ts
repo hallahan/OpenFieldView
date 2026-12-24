@@ -27,7 +27,8 @@ import { initMeasure } from './measuretool';
 import { factor, heightsOf, lineScale, placeHeightNote, type Heights, type MeasureOptions } from './measure';
 import { initAgent } from './agent';
 import { findPoint } from './agenttools';
-import { lineworkForFiles, parseCode, type LineFigure, type Linework } from './linework';
+import { figureOutline, lineworkForFiles, parseCode, type LineFigure, type Linework } from './linework';
+import { initDirections, isDirectionsFile, parseDirections, type LineRef } from './linedirections';
 import { DEFAULT_LABELS, isArea, lineMatches, otherMatches, pointLabel, splitFigures, type FeatureKind, type LabelChoice } from './featurelist';
 import { partOf, partPoints, showTogether, type Part, type ShownFile } from './together';
 import { initSurfaceView } from './surfaceview';
@@ -393,6 +394,13 @@ const drawings = initDrawingLayers({
 });
 /** The page is a field book's, which keeps what is drawn on it. */
 const inBook = !!parseBookPath(location.pathname);
+// Which coded lines are drawn the other way from how they were measured (src/linedirections.ts).
+const directions = initDirections({
+  readPref,
+  writePref,
+  changed: () => directionsChanged(),
+  kept: () => renderDirectionsKept(),
+});
 // What is drawn on the map by hand, above the drawings and under the job.
 const sketch = initSketch({
   map,
@@ -504,6 +512,7 @@ const fieldBook = initFieldBook({
     removeFile: (name) => drawings.removeFile(name),
   },
   sketches: sketch,
+  directions,
   before: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'].find((id) => map.getLayer(id)),
   gridPlacer: () => {
     // Only a job in its own coordinates or placed by hand: otherwise each file's own coordinate system places its points.
@@ -700,13 +709,161 @@ function rebuildLinework() {
   rebuildSurface();
 }
 
-/** The linework of every file shown, each built from its own points, in its own unit. */
+/** The linework of every file shown, each built from its own points, in its own unit, each line the way it runs. */
 function shownLinework(): Linework {
   return lineworkForFiles(
-    parts.map((part) => ({ points: partPoints(doc!, part), linestrings: part.source.linestrings, unit: unitOf(part.source.crs.distanceUnits).meters })),
+    parts.map((part) => ({
+      points: partPoints(doc!, part),
+      linestrings: part.source.linestrings,
+      unit: unitOf(part.source.crs.distanceUnits).meters,
+      reversed: directions.reversedIn(part.name),
+    })),
     library,
   );
 }
+
+/**
+ * A line was reversed, or put back, or the field book's directions arrived:
+ * draw the linework again. The figures are the same ones in the same order,
+ * so what is picked stays picked.
+ */
+function directionsChanged() {
+  if (!doc) return;
+  linework = shownLinework();
+  refreshLines();
+  setSelectedFilter();
+  renderTable();
+  if (showingDetail) renderDetail();
+  exportBox.refresh();
+}
+
+/** The file a figure was built from, by the name the directions know it by. */
+function fileOf(fig: LineFigure): string | undefined {
+  return partOf(parts, fig.nodes[0]?.index ?? -1)?.name;
+}
+
+/** The lines and areas given, as the directions name them. Offset lines go with the figure they run beside. */
+function lineRefs(figs: LineFigure[]): LineRef[] {
+  const seen = new Set<string>();
+  const refs: LineRef[] = [];
+  for (const fig of figs) {
+    const base = fig.offset ? linework!.figures[fig.offset.of] : fig;
+    const file = fileOf(base);
+    if (!file || seen.has(`${file}\n${base.key}`)) continue;
+    seen.add(`${file}\n${base.key}`);
+    refs.push({ file, key: base.key });
+  }
+  return refs;
+}
+
+/** Feature code without its string number: GR1 and GR2 are both GR. */
+const featureOf = (fig: LineFigure) => fig.def?.code ?? fig.code.replace(/\d+$/, '');
+
+/** Lines (or areas) of the same feature as `fig`, in every file shown: the ones a crew shot the same way. */
+function sameFeature(fig: LineFigure): LineFigure[] {
+  const area = isArea(fig);
+  const feature = featureOf(fig);
+  return (linework?.figures ?? []).filter((f) => !f.offset && isArea(f) === area && featureOf(f) === feature);
+}
+
+/** Which way a figure runs, in words: from its first point to its last, or round. */
+function runsHtml(fig: LineFigure): string {
+  const first = fig.nodes[0];
+  const last = fig.nodes[fig.nodes.length - 1];
+  const name = (n: { name: string } | undefined) => `<strong>${esc(n?.name || '(unnamed)')}</strong>`;
+  const round = fig.shape === 'rectangle' || fig.shape === 'circleEdge' || fig.shape === 'circleCenter' || fig.polygon || fig.closed;
+  if (!round) return fig.reversed ? `From ${name(last)} to ${name(first)}` : `From ${name(first)} to ${name(last)}`;
+  // Which way round, as seen on a map with north up: the sign of its area.
+  const ring = figureOutline(fig);
+  let twice = 0;
+  for (let i = 1; i < ring.length; i++) twice += ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1];
+  const way = twice > 0 ? 'Counterclockwise' : 'Clockwise';
+  return fig.shape === 'line' ? `${way}, from ${name(first)}` : way;
+}
+
+/** The Direction part of a line's or area's details: which way it runs, and the buttons that turn it round (HTML). */
+function directionHtml(fig: LineFigure): string {
+  const base = fig.offset ? linework!.figures[fig.offset.of] : fig;
+  const same = sameFeature(base);
+  const noun = isArea(base) ? 'area' : 'line';
+  const word = featureOf(base) || base.code;
+  const buttons = !directions.editable()
+    ? `<p class="group-note">Lines can be turned round on the field book's latest day.</p>`
+    : `<div class="dir-actions">
+        <button type="button" data-dir="one" title="Draw it the other way. The job file is unchanged.">${REVERSE_ICON}<span>Reverse${fig.offset ? ` ${esc(base.code)}` : ''}</span></button>
+        ${same.length > 1 ? `<button type="button" data-dir="feature" class="link" title="Turn round every ${esc(word)} ${noun} shown, each the other way from how it runs now">Reverse all ${same.length} ${esc(word)} ${noun}s</button>` : ''}
+      </div>`;
+  return `<details class="group dir-group" open>
+      <summary>Direction</summary>
+      <p class="dir-runs">${runsHtml(base)}${base.reversed ? `<span class="dir-turned">${REVERSE_ICON}reversed</span>` : '<span class="muted">, as measured</span>'}</p>
+      ${buttons}
+      <div class="dir-kept"></div>
+    </details>`;
+}
+
+/** Two arrows, one each way: a reversed line, and the buttons that reverse. */
+const REVERSE_ICON = '<svg class="ico dir-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13m-3-4 4 4-4 4M20 16H7m3-4-4 4 4 4" /></svg>';
+
+/** Whether directions changed here wait to be saved, and the buttons to save or drop them, wherever they're shown. */
+let directionsProblem = '';
+/** Just saved into the field book, and nothing changed since: say so. */
+let directionsSaved = false;
+function renderDirectionsKept() {
+  const kept = directions.keptBy();
+  let html = '';
+  if (directionsProblem) html = `<p class="error-text">${esc(directionsProblem)}</p>`;
+  else if (directionsSaved && !directions.dirty()) html = '<p class="muted">Saved to the field book.</p>';
+  if (directions.dirty()) {
+    if (kept === 'book')
+      html += `<p class="dir-unsaved"><span class="draw-unsaved">Line directions not saved yet.</span> <button type="button" data-dir="save" class="primary" ${directions.saving() ? 'disabled' : ''}>${directions.saving() ? 'Saving…' : 'Save to the field book'}</button> <button type="button" data-dir="discard" class="link">Discard changes</button></p>`;
+    else if (kept === 'visit') html += '<p class="muted">For this visit only: the field book\'s owner can save line directions into it.</p>';
+    else html += '<p class="muted">Kept on this device.</p>';
+  }
+  document.querySelectorAll<HTMLElement>('.dir-kept').forEach((el) => (el.innerHTML = html));
+}
+
+/** Turn the lines given round, or put them back as measured, and say so. */
+function changeDirections(how: 'toggle' | 'putBack', figs: LineFigure[]) {
+  directionsProblem = '';
+  directionsSaved = false;
+  const refs = lineRefs(figs);
+  if (how === 'toggle') directions.toggle(refs);
+  else directions.putBack(refs);
+  renderDirectionsKept();
+}
+
+// The buttons are drawn again with the list and the details: one listener for all of them.
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-dir]');
+  if (!b || !linework) return;
+  const picked = selectedLine !== undefined ? linework.figures[selectedLine] : undefined;
+  const base = picked && (picked.offset ? linework.figures[picked.offset.of] : picked);
+  switch (b.dataset.dir) {
+    case 'one':
+      if (base) changeDirections('toggle', [base]);
+      return;
+    case 'feature':
+      if (base) changeDirections('toggle', sameFeature(base));
+      return;
+    case 'listed':
+      return changeDirections('toggle', listedLines());
+    case 'put-back':
+      return changeDirections('putBack', listedLines().filter((f) => f.reversed));
+    case 'save':
+      void directions.save().then((problem) => {
+        directionsProblem = problem ?? '';
+        directionsSaved = !problem;
+        renderDirectionsKept();
+      });
+      return;
+    case 'discard':
+      directionsProblem = '';
+      directionsSaved = false;
+      directions.discard();
+      renderDirectionsKept();
+      return;
+  }
+});
 
 /** Build the surface again from the job's shots and linework as they now stand. */
 function rebuildSurface() {
@@ -751,7 +908,7 @@ map.on('click', (e) => {
     fieldBook.handleClick(e.point, TAP_TOLERANCE);
 });
 // Layers the cursor shows as tappable; the highlight is under the line itself.
-const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected');
+const TAPPABLE_LINES = LINE_LAYERS.filter((id) => id !== 'lines-selected' && id !== 'lines-arrows');
 for (const id of ['points-circle', ...TAPPABLE_LINES]) {
   map.on('mouseenter', id, () => !aligning && !placing && (map.getCanvas().style.cursor = 'pointer'));
   map.on('mouseleave', id, () => !aligning && !placing && (map.getCanvas().style.cursor = ''));
@@ -974,6 +1131,7 @@ let holdView = false;
 async function loadFile(file: File) {
   tried = file;
   if (isSketchFile(file.name)) return addSketch(file);
+  if (isDirectionsFile(file.name)) return addDirections(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
@@ -983,6 +1141,16 @@ async function loadFile(file: File) {
   const text = new TextDecoder().decode(bytes);
   if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
   else load(text, file.name, file.size);
+}
+
+/** A file of line directions dropped on the page: the lines it names are drawn the other way. */
+async function addDirections(file: File) {
+  try {
+    directions.importFile(parseDirections(await file.text()));
+    setStatus(`Line directions from ${esc(file.name)}: the lines it names are drawn the other way from how they were measured.`);
+  } catch (e) {
+    setStatus(`${esc(file.name)}: ${esc((e as Error).message)}`, true);
+  }
 }
 
 /** A sketch file dropped on the map: what is in it joins what is drawn here. */
@@ -1781,6 +1949,15 @@ $('#fxl-clear').addEventListener('click', async () => {
   useLibrary(undefined);
 });
 
+// Arrows along every line, to see at a glance which ones run the wrong way.
+const arrowsToggle = $<HTMLInputElement>('#arrows-toggle');
+arrowsToggle.checked = readPref('lineArrows') === 'true';
+lineMap.setAllArrows(arrowsToggle.checked);
+arrowsToggle.addEventListener('change', () => {
+  writePref('lineArrows', String(arrowsToggle.checked));
+  lineMap.setAllArrows(arrowsToggle.checked);
+});
+
 $<HTMLInputElement>('#lines-toggle').checked = showLines;
 $<HTMLInputElement>('#lines-toggle').addEventListener('change', (e) => {
   showLines = (e.target as HTMLInputElement).checked;
@@ -2292,6 +2469,7 @@ function renderTable() {
   });
   $('#points-table').hidden = featureKind !== 'points';
   $('#lines-table').hidden = featureKind !== 'lines';
+  $('#lines-tools').hidden = featureKind !== 'lines';
   $('#other-table').hidden = featureKind !== 'other';
   // Points are colored by their code or by how they were measured; lines and the rest by their own colors.
   $('#color-by').hidden = featureKind !== 'points';
@@ -2355,8 +2533,9 @@ function measuresOf(fig: LineFigure): Measures | undefined {
 function figureCell(fig: LineFigure, codeColor: (code: string) => string): string {
   const props = linework!.lines.features[fig.fid].properties;
   const color = lineMap.visibleColor(props.color ?? codeColor(props.code));
-  const about = [props.description, `${shapeName(fig)}, ${fig.nodes.length} point${fig.nodes.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-  return `<span class="line-swatch" style="background:${esc(color)}"></span>${esc(fig.code)}<span class="about">${esc(about)}</span>`;
+  const about = [props.description, `${shapeName(fig)}, ${fig.nodes.length} point${fig.nodes.length === 1 ? '' : 's'}`, fig.reversed ? 'reversed' : ''].filter(Boolean).join(' · ');
+  const turned = fig.reversed ? `<span class="dir-mark" title="Drawn the other way from how it was measured">${REVERSE_ICON}</span>` : '';
+  return `<span class="line-swatch" style="background:${esc(color)}"></span>${esc(fig.code)}${turned}<span class="about">${esc(about)}</span>`;
 }
 
 /** Rows of the job's figures, under each file's name when several files are shown. */
@@ -2374,9 +2553,37 @@ function figureRows(figs: LineFigure[], last: (fig: LineFigure) => string): stri
     .join('');
 }
 
+/** The lines the Lines list shows, as filtered. */
+function listedLines(): LineFigure[] {
+  return splitFigures(linework?.figures ?? []).lines.filter((fig) => !fig.offset && lineMatches(linework!.lines.features[fig.fid].properties, filters.lines));
+}
+
+/** Over the Lines list: reverse every line listed, or put the reversed ones back. */
+function renderLineTools(shownLines: LineFigure[]) {
+  const tools = $('#lines-tools');
+  const own = shownLines.filter((f) => !f.offset);
+  tools.hidden = featureKind !== 'lines' || !own.length;
+  if (tools.hidden) return;
+  const turned = own.filter((f) => f.reversed).length;
+  const filtered = !!filters.lines.trim();
+  tools.innerHTML = directions.editable()
+    ? `<div class="dir-actions">
+        <button type="button" data-dir="listed" title="Turn every line listed round, each the other way from how it runs now. The job files are unchanged.">${REVERSE_ICON}<span>${own.length === 1 ? (filtered ? 'Reverse this one' : 'Reverse the line') : filtered ? `Reverse these ${own.length}` : `Reverse all ${own.length} lines`}</span></button>
+        ${turned ? `<button type="button" data-dir="put-back" class="link">Put ${turned === own.length ? (turned === 1 ? 'it' : 'all') : turned} back as measured</button>` : ''}
+        ${turned ? `<span class="muted dir-count">${turned} reversed</span>` : ''}
+      </div>
+      <div class="dir-kept"></div>
+      <p class="muted dir-note">Posts, scallops and offset lines go by the way a line runs, on the map and on plans. The job files are unchanged.</p>`
+    : turned
+      ? `<p class="muted">${turned} reversed. Lines can be turned round on the field book's latest day.</p>`
+      : '';
+  renderDirectionsKept();
+}
+
 function renderLines(lines: LineFigure[]): number {
   const unit = shown();
   const shownLines = lines.filter((fig) => lineMatches(linework!.lines.features[fig.fid].properties, filters.lines));
+  renderLineTools(shownLines);
   $('#lines-table tbody').innerHTML = figureRows(shownLines, (fig) => {
     const m = measuresOf(fig);
     return `<td class="num">${m ? esc((m.length / unit.meters).toFixed(unit.meters === 1 ? 3 : 2)) : ''}</td>`;
@@ -2652,6 +2859,8 @@ function renderLineDetail(el: HTMLElement, line: LineFigure) {
   const area = isArea(line);
   const order = lineOrder(line.fid);
   const at = order.indexOf(line.fid);
+  // Which way it runs, in a line, with the button that turns it round; then its shape and lengths, and what the library and the crew say of it.
+  const groups = lineGroups(line, linework!, doc!.points, library, unit, doc!.crs.scaleFactor);
   el.innerHTML = `
     ${detailHead({
       back: from ? `‹ ${from.name}` : area ? '‹ Other' : '‹ Lines',
@@ -2662,8 +2871,10 @@ function renderLineDetail(el: HTMLElement, line: LineFigure) {
       noun: area ? 'area' : 'line',
       heading: `<span class="line-swatch" style="background:${esc(color)}"></span><span class="name">${esc(line.code)}</span>${props.description ? ` <span class="desc">${esc(props.description)}</span>` : ''}`,
     })}
-    ${groupsHtml(lineGroups(line, linework!, doc!.points, library, unit, doc!.crs.scaleFactor), unit)}
+    ${directionHtml(line)}
+    ${groupsHtml(groups, unit)}
   `;
+  renderDirectionsKept();
 }
 
 /** The panel's sticky top: back, position and stepping, then the heading (HTML). */
@@ -3619,5 +3830,6 @@ void api
 
 // Everything above is in place: open the field book the address names, if it names one.
 void fieldBook.start();
-// Outside a field book, what is drawn is kept on this device.
+// Outside a field book, what is drawn is kept on this device, and so are the lines turned round.
 if (!inBook) sketch.open('viewer', { editable: true });
+if (!inBook) directions.open('viewer', { editable: true, device: true });
