@@ -12,8 +12,8 @@ That's all. The first start takes a minute or two: it installs what the site run
 ```
 OpenFieldView is running.
 
-  On this computer:   http://localhost:8080
-  On your network:    http://192.168.1.28:8080
+  On this computer:   http://localhost:3210
+  On your network:    http://192.168.1.28:3210
 
   Admin sign-in:      admin@openfieldview.local
   Password:           k7m2-xq9d-4hjw   (until you set your own on the Account page)
@@ -92,7 +92,7 @@ To have it run with nobody signed in, make a task in Task Scheduler that runs at
 
 | Setting | What it does |
 | --- | --- |
-| `port` | The port the site is on: 8080 unless you change it. If something else is using it, the server takes the next free one and says so. |
+| `port` | The port the site is on: 3210 unless you change it. If something else is using it, the server takes the next free one and says so. |
 | `host` | `0.0.0.0` lets other computers open the site. `127.0.0.1` keeps it to this one. |
 | `adminEmail`, `adminPassword` | The admin account is made the first time someone signs in with these. |
 | `openBrowser` | `false` stops the browser opening at each start. |

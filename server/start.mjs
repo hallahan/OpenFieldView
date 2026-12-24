@@ -1,7 +1,7 @@
 // Runs OpenFieldView on a server of your own instead of on Cloudflare
 // (docs/own-server.md). On Windows, "OpenFieldView Server.cmd" runs this.
 //
-//   node server/start.mjs [--port 8080] [--data <folder>] [--no-browser] [--verbose]
+//   node server/start.mjs [--port 3210] [--data <folder>] [--no-browser] [--verbose]
 //
 // It is the same Worker as on Cloudflare (worker/index.ts), run by workerd,
 // the open-source Workers runtime that `wrangler dev` uses. The database is
@@ -22,6 +22,8 @@ import { fileService } from './files.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const say = (text = '') => console.log(text);
+/** The port the site is on unless the settings file or --port says otherwise. */
+const DEFAULT_PORT = 3210;
 
 /** Stop with a message a person can act on. The window stays open (the .cmd pauses). */
 function stop(message) {
@@ -40,7 +42,7 @@ function readArgs(argv) {
     else if (a === '--port') args.port = Number(argv[++i]);
     else if (a === '--data') args.data = argv[++i];
     else if (a === '--help' || a === '-h') {
-      say('node server/start.mjs [--port 8080] [--data <folder>] [--no-browser] [--verbose]\n\nSee docs/own-server.md.');
+      say('node server/start.mjs [--port 3210] [--data <folder>] [--no-browser] [--verbose]\n\nSee docs/own-server.md.');
       process.exit(0);
     } else stop(`"${a}" isn't an option. Try --help.`);
   }
@@ -66,7 +68,7 @@ function readSettings(file) {
   if (!existsSync(file)) {
     const made = {
       '//': 'Settings for this OpenFieldView server (docs/own-server.md). Restart the server after changing them.',
-      port: 8080,
+      port: DEFAULT_PORT,
       '// host': '0.0.0.0 lets other computers on the network open the site. 127.0.0.1 keeps it to this computer.',
       host: '0.0.0.0',
       '// admin': 'The admin account is made the first time someone signs in with these. After the admin sets a password of their own on the Account page, this one stops working.',
@@ -172,7 +174,7 @@ async function main() {
   const host = settings.host || '0.0.0.0';
 
   prepare();
-  const wanted = args.port || Number(settings.port) || 8080;
+  const wanted = args.port || Number(settings.port) || DEFAULT_PORT;
   const port = await findPort(wanted, host);
   const https = !!(settings.httpsCertPath && settings.httpsKeyPath);
 
