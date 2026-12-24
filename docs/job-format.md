@@ -129,6 +129,7 @@ note about it, added later.
 | 151 | `NTRIPDataSourceRecord` | `u8` 0, mount point, data format, solution, IP address (strings), `u16` port |
 | 155 | `AverageResiduals` | after an averaged point, see below |
 | 172 | `DeviceAxisOrientation` (VerticalTiltError) | after a point shot with the electronic bubble: `u8` 0, `u8` 1, pitch, roll (radians) |
+| 197 | `GNSSVerticalOffset` | after a GNSS shot: a note (usually empty), then the offset (`f64`, meters, negative is down) |
 | 173 | `TiltSensorCalibrationRecord` | not decoded |
 | 204 | `IMUCenteringAlignmentRecord` | not decoded |
 | 215–217 | `DisplacementModelsRecord`, `KinematicTransformationsRecord`, `ReferenceFrameTransformationsRecord` | 216 decoded |
@@ -214,6 +215,7 @@ the ground mark (**known**, matches JobXML to < 0.01 mm on every point):
    forward = *H* sin *p* cos *r*, right = *H* sin *r*, up = *H* cos *p* cos *r*;
    east = forward sin *a* + right cos *a*, north = forward cos *a* − right sin *a*.
    Without tilt, it's *H* straight down.
+6. Up by the shot's vertical offset (type 197), if it has one.
 
 ### Quality control (32, 33)
 
@@ -269,7 +271,8 @@ checked against its JobXML. Angles are radians, distances meters.
   and an empty one. The record is first written with face 1 alone and
   replaced (kind `0x2a31`) once face 2 has been read. The azimuth to the
   backsight is not stored (below).
-- **Target (135):** `u8` 0, name ("Target 2"), `u16` target number, `u8` 0,
+- **Target (135):** a note (empty, or "Old target values 5.550sft +10mm" once
+  edited more than once), name ("Target 2"), `u16` target number, `u8` 0,
   target height with the same three values after it as an instrument
   height, bytes not decoded (31 of them, none before Access 2025.10), `u32`
   prism type (1 VX/S Series MultiTrack, 9 S Series traverse), prism

@@ -138,6 +138,10 @@ function antenna(r: Element, records: RecordIndex): PropGroup {
     const measuredTo = equipment ? text_(equipment, 'AntennaMeasurementMethod') : '';
     if (measuredTo || method) props.push({ label: 'Measured to', value: [measuredTo, method && humanize(method)].filter(Boolean).join(', ') });
   }
+  // The point itself is this far above or below where the pole stood.
+  const above = child(r, 'GNSSVerticalOffset');
+  const offset = above && num(above, 'VerticalOffset');
+  if (offset) length(props, 'Vertical offset', offset);
   return { title: 'Antenna', props };
 }
 

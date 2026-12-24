@@ -352,6 +352,23 @@ describe('more of what a job holds', () => {
   const byName = new Map(doc.points.map((p) => [p.name, p]));
   const shown = (name: string, title: string) => Object.fromEntries((byName.get(name)!.observation.find((g) => g.title === title)?.props ?? []).map((p) => [p.label, p.value]));
 
+  it('moves a GNSS shot by the vertical offset noted with it', () => {
+    const shot = (offset?: Uint8Array[]) =>
+      parseJob(
+        sampleJob((add) => {
+          add(record(NEW, 0, 2, 150, point('culvert', [], 'TP', 11, 15, 4)));
+          add(record(CHILD, 150, 9, 151, new Bytes().u8(0).f64(DELTA[0]).f64(DELTA[1]).f64(DELTA[2]).u32(14).u32(16).u8(0).bytes));
+          offset?.forEach(add);
+          add(record(NEW, 0, 31, 153, new Bytes().u8(0).bytes));
+        }),
+      ).points.find((p) => p.name === 'culvert')!.coords.height!;
+    const down = record(NEW, 0, 197, 152, new Bytes().u8(0).f64(-0.6).bytes);
+    expect(shot([down]) - shot()).toBeCloseTo(-0.6, 9);
+    // Corrected later: the edit opens with a note of the old value.
+    const corrected = record(REPLACE, 152, 197, 154, new Bytes().str('Old value 0.600m').f64(-1.2).bytes);
+    expect(shot([down, corrected]) - shot()).toBeCloseTo(-1.2, 9);
+  });
+
   it('places a point measured without a base', () => {
     const p = byName.get('AUTO')!;
     expect(p.method).toBe('Gps single autonomous point');
@@ -586,6 +603,18 @@ describe('heights and prisms', () => {
 
   it('works out an instrument height measured up to a notch', () => {
     expect(Number(/<TheodoliteHeight>([^<]*)/.exec(xml)![1])).toBeCloseTo(Math.sqrt(1.5 ** 2 - 0.091 ** 2) + 0.158, 9);
+  });
+
+  it('reads a target height corrected later, past the note of the old one', () => {
+    const target = (note: string, height: number) =>
+      new Bytes().str(note).str('360').u16(1).u8(0).f64(height).zeros(18).u32(1).f64(0.01).u32(4).u32(3).zeros(1).u8(1, 0).f64(null).bytes;
+    const edited = jobToJxl(
+      sampleJob((add) => {
+        add(record(NEW, 0, 135, 212, target('', 2.1)));
+        add(record(REPLACE, 212, 135, 212, target('Modified 8:45:02 AM 3/2/2026\r\nOld target values 2.100m +10mm\r\n', 2.5)));
+      }),
+    );
+    expect(edited).toMatch(/<TargetHeight>2.5</);
   });
 
   it('corrects a steep shot for the shape of the prism, and keeps what was read', () => {

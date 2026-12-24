@@ -88,6 +88,7 @@ export const RecordType = {
   AverageResiduals: 155,
   Target: 135,
   BubbleTilt: 172,
+  GnssVerticalOffset: 197,
   KinematicTransformations: 216,
   Deleted: 1000,
   TargetChange: 1001,
@@ -228,6 +229,13 @@ export class Cursor {
     this.o = o;
     return this;
   }
+}
+
+/** What a record holds after the note it opens with: "Old target values 5.550sft +10mm" once edited, or most often nothing. */
+function afterNote(payload: Uint8Array): Cursor {
+  const c = new Cursor(payload);
+  c.str();
+  return c;
 }
 
 // ---------------------------------------------------------------- decoders
@@ -463,7 +471,7 @@ function decodeTarget(payload: Uint8Array): Target {
   // Name, target number, then the height. The prism constant is the double 27
   // bytes from the end: what lies between it and the height isn't decoded,
   // and is 31 bytes shorter before Trimble Access 2025.10.
-  const c = new Cursor(payload, 1);
+  const c = afterNote(payload);
   c.str();
   c.o += 3;
   const height = trueHeight(c);
@@ -503,7 +511,7 @@ interface Equipment {
 }
 
 function decodeEquipment(payload: Uint8Array): Equipment {
-  const c = new Cursor(payload, 1);
+  const c = afterNote(payload);
   const receiverType = c.str();
   c.str();
   const receiverSerial = c.str();
@@ -532,7 +540,7 @@ function decodeEquipment(payload: Uint8Array): Equipment {
 const ANTENNA_MEASUREMENTS: Record<number, string> = { 0: 'Corrected', 3: 'Raw' };
 
 function decodeAntenna(payload: Uint8Array) {
-  const c = new Cursor(payload, 1);
+  const c = afterNote(payload);
   const measuredHeight = c.f64();
   const type = c.u8();
   c.u8();
@@ -1132,8 +1140,9 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
         break;
       }
       case RecordType.Station: {
+        const c = afterNote(r.payload);
         x.open('StationRecord', attrs);
-        x.el('StationName', c.at(1).str());
+        x.el('StationName', c.str());
         x.el('TheodoliteHeight', trueHeight(c));
         // The instrument's record, then the atmosphere's.
         const atmosphere = c.at(c.o + 4).u32();
@@ -1433,6 +1442,11 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
   // A GNSS position with no base to measure from: autonomous, or a control point occupied over a VRS.
   const ecef = vector ? undefined : j.latestChild(r.id, RecordType.EcefPosition);
   const polar = j.latestChild(r.id, RecordType.Polar);
+  // The surveyor can note that the point is above or below where the pole stood:
+  // the bottom of a culvert, say, from the top of its headwall.
+  const below = vector || ecef ? nextOfType(j, r, RecordType.GnssVerticalOffset) : undefined;
+  // An offset corrected later replaces the record.
+  const verticalOffset = below && afterNote((j.byId.get(below.id) ?? below).payload).f64();
   // A measured point's position is worked out here, not stored.
   let measured = false;
 
@@ -1470,7 +1484,7 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
       const baseHeight = (reference && antennaHeight(j, reference.antenna)) ?? 0;
       const base = offset(mark, enuToEcef(mark[0], mark[1], 0, 0, baseHeight));
       const apc = offset(base, [v.dx, v.dy, v.dz]);
-      state.wgs84 = groundUnderAntenna(apc, height, v.attitude);
+      state.wgs84 = offsetUp(groundUnderAntenna(apc, height, v.attitude), verticalOffset);
       measured = true;
     }
   }
@@ -1488,7 +1502,7 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     // Like a vector, it ends at the antenna's phase center.
     const height = antennaHeight(j, antennaId);
     if (height !== undefined) {
-      state.wgs84 = groundUnderAntenna(ecefToGeodetic(p), height);
+      state.wgs84 = offsetUp(groundUnderAntenna(ecefToGeodetic(p), height), verticalOffset);
       measured = true;
     }
   }
@@ -1595,6 +1609,11 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     for (const tag of ['VCVxx', 'VCVxy', 'VCVxz', 'VCVyy', 'VCVyz', 'VCVzz']) x.el(tag, c.f64());
     x.el('UnitVariance', c.f64());
     x.close('QualityControl2');
+  }
+  if (verticalOffset) {
+    x.open('GNSSVerticalOffset');
+    x.el('VerticalOffset', verticalOffset);
+    x.close('GNSSVerticalOffset');
   }
   writeStakeout(x, j, r);
 
@@ -1773,6 +1792,11 @@ export function combinedScaleFactor(toGrid: proj4.Converter, lat: number, lon: n
   const n = A / Math.sqrt(1 - E2 * sin2);
   const r = Math.sqrt(m * n);
   return (k * r) / (r + h);
+}
+
+/** A position moved straight up by an offset in meters, or down when it is negative. */
+function offsetUp(p: Vec3, up = 0): Vec3 {
+  return [p[0], p[1], p[2] + up];
 }
 
 /** Ground mark to antenna phase center: measured height plus the antenna's offset. */
