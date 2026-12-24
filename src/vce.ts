@@ -22,6 +22,8 @@ import { combinedScaleFactor, Cursor, hexId, Xml } from './job';
 import { parseJxl, type JxlDocument, type ParseOptions } from './jxl';
 import { isZip, readZip } from './zip';
 
+const UTF8 = new TextDecoder();
+
 export class VceParseError extends Error {}
 
 /** One serialized object: its serial number, its class (short name) and its fields. */
@@ -112,7 +114,7 @@ class Reader {
       n |= (c & 0x7f) << shift;
       if (c < 0x80) break;
     }
-    const s = new TextDecoder().decode(this.b.subarray(this.o, this.o + n));
+    const s = UTF8.decode(this.b.subarray(this.o, this.o + n));
     this.o += n;
     return s;
   }

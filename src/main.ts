@@ -6,6 +6,7 @@ import { calibrationHtml } from './calibrationview';
 import { PRESETS } from './crs';
 import proj4 from 'proj4';
 import { applyPlaneAdjustment, currentEpoch, nad83ToWgs84, NAD83_TO_ITRF2020, removePlaneAdjustment, type Helmert, type PlaneAdjustment } from './datum';
+import { pointsToFrame } from './frame';
 import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type FeatureLibrary } from './fxl';
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
 import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
@@ -1027,17 +1028,9 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
   }),
 );
 
-/**
- * The points the map frames when a job opens: what was measured on it.
- * Keyed-in control can be kilometers away. With several files, each file's:
- * a points file is all keyed in, and all of it is framed.
- */
+/** The points the map frames when a job opens: what was measured on it (frame.ts). */
 function framedPoints(): JxlPoint[] {
-  return (doc ? parts : []).flatMap((part) => {
-    const located = partPoints(doc!, part).filter((p) => p.coords.mapLat !== undefined);
-    const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
-    return measured.length ? measured : located;
-  });
+  return pointsToFrame((doc ? parts : []).map((part) => partPoints(doc!, part)));
 }
 
 /**

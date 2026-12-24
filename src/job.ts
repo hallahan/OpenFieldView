@@ -25,6 +25,8 @@ import { applyPlaneAdjustment, removePlaneAdjustment } from './datum';
 import type { Geoid } from './geoid';
 import { parseJxl, type JxlDocument, type ParseOptions } from './jxl';
 
+const UTF8 = new TextDecoder();
+
 export class JobParseError extends Error {}
 
 const MAGIC = 'Trimble General Survey Journal';
@@ -213,7 +215,7 @@ export class Cursor {
   str() {
     let e = this.o;
     while (e < this.bytes.length && this.bytes[e] !== 0) e++;
-    const s = new TextDecoder().decode(this.bytes.subarray(this.o, e));
+    const s = UTF8.decode(this.bytes.subarray(this.o, e));
     this.o = e + 1;
     return s;
   }
