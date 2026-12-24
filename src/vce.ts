@@ -355,12 +355,17 @@ export function readCsib(bytes: Uint8Array): Csib {
   const falseNorthing = c.f64();
   const falseEasting = c.f64();
   const scale = c.f64();
-  c.o += 8 * 3 + 2 + 16; // a second scale, two zeros, a flag, two empty values
-  out.projectHeight = c.f64();
-  c.o += 8 + 3;
-  const parallel1 = c.f64();
-  const parallel2 = c.f64();
-  out.projection = { type: 'Lambert2Parallel', zone, centralLatitude, centralLongitude, falseNorthing, falseEasting, scale, parallel1, parallel2 };
+  c.o += 8 * 3; // a second scale, two zeros
+  // A project location, when one is set: a zero, two empty values, its height.
+  if (c.u8() === 1) {
+    c.o += 1 + 16;
+    out.projectHeight = c.f64();
+  }
+  c.o += 8 + 2;
+  const place = { zone, centralLatitude, centralLongitude, falseNorthing, falseEasting, scale };
+  // Two standard parallels, or none: the central latitude is the one, with a scale on it.
+  if (c.u8() === 2) out.projection = { type: 'Lambert2Parallel', ...place, parallel1: c.f64(), parallel2: c.f64() };
+  else out.projection = { type: 'Lambert1Parallel', ...place };
   if (c.u8() === 1) {
     c.str(); // "Geoid Grid"
     c.o += 1;
@@ -539,7 +544,7 @@ export function vceToJxl(v: VceFile, opts: VceOptions = {}): string {
     x.close('EllipsoidRecord');
   }
   const p = csib.projection;
-  if (p?.type === 'Lambert2Parallel') {
+  if (p?.type === 'Lambert2Parallel' || p?.type === 'Lambert1Parallel') {
     x.open('ProjectionRecord', { ID: '00000003' });
     x.open('Projection');
     x.el('Type', p.type);

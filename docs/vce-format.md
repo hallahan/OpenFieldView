@@ -208,7 +208,7 @@ coordinate system blob:
 | magic | `TNL CSIB`, then `f64` version (11.1) |
 | names | system, zone, … datum name, ellipsoid name: null-terminated, each followed by a zero byte. The spacing between varies, so the reader finds the ellipsoid by its axes |
 | ellipsoid | `f64` semi-major and semi-minor axes, then three datum translations |
-| projection | `u8` type (4 = Lambert two-parallel; others unseen), name, a zero byte, then central latitude, central longitude, false northing, false easting, scale, scale, 0, 0 (`f64`, radians), `u16`, two empty values, project height, 0, 3 bytes, parallel 1, parallel 2 |
+| projection | `u8` type (4 = Lambert two-parallel; others unseen), name, a zero byte, then central latitude, central longitude, false northing, false easting, scale, scale, 0, 0 (`f64`, radians); `u8` 1 if the project has a location, then a zero byte, two empty values and the project height; then 0 (`f64`), two zero bytes, `u8` number of standard parallels, and parallel 1 and parallel 2 if there are two. With one, the central latitude is the parallel and the scale applies on it |
 | geoid | `u8` 1 if present, then "Geoid Grid", model name (`GEOID18 (Conus)`) and file name (`g18us.ggf`) |
 | horizontal adjustment | `u8` 1 if present, name, then origin N, origin E, translation N, translation E, rotation (radians), scale |
 | vertical adjustment | `u8` 1 if present, name, then origin N, origin E, constant, slope N, slope E |

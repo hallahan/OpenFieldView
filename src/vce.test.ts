@@ -173,7 +173,8 @@ const RAD = Math.PI / 180;
 const NULL = 1e308;
 
 /** California zone 3 with a small site calibration, as TBC stores it. */
-function csib(): Uint8Array {
+/** `location`: the project has a location, with a height. `parallels`: standard parallels, 2 or 1. */
+function csib({ location = true, parallels = 2 } = {}): Uint8Array {
   const o = new Out();
   for (const c of 'TNL CSIB') o.u8(c.charCodeAt(0));
   o.f64(11.1);
@@ -199,17 +200,22 @@ function csib(): Uint8Array {
   o.u8(4);
   o.cstr('CSRN25 California zone 3');
   o.u8(0);
-  [36.5 * RAD, -120.5 * RAD, 500000, 2000000, 1, 1, 0, 0].forEach((v) => o.f64(v));
-  o.u16(1);
-  o.f64(NULL);
-  o.f64(NULL);
-  o.f64(3.96);
+  [36.5 * RAD, -120.5 * RAD, 500000, 2000000, parallels === 2 ? 1 : 0.9999, 1, 0, 0].forEach((v) => o.f64(v));
+  o.u8(location ? 1 : 0);
+  if (location) {
+    o.u8(0);
+    o.f64(NULL);
+    o.f64(NULL);
+    o.f64(3.96);
+  }
   o.f64(0);
   o.u8(0);
   o.u8(0);
-  o.u8(2);
-  o.f64((38 + 26 / 60) * RAD);
-  o.f64((37 + 4 / 60) * RAD);
+  o.u8(parallels);
+  if (parallels === 2) {
+    o.f64((38 + 26 / 60) * RAD);
+    o.f64((37 + 4 / 60) * RAD);
+  }
   o.u8(1);
   o.cstr('Geoid Grid');
   o.u8(0);
@@ -406,6 +412,18 @@ describe('VCE', () => {
     expect(c.geoid).toEqual({ name: 'GEOID18 (Conus)', file: 'g18us.ggf' });
     expect(c.horizontal).toMatchObject({ translationNorth: 0.1, translationEast: -0.05, scale: 1 });
     expect(c.vertical).toMatchObject({ constant: -0.04 });
+  });
+
+  it('reads the coordinate system of a project with no location, and one with a single parallel', () => {
+    const c = readCsib(csib({ location: false }));
+    expect(c.projection?.parallel1).toBeCloseTo((38 + 26 / 60) * RAD, 12);
+    expect(c.projection?.parallel2).toBeCloseTo((37 + 4 / 60) * RAD, 12);
+    expect(c.projectHeight).toBeUndefined();
+    expect(c.horizontal).toMatchObject({ translationNorth: 0.1 });
+
+    const one = readCsib(csib({ location: false, parallels: 1 }));
+    expect(one.projection).toMatchObject({ type: 'Lambert1Parallel', scale: 0.9999, falseEasting: 2000000 });
+    expect(one.geoid?.file).toBe('g18us.ggf');
   });
 
   it("gives each point TBC's coordinate, codes and attributes", async () => {
