@@ -16,7 +16,12 @@ import { drawingToDocument } from './c3d';
 import { datasheetToJxl, isDatasheet } from './datasheet';
 import { drawingInside, isDrawing, NAMED_DRAWING, readAnyDrawing, textOf } from './drawings';
 import { isGeoJson } from './geojson';
+import { logJob } from './gnssjxl';
+import { isGnssFile } from './gnsslogs';
+import { solveTogether } from './gnsspool';
 import { isLevelRun } from './level';
+import { rinexKind } from './rinex';
+import { isT04 } from './t04';
 import { isVce, readVce, vceToJxl } from './vce';
 import { isXls } from './xls';
 import { isXlsx, pointsSheet } from './xlsx';
@@ -52,8 +57,8 @@ export interface FileProjection {
   order?: CsvOrder;
 }
 
-/** Extensions of the files the map can draw points from: jobs, projects, lists, and the drawings that can hold points. */
-export const SURVEY_FILE = /\.(jxl|job|rw5|vce~?|vcl|asc|ds|csv|txt|xlsx?|dwg|xml)$/i;
+/** Names of the files the map can draw points from: jobs, projects, lists, GNSS logs, and the drawings that can hold points. */
+export const SURVEY_FILE = /^(?!.*_[a-z]n\.rnx$).*\.(jxl|job|rw5|vce~?|vcl|asc|ds|csv|txt|xlsx?|dwg|xml|t04|rnx|obs|\d\do)$/i;
 
 /**
  * True for a file that is only a list of points, as against a job: a points
@@ -83,6 +88,7 @@ export function unknownFile(name: string): string {
   return (
     `OpenFieldView doesn't read ${ext ? `.${ext} files` : 'this kind of file'} yet. ` +
     'It reads Trimble Access jobs (.job, .jxl), Trimble Business Center projects and exports (.vce, .vcl, .asc), Carlson raw files (.rw5), ' +
+    'GNSS logs (.t04 and RINEX), ' +
     'points files (.csv, .txt, .xlsx), NGS datasheets (.ds), level runs (.dat), drawings (.dwg, .dxf, .dgn), LandXML and Trimble road files (.xml, .rxl), ' +
     'and shapefile, KML, KMZ and GeoJSON layers. Report it, with the file if you can, so it can be added.'
   );
@@ -137,10 +143,14 @@ export async function worthKeeping(file: File): Promise<boolean> {
   } catch {
     return false;
   }
+  if (isGnssFile(file.name)) return isGnss(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
   return kindOf(file.name) !== 'other';
 }
 /** By name alone, whether a folder's file is worth that look. */
-export const mayKeep = (name: string): boolean => kindOf(name) !== 'other' || /\.(shx|dbf|prj|cpg|json|dat)$/i.test(name);
+export const mayKeep = (name: string): boolean => kindOf(name) !== 'other' || isGnssFile(name) || /\.(shx|dbf|prj|cpg|json|dat)$/i.test(name);
+
+/** A GNSS receiver's log, or the satellites' orbits that go with one: by what is in it, not its name. */
+export const isGnss = (bytes: Uint8Array): boolean => isT04(bytes) || rinexKind(textOf(bytes.subarray(0, 400))) !== undefined;
 
 /** Read any survey file, or the points of a drawing, and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
@@ -157,7 +167,10 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
     doc = drawingToDocument(await readAnyDrawing(bytes, name), { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: o.projection?.units });
   }
   else if (isVce(bytes)) doc = parseJxl(vceToJxl(await readVce(bytes), { jobName: name.replace(/\.(vce~?|vcl)$/i, '') }), {});
-  else {
+  else if (isGnss(bytes)) {
+    const logs = await solveTogether([{ id: name, name, bytes: async () => bytes.slice() }]);
+    doc = parseJxl(await logJob(logs, { jobName: name.replace(/\.[^.]*$/, ''), projection: o.projection, geoid: o.geoid }), {});
+  } else {
     const text = await surveyText(bytes, name);
     if (isLevelRun(text)) throw new Error('This is a level run: elevations with no positions, so there is nothing of it to put on the map.');
     if (isRw5(text)) {
@@ -180,6 +193,11 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
       if (!doc.crs.projection && doc.gridOnlyCount && o.projection) doc = parseJxl(text, { proj4: o.projection.proj4 });
     }
   }
+  return onMap(doc, o);
+}
+
+/** Work out where a survey's points go on the map. */
+export function onMap(doc: JxlDocument, o: Pick<ReadOptions, 'projection' | 'align' | 'epoch'>): JxlDocument {
   const projection = doc.crs.projection?.proj4 ?? o.projection?.proj4;
   if (doc.gridOnlyCount && projection && gridFitsProjection(doc.points, projection)) {
     try {

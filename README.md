@@ -1,6 +1,6 @@
 # OpenFieldView
 
-A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)), Trimble Business Center projects (`.vce`, see [docs/vce-format.md](docs/vce-format.md)), Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file or an Excel workbook (`.csv`, `.txt`, `.xlsx`), AutoCAD, Civil 3D and MicroStation drawings (`.dwg`, `.dxf`, `.dgn`), alignments (LandXML, `.rxl`) and shapefiles, and will grow to cover other data collector formats. [What it reads](#what-it-reads) lists them all.
+A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)), Trimble Business Center projects (`.vce`, see [docs/vce-format.md](docs/vce-format.md)), Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file or an Excel workbook (`.csv`, `.txt`, `.xlsx`), AutoCAD, Civil 3D and MicroStation drawings (`.dwg`, `.dxf`, `.dgn`), alignments (LandXML, `.rxl`), shapefiles and GNSS logs (RINEX, `.T04`, see [docs/t04-format.md](docs/t04-format.md)), and will grow to cover other data collector formats. [What it reads](#what-it-reads) lists them all.
 
 Try it at https://openfieldview.org/. The [docs](https://openfieldview.org/docs) explain every part of the app for the people who use it, and [Getting Started](https://openfieldview.org/docs/getting-started) walks through it in eleven steps; this README is the longer version, with how things work.
 
@@ -45,12 +45,15 @@ Files are always parsed in the browser. Only the files you add to a field book a
 | Points files | `.csv`, `.txt`, `.xlsx`, `.xls` | `src/csv.ts`, `src/xlsx.ts`, `src/xls.ts` |
 | AutoCAD, Civil 3D, MicroStation | `.dwg`, `.dxf`, `.dgn` | `src/dwg/`, `src/dxf.ts`, `src/dgn.ts` |
 | Alignments | LandXML `.xml`, Trimble road `.rxl` | `src/alignments.ts` |
+| GNSS logs | RINEX 2 and 3 observations `.26o`, `.obs`, `.rnx` with their orbits `.26n`, `.nav`; Trimble `.t04` | `src/rinex.ts`, `src/t04.ts` |
 | Shapefiles | `.shp` with its `.dbf` and `.prj`, or a `.zip` of them | `src/shp.ts` |
 | Map layers | `.kml`, `.kmz`, `.geojson` | `src/kml.ts`, `src/geojson.ts` |
 | Control and levels | NGS datasheet `.ds`, digital level `.dat` (M5) | `src/datasheet.ts`, `src/level.ts` |
 | Feature libraries, geoid models | `.fxl`, `.ggf` | `src/fxl.ts`, `src/geoid.ts` |
 
 What a file is comes from what is inside it, not from its name. When a whole folder is added to a field book, a file whose name could mean anything (`.txt`, `.xml`, `.zip`, `.xlsx`, `.dat`, `.json`) is kept only when there is something to draw or list in it.
+
+**GNSS logs** become a point each, at a position worked out in the browser from the satellite measurements in the log: usually within 1 to 2 ft in the open, and a few feet under trees. Add the daily file of a CORS station from the same day and the log is measured from that station instead, usually within half a foot; add a project or a points file that has the station's coordinates too, and in the open it is usually within 0.1 ft across and 0.3 ft in height. The point's details say which it was and how far off it may be. A `.T04` has the satellites' orbits in it; a RINEX file needs its navigation file (`.26n`) beside it, or a `.T04` of the same day. Nothing is sent anywhere. See [docs/t04-format.md](docs/t04-format.md#from-measurements-to-a-position).
 
 ## Field books
 

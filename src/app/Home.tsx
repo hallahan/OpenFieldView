@@ -26,6 +26,7 @@ const FORMATS: [string, string][] = [
   ['Road alignments', 'LandXML .rxl'],
   ['Esri shapefiles', '.shp'],
   ['Google Earth, GeoJSON', '.kml .kmz .geojson'],
+  ['GNSS logs', 'RINEX .t04'],
   ['Digital levels', '.dat'],
   ['NGS datasheets', '.ds'],
   ['Feature libraries', '.fxl'],

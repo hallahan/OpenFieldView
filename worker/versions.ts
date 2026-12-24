@@ -16,6 +16,9 @@ const KINDS: Record<string, Kind> = {
   txt: 'survey',
   xls: 'survey',
   xlsx: 'survey',
+  t04: 'survey',
+  rnx: 'survey',
+  obs: 'survey',
   kml: 'overlay',
   kmz: 'overlay',
   geojson: 'overlay',
@@ -38,6 +41,9 @@ const KINDS: Record<string, Kind> = {
 };
 
 export function kindOf(name: string): Kind {
+  // A RINEX log is named for its year (.26o); one of orbits (..._MN.rnx) goes with a log and isn't one.
+  if (/\.\d\do$/i.test(name)) return 'survey';
+  if (/_[a-z]n\.rnx$/i.test(name)) return 'other';
   return KINDS[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'other';
 }
 
@@ -82,8 +88,9 @@ const MIN_POINTS = 3;
  * that a longer list starts with, and still be a file of its own. A project
  * holds the points of every job imported into it, and two projects can import
  * the same job. Taken for the job saved again, it would hide the crew's file.
+ * A GNSS log is one point.
  */
-export const byNameOnly = (name: string) => /\.(csv|txt|xlsx?|ds|asc|vcl|vce~?)$/i.test(name);
+export const byNameOnly = (name: string) => /\.(csv|txt|xlsx?|ds|asc|vcl|vce~?|t04|rnx|obs|\d\do)$/i.test(name);
 
 export function decide(existing: Existing[], file: Incoming): Decision {
   const same = existing.find((e) => e.sha256 === file.sha256);

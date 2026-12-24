@@ -66,7 +66,10 @@ import {
 } from './placement';
 import { formatArea, formatProp, latLonDms, unitOf, unitWords, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
-import { isPointsFile, isUnknownText, surveyText, unknownFile } from './open';
+import { isGnss, isPointsFile, isUnknownText, onMap, surveyText, unknownFile } from './open';
+import { logJob, saysOf, why } from './gnssjxl';
+import { isGnssFile, LOG_FILE } from './gnsslogs';
+import { solveTogether } from './gnsspool';
 import { bundleShapefiles, isDrawing, NAMED_DRAWING, readAnyDrawing } from './drawings';
 import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import { mergeCredits } from './credits';
@@ -498,10 +501,10 @@ exportBox.connectAi(aiLayers);
 const fieldBook = initFieldBook({
   map,
   ai: aiLayers,
-  open: async (file, keepView) => {
+  open: async (file, keepView, size) => {
     holdView = !!keepView;
     try {
-      await loadFile(file);
+      await loadFile(file, size);
     } finally {
       holdView = false;
     }
@@ -1130,12 +1133,13 @@ let tried: File | undefined;
 /** Opening a file leaves the map where it is, rather than framing what's shown. */
 let holdView = false;
 
-async function loadFile(file: File) {
+async function loadFile(file: File, size = file.size) {
   tried = file;
   if (isSketchFile(file.name)) return addSketch(file);
   if (isDirectionsFile(file.name)) return addDirections(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
+  if (isGnss(bytes)) return loadLogs([file]);
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
   if (isVce(bytes)) return loadVce(bytes, file.name, file.size);
@@ -1149,7 +1153,38 @@ async function loadFile(file: File) {
   }
   if (isLevelRun(text)) showLevelRun(readLevelRun(text), file.name);
   else if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
-  else load(text, file.name, file.size);
+  else load(text, file.name, size);
+}
+
+/**
+ * GNSS logs, and the orbits that go with them: worked out together, as one
+ * job with a point for each log. With `job`, another file dropped with them is
+ * open, and they join it; its points may have the coordinates of a station.
+ */
+async function loadLogs(files: File[], job = false) {
+  const logs = files.filter((f) => LOG_FILE.test(f.name));
+  const name = logs.length === 1 ? logs[0].name : logs.length ? `${logs.length} GNSS logs` : files[0].name;
+  const size = files.reduce((n, f) => n + f.size, 0);
+  const say = (done: number, of: number) => setStatus(`Working out where ${logs.length > 1 ? 'the receivers' : 'the receiver'} stood: ${Math.round((100 * done) / of)}%…`);
+  say(0, 1);
+  try {
+    const solved = await solveTogether(files.map((f, i) => ({ id: String(i), name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })), say);
+    const others = job && loaded && lead ? [{ name: loaded.name, doc: lead }] : [];
+    const text = await logJob(solved, { jobName: name, projection: fieldBook.projection() ?? rw5Projection(), geoid: findGeoid, others });
+    if (!others.length) {
+      load(text, name, size);
+      statusNote.projected = logs.length === 1 && lead ? saysOf(lead) : '';
+      renderLoadStatus();
+    }
+    else {
+      setCompanions([{ id: 'logs', name, size, doc: onMap(parseJxl(text, {}), { align: alignToImagery, epoch: mapEpoch }) }], true);
+      refreshMap(true);
+    }
+    const lost = solved.flatMap((s) => (why(s) ? [`${s.name}: ${why(s)}`] : []));
+    if (lost.length) setStatus(lost.map(esc).join('<br>'), true);
+  } catch (e) {
+    setStatus(esc((e as Error).message), true);
+  }
 }
 
 /** A digital level's file has no positions to draw: what it leveled is said, beside the open job's elevations of the same points. */
@@ -1800,9 +1835,15 @@ async function openFiles(files: File[]) {
   // Shapefile parts with no .shp among them: opening one says what it is.
   if (!all.length) all.push(...files);
   const LAYER = /\.(kml|kmz|geojson|dxf|dgn|shp|rxl|xml|zip|dat)$/i;
-  const job = all.find((f) => !LAYER.test(f.name) && !/\.dwg$/i.test(f.name)) ?? all.find((f) => !LAYER.test(f.name)) ?? all[0];
-  for (const f of all) if (f !== job) await loadFile(f);
+  const logs = all.filter((f) => isGnssFile(f.name));
+  const rest = all.filter((f) => !logs.includes(f));
+  const job = rest.find((f) => !LAYER.test(f.name) && !/\.dwg$/i.test(f.name)) ?? rest.find((f) => !LAYER.test(f.name)) ?? rest[0];
+  for (const f of rest) if (f !== job) await loadFile(f);
+  // What is opened now takes the place of the logs dropped before.
+  if (logs.length || (job && !LAYER.test(job.name))) companions = [];
+  const before = loaded;
   if (job) await loadFile(job);
+  if (logs.length) await loadLogs(logs, loaded !== before);
 }
 
 /** Read the open file again after a change of units or column order, in the coordinate system it has now. */

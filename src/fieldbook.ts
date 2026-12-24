@@ -50,6 +50,9 @@ import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFold
 import { isPointsList, mayKeep, readSurvey, signatureOf, SURVEY_FILE, worthKeeping, type FileProjection } from './open';
 import { bundleShapefiles, DRAWING_FILE, NotADrawing, textOf } from './drawings';
 import { isGeoJson } from './geojson';
+import { logJob, saysOf, why } from './gnssjxl';
+import { BOOK_POSITIONS, isGnssFile, type Kept, LOG_FILE, ORBIT_FILE, parsePositions, serializePositions, solveMore, type LogFile, type SolvedLog } from './gnsslogs';
+import { solveTogether } from './gnsspool';
 import type { JxlPoint } from './jxl';
 import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import type { ShownFile } from './together';
@@ -74,9 +77,10 @@ export interface FieldBookHost {
    * Open a survey file in the viewer, in full: the lead, whose coordinate
    * system and units the page uses. The other files switched on are shown
    * with it (companions). `keepView`: leave the map where it is rather than
-   * framing the files, as when the one before it was switched off.
+   * framing the files, as when the one before it was switched off. `size`:
+   * of the file it stands for, when it was read into another.
    */
-  open(file: File, keepView?: boolean): Promise<void>;
+  open(file: File, keepView?: boolean, size?: number): Promise<void>;
   /** Close the open survey file. */
   close(): void;
   /**
@@ -263,6 +267,12 @@ export function initFieldBook(host: FieldBookHost) {
   const readProblems = new Map<number, string>();
   /** The geoid model a job named that this device doesn't have, by file id. */
   const noGeoid = new Map<number, string>();
+  /** The book's GNSS logs as worked out, all versions together; undefined until one is wanted. */
+  let solving: Promise<Kept> | undefined;
+  /** What came of it, once it's there: for the list of files. */
+  let solved: Kept | undefined;
+  /** How each log was placed and how well, by file id. */
+  const logSays = new Map<number, string>();
   /** The files a table of points was made for, or tried, on this visit. */
   const tabled = new Set<number>();
   let tabling = false;
@@ -450,6 +460,61 @@ export function initFieldBook(host: FieldBookHost) {
     return p;
   }
 
+  /** A survey file as it is read: itself, or for a GNSS log the job it was worked out into. */
+  const content = async (f: BookFile): Promise<File> => (LOG_FILE.test(f.name) ? new File([await logText(f)], f.name) : download(f));
+
+  // ---------------------------------------------------------------- GNSS logs
+
+  /** Where the book's logs were observed: as the book has it, or worked out now by its owner's page and saved for everyone. */
+  function solveBook(): Promise<Kept> {
+    solving ??= (async () => {
+      const files = [...new Map(view!.files.filter((f) => isGnssFile(f.name)).map((f) => [f.sha256, f])).values()];
+      const saved = view!.files.filter((f) => f.name === BOOK_POSITIONS).sort(byAge).pop();
+      const kept = saved ? parsePositions(await (await download(saved)).text()) : { files: [], logs: [] };
+      const missing = files.filter((f) => !kept.files.includes(f.sha256));
+      if (!missing.length || !owner()) return (solved = kept);
+      // Not kept for the visit, as other downloads are: a day of raw logs is hundreds of megabytes.
+      const bytes = async (f: BookFile) => {
+        const res = await fetch(fileUrl(view!.book.id, f.id), { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(`${f.name} couldn't be downloaded (${res.status}).`);
+        return new Uint8Array(await res.arrayBuffer());
+      };
+      const asked = files.map((f): LogFile => ({ id: f.sha256, name: f.name, bytes: () => bytes(f) }));
+      const say = (done: number, of: number) => note(`Working out where ${plural(missing.length, 'GNSS log')} ${missing.length === 1 ? 'was' : 'were'} observed: ${Math.round((100 * done) / of)}%`);
+      try {
+        solved = await solveMore(asked, kept, (some) => solveTogether(some, say));
+      } finally {
+        note('');
+      }
+      // Filed with the latest of the logs, so it doesn't make a day of its own.
+      const on = files.reduce((d, f) => (f.day > d ? f.day : d), '');
+      await saveIntoBook(new File([serializePositions(solved)], BOOK_POSITIONS, { type: 'application/json' }), on).catch(() => undefined);
+      return solved;
+    })();
+    solving.catch(() => (solving = undefined));
+    return solving;
+  }
+
+  const solvedLog = (f: BookFile): SolvedLog | undefined => solved?.logs.find((l) => l.id === f.sha256);
+
+  /** A log as a job of one point. The book's other files may have the coordinates of the station it was measured from. */
+  async function logText(f: BookFile): Promise<string> {
+    const { logs } = await solveBook();
+    const log = solvedLog(f);
+    if (!log) throw new Error("Its position hasn't been worked out yet. That's done when the owner of the field book opens it.");
+    const problem = why(log);
+    if (problem) throw new Error(problem);
+    const others: { name: string; doc: JxlDocument }[] = [];
+    if (log.ties.length) {
+      for (const e of entries.filter((x) => SURVEY_FILE.test(x.shown.name) && !LOG_FILE.test(x.shown.name) && !off.has(x.logicalId))) {
+        if (DRAWING_FILE.test(e.shown.name) || csvProblems.get(e.shown.id)) continue;
+        const doc = await readFile(e.shown);
+        if (doc) others.push({ name: e.shown.name, doc });
+      }
+    }
+    return logJob([log], { all: logs, jobName: f.name.replace(/\.[^.]*$/, ''), projection: projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 }, geoid: host.geoid, others });
+  }
+
   // ---------------------------------------------------------------- what's drawn
 
   /** Reads a .csv once to see whether it's a list of points, and says why if it isn't. */
@@ -457,7 +522,7 @@ export function initFieldBook(host: FieldBookHost) {
     let problem = csvProblems.get(f.id);
     if (problem === undefined) {
       try {
-        const file = await download(f);
+        const file = await content(f);
         await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, { projection });
         problem = '';
       } catch (err) {
@@ -532,8 +597,10 @@ export function initFieldBook(host: FieldBookHost) {
     await applyDirections();
     // Every survey file switched on is shown in full.
     const surveys: Entry[] = [];
+    // GNSS logs come last: working one out the first time takes a while, and the rest needn't wait.
+    const logs = entries.filter((e) => LOG_FILE.test(e.shown.name) && on(e));
     for (const e of entries) {
-      if (!SURVEY_FILE.test(e.shown.name) || !on(e)) continue;
+      if (!SURVEY_FILE.test(e.shown.name) || LOG_FILE.test(e.shown.name) || !on(e)) continue;
       // A drawing with no COGO points has nothing to list: it is a map layer and that's all.
       if (DRAWING_FILE.test(e.shown.name)) {
         if (!drawingsRead.get(e.shown.id)?.points) continue;
@@ -544,6 +611,7 @@ export function initFieldBook(host: FieldBookHost) {
     // One of them is opened in full, and the page takes its coordinate system and units: the one
     // open already, if it's still switched on, else the one from the latest day, the biggest if there
     // are several. A job says more than a list of points, so a points file leads only when there's no job.
+    if (!surveys.length) for (const e of logs) if (!(await csvProblem(e.shown)) && (await readFile(e.shown))) surveys.push(e);
     const lead =
       surveys.find((e) => e.shown.id === opened) ??
       [...surveys].sort((a, b) => pointsOnly(a) - pointsOnly(b) || b.shown.day.localeCompare(a.shown.day) || b.shown.size - a.shown.size)[0];
@@ -567,8 +635,20 @@ export function initFieldBook(host: FieldBookHost) {
       // Switching the lead off hands its part to another file: the map stays put, as for any other switch.
       const had = opened !== undefined;
       opened = lead.shown.id;
-      await host.open(await download(lead.shown), had);
+      await host.open(await content(lead.shown), had, lead.shown.size);
     } else host.companions(others, true);
+    const waiting = logs.filter((e) => !surveys.includes(e));
+    if (lead && waiting.length) {
+      renderFiles();
+      for (const e of waiting) {
+        if (await csvProblem(e.shown)) continue;
+        const doc = await readFile(e.shown);
+        if (!doc) continue;
+        others.push({ id: e.logicalId, name: e.shown.name, size: e.shown.size, doc });
+        shownSurveys.add(e.logicalId);
+      }
+      host.companions(others, true);
+    }
     renderFiles();
     await compare();
     void keepPointTables();
@@ -604,15 +684,17 @@ export function initFieldBook(host: FieldBookHost) {
     if (!p) {
       p = (async () => {
         try {
-          const file = await download(f);
+          const file = await content(f);
           noGeoid.delete(f.id);
-          return await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, {
+          const doc = await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name, {
             projection,
             align: host.alignToImagery(),
             epoch: host.epoch,
             geoid: host.geoid,
             missing: (geoid) => noGeoid.set(f.id, geoid),
           });
+          if (LOG_FILE.test(f.name)) logSays.set(f.id, saysOf(doc));
+          return doc;
         } catch (err) {
           readProblems.set(f.id, (err as Error).message);
           return undefined;
@@ -648,7 +730,7 @@ export function initFieldBook(host: FieldBookHost) {
       for (const f of waiting) {
         tabled.add(f.id);
         try {
-          await download(f);
+          if (!LOG_FILE.test(f.name)) await download(f);
         } catch {
           // Not reachable just now, which says nothing about what the file holds.
           continue;
@@ -1044,7 +1126,7 @@ export function initFieldBook(host: FieldBookHost) {
     // Notes in a .txt, or a report in .xml, are no less welcome than a photo: nothing is wrong with them.
     const plain = !!read?.other || (!!unread && /\.txt$/i.test(f.name));
     const meta = [
-      unread ? 'File' : run ? 'Level run' : /\.(csv|txt|xlsx?)$/i.test(f.name) ? 'Points file' : /\.ds$/i.test(f.name) ? 'NGS datasheet' : /\.(vce~?|vcl|asc)$/i.test(f.name) ? 'Business Center' : read?.what ? read.what : sketch ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File'),
+      ORBIT_FILE.test(f.name) ? 'Satellite orbits' : f.name === BOOK_POSITIONS ? 'Positions of GNSS logs' : unread ? 'File' : run ? 'Level run' : LOG_FILE.test(f.name) ? 'GNSS log' : /\.(csv|txt|xlsx?)$/i.test(f.name) ? 'Points file' : /\.ds$/i.test(f.name) ? 'NGS datasheet' : /\.(vce~?|vcl|asc)$/i.test(f.name) ? 'Business Center' : read?.what ? read.what : sketch ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File'),
       e.versions.length > 1 ? `version ${n} of ${e.versions.length}` : '',
       formatBytes(f.size),
       `uploaded ${shortDay(f.day)}`,
@@ -1054,6 +1136,10 @@ export function initFieldBook(host: FieldBookHost) {
     const stored =
       f.kind === 'library' || f.kind === 'geoid'
         ? 'Used for the job files in this field book.'
+        : ORBIT_FILE.test(f.name)
+          ? 'Used for the GNSS logs in this field book.'
+        : f.name === BOOK_POSITIONS
+          ? "Where this field book's GNSS logs were observed, worked out from the logs. It saves everyone else fetching them."
         : turned
           ? turned.unreadable
             ? `Not used: ${esc(turned.unreadable)}`
@@ -1076,7 +1162,7 @@ export function initFieldBook(host: FieldBookHost) {
               ]
                 .filter(Boolean)
                 .join(' ')
-            : '';
+            : esc(logSays.get(f.id) ?? '');
     const others = entries.filter((o) => o !== e && o.shown.kind === f.kind && o.shown.kind !== 'photo');
     return `<li class="book-file" data-id="${e.logicalId}">
       <div class="bf-row">
@@ -1386,12 +1472,12 @@ export function initFieldBook(host: FieldBookHost) {
     renderSaved();
   }
 
-  /** Upload a file the page made into the book, on today's date, and read the book again. The file as it is now in the book, if it is. */
-  async function saveIntoBook(file: File): Promise<Entry | undefined> {
+  /** Upload a file the page made into the book, on today's date unless told another, and read the book again. The file as it is now in the book, if it is. */
+  async function saveIntoBook(file: File, on = localDay()): Promise<Entry | undefined> {
     if (!view || !owner()) throw new Error('Only the owner of a field book can save into it.');
     const book = view.book;
     try {
-      const plan = await api.planUpload(book.id, localDay(), [{ name: file.name, size: file.size, sha256: await sha256Hex(await file.arrayBuffer()) }]);
+      const plan = await api.planUpload(book.id, on, [{ name: file.name, size: file.size, sha256: await sha256Hex(await file.arrayBuffer()) }]);
       const fileId = plan.files[0]?.fileId;
       if (fileId != null) await sendFile(book.id, fileId, file);
     } catch (e) {

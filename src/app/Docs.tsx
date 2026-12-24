@@ -240,6 +240,16 @@ const SECTIONS: Section[] = [
             </tr>
             <tr>
               <td>
+                GNSS logs: Trimble <code>.t04</code>, RINEX <code>.26o</code> <code>.obs</code> <code>.rnx</code>
+              </td>
+              <td>
+                A point where the receiver stood, worked out from the log itself: usually within 1 to 2 ft in the open. Add a CORS station's file of the same day, and a
+                project with the station's coordinates, for a better one. The point's details say how it was placed and how far off it may be. A RINEX file needs its
+                navigation file (.26n) with it.
+              </td>
+            </tr>
+            <tr>
+              <td>
                 Digital level <code>.dat</code>
               </td>
               <td>

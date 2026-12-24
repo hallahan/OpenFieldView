@@ -1,0 +1,260 @@
+// GNSS logs dropped on the page or kept in a field book, taken together: each
+// is read, positioned from its own readings, and tied to the logs of a
+// station that ran all day beside it. What comes out is plain data, so a
+// field book can keep it between visits, and the work can be done off the
+// page's own thread (gnsswork.ts).
+
+import type { Ecef, GnssLog, Orbit } from './gnss';
+import { baseline, commonEpochs, pointPosition, type Position, roughPosition, orbitTable } from './gnsspos';
+import { readRinex, readRinexOrbits, rinexKind } from './rinex';
+import { isT04, readT04 } from './t04';
+
+/** Logs a position is worked out for, by name: Trimble's T04 and RINEX observation files. */
+export const LOG_FILE = /^(?!.*_[a-z]n\.rnx$).*\.(t04|rnx|obs|\d\do)$/i;
+/** The satellites' orbits that go with a RINEX file: brdc1210.26n, or ..._MN.rnx. */
+export const ORBIT_FILE = /(\.(nav|\d\d[nlcp])|_[a-z]n\.rnx)$/i;
+export const isGnssFile = (name: string) => LOG_FILE.test(name) || ORBIT_FILE.test(name);
+
+/** What a log says of itself, without the readings. */
+export type LogFacts = Omit<GnssLog, 'epochs' | 'orbits'>;
+
+/** From a station's antenna to the log's, and how good that is. */
+export interface TieTo {
+  /** The station's log, by its id. */
+  base: string;
+  vector: Ecef;
+  km: number;
+  position: Position;
+}
+
+export interface SolvedLog {
+  /** Tells the file from others: its hash in a field book. */
+  id: string;
+  name: string;
+  facts?: LogFacts;
+  /** The antenna, from the log's own readings, in WGS84 at the time of the log. */
+  alone?: Position;
+  ties: TieTo[];
+  /** Where the antenna was by the file, or by one epoch's code when the file doesn't say. */
+  rough?: { at: Ecef; from: string };
+  /** Why the file couldn't be read. */
+  problem?: string;
+  /** No orbits of its satellites were at hand. */
+  noOrbits?: boolean;
+}
+
+export interface ReadLog {
+  name: string;
+  log?: GnssLog;
+  orbits: Orbit[];
+  problem?: string;
+}
+
+/** The pieces of the work, each a message a worker can take. */
+export type Job =
+  | { kind: 'read'; name: string; bytes: Uint8Array }
+  | { kind: 'alone'; log: GnssLog; orbits: Orbit[] }
+  | { kind: 'tie'; log: GnssLog; other: GnssLog; at: Ecef; orbits: Orbit[] };
+export interface Answers {
+  read: ReadLog;
+  alone: { position?: Position; rough?: Ecef };
+  tie: Position | undefined;
+}
+export type Run = <K extends Job['kind']>(job: Extract<Job, { kind: K }>) => Promise<Answers[K]>;
+
+const latin1 = new TextDecoder('latin1');
+
+export function readLog(name: string, bytes: Uint8Array): ReadLog {
+  try {
+    if (isT04(bytes)) {
+      const log = readT04(bytes);
+      return { name, log, orbits: log.orbits };
+    }
+    const kind = rinexKind(latin1.decode(bytes.subarray(0, 400)));
+    if (kind === 'orbits') return { name, orbits: readRinexOrbits(latin1.decode(bytes)) };
+    if (kind === 'observations') return { name, log: readRinex(latin1.decode(bytes)), orbits: [] };
+    return {
+      name,
+      orbits: [],
+      problem:
+        kind === 'compact'
+          ? "This is a RINEX file in its compact form (Hatanaka), which OpenFieldView doesn't read yet. Expand it to a plain RINEX file first."
+          : /\.t04$/i.test(name)
+            ? "This T04 file isn't one OpenFieldView can read. Convert it to RINEX and add that."
+            : "This isn't a RINEX file OpenFieldView can read.",
+    };
+  } catch (e) {
+    return { name, orbits: [], problem: (e as Error).message };
+  }
+}
+
+export function doJob(job: Job): Answers[Job['kind']] {
+  switch (job.kind) {
+    case 'read':
+      return readLog(job.name, job.bytes);
+    case 'alone':
+      return { position: pointPosition(job.log, job.orbits), rough: job.log.approx ? undefined : roughPosition(job.log, orbitTable(job.orbits)) };
+    case 'tie':
+      return baseline(job.log, job.other, job.at, job.orbits);
+  }
+}
+
+/** The work done right here, for tests and where there are no workers. */
+export const inline: Run = async (job) => doJob(job) as never;
+
+/** Broadcast orbits are good for two hours either side, Galileo's for four. */
+const ORBIT_REACH = 4 * 3600;
+/** A station has to have run this long for its own position to be worth measuring from. */
+const LONG = 4 * 3600;
+/** A tie needs this many epochs in common, and no more distance than this: past it the air differs too much. */
+const COMMON = 30;
+const FAR = 80_000;
+/** The nearest few stations are enough. */
+const TIES = 2;
+
+/** An adjustment that really found a position, rather than handing back where it started. */
+const found = (p: Position | undefined): p is Position => !!p && p.epochs >= 3 && p.formal.across < 3;
+
+export interface LogFile {
+  id: string;
+  name: string;
+  bytes: () => Promise<Uint8Array>;
+}
+
+/** Do `work` on each, a few at a time: raw files are megabytes, and there can be a hundred. */
+async function inTurn<T, R>(items: T[], work: (item: T, i: number) => Promise<R>, most = 8): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const one = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await work(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(most, items.length) }, one));
+  return out;
+}
+
+/** Read and position a set of logs together. `step` hears how far it is. */
+export async function solveLogs(files: LogFile[], run: Run = inline, step: (done: number, of: number) => void = () => {}): Promise<SolvedLog[]> {
+  let done = 0;
+  let of = files.length * 2;
+  const tick = () => step(++done, of);
+  const read = await inTurn(files, async (f) => {
+    const r = await f.bytes().then(
+      (bytes) => run<'read'>({ kind: 'read', name: f.name, bytes }),
+      (e): ReadLog => ({ name: f.name, orbits: [], problem: (e as Error).message }),
+    );
+    tick();
+    return { ...r, id: f.id };
+  });
+  // Every receiver hears the same orbits: one file's do for another's readings.
+  const orbits = new Map<string, Orbit>();
+  for (const r of read) for (const o of r.orbits) orbits.set(`${o.sat}${o.pair ?? ''}@${o.toe}`, o);
+  const around = (log: GnssLog) => [...orbits.values()].filter((o) => o.toe > log.start! - ORBIT_REACH && o.toe < log.end! + ORBIT_REACH);
+
+  const logs = read.filter((r) => r.log || r.problem);
+  of = files.length + logs.length * 2;
+  const solved = await inTurn(logs, async ({ id, name, log, problem }): Promise<SolvedLog> => {
+    if (!log) {
+      tick();
+      return { id, name, ties: [], problem };
+    }
+    const { epochs: _, orbits: __, ...facts } = log;
+    const near = around(log);
+    const answer = near.length ? await run<'alone'>({ kind: 'alone', log: { ...log, orbits: [] }, orbits: near }) : {};
+    tick();
+    return {
+      id,
+      name,
+      facts,
+      alone: found(answer.position) ? answer.position : undefined,
+      ties: [],
+      rough: log.approx ? { at: log.approx.at, from: log.approx.from } : answer.rough && { at: answer.rough, from: "the satellites' codes alone" },
+      ...(near.length ? {} : { noOrbits: true }),
+    };
+  });
+
+  await inTurn(solved, async (s, i) => {
+    const log = logs[i].log;
+    if (log && s.alone && !moved(s)) {
+      const stations = solved
+        .flatMap((b, j) => (j !== i && b.alone && !moved(b) && canStation(b, s) ? [{ b, other: logs[j].log!, m: Math.hypot(...minus(b.alone.at, s.alone!.at)) }] : []))
+        .filter(({ other, m }) => m < FAR && commonEpochs(log, other) >= COMMON)
+        .sort((x, y) => x.m - y.m)
+        .slice(0, TIES);
+      for (const { b, other, m } of stations) {
+        const within = other.epochs.filter((e) => e.t > log.start! - 60 && e.t < log.end! + 60);
+        const position = await run<'tie'>({ kind: 'tie', log: { ...log, orbits: [] }, other: { ...other, epochs: within, orbits: [] }, at: b.alone!.at, orbits: around(log) });
+        // A tie that disagrees with the log's own position by meters has gone wrong somewhere.
+        if (found(position) && Math.hypot(...minus(position.at, s.alone.at)) < 10) s.ties.push({ base: b.id, vector: minus(position.at, b.alone!.at), km: m / 1000, position });
+      }
+    }
+    tick();
+  });
+  return solved;
+}
+
+export const minus = (a: Ecef, b: Ecef): Ecef => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const lasted = (s: SolvedLog) => (s.facts?.end ?? 0) - (s.facts?.start ?? 0);
+/** A log long enough that the station's own position is good. */
+export const isStation = (s: SolvedLog) => lasted(s) >= LONG;
+/** Whether `b` ran long enough, at the time of `s`, to measure it from. */
+export const canStation = (b: SolvedLog, s: SolvedLog) =>
+  isStation(b) && !!s.facts && lasted(s) * 2 < lasted(b) && b.facts!.start! < s.facts.end! && b.facts!.end! > s.facts.start!;
+/** Most of the log doesn't agree with one place: the receiver was carried or driven. */
+export const moved = (s: SolvedLog) => !!s.alone && s.alone.epochs < s.alone.offered * 0.6;
+
+// ------------------------------------------------------------- kept in a field book
+
+/**
+ * The file a field book keeps its logs' positions in. Its owner's page works
+ * them out once and saves them, so nobody else has to fetch the raw logs,
+ * megabytes each, to see where they were observed.
+ */
+export const BOOK_POSITIONS = 'GNSS positions.json';
+/** Raised when the arithmetic gets better, so a book's logs are worked out afresh. */
+const VERSION = 1;
+
+export interface Kept {
+  /** Hashes of the files taken together, orbits included. */
+  files: string[];
+  logs: SolvedLog[];
+}
+
+export function serializePositions(kept: Kept): string {
+  return JSON.stringify({
+    openfieldview: 'gnss positions',
+    version: VERSION,
+    about: "Where this field book's GNSS logs were observed, worked out by OpenFieldView from the logs. Positions are earth-centered meters, WGS84 at the time of each log, of the antenna's phase center.",
+    ...kept,
+  });
+}
+
+/** Read the file back; empty for one that isn't it, or was made by earlier arithmetic. */
+export function parsePositions(text: string): Kept {
+  try {
+    const d = JSON.parse(text) as Kept & { openfieldview?: string; version?: number };
+    if (d.openfieldview === 'gnss positions' && d.version === VERSION && Array.isArray(d.files) && Array.isArray(d.logs)) return { files: d.files, logs: d.logs };
+  } catch {
+    // Not JSON: worked out again.
+  }
+  return { files: [], logs: [] };
+}
+
+/** What still has to be read when `files` is what there is now and `kept` what was worked out before. */
+export async function solveMore(files: LogFile[], kept: Kept, solve: (files: LogFile[]) => Promise<SolvedLog[]>): Promise<Kept> {
+  const here = new Set(files.map((f) => f.id));
+  const before = kept.logs.filter((l) => here.has(l.id));
+  const fresh = files.filter((f) => !kept.files.includes(f.id));
+  const all = { files: files.map((f) => f.id) };
+  if (!fresh.length) return { ...all, logs: before };
+  if (!before.length) return { ...all, logs: await solve(files) };
+  const logs = await solve(fresh);
+  // A new station, or new orbits, can place the logs already there better.
+  if (fresh.some((f) => ORBIT_FILE.test(f.name)) || logs.some(isStation)) return { ...all, logs: await solve(files) };
+  // And a station already there can place the new ones.
+  const stations = new Set(before.filter((b) => logs.some((s) => canStation(b, s))).map((b) => b.id));
+  const again = stations.size ? (await solve([...fresh, ...files.filter((f) => stations.has(f.id))])).filter((l) => !stations.has(l.id)) : logs;
+  return { ...all, logs: [...before, ...again] };
+}

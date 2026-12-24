@@ -1,0 +1,304 @@
+// GNSS logs as JobXML: one point for each, where its receiver stood, with how
+// the position was worked out and how far off it may be. Of the ways
+// gnsslogs.ts found, the surest is taken: from a station the field book has
+// coordinates for, from a station by its own day of data, from the log alone,
+// or where the receiver thought it was.
+
+import proj4 from 'proj4';
+import { attribute } from './asc';
+import { PRESETS } from './crs';
+import { currentEpoch, nad83ToWgs84, toEcef, toGeodetic, wgs84ToNad83 } from './datum';
+import type { Geoid } from './geoid';
+import { withTiles } from './geoidtiles';
+import { type Ecef, gpsToDate } from './gnss';
+import { isStation, moved, minus, type SolvedLog, type TieTo } from './gnsslogs';
+import { Xml } from './job';
+import type { JxlDocument } from './jxl';
+
+const FT = 3937 / 1200;
+
+/** How far off a position may be, meters: nine in ten logs did better than this against surveyed marks. */
+export interface Expected {
+  across: number;
+  height: number;
+}
+
+export interface Placed {
+  /** The antenna's phase center, in WGS84 at the time of the log. */
+  at: Ecef;
+  expected: Expected;
+  how: string;
+  /** What it was measured from. */
+  station?: string;
+}
+
+/** A mark's published or surveyed position, from another file of the field book. */
+export interface KnownMark {
+  lat: number;
+  lon: number;
+  /** Ellipsoid height, meters. */
+  height?: number;
+  /** NAD83 rather than WGS84. */
+  nad83: boolean;
+  file: string;
+}
+/** By name, upper case. */
+export type KnownMarks = Map<string, KnownMark>;
+
+const both = (a: Expected, b: Expected): Expected => ({ across: Math.hypot(a.across, b.across), height: Math.hypot(a.height, b.height) });
+
+/** A log on its own. Noisy code, as under trees, makes it worse; hours of it make it better. */
+function aloneError(s: SolvedLog): Expected {
+  const p = s.alone!;
+  const noise = Math.max(1, p.codeRms / 0.5);
+  // Epochs are kept 15 seconds apart, or as far apart as they were logged.
+  const time = Math.min(1, Math.max(0.4, Math.sqrt(7200 / Math.max(1, p.epochs * Math.max(15, s.facts!.interval ?? 0)))));
+  return both({ across: 0.45 * noise * time, height: 0.45 * noise ** 1.5 * time }, { across: 4 * p.formal.across, height: 5 * p.formal.height });
+}
+
+/** Between a log and a station: centimeters once the phase counts are known to be whole. */
+function tieError(t: TieTo): Expected {
+  const { formal, fixed } = t.position;
+  return fixed
+    ? { across: Math.max(0.03, 12 * formal.across), height: Math.max(0.08, 6 * formal.height) }
+    : { across: Math.max(0.05, 12 * formal.across), height: Math.max(0.12, 6 * formal.height) };
+}
+
+const epochOf = (s: SolvedLog) => currentEpoch(gpsToDate(s.facts!.start!));
+const markName = (s: SolvedLog) => s.facts?.marker || s.name.replace(/\.[^.]*$/, '');
+/** Names a station may go by in the field book: its marker's, or the four letters its files start with. */
+export const stationNames = (s: SolvedLog): string[] => [...new Set([markName(s), ...(/^[a-z0-9]{4}\d{3}[a-x0-9]\./i.test(s.name) ? [s.name.slice(0, 4)] : [])].map((n) => n.trim().toUpperCase()))];
+
+/** The phase center of the usual choke ring antenna, above its reference point. */
+const CHOKE_RING = 0.05;
+/** From the mark up to the antenna's phase center. */
+const above = (s: SolvedLog) => (s.facts!.antennaHeight ?? 0) + (s.facts!.phaseCenter ?? (s.facts!.antennaHeight === undefined ? 0 : CHOKE_RING));
+
+/** A station's antenna by the field book's coordinates for its mark, if they are for this station: its own data says so too. */
+function knownAntenna(s: SolvedLog, known: KnownMarks): { at: Ecef; mark: KnownMark; name: string } | undefined {
+  if (!s.alone || s.facts!.antennaHeight === undefined) return undefined;
+  const own = toGeodetic(...s.alone.at);
+  for (const name of stationNames(s)) {
+    const mark = known.get(name);
+    if (!mark) continue;
+    const g = mark.nad83 ? nad83ToWgs84(mark.lat, mark.lon, mark.height ?? 0, epochOf(s)) : { lat: mark.lat, lon: mark.lon, height: mark.height ?? 0 };
+    const height = mark.height === undefined ? own.height : g.height + above(s);
+    const at = toEcef(g.lat, g.lon, height);
+    if (Math.hypot(...minus(at, s.alone.at)) < 1.5) return { at, mark, name };
+  }
+  return undefined;
+}
+
+/** Where the log's antenna was, by the surest way there is. */
+export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = new Map()): Placed | undefined {
+  const ways: Placed[] = [];
+  for (const t of s.ties) {
+    const base = all.find((b) => b.id === t.base);
+    if (!base?.alone) continue;
+    const from = (at: Ecef): Ecef => [at[0] + t.vector[0], at[1] + t.vector[1], at[2] + t.vector[2]];
+    const mark = knownAntenna(base, known);
+    const station = `${mark?.name ?? stationNames(base).at(-1)}, ${t.km.toFixed(t.km < 10 ? 1 : 0)} km away (${base.name})`;
+    if (mark) ways.push({ at: from(mark.at), expected: both(tieError(t), mark.mark.height === undefined ? { across: 0, height: 0.3 } : { across: 0, height: 0 }), how: `measured from station ${mark.name}, at its coordinates in ${mark.mark.file}`, station });
+    ways.push({ at: from(base.alone.at), expected: both(tieError(t), both(aloneError(base), { across: 0, height: 0.1 })), how: `measured from station ${station.split(',')[0]}, placed by its own data`, station });
+  }
+  if (s.alone) ways.push({ at: s.alone.at, expected: aloneError(s), how: "from the log's own code and phase, with the satellites' broadcast orbits" });
+  ways.sort((a, b) => a.expected.across - b.expected.across);
+  if (ways.length) return ways[0];
+  if (s.rough) return { at: s.rough.at, expected: { across: 3, height: 10 }, how: `as given by ${s.rough.from}` };
+  return undefined;
+}
+
+/** The marks among other files' points that logs' stations go by. */
+export function knownMarks(names: Set<string>, docs: { name: string; doc: JxlDocument }[], geoid?: Geoid): KnownMarks {
+  const known: KnownMarks = new Map();
+  for (const { name: file, doc } of docs) {
+    for (const p of doc.points) {
+      const key = p.name.trim().toUpperCase();
+      const c = p.coords;
+      if (p.deleted || !names.has(key) || c.lat === undefined || c.lon === undefined) continue;
+      const n = c.height === undefined && c.elevation !== undefined ? geoid?.height(c.lat, c.lon) : undefined;
+      const height = c.height ?? (n === undefined ? undefined : c.elevation! + n);
+      // One with a height says more than one without.
+      if (known.get(key)?.height !== undefined || (known.has(key) && height === undefined)) continue;
+      known.set(key, { lat: c.lat, lon: c.lon, height, nad83: doc.crs.nad83, file });
+    }
+  }
+  return known;
+}
+
+/** NAD83 is for the North American plate, near enough. */
+const onPlate = (lat: number, lon: number) => lat > 14 && lat < 72 && lon > -170 && lon < -50;
+
+/** Whether a place is about where a zone is for. */
+function isNear(def: string, g: { lat: number; lon: number }): boolean {
+  const of = (key: string) => Number(new RegExp(`\\+${key}=([-\\d.]+)`).exec(def)?.[1] ?? NaN);
+  const lon = Number.isFinite(of('zone')) ? of('zone') * 6 - 183 : of('lon_0');
+  return Math.abs(g.lon - lon) < 4 && !(Math.abs(g.lat - of('lat_0')) > 4);
+}
+
+const span = (seconds: number) => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return `${Math.round(seconds)} s`;
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+};
+/** A distance both ways: crews here work in US survey feet, GNSS in meters. */
+const length = (m: number) => {
+  const two = (v: number) => (v < 0.095 ? v.toFixed(2) : v < 0.95 ? v.toFixed(1) : v < 10 ? String(Math.round(v * 2) / 2) : String(Math.round(v)));
+  return `${two(m * FT)} ft (${two(m)} m)`;
+};
+
+export interface LogDocOptions {
+  jobName: string;
+  /** All the logs taken together, when `logs` is only some of them. */
+  all?: SolvedLog[];
+  known?: KnownMarks;
+  /** For grid coordinates, where it is one of the app's own and the logs are near it. */
+  projection?: { input: string; proj4: string };
+  geoid?: Geoid;
+}
+
+/** The logs as the JobXML of one job. Throws, with the reason, when none of them has a position. */
+export function logsToJxl(logs: SolvedLog[], o: LogDocOptions): string {
+  const all = o.all ?? logs;
+  const placed = logs.flatMap((s) => {
+    const p = s.facts && placeLog(s, all, o.known);
+    return p ? [{ s, p }] : [];
+  });
+  if (!placed.length) throw new Error(logs.map((s) => why(s)).find(Boolean) ?? "This file has the satellites' orbits and no log. Add it together with the RINEX log it goes with, and the log is placed with it.");
+  const first = toGeodetic(...placed[0].p.at);
+  const nad83 = onPlate(first.lat, first.lon);
+  const preset = nad83 ? PRESETS.find((p) => p.id === o.projection?.input) : undefined;
+  const grid = preset && isNear(preset.proj4, first) ? preset : undefined;
+  const to = grid && proj4('EPSG:4326', grid.proj4);
+
+  const x = new Xml();
+  const body = new Xml();
+  let n = 0;
+  for (const { s, p } of placed) {
+    const f = s.facts!;
+    const id = (++n).toString(16).padStart(8, '0');
+    const name = markName(s);
+    const wgs = toGeodetic(...p.at);
+    // A position from the file's header is the mark's already, and one of the antenna can't be brought down without its height.
+    const header = !s.alone && !s.ties.length && f.approx?.of === 'mark';
+    const down = header ? 0 : above(s);
+    const g = nad83 ? wgs84ToNad83(wgs.lat, wgs.lon, wgs.height - down, epochOf(s)) : { ...wgs, height: wgs.height - down };
+    x.open('PointRecord', { ID: id, TimeStamp: gpsToDate(f.start!).toISOString().slice(0, 19) + 'Z' });
+    x.el('Name', name);
+    x.el('Code', 'GNSS log');
+    x.el('Method', 'GNSS');
+    x.el('SurveyMethod', 'Static');
+    x.el('Classification', 'Normal');
+    x.el('Deleted', 'false');
+    const seconds = f.end! - f.start!;
+    const facts: [string, string | undefined][] = [
+      ['Position', p.how[0].toUpperCase() + p.how.slice(1)],
+      ['Usually within', `${length(p.expected.across)} across, ${length(p.expected.height)} in height`],
+      ['Station', p.station],
+      ['Height is of', header || f.antennaHeight !== undefined ? 'the mark' : 'the antenna: the log has no antenna height'],
+      ['Receiver moved', moved(s) ? `for much of the log: this is where it stood longest` : undefined],
+      ['Logged for', `${span(seconds)}, every ${Number((f.interval ?? 0).toFixed(2))} s`],
+      ['Ended', gpsToDate(f.end!).toISOString().slice(0, 19) + 'Z'],
+      ['Satellites used', s.alone && String(s.alone.satellites)],
+      ['Receiver', f.receiver],
+      ['Serial number', f.serial],
+      ['Antenna', f.antenna],
+      ['Antenna height', f.antennaHeight === undefined ? undefined : `${f.antennaHeight.toFixed(3)} m`],
+      ['Orbits', s.noOrbits ? "None at hand. Add the navigation file that goes with it (such as .26n) for a better position" : undefined],
+      ['File', f.cut ? `${s.name}, which ends partway` : s.name],
+    ];
+    x.open('Features');
+    x.open('Feature', { Name: 'GNSS log' });
+    for (const [k, v] of facts) {
+      if (!v) continue;
+      x.open('Attribute');
+      x.el('Name', k);
+      x.el('Value', v);
+      x.close('Attribute');
+    }
+    x.close('Feature');
+    x.close('Features');
+    x.close('PointRecord');
+    body.open('Point');
+    body.el('ID', id);
+    body.el('Name', name);
+    body.el('Code', 'GNSS log');
+    body.open('WGS84');
+    body.el('Latitude', g.lat);
+    body.el('Longitude', g.lon);
+    body.el('Height', g.height);
+    body.close('WGS84');
+    const sep = nad83 ? o.geoid?.height(g.lat, g.lon) : undefined;
+    if (to || sep !== undefined) {
+      body.open('Grid');
+      if (to) {
+        const [east, north] = to.forward([g.lon, g.lat]);
+        body.el('North', north);
+        body.el('East', east);
+      }
+      if (sep !== undefined) body.el('Elevation', g.height - sep);
+      body.close('Grid');
+    }
+    body.close('Point');
+  }
+  const head = new Xml();
+  head.open('FieldBook');
+  head.open('CoordinateSystemRecord', { ID: '00000001' });
+  head.el('SystemName', nad83 ? 'United States/NAD83(2011)' : 'WGS84');
+  if (grid) head.el('ZoneName', `${/UTM/.test(grid.label) ? 'NAD83 ' : ''}${grid.label.replace(/^NAD83\(2011\) \/ | \(EPSG.*$/g, '')}`);
+  head.el('DatumName', nad83 ? 'NAD83(2011)' : 'WGS84');
+  head.close('CoordinateSystemRecord');
+  if (o.geoid) {
+    head.open('VerticalAdjustmentRecord', { ID: '00000002' });
+    head.el('Type', 'GeoidModel');
+    head.el('GeoidName', o.geoid.name);
+    head.close('VerticalAdjustmentRecord');
+  }
+  const kind = [...new Set(placed.map(({ s }) => s.facts!.format))].join(' and ');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<JOBFile jobName="${attribute(o.jobName)}" product="GNSS log (${kind})" sourceFormat="GNSS">`,
+    ...head.out,
+    ...x.out,
+    '  </FieldBook>',
+    '  <Reductions>',
+    ...body.out,
+    '  </Reductions>',
+    '</JOBFile>',
+    '',
+  ].join('\n');
+}
+
+/** One line on how a log was placed, out of the job made of it. */
+export function saysOf(doc: JxlDocument): string {
+  const facts = doc.points[0]?.features.find((f) => f.name === 'GNSS log')?.attributes;
+  if (!facts) return '';
+  const how = /^Measured/.test(facts.Position) ? facts.Position : `Placed ${facts.Position[0].toLowerCase()}${facts.Position.slice(1)}`;
+  return `${how}. Usually within ${facts['Usually within']}.`;
+}
+
+/** Why a log has no position, or undefined for one that has. */
+export function why(s: SolvedLog): string | undefined {
+  if (s.problem) return s.problem;
+  if (s.alone || s.rough) return undefined;
+  return s.noOrbits
+    ? 'This log has no position in it, and no satellite orbits to work one out with. Add the navigation file that goes with it, such as .26n, or a longer log of the same time.'
+    : "This log is too short, or saw too few satellites, for a position.";
+}
+
+export interface LogJobOptions extends Omit<LogDocOptions, 'known' | 'geoid'> {
+  /** Finds a geoid model by name, for elevations. */
+  geoid?: (name: string) => Promise<Geoid | undefined>;
+  /** The other files read with the logs, which may have the stations' coordinates. */
+  others?: { name: string; doc: JxlDocument }[];
+}
+
+/** The geoid model for elevations in the lower 48. */
+const GEOID = 'g18us';
+
+/** The logs as one job, with elevations by the geoid model and the stations' coordinates from the files beside them. */
+export async function logJob(logs: SolvedLog[], { geoid: find, others = [], ...o }: LogJobOptions): Promise<string> {
+  const names = new Set((o.all ?? logs).filter(isStation).flatMap(stationNames));
+  const geoid = await find?.(GEOID).catch(() => undefined);
+  return withTiles(geoid, (g) => logsToJxl(logs, { ...o, geoid: g, known: names.size ? knownMarks(names, others, g) : undefined }));
+}
