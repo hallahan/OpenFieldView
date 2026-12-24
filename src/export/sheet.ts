@@ -387,27 +387,68 @@ function drawLine(pdf: Page, line: PlanLine, pts: XY[], color: boolean, library:
   if (style?.decorations.length) decorate(pdf, style, k, pts, stroke, library);
 }
 
-/** Repeat a line style's ticks, crosses and text along a line. */
+/** How far along the line a stroke of a line style reaches, in the style's own units. */
+function reach(s: Stroke): [number, number] {
+  const xs =
+    s.kind === 'line' ? s.points.map(([x]) => x)
+    : s.kind === 'arc' ? [s.x - s.radius, s.x + s.radius]
+    : s.kind === 'text' ? textCorners(s).map(([x]) => x)
+    : [s.x - s.scale / 2, s.x + s.scale / 2];
+  return [Math.min(...xs), Math.max(...xs)];
+}
+
+/**
+ * Repeat a line style's ticks, crosses and text along a line.
+ *
+ * A stroke that runs beside the line (the second line of a wall) follows
+ * it around its bends and stops where the line stops. Any other mark is
+ * drawn whole or not at all: a letter that would hang past the end of the
+ * line is left out, as is a mark whose middle is past it.
+ */
 function decorate(pdf: Page, style: LineStyle, k: number, pts: XY[], color: Rgb, library: FeatureLibrary | undefined) {
   const period = style.period * k;
   if (period < 0.5) return;
+  const segments: { a: XY; b: XY; angle: number; from: number; length: number }[] = [];
   let total = 0;
-  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  if (total / period > 3000) return;
-  let next = 0;
-  let walked = 0;
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (!length) continue;
-    const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    for (; next <= walked + length; next += period) {
-      const t = (next - walked) / length;
-      pdf.placed(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, angle, k, () => {
-        for (const s of style.decorations) drawStroke(pdf, s, color, LINE / k, library);
-      });
+    segments.push({ a, b, angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, from: total, length });
+    total += length;
+  }
+  if (!segments.length || total / period > 3000) return;
+  const width = LINE / k;
+  const strokes = style.decorations.map((s) => {
+    const [x0, x1] = reach(s);
+    const beside = s.kind === 'line' && s.points.length === 2 && x1 - x0 > 1e-6 && Math.abs(s.points[0][1] - s.points[1][1]) < 1e-6;
+    return { s, x0, x1, beside };
+  });
+  const slack = 1e-6 * total;
+  let at = 0;
+  for (let next = 0; next <= total; next += period) {
+    while (at < segments.length - 1 && next > segments[at].from + segments[at].length) at++;
+    const here = segments[at];
+    const whole: Stroke[] = [];
+    for (const { s, x0, x1, beside } of strokes) {
+      const [from, to] = [next + x0 * k, next + x1 * k];
+      if (!beside) {
+        if (s.kind === 'text' ? to <= total + slack : (from + to) / 2 <= total + slack) whole.push(s);
+        continue;
+      }
+      const y = (s as Extract<Stroke, { kind: 'line' }>).points[0][1];
+      for (const seg of segments) {
+        const [a, b] = [Math.max(from, seg.from, 0), Math.min(to, seg.from + seg.length)];
+        if (b - a <= slack) continue;
+        const piece: Stroke = { kind: 'line', points: [[(a - seg.from) / k, y], [(b - seg.from) / k, y]] };
+        pdf.placed(seg.a[0], seg.a[1], seg.angle, k, () => drawStroke(pdf, piece, color, width, library));
+      }
     }
-    walked += length;
+    if (!whole.length) continue;
+    const t = (next - here.from) / here.length;
+    pdf.placed(here.a[0] + (here.b[0] - here.a[0]) * t, here.a[1] + (here.b[1] - here.a[1]) * t, here.angle, k, () => {
+      for (const s of whole) drawStroke(pdf, s, color, width, library);
+    });
   }
 }
 
