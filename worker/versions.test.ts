@@ -46,6 +46,15 @@ describe('what an uploaded file is', () => {
     expect(decide([list], { name: 'Control.CSV', sha256: 'c'.repeat(64) })).toEqual({ action: 'version', logicalId: 'list', reason: 'name', of: 'control.csv' });
   });
 
+  it('matches an office project by its name alone', () => {
+    // The project holds the points of the job imported into it, and isn't the job saved again, or the other way around.
+    const project = { ...job, logicalId: 'project', name: 'Main St.vce', sha256: 'd'.repeat(64) };
+    expect(decide([job], { name: 'Main St.vce', sha256: 'c'.repeat(64), signature: job.signature })).toEqual({ action: 'new' });
+    expect(decide([project], { name: 'Main St day 2.jxl', sha256: 'c'.repeat(64), signature: job.signature })).toEqual({ action: 'new' });
+    expect(decide([project], { name: 'Side St.vce', sha256: 'c'.repeat(64), signature: job.signature })).toEqual({ action: 'new' });
+    expect(decide([project], { name: 'main st.VCE', sha256: 'c'.repeat(64) })).toEqual({ action: 'version', logicalId: 'project', reason: 'name', of: 'Main St.vce' });
+  });
+
   it('measures shared points against the smaller file', () => {
     expect(overlap([1, 2, 3, 4], [3, 4])).toBe(1);
     expect(overlap([1, 2, 3, 4], [4, 5, 6, 7])).toBe(0.25);

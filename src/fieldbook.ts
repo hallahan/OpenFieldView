@@ -61,7 +61,7 @@ import { qrSvg } from './qr';
 import { ASSISTANTS, setupLine, setupPressed, wherePressed, WHERE_CHANGED } from './aiopen';
 import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcard';
 import { pictureOfMap } from './mappicture';
-import { kindOf, packSignature } from '../worker/versions';
+import { byNameOnly, kindOf, packSignature } from '../worker/versions';
 import { sha256Hex } from './sha256';
 
 export interface FieldBookHost {
@@ -1243,8 +1243,8 @@ export function initFieldBook(host: FieldBookHost) {
           continue;
         }
         hashes.add(c.sha256);
-        // A points file is matched by its name alone, so it needs no fingerprint.
-        if (SURVEY_FILE.test(c.file.name) && !isPointsList(c.file.name)) {
+        // A points file or an office project is matched by its name alone, so it needs no fingerprint.
+        if (SURVEY_FILE.test(c.file.name) && !byNameOnly(c.file.name)) {
           try {
             c.signature = signatureOf(await readSurvey(new Uint8Array(bytes), c.file.name, { projection }));
           } catch {

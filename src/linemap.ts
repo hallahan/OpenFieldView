@@ -90,7 +90,7 @@ export function initLineMap(map: maplibregl.Map) {
         id: 'lines-deco',
         type: 'line',
         source: 'lines',
-        layout: { visibility, 'line-join': 'round' },
+        layout: { visibility, 'line-join': 'bevel' },
         filter: ['has', 'deco'],
         paint: { 'line-pattern': ['get', 'deco'], 'line-width': ['get', 'decoH'] },
       },

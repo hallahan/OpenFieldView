@@ -95,6 +95,16 @@ describe("recognizing a job that's been saved again", () => {
     expect(signatureOf(await readSurvey(jxl, 'other name.jxl', { align: true, epoch: 2026.9 }))).toEqual(a);
   });
 
+  it('leaves out keyed-in points, which every job on a project starts from', async () => {
+    const doc = await readSurvey(jxl, 'sample.jxl');
+    const typed = { ...doc, points: doc.points.map((p, i) => (i < 5 ? { ...p, type: 'Keyed in' as const } : p)) };
+    const all = signatureOf(doc);
+    const some = signatureOf(typed);
+    expect(some.length).toBeLessThan(all.length);
+    expect(some.every((h) => all.includes(h))).toBe(true);
+    expect(signatureOf({ ...doc, points: doc.points.map((p) => ({ ...p, type: 'Keyed in' as const })) })).toEqual([]);
+  });
+
   it('matches the next day’s job to the first, and not to a different job', async () => {
     const day1 = signatureOf(await readSurvey(jxl, 'sample.jxl'));
     const day2 = signatureOf(await readSurvey(nextDay(), '12-345 day 2.jxl'));

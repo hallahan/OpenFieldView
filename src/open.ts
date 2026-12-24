@@ -150,14 +150,16 @@ function hash(text: string): number {
 export const SIGNATURE_SIZE = 4000;
 
 /**
- * A fingerprint of a survey file's points: one hash per point of its name and
- * position. Two files that share most of them are the same job saved at
+ * A fingerprint of the points a survey file measured: one hash per point of its
+ * name and position. Two files that share most of them are the same job saved at
  * different times, whatever they're called and whichever format they're in.
+ * Keyed-in points don't count: every job on a project starts from the same
+ * control and design points, and they say nothing about which job it is.
  */
 export function signatureOf(doc: JxlDocument): number[] {
   const hashes = new Set<number>();
   for (const p of doc.points) {
-    if (p.deleted) continue;
+    if (p.deleted || p.type === 'Keyed in') continue;
     const c = p.coords;
     // Grid values to the centimeter; a job without them, lat/long to about a centimeter.
     const where =
