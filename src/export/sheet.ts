@@ -5,6 +5,7 @@
 import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
 import { isFeet, layoutSheet, roundDown, trim, unitName, unitShort, type PlotScale, type SheetLayout, type SheetOptions, type XY } from './layout';
 import { CAPS, colorOf, draftMarks, isShape, shapeParts, type LineLook, type Mark, type MarkPart, type PointLook } from './drafting';
+import { markGroups, placeMarks } from './linemarks';
 import { Pdf, textWidth, type Font, type Page, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
 
@@ -203,6 +204,8 @@ export function drawSheetOn(pdf: Page, plan: Plan, options: SheetOptions, layout
   const want = options.labels ?? { name: true };
   const labels = { shown: 0, wanted: 0 };
   const decimals = isFeet(plan.unit) ? 2 : 3;
+  // Two copies of a job, from two controllers, hold the same points: a label is said once.
+  const said = new Map<string, XY[]>();
   pdf.layer('Point labels', () => {
     for (const { p, at, reach } of placed) {
       const look = (p as { look?: PointLook }).look;
@@ -212,6 +215,11 @@ export function drawSheetOn(pdf: Page, plan: Plan, options: SheetOptions, layout
       if (these.elevation && p.z !== undefined) lines.push({ text: p.z.toFixed(decimals), font: 'Helvetica' });
       if (these.code && p.code) lines.push({ text: p.code, font: 'Helvetica-Oblique' });
       if (!lines.length) continue;
+      const key = lines.map((l) => l.text).join('\n');
+      const same = said.get(key);
+      if (same?.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < SAME_SPOT)) continue;
+      if (same) same.push(at);
+      else said.set(key, [at]);
       labels.wanted++;
       const cap = look?.textMm ?? options.labelCap;
       if (labelPoint(pdf, at, reach, lines, taken, linework, area, cap ? cap / CAPS : LABEL)) labels.shown++;
@@ -271,6 +279,8 @@ function drawPart(pdf: Page, part: MarkPart, ink: Rgb) {
 
 /** Text height of point labels and grid values, in millimeters (the size of the type, not of its capitals). */
 const LABEL = 2.1;
+/** Points this near each other on the sheet, in millimeters, are drawn on one spot. */
+const SAME_SPOT = 0.5;
 const GRID_LABEL = 1.9;
 /** Text height of the line that says whose the imagery is. */
 const CREDIT = 1.6;
@@ -388,25 +398,12 @@ function drawLine(pdf: Page, line: PlanLine, pts: XY[], color: boolean, library:
 
 /** Repeat a line style's ticks, crosses and text along a line. */
 function decorate(pdf: Page, style: LineStyle, k: number, pts: XY[], color: Rgb, library: FeatureLibrary | undefined) {
-  const period = style.period * k;
-  if (period < 0.5) return;
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  if (total / period > 3000) return;
-  let next = 0;
-  let walked = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const [a, b] = [pts[i - 1], pts[i]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!length) continue;
-    const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    for (; next <= walked + length; next += period) {
-      const t = (next - walked) / length;
-      pdf.placed(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, angle, k, () => {
-        for (const s of style.decorations) drawStroke(pdf, s, color, LINE / k, library);
-      });
-    }
-    walked += length;
+  if (style.period * k < 0.5) return;
+  const groups = markGroups(style);
+  for (const m of placeMarks(pts, style, k)) {
+    pdf.placed(m.x, m.y, m.angle, k, () => {
+      for (const s of m.group === undefined ? style.decorations : groups[m.group].strokes) drawStroke(pdf, s, color, LINE / k, library);
+    });
   }
 }
 

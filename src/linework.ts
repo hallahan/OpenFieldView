@@ -39,6 +39,8 @@ export interface LineProps {
   scale: number;
   /** Drawn the other way from how it was measured. */
   reversed?: boolean;
+  /** The fid of the same line as another file has it, which is the one drawn: a job and the office project made from it are often shown together. */
+  twin?: number;
 }
 
 export interface CodeToken {
@@ -381,8 +383,10 @@ export function lineworkForFiles(files: { points: JxlPoint[]; linestrings?: Line
   const figures: LineFigure[] = [];
   const undefinedCodes = new Set<string>();
   const onLines = new Set<number>();
+  const counts: number[] = [];
   for (const file of files) {
     const own = lineworkFor(file, library, file.unit, plane, file.reversed);
+    counts.push(own.figures.length);
     // A figure's fid is its place in both lists, so each file's are moved up past the ones before.
     const by = figures.length;
     for (const f of own.figures) figures.push({ ...f, fid: f.fid + by, ...(f.offset && { offset: { ...f.offset, of: f.offset.of + by } }) });
@@ -390,7 +394,43 @@ export function lineworkForFiles(files: { points: JxlPoint[]; linestrings?: Line
     for (const code of own.undefinedCodes) undefinedCodes.add(code);
     for (const i of own.onLines) onLines.add(i);
   }
+  markTwins(figures, lines, counts.flatMap((n, i) => Array<number>(n).fill(i)), files.map((f) => !!f.linestrings?.length));
   return { lines, figures, undefinedCodes: [...undefinedCodes].sort(), onLines };
+}
+
+/** How far apart, in meters, a point can be in a job and in the office project after its adjustment. */
+const SAME_POINT = 1;
+
+/**
+ * Draw a line once when two files hold it: the same feature through the same
+ * points, whichever way round. The one a crew turned round stands, then the
+ * office's, where a guardrail or a tree line has been put on its proper side;
+ * drawn over the field's, its marks would show on both sides.
+ */
+function markTwins(figures: LineFigure[], lines: Linework['lines'], fileOf: number[], office: boolean[]) {
+  const rank = (f: LineFigure) => (f.reversed ? 2 : 0) + (office[fileOf[f.fid]] ? 1 : 0);
+  const kept = new Map<string, LineFigure[]>();
+  for (const f of [...figures].sort((a, b) => rank(b) - rank(a) || a.fid - b.fid)) {
+    if (f.offset || !f.nodes.length) continue;
+    const names = f.nodes.map((n) => n.name);
+    const back = [...names].reverse();
+    const turned = back.join('\n') < names.join('\n');
+    const nodes = turned ? [...f.nodes].reverse() : f.nodes;
+    const key = [f.code.replace(/\d+$/, ''), f.shape, f.closed, ...(turned ? back : names)].join('\n');
+    const same = kept.get(key);
+    const twin = same?.find((g) => {
+      if (fileOf[g.fid] === fileOf[f.fid]) return false;
+      const other = g.nodes[0].name === nodes[0].name ? g.nodes : [...g.nodes].reverse();
+      return nodes.every((n, i) => Math.hypot(n.x - other[i].x, n.y - other[i].y) <= SAME_POINT);
+    });
+    if (twin) lines.features[f.fid].properties.twin = twin.fid;
+    else if (same) same.push(f);
+    else kept.set(key, [f]);
+  }
+  // What the library draws beside a line goes with it.
+  for (const f of figures) {
+    if (f.offset && lines.features[f.offset.of]?.properties.twin !== undefined) lines.features[f.fid].properties.twin = lines.features[f.offset.of].properties.twin;
+  }
 }
 
 /** A point that isn't deleted and has a place on the map. */
@@ -412,7 +452,7 @@ function measuredOutline(f: Pick<LineFigure, 'shape' | 'nodes' | 'closed' | 'val
   if (f.shape === 'join') return pts;
   if (f.shape !== 'line') return shapeRing(f, detail) ?? pts;
   if (f.nodes.some((n) => n.smoothIn)) return smoothPath(pts, f.nodes.map((n) => !!n.smoothIn), f.closed, f.lead, f.trail, detail);
-  const coords = figureCoords(f.nodes, detail);
+  const coords = figureCoords(f.nodes, detail, f.closed);
   if (f.closed && f.nodes.length >= 3 && !sameXY(coords[0], coords[coords.length - 1])) coords.push(coords[0]);
   return coords;
 }
@@ -430,7 +470,7 @@ function shapeRing(f: Pick<LineFigure, 'shape' | 'nodes' | 'value'>, detail = 1)
 }
 
 /** Vertices of a figure, with its curves densified. */
-function figureCoords(nodes: FigureNode[], detail: number): [number, number][] {
+function figureCoords(nodes: FigureNode[], detail: number, closed = false): [number, number][] {
   if (!nodes.length) return [];
   const xy = (n: FigureNode): [number, number] => [n.x, n.y];
   const out: [number, number][] = [xy(nodes[0])];
@@ -444,7 +484,17 @@ function figureCoords(nodes: FigureNode[], detail: number): [number, number][] {
     // The curve runs to its end code, or to the end of the line. The end of
     // one curve can start the next.
     let j = i + 1;
-    while (j < nodes.length - 1 && !nodes[j].curveEnd) j++;
+    const smooth = kind === 'smooth';
+    while (j < nodes.length - 1 && (!nodes[j].curveEnd || (smooth && nodes[j].curveStart === 'smooth'))) j++;
+    if (smooth) {
+      // As Business Center draws the same codes: the curve runs on from the straight before it and into the one after.
+      const lead = i > 0 ? nodes[i - 1] : closed ? nodes[nodes.length - 1] : undefined;
+      const trail = j < nodes.length - 1 ? nodes[j + 1] : closed ? nodes[0] : undefined;
+      const run = nodes.slice(i, j + 1).map(xy);
+      out.push(...smoothPath(run, run.map(() => true), false, lead && xy(lead), trail && xy(trail), detail).slice(1));
+      i = j;
+      continue;
+    }
     const before = i > 0 ? xy(nodes[i - 1]) : undefined;
     out.push(...curve(nodes.slice(i, j + 1).map(xy), kind, before, detail).slice(1));
     i = j;
@@ -452,9 +502,9 @@ function figureCoords(nodes: FigureNode[], detail: number): [number, number][] {
   return out;
 }
 
-function curve(pts: [number, number][], kind: FigureNode['curveStart'], before: [number, number] | undefined, detail: number): [number, number][] {
+function curve(pts: [number, number][], kind: 'arc' | 'tangentArc', before: [number, number] | undefined, detail: number): [number, number][] {
   if (pts.length === 2 && kind === 'tangentArc' && before) return tangentArc(before, pts[0], pts[1], detail);
-  if (pts.length === 3 && kind !== 'smooth') return arcThrough(pts[0], pts[1], pts[2], detail) ?? pts;
+  if (pts.length === 3) return arcThrough(pts[0], pts[1], pts[2], detail) ?? pts;
   if (pts.length >= 3) return catmullRom(pts, detail);
   return pts;
 }
@@ -564,7 +614,6 @@ export function rectangle(pts: [number, number][], width?: number): [number, num
   return [a, b, [b[0] + nx * w, b[1] + ny * w], [a[0] + nx * w, a[1] + ny * w], a];
 }
 
-/** Centripetal Catmull–Rom spline through every point. */
 /**
  * A line of straights and smooth curves, as TBC draws a linestring. Each
  * smooth segment is a cubic Hermite curve. At a vertex between a straight and
@@ -637,6 +686,7 @@ function smoothPath(
   return out;
 }
 
+/** Centripetal Catmull–Rom spline through every point. */
 function catmullRom(pts: [number, number][], detail: number): [number, number][] {
   const out: [number, number][] = [pts[0]];
   const p = [pts[0], ...pts, pts[pts.length - 1]];

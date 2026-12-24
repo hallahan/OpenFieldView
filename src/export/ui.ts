@@ -17,9 +17,10 @@ import type { SketchFeature } from '../sketch';
 import { planToWorld, renderBackdrop, type Tie } from './backdrop';
 import { initDraftBox, type DraftHost } from './draftbox';
 import { draftedSheet, type Drafting } from './drafting';
+import { withoutStrays } from '../frame';
 import { plotScale, unitName } from './layout';
 import { buildPlan, sketchLines } from './plan';
-import type { Plan, PlanLine } from './plantypes';
+import type { Plan, PlanLine, PlanPoint } from './plantypes';
 import { CanvasPage } from './preview';
 import { drawSheet, drawSheetOn, layoutSheet, SHEETS, standardScales, surveyedOn, type SheetName, type SheetOptions } from './sheet';
 
@@ -28,8 +29,10 @@ export interface ExportJob {
   /** Left out when linework is switched off on the map. */
   linework?: Linework;
   library?: FeatureLibrary;
-  /** The file's name, for naming the PDF. */
+  /** The file's name, or the field book's when several of its files are open, for naming the PDF. */
   name: string;
+  /** The plan's title. Left out: the name the job was given, or the file's. */
+  title?: string;
   /** What the coordinates are, for the title strip. */
   system?: string;
   /** What is drawn on the map by hand; its lines and shapes go on the plan. */
@@ -190,13 +193,18 @@ export function initExport(host: ExportHost) {
     const plan: Plan = { ...built.plan, lines: [...built.plan.lines, ...drawn] };
     const on = new Set(plan.points.map((p) => p.index));
     let focus: Set<number>;
+    /** Measured, but so far from the rest that framing them would leave the work a dot: a test shot at the yard. */
+    let strays: PlanPoint[] = [];
     if (area.value === 'view') {
       focus = new Set(job.doc.points.filter((p) => on.has(p.index) && host.inView(p)).map((p) => p.index));
       if (!focus.size) throw new Error('None of the job is on the map just now. Move the map to the part to plot, or choose the whole job.');
     } else {
       // What was measured on this job: keyed-in control can be miles away.
-      const measured = job.doc.points.filter((p) => on.has(p.index) && p.type !== 'Keyed in');
-      focus = new Set((measured.length ? measured : job.doc.points.filter((p) => on.has(p.index))).map((p) => p.index));
+      const keyed = new Set(job.doc.points.filter((p) => p.type === 'Keyed in').map((p) => p.index));
+      const measured = plan.points.filter((p) => !keyed.has(p.index));
+      const work = measured.length ? withoutStrays(measured, (p) => [p.x, p.y], 100 / plan.unit.meters) : plan.points;
+      focus = new Set(work.map((p) => p.index));
+      strays = measured.filter((p) => !focus.has(p.index));
     }
     const base: SheetOptions = {
       sheet: sheet.value as SheetName,
@@ -204,7 +212,7 @@ export function initExport(host: ExportHost) {
       rotation: turn.checked ? 'fit' : 'north',
       labels: { name: boxes.name.checked, elevation: boxes.elevation.checked, code: boxes.code.checked },
       color: color.checked,
-      title: job.doc.job.jobName || fileBase(job.name),
+      title: job.title || job.doc.job.jobName || fileBase(job.name),
       system: job.system,
       date: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
       surveyed: surveyedOn(job.doc.points.filter((p) => focus.has(p.index))),
@@ -213,7 +221,22 @@ export function initExport(host: ExportHost) {
       // A working area drawn around the job belongs on the sheet with it.
       hold: area.value === 'view' ? undefined : drawn.flatMap((l) => l.pts),
     };
-    return { ...draftedSheet(plan, base, drafting), fitted: plan.fitted.count };
+    const made = draftedSheet(plan, base, drafting);
+    // Said on the sheet and on the card, so nobody takes the plan for all of it.
+    let left = '';
+    if (strays.length) {
+      const { area: on, toSheet } = layoutSheet(made.plan, made.options);
+      const off = strays.filter((p) => {
+        const [x, y] = toSheet(p.x, p.y);
+        return x < on.x || x > on.x + on.w || y < on.y || y > on.y + on.h;
+      });
+      if (off.length) {
+        const names = off.slice(0, 3).map((p) => p.name).join(', ');
+        left = `${off.length === 1 ? `Point ${names} is` : `${off.length} points (${names}${off.length > 3 ? ', …' : ''}) are`} far from the rest and off this sheet.`;
+        made.options.notes = [left, ...(made.options.notes ?? [])];
+      }
+    }
+    return { ...made, fitted: plan.fitted.count, left };
   }
 
   /**
@@ -312,7 +335,7 @@ export function initExport(host: ExportHost) {
     shownProblems = [...made.problems, ...(result?.problems ?? [])];
     if (thumbNote) {
       thumbNote.innerHTML = '';
-      thumbNote.append(`${layout.sheet.label} at ${layout.scale.text}${turned}.${fits}${labels}`);
+      thumbNote.append(`${layout.sheet.label} at ${layout.scale.text}${turned}.${fits}${made.left ? ` ${made.left}` : ''}${labels}`);
       if (shownProblems.length) {
         const list = document.createElement('ul');
         list.className = 'plan-problems';
@@ -417,10 +440,11 @@ export function initExport(host: ExportHost) {
     note.classList.remove('error');
     note.textContent = 'Drawing the plan…';
     try {
-      const { plan, options, problems: asked, fitted: fittedCount } = makeSheet(job, box.current());
+      const { plan, options, problems: asked, fitted: fittedCount, left } = makeSheet(job, box.current());
       const name = options.sheet;
       const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.${kind}`;
       const fitted = fittedCount ? ` ${fittedCount} points had only a latitude and longitude and were placed on the grid from the others.` : '';
+      const away = left ? ` ${left}` : '';
       const drafting = options.drafting ? ' Drawn with the drafting shown below.' : '';
       const problems = (more: string[]) => {
         const all = [...asked, ...more];
@@ -435,7 +459,7 @@ export function initExport(host: ExportHost) {
         const noPicture = imagery.checked ? ` The imagery is left out: a ${kind.toUpperCase()} from here holds no pictures.` : '';
         // AutoCAD says when a file was saved by another program; that is expected.
         const made = kind === 'dwg' ? ' It is in the AutoCAD 2018 format, made by OpenFieldView, so AutoCAD may say it was saved by another program.' : '';
-        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
+        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${away}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
         return;
       }
       // The imagery is laid under the sheet as it will be drawn, lined up by the job's own points.
@@ -476,7 +500,7 @@ export function initExport(host: ExportHost) {
       const turned = Math.abs(layout.rotation) >= 0.05 ? `, turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'}` : '';
       const dropped = labels.shown < labels.wanted ? ` ${labels.shown} of ${labels.wanted} point labels had room: plot a smaller area or a larger sheet for the rest.` : '';
       const large = layout.fits ? '' : ' The job is larger than the sheet at this scale, so its edges are cut off.';
-      note.textContent = `Saved ${file} at ${layout.scale.text}${turned}.${large}${dropped}${fitted}${pictured}${drafting}${problems(more)}`;
+      note.textContent = `Saved ${file} at ${layout.scale.text}${turned}.${large}${away}${dropped}${fitted}${pictured}${drafting}${problems(more)}`;
     } catch (e) {
       note.classList.add('error');
       note.textContent = (e as Error).message;

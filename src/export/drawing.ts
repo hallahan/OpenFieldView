@@ -8,6 +8,7 @@
 import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
 import { draftMarks, isShape, LINETYPES, shapeParts, type LineLook, type Mark, type PointLook } from './drafting';
 import { Dxf, type Cad, type CadSpace, type Look, type Rgb255 } from './dxf';
+import { markGroups, placeMarks } from './linemarks';
 import type { Font, Rgb, TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
 import { drawFrame, drawTicks, layoutSheet, type Canvas, type SheetLayout, type SheetOptions } from './sheet';
@@ -298,40 +299,23 @@ function symbolBlock(dxf: Cad, name: string, library: FeatureLibrary, depth = 0)
  * A line style's marks off the line (guardrail posts, fence crosses, a tree
  * line's scallops) repeated along it, as the PDF plan draws them: one repeat
  * is a block, in paper millimeters, put down every period and turned to run
- * with the line. A line run the other way has them on its other side.
+ * with the line. Where the line bends, its marks are blocks of their own. A line run the other way has them on its other side.
  * `scale` is drawing units to a millimeter of the style.
  */
 function decorate(dxf: Cad, style: LineStyle, library: FeatureLibrary, pts: [number, number][], scale: number, l: Look) {
-  const period = style.period * scale;
-  if (!(period > 0)) return;
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  // As on the PDF: a line far too long for its marks to be seen gets none.
-  if (total / period > 3000) return;
-  const block = decorationBlock(dxf, style, library);
-  if (!block) return;
-  let next = 0;
-  let walked = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const [a, b] = [pts[i - 1], pts[i]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!length) continue;
-    const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    for (; next <= walked + length; next += period) {
-      const t = (next - walked) / length;
-      dxf.model.insert(block, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, scale, angle, l);
-    }
-    walked += length;
+  for (const m of placeMarks(pts, style, scale)) {
+    const block = decorationBlock(dxf, style, library, m.group);
+    if (block) dxf.model.insert(block, m.x, m.y, scale, m.angle, l);
   }
 }
 
-/** One repeat of a line style's marks, as a block on layer 0, in the style's millimeters. */
-function decorationBlock(dxf: Cad, style: LineStyle, library: FeatureLibrary): string | undefined {
+/** One repeat of a line style's marks, or one mark of it, as a block on layer 0, in the style's millimeters. */
+function decorationBlock(dxf: Cad, style: LineStyle, library: FeatureLibrary, group?: number): string | undefined {
   const reach = Math.max(0, ...style.decorations.map((s) => reachOf(s, library)));
   if (!(reach > 0)) return undefined;
-  const name = dxf.blockName(`LS_${style.name}`);
+  const name = dxf.blockName(`LS_${style.name}${group === undefined ? '' : `_${group + 1}`}`);
   const { space, made } = dxf.block(name);
-  if (made) for (const s of style.decorations) drawStroke(dxf, space, s, { layer: '0' }, reach, library, 0);
+  if (made) for (const s of group === undefined ? style.decorations : markGroups(style)[group].strokes) drawStroke(dxf, space, s, { layer: '0' }, reach, library, 0);
   return name;
 }
 

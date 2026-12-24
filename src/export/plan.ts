@@ -119,6 +119,8 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
   const lines: PlanLine[] = [];
   for (const f of linework?.figures ?? []) {
     const props: LineProps | undefined = linework!.lines.features[f.fid]?.properties;
+    // A line two of the files hold is drawn once.
+    if (props?.twin !== undefined) continue;
     const pts = outline(f, (i) => place(doc.points[i]), fromPlane);
     if (!props || !pts || pts.length < 2) continue;
     const polygon = props.kind === 'polygon';

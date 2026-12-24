@@ -360,7 +360,12 @@ observationLines.setVisible('shot', showShots);
 observationLines.setVisible('baseline', showBaselines);
 // The open job as a PDF plan, drawn in its own coordinates.
 const exportBox = initExport({
-  job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem, sketch: sketch.drawn() } : undefined),
+  job: () => {
+    if (!doc) return undefined;
+    // A plan of several files of a field book is a plan of the book.
+    const book = parts.length > 1 ? fieldBook.info()?.name : undefined;
+    return { doc, linework: showLines ? linework : undefined, library, name: book ?? statusNote.name, title: book, system: planSystem, sketch: sketch.drawn() };
+  },
   inView: (p) => p.coords.mapLat !== undefined && map.getBounds().contains([p.coords.mapLon!, p.coords.mapLat]),
   colorOf: () => codeColorFn(true),
   imageryShift: () => (imageryOffset ? mercatorShift(imageryOffset) : undefined),

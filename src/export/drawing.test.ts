@@ -248,7 +248,8 @@ describe('a plan as a DXF drawing', () => {
     const marks = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'LS_Fence');
     // Every 5 mm of paper at the style's scale of 3, along 140 + 157 feet of fence.
     const period = 5 * 3 * k;
-    expect(marks.length).toBe(Math.floor((Math.hypot(140, 2) + Math.hypot(150, 32)) / period) + 1);
+    // The last repeat runs off the end of the fence before its first mark, so it is left out.
+    expect(marks.length).toBe(Math.floor((Math.hypot(140, 2) + Math.hypot(150, 32)) / period));
     // On the fence's layer, scaled from millimeters to feet at the plot scale, from its first point, along its first leg.
     expect(marks[0].get(8)).toBe('Roadside');
     expect([marks[0].num(10), marks[0].num(20)]).toEqual([6000040, 2000030]);

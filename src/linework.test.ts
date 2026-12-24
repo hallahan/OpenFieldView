@@ -304,6 +304,59 @@ describe('lines drawn the other way', () => {
   });
 });
 
+describe('a line two files hold', () => {
+  const v = (id: string, smooth = false) => ({ id, smooth });
+  const field = () => points([
+    ['1', 'GUT BL', 0, 0],
+    ['2', 'GUT', 10, 0],
+    ['3', 'GUT EL', 20, 5],
+    ['4', 'GUT BL', 0, 30],
+    ['5', 'GUT EL', 20, 30],
+  ]).map((p) => ({ ...p, id: p.name }));
+  const twins = (lw: ReturnType<typeof lineworkForFiles>) => lw.lines.features.map((f) => f.properties.twin);
+  const guts = (lw: ReturnType<typeof lineworkForFiles>) => lw.figures.filter((f) => !f.offset);
+
+  it('is drawn once, as the office has it, whichever way it runs there', () => {
+    // The office turned the first line round and left the second line as it was coded, with a vertex less.
+    const office = { points: field(), linestrings: [{ name: 'GUT1', code: 'GUT1', closed: false, vertices: [v('3'), v('2'), v('1')] }] };
+    const lw = lineworkForFiles([{ points: field() }, office], lib);
+    const [first, second, turned] = guts(lw);
+    expect(turned.nodes.map((n) => n.name)).toEqual(['3', '2', '1']);
+    expect(lw.lines.features[first.fid].properties.twin).toBe(turned.fid);
+    expect(lw.lines.features[second.fid].properties.twin).toBeUndefined();
+    expect(lw.lines.features[turned.fid].properties.twin).toBeUndefined();
+    // What is drawn beside a line goes with it.
+    for (const f of lw.figures) if (f.offset) expect(twins(lw)[f.fid]).toBe(twins(lw)[f.offset.of]);
+  });
+
+  it('is the one somebody turned round by hand, before the office one', () => {
+    const office = { points: field(), linestrings: [{ name: 'GUT', code: 'GUT', closed: false, vertices: [v('1'), v('2'), v('3')] }] };
+    const lw = lineworkForFiles([{ points: field(), reversed: new Set(['GUT@1']) }, office], lib);
+    const [first, , drawn] = guts(lw);
+    expect(lw.lines.features[drawn.fid].properties.twin).toBe(first.fid);
+  });
+
+  it('is two lines when the points only share their names, or are in one file', () => {
+    const elsewhere = field().map((p) => ({ ...p, coords: { ...p.coords, mapLat: p.coords.mapLat! + 500 * M_LAT } }));
+    expect(twins(lineworkForFiles([{ points: field() }, { points: elsewhere }], lib)).every((t) => t === undefined)).toBe(true);
+    expect(twins(lineworkForFiles([{ points: field() }], lib)).every((t) => t === undefined)).toBe(true);
+  });
+
+  it('curves the same way from field codes as from the office project', () => {
+    const coded = points([
+      ['1', 'GUT BL', 0, 0],
+      ['2', 'GUT BC', 10, 0],
+      ['3', 'GUT', 13, 2],
+      ['4', 'GUT', 13, 5],
+      ['5', 'GUT EC', 10, 7],
+      ['6', 'GUT EL', 0, 7],
+    ]).map((p) => ({ ...p, id: p.name }));
+    const linestrings = [{ name: 'GUT', code: 'GUT', closed: false, vertices: [v('1'), v('2'), v('3', true), v('4', true), v('5', true), v('6')] }];
+    const path = (lw: ReturnType<typeof lineworkFor>) => coordsOf(lw.lines.features[0].geometry as LineString);
+    expect(path(lineworkFor({ points: coded }, lib))).toEqual(path(lineworkFor({ points: coded, linestrings }, lib)));
+  });
+});
+
 describe('geometry', () => {
   it('builds a rectangle from a width', () => {
     expect(rectangle([[0, 0], [4, 0]], 3)).toEqual([[0, 0], [4, 0], [4, -3], [0, -3], [0, 0]]);
