@@ -11118,6 +11118,7 @@
             <Item>Back</Item>
           </ListItems>
         </ListAttribute>
+        <DoubleAttribute Name="Top width" Description="Width of the top of the curb, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -11152,6 +11153,7 @@
             <Item>Other</Item>
           </ListItems>
         </ListAttribute>
+        <DoubleAttribute Name="Curb height" Description="Height of the curb face above the flowline, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -11242,6 +11244,8 @@
             <Item>Other</Item>
           </ListItems>
         </ListAttribute>
+        <DoubleAttribute Name="Height" Description="Height of the dike above the pavement, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Width" Description="Width, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -11498,6 +11502,17 @@
             <Item>Raised markers</Item>
           </ListItems>
         </ListAttribute>
+        <ListAttribute Name="Width" Description="How wide it is" EntryMethod="Optional" IsLabelVisible="true">
+          <ListItems>
+            <Item>4 in</Item>
+            <Item>6 in</Item>
+            <Item>8 in</Item>
+            <Item>12 in</Item>
+            <Item>18 in</Item>
+            <Item>24 in</Item>
+            <Item>Other</Item>
+          </ListItems>
+        </ListAttribute>
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -11734,6 +11749,7 @@
             <Item>Back of post</Item>
           </ListItems>
         </ListAttribute>
+        <DoubleAttribute Name="Height" Description="Height of the top of the rail above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -12001,6 +12017,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Reads" Description="What it says" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="60" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -12082,6 +12099,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Faces" Description="The way it faces" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="20" />
+        <StringAttribute Name="Post size" Description="Size of the post with its unit, such as 2 in or 4 x 4 in" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -12175,6 +12193,8 @@
         </ListAttribute>
         <DoubleAttribute Name="Arm" Description="Length of the mast arm, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="1" />
         <DoubleAttribute Name="Button height" Description="Height of the pedestrian button above the walk, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Diameter" Description="Diameter of the pole at its base, in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -12237,6 +12257,18 @@
         </ListAttribute>
         <IntegerAttribute Name="Heads" Description="Number of lamps" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9" />
         <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <ListAttribute Name="Lamp" Description="The kind of lamp" EntryMethod="Optional" IsLabelVisible="true">
+          <ListItems>
+            <Item>LED</Item>
+            <Item>High pressure sodium</Item>
+            <Item>Metal halide</Item>
+            <Item>Mercury vapor</Item>
+            <Item>Fluorescent</Item>
+            <Item>Unknown</Item>
+          </ListItems>
+        </ListAttribute>
+        <DoubleAttribute Name="Diameter" Description="Diameter of the pole at its base, in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -12305,6 +12337,7 @@
         </ListAttribute>
         <StringAttribute Name="Size" Description="Lid size with its unit" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Lid reads" Description="What the lid says" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -12366,6 +12399,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Asset ID" Description="Number on the cabinet" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <StringAttribute Name="Size" Description="Length, width and height with their unit" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -12918,6 +12952,8 @@
             <Item>Other</Item>
           </ListItems>
         </ListAttribute>
+        <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Thickness" Description="How thick it is, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -12959,6 +12995,7 @@
           </ListItems>
         </ListAttribute>
         <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Thickness" Description="How thick it is, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -13796,6 +13833,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Address" Description="Street number as posted" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Height" Description="Height of the roof or eave above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -13850,6 +13888,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Address" Description="Street number as posted" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Height" Description="Height of the roof or eave above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -14700,6 +14739,7 @@
           </ListItems>
         </ListAttribute>
         <DoubleAttribute Name="Width" Description="Width, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -14857,6 +14897,7 @@
           </ListItems>
         </ListAttribute>
         <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Diameter" Description="Diameter in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -15016,6 +15057,7 @@
     <PointFeatureDefinition Code="FLG" Name="Flagpole" Category="Site" IncludeInSurface="false" Color="FE000000" Layer="Site Features" PointLabelStyle="">
       <Attributes>
         <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Diameter" Description="Diameter of the pole at its base, in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -15082,6 +15124,7 @@
             <Item>Other</Item>
           </ListItems>
         </ListAttribute>
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -15718,6 +15761,17 @@
             <Item>Rim</Item>
           </ListItems>
         </ListAttribute>
+        <ListAttribute Name="Material" Description="What it is made of" EntryMethod="Optional" IsLabelVisible="true">
+          <ListItems>
+            <Item>Concrete</Item>
+            <Item>Metal</Item>
+            <Item>Plastic</Item>
+            <Item>Masonry</Item>
+            <Item>Other</Item>
+          </ListItems>
+        </ListAttribute>
+        <DoubleAttribute Name="Depth" Description="From the rim or grate down to the bottom, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -15773,6 +15827,8 @@
             <Item>Other</Item>
           </ListItems>
         </ListAttribute>
+        <DoubleAttribute Name="Depth" Description="From the rim or grate down to the bottom, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -15797,6 +15853,7 @@
         <DoubleAttribute Name="Diameter" Description="Lid diameter in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
         <StringAttribute Name="Lid reads" Description="What the lid says" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Structure ID" Description="Its number on the plans or the lid" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Depth" Description="From the rim or grate down to the bottom, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -15990,6 +16047,7 @@
             <Item>Centerline</Item>
           </ListItems>
         </ListAttribute>
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -16059,6 +16117,7 @@
             <Item>Lip of flared end</Item>
           </ListItems>
         </ListAttribute>
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -16383,6 +16442,7 @@
           </ListItems>
         </ListAttribute>
         <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Thickness" Description="How thick it is, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="0">
@@ -18138,6 +18198,7 @@
           </ListItems>
         </ListAttribute>
         <DoubleAttribute Name="Height" Description="Height above the ground, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
+        <DoubleAttribute Name="Diameter" Description="Diameter of the pole at the ground, in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -18331,6 +18392,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Asset ID" Description="Number on the tag or lid" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <StringAttribute Name="Size" Description="Length, width and height with their unit" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -19093,6 +19155,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Asset ID" Description="Number on the tag or lid" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <StringAttribute Name="Size" Description="Length, width and height with their unit" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -19399,6 +19462,7 @@
             <Item>Test header</Item>
           </ListItems>
         </ListAttribute>
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -19454,6 +19518,7 @@
             <Item>Other</Item>
           </ListItems>
         </ListAttribute>
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -19753,6 +19818,7 @@
         <DoubleAttribute Name="Diameter" Description="Lid diameter in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
         <StringAttribute Name="Lid reads" Description="What the lid says" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Structure ID" Description="Its number on the plans or the lid" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Depth" Description="From the rim or grate down to the bottom, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -20443,6 +20509,7 @@
         <StringAttribute Name="Lid reads" Description="What the lid says" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <DoubleAttribute Name="Diameter" Description="Lid diameter in inches (millimeters on a metric job)" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="9999" NumberOfDecimals="1" />
         <StringAttribute Name="Asset ID" Description="Number on the tag or lid" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Depth" Description="From the rim or grate down to the bottom, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" NumberOfDecimals="2" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -20691,6 +20758,7 @@
           </ListItems>
         </ListAttribute>
         <StringAttribute Name="Size" Description="Size with its unit, such as 24 in or 3 x 5 ft" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <StringAttribute Name="Asset ID" Description="The number on its tag or in the inventory" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
         <StringAttribute Name="Note" Description="Anything worth writing down about this shot" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="120" />
         <PhotoAttribute Name="Photo" Description="A photo of the feature or its surroundings" EntryMethod="Optional" IsLabelVisible="true" />
         <ListAttribute Name="Surface" Description="Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside." EntryMethod="Required" IsLabelVisible="true" DefaultItemIndex="4">
@@ -21115,6 +21183,7 @@
         <DoubleAttribute Name="Canopy" Description="Canopy diameter, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="1" />
         <IntegerAttribute Name="Stems" Description="Number of trunks" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" />
         <StringAttribute Name="Tag" Description="Number on the tree tag" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Height" Description="Height of the tree, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <ListAttribute Name="Health" Description="How the tree looks" EntryMethod="Optional" IsLabelVisible="true">
           <ListItems>
             <Item>Good</Item>
@@ -21181,6 +21250,7 @@
         <DoubleAttribute Name="Canopy" Description="Canopy diameter, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="1" />
         <IntegerAttribute Name="Stems" Description="Number of trunks" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" />
         <StringAttribute Name="Tag" Description="Number on the tree tag" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Height" Description="Height of the tree, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <ListAttribute Name="Health" Description="How the tree looks" EntryMethod="Optional" IsLabelVisible="true">
           <ListItems>
             <Item>Good</Item>
@@ -21247,6 +21317,7 @@
         <DoubleAttribute Name="Canopy" Description="Canopy diameter, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="1" />
         <IntegerAttribute Name="Stems" Description="Number of trunks" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="99" />
         <StringAttribute Name="Tag" Description="Number on the tree tag" EntryMethod="Optional" IsLabelVisible="true" MaximumLength="40" />
+        <DoubleAttribute Name="Height" Description="Height of the tree, in job units" EntryMethod="Optional" IsLabelVisible="true" MinimumValue="0" MaximumValue="999" NumberOfDecimals="2" />
         <ListAttribute Name="Health" Description="How the tree looks" EntryMethod="Optional" IsLabelVisible="true">
           <ListItems>
             <Item>Good</Item>
