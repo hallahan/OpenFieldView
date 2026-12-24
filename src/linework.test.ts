@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { LineString, Polygon, Position } from 'geojson';
 import { parseFxl } from './fxl';
 import type { JxlPoint } from './jxl';
-import { buildLinework, buildLineworkFromLinestrings, figureKey, lineworkFor, lineworkForFiles, offsetPolyline, parseCode, rectangle } from './linework';
+import { buildLinework, figureKey, lineworkFor, lineworkForFiles, offsetPolyline, parseCode, rectangle } from './linework';
 
 const lib = parseFxl(readFileSync(resolve(__dirname, 'fixtures/library.fxl'), 'utf8'), 'library.fxl');
 
@@ -390,24 +390,26 @@ describe("TBC's linestrings", () => {
     expect(c[0]).toEqual([0, 0]);
     expect(c[1]).toEqual([10, 0]);
     expect(c[c.length - 1]).toEqual([0, 7]);
-    // …and the curve leaves B and arrives at E along them, with no corner.
-    const after = c[2];
-    expect(Math.abs(after[1] / (after[0] - 10))).toBeLessThan(0.1);
-    const before = c[c.length - 3];
-    expect(Math.abs((before[1] - 7) / (before[0] - 10))).toBeLessThan(0.1);
+    // …and the curve is as deep as TBC makes it: a quarter of the chord by the sine of its angle to the circle through B, C and D.
+    const depth = (a: number[], b: number[]) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const between = c.slice(c.findIndex((p) => p[0] === a[0] && p[1] === a[1]), c.findIndex((p) => p[0] === b[0] && p[1] === b[1]) + 1);
+      return Math.max(...between.map((p) => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / len));
+    };
+    expect(depth([10, 0], [13, 2])).toBeCloseTo(0.464, 2);
+    expect(depth([13, 5], [10, 7])).toBeCloseTo(0.464, 2);
     expect(c.length).toBeGreaterThan(20);
   });
 
-  it('carry a curve on across lines that meet', () => {
-    // The nose split in two at D, the second line starting with a smooth segment.
-    const first = { ...nose, vertices: nose.vertices.slice(0, 4) };
-    const second = { name: 'TOC2', code: 'TOC', closed: false, vertices: [v('D'), v('E', true), v('F')] };
-    const lw = buildLineworkFromLinestrings(pts, [first, second], lib);
-    expect(lw.figures.map((f) => [f.lead, f.trail])).toEqual([
-      [undefined, [lw.figures[1].nodes[1].x, lw.figures[1].nodes[1].y]],
-      [[lw.figures[0].nodes[2].x, lw.figures[0].nodes[2].y], undefined],
-    ]);
-    expect(lw.onLines.size).toBe(6);
+  it('take a curve through three points as an arc, and one smooth segment as straight', () => {
+    const line = (...smooth: string[]) => coordsOf(lineworkFor({ points: pts, linestrings: [{ ...nose, vertices: nose.vertices.map((x) => v(x.id, smooth.includes(x.id))) }] }, lib).lines.features[0].geometry);
+    const c = line('C', 'D');
+    const on = c.slice(1, c.findIndex((p) => p[0] === 13 && p[1] === 5) + 1);
+    // The center of the circle through B, C and D.
+    const x = 10 - 1 / 6;
+    for (const p of on) expect(Math.hypot(p[0] - x, p[1] - 3.5)).toBeCloseTo(Math.hypot(13 - x, 1.5), 2);
+    expect(on.length).toBeGreaterThan(8);
+    expect(line('D')).toEqual([[0, 0], [10, 0], [13, 2], [13, 5], [10, 7], [0, 7]]);
   });
 
   it('fall back to the codes when the file has none', () => {

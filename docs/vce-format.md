@@ -166,16 +166,25 @@ each with an `IElementTypeId` that says how the line arrives at it:
 | 17 | smooth curve to the point `m_PointSerialNumber` |
 | 0 | a bare position, `m_Position.x` east, `.y` north (lines from imported KML) |
 
-TBC draws a run of smooth segments as one curve through the points that
-meets the straight segments either side, and the next line, without a corner.
-The app draws it the same way (Hermite curves whose tangents continue the
-neighboring straights). When a project has linestrings, the app draws them
-instead of building lines from the codes, so edits made in TBC show. They go
-into the JobXML as a `<Linework>` block of `<Linestring>`s, which isn't part of
-Trimble's JobXML.
+TBC draws a run of smooth segments as one curve through its points, whatever
+the straight segments beside it do. Measured on the vertices of lines it
+exported to shapefiles (121 lines with curves, of five projects):
 
-**Known:** on L2 the curb nose matches TBC's drawing. Bare-position elements
-are skipped.
+- A run of two segments is the circular arc through its three points.
+- In a longer run each segment is a cubic Hermite curve whose tangents are as
+  long as its chord. At a point inside the run the tangent is that of the
+  circle through the point and its two neighbors. At the ends of the run the
+  segment is symmetrical about the middle of its chord.
+- A run of one segment is straight.
+
+The app draws it the same way, and lines from the `BC` and `EC` codes of a
+field job too, which TBC turns into smooth segments. When a project has
+linestrings, the app draws them instead of building lines from the codes, so
+edits made in TBC show. They go into the JobXML as a `<Linework>` block of
+`<Linestring>`s, which isn't part of Trimble's JobXML.
+
+**Known:** the curves are within 0.04 ft of the exported ones, which is how far
+the export moves the points themselves. Bare-position elements are skipped.
 
 ### Coordinate system
 

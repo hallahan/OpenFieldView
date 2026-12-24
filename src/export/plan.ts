@@ -5,7 +5,7 @@
 
 import { lookupFeature, type FeatureLibrary } from '../fxl';
 import type { JxlDocument, JxlPoint } from '../jxl';
-import { figureOutline, localPlane, offsetPolyline, type LineFigure, type LineProps, type Linework } from '../linework';
+import { figureOutline, offsetPolyline, type LineFigure, type LineProps, type Linework } from '../linework';
 import { unitOf } from '../properties';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
 import { DEFAULT_COLOR, isClosed, KIND_NAMES, outline as sketchOutline, type SketchFeature } from '../sketch';
@@ -53,7 +53,6 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
   // built in, treats the earth as a ball: that is a quarter of a percent out
   // east to west, too much for a drawing made to scale.
   const plane = groundPlane(located);
-  const linePlane = localPlane(located);
   const onPlane = (p: JxlPoint) => plane(p.coords.mapLon!, p.coords.mapLat!);
   const hasGrid = (p: JxlPoint) => p.coords.north !== undefined && p.coords.east !== undefined;
 
@@ -83,12 +82,6 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
     if (p.coords.mapLat === undefined || p.coords.mapLon === undefined) return undefined;
     // A point with no grid coordinates goes on the grid by the fit, or is left out.
     return frame === 'plane' ? onPlane(p) : toGrid?.(...onPlane(p));
-  };
-  /** A spot the linework gives in its own plane, such as where a curve is heading. */
-  const fromPlane = (at: [number, number] | undefined): [number, number] | undefined => {
-    if (!at) return undefined;
-    const xy = plane(...linePlane.toLonLat(at[0], at[1]));
-    return frame === 'plane' ? xy : toGrid?.(xy[0], xy[1]);
   };
   const scaled = ([x, y]: [number, number]): [number, number] => [x / unit.meters, y / unit.meters];
 
@@ -121,7 +114,7 @@ export function buildPlan(doc: JxlDocument, linework: Linework | undefined, libr
     const props: LineProps | undefined = linework!.lines.features[f.fid]?.properties;
     // A line two of the files hold is drawn once.
     if (props?.twin !== undefined) continue;
-    const pts = outline(f, (i) => place(doc.points[i]), fromPlane);
+    const pts = outline(f, (i) => place(doc.points[i]));
     if (!props || !pts || pts.length < 2) continue;
     const polygon = props.kind === 'polygon';
     if (polygon && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) pts.push(pts[0]);
@@ -191,11 +184,7 @@ function nearest(points: JxlPoint[], at: (p: JxlPoint) => [number, number]): Jxl
 }
 
 /** A figure's outline through its points as the plan places them, in meters. */
-function outline(
-  f: LineFigure,
-  place: (index: number) => [number, number] | undefined,
-  fromPlane: (xy: [number, number] | undefined) => [number, number] | undefined,
-): [number, number][] | undefined {
+function outline(f: LineFigure, place: (index: number) => [number, number] | undefined): [number, number][] | undefined {
   const nodes = [];
   for (const n of f.nodes) {
     const at = place(n.index);
@@ -203,6 +192,6 @@ function outline(
     nodes.push({ ...n, x: at[0], y: at[1] });
   }
   // Four times the vertices the map uses on curves: paper shows the corners.
-  const pts = figureOutline({ ...f, nodes, lead: fromPlane(f.lead), trail: fromPlane(f.trail) }, 4);
+  const pts = figureOutline({ ...f, nodes }, 4);
   return f.offset ? offsetPolyline(pts, f.offset.line.offset) : pts;
 }
