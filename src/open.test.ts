@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bookPath, formatDay, localDay, parseBookPath } from './api';
-import { isPointsList, isUnknownText, readSurvey, signatureOf, SURVEY_FILE, unknownFile } from './open';
+import { zip } from './fixtures/zip';
+import { isPointsList, isUnknownText, readSurvey, signatureOf, SURVEY_FILE, surveyText, unknownFile } from './open';
 import { decide, overlap, SAME_JOB } from '../worker/versions';
 
 const bytes = (path: string) => new Uint8Array(readFileSync(resolve(__dirname, path)));
@@ -69,12 +70,14 @@ describe('reading a field book file on its own', () => {
 
   it('knows which files it can draw', () => {
     for (const name of ['a.jxl', 'A.JOB', 'b.rw5', 'c.vce', 'a.csv', 'topo.dwg', 'TOPO.DWG']) expect(SURVEY_FILE.test(name)).toBe(true);
-    for (const name of ['a.txt', 'a.kml', 'a.jpg', 'jxl', 'a.dxf']) expect(SURVEY_FILE.test(name)).toBe(false);
+    for (const name of ['p.vcl', 'p.vce~', 'net.asc', 'marks.ds', 'control.txt', 'control.xlsx', 'control.xls', 'site.xml']) expect(SURVEY_FILE.test(name)).toBe(true);
+    // These are drawn, and never hold points to list.
+    for (const name of ['a.kml', 'a.jpg', 'jxl', 'a.dxf', 'a.dgn', 'a.shp', 'a.rxl', 'a.dat']) expect(SURVEY_FILE.test(name)).toBe(false);
   });
 
   it('knows a list of points from a job: a points file, and a drawing with its COGO points', () => {
-    for (const name of ['control.csv', 'topo.dwg', 'TOPO.DWG']) expect(isPointsList(name)).toBe(true);
-    for (const name of ['a.jxl', 'a.job', 'a.rw5', 'a.vce']) expect(isPointsList(name)).toBe(false);
+    for (const name of ['control.csv', 'control.txt', 'control.xlsx', 'marks.ds', 'net.asc', 'topo.dwg', 'TOPO.DWG']) expect(isPointsList(name)).toBe(true);
+    for (const name of ['a.jxl', 'a.job', 'a.rw5', 'a.vce', 'a.vcl']) expect(isPointsList(name)).toBe(false);
   });
 
   it('reads a drawing by what it is, and says how to save one it cannot read', async () => {
@@ -83,6 +86,13 @@ describe('reading a field book file on its own', () => {
     await expect(readSurvey(old, 'topo.dwg')).rejects.toThrow(/AutoCAD 2000 format.*Save As/);
     // Whatever it's called.
     await expect(readSurvey(old, 'topo.csv')).rejects.toThrow(/AutoCAD 2000 format/);
+  });
+});
+
+describe('a file that is none of them', () => {
+  it('says which kinds it reads when it can’t read one', async () => {
+    await expect(surveyText(new Uint8Array(200), 'thing.bin')).rejects.toThrow(/Trimble Access jobs/);
+    await expect(surveyText(zip({ 'a.txt': 'x' }), 'a.zip')).rejects.toThrow(/no shapefile in it/);
   });
 });
 

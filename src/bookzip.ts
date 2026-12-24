@@ -102,4 +102,4 @@ export function planBookZip(book: { name: string }, files: BookFile[], options: 
 }
 
 /** Files that are compressed already: a zip stores them as they are. */
-export const STORED = /\.(jpe?g|png|gif|webp|heic|heif|kmz|zip|dwg|pdf|mp4|mov|gz|7z)$/i;
+export const STORED = /\.(jpe?g|png|gif|webp|heic|heif|kmz|zip|dwg|pdf|mp4|mov|gz|7z|xlsx|docx|pptx)$/i;

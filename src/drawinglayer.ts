@@ -1,16 +1,19 @@
 // A drawing's own linework on the map: the lines, arcs, fills, blocks and
-// text of an AutoCAD or Civil 3D drawing's model space, in the drawing's
-// colors, under the job's points. Each drawing is a map layer that can be
-// hidden, zoomed to or removed, with its CAD layers switched on and off.
+// text of a CAD drawing's model space (.dwg, .dxf, .dgn), a shapefile's
+// shapes or a road's alignments, in the drawing's colors, under the job's
+// points. Each drawing is a map layer that can be hidden, zoomed to or
+// removed, with its own layers switched on and off.
 //
 // A drawing is in grid coordinates, so it goes on the map the way the open
 // job's grid does: through the job's coordinate system, or wherever the job
-// was placed by hand. Text is drawn at its true size on the ground, so it
+// was placed by hand. One that says what its coordinate system is goes
+// through that. Text is drawn at its true size on the ground, so it
 // reads when zoomed in and gets out of the way when zoomed out.
 
 import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LayerSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Position } from 'geojson';
 import { skippedSummary, type Drawing } from './c3d';
+import { DRAWING_FILE } from './drawings';
 import type { Model, Prim } from './dwg/draw/model.js';
 import { visibleColor } from './linemap';
 import { esc } from './util';
@@ -35,7 +38,7 @@ export type Placing =
 
 export interface DrawingLayerOptions {
   map: maplibregl.Map;
-  placing: () => Placing;
+  placing: (drawing: Drawing) => Placing;
   /** The basemap behind the linework: CAD colors are tuned for it. */
   basemap: () => string;
   /** Layers the drawings are kept beneath (survey lines and points). */
@@ -75,6 +78,7 @@ export function entityName(src: string | undefined): string {
     LINE: 'Line', LWPOLYLINE: 'Polyline', POLYLINE_2D: 'Polyline', POLYLINE_3D: '3D polyline', ARC: 'Arc', CIRCLE: 'Circle', ELLIPSE: 'Ellipse',
     SPLINE: 'Spline', TEXT: 'Text', MTEXT: 'Text', INSERT: 'Block', HATCH: 'Hatch', SOLID: 'Solid fill', POINT: 'Point', '3DFACE': '3D face',
     MULTILEADER: 'Leader', DIMENSION_LINEAR: 'Dimension', DIMENSION_ALIGNED: 'Dimension',
+    POLYGON: 'Area', TANGENT: 'Straight', CURVE: 'Curve', SPIRAL: 'Spiral', STATION: 'Station', PARCEL: 'Parcel', PLAN_FEATURE: 'Line',
   };
   if (plain[src]) return plain[src];
   if (src.startsWith('AECC_')) return `Civil 3D ${src.slice(5).toLowerCase().replace(/_/g, ' ')}`;
@@ -157,8 +161,8 @@ export function drawingFeatures(model: Model, placing: { toMap: ToMap; meters: n
     } else if (p.k === 'fill') {
       const rings = p.d.map((s) => path(s, true)).filter((s): s is Position[] => !!s && s.length >= 4);
       if (!rings.length) return;
-      // A hatch's loops are an outline and the islands in it; anything else is separate faces.
-      const coordinates = p.src === 'HATCH' ? [[...rings].sort((a, b) => ringArea(b) - ringArea(a))] : rings.map((r) => [r]);
+      // A hatch's loops, or an area's, are an outline and the islands in it; anything else is separate faces.
+      const coordinates = p.src === 'HATCH' || p.src === 'POLYGON' ? [[...rings].sort((a, b) => ringArea(b) - ringArea(a))] : rings.map((r) => [r]);
       fills.push({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates }, properties: { ...base, kind: 'fill', opacity: p.pattern ? 0.16 : 0.45 } });
     } else if (p.k === 'point') {
       const q = at(p.at);
@@ -220,6 +224,18 @@ export function trimmedRange(sorted: ArrayLike<number>): [number, number] {
   return [sorted[lo], sorted[hi]];
 }
 
+/** The box around one thing in a drawing, west, south, east, north, or undefined for one with no place. */
+function boxOf(p: Prim): [number, number, number, number] | undefined {
+  if (p.k !== 'line' && p.k !== 'fill') return p.at.every(Number.isFinite) ? [p.at[0], p.at[1], p.at[0], p.at[1]] : undefined;
+  let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const path of p.d)
+    for (const [x, y] of path) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      [w, s, e, n] = [Math.min(w, x), Math.min(s, y), Math.max(e, x), Math.max(n, y)];
+    }
+  return w <= e ? [w, s, e, n] : undefined;
+}
+
 const extents = new WeakMap<Model, [number, number, number, number] | undefined>();
 
 /**
@@ -230,8 +246,17 @@ const extents = new WeakMap<Model, [number, number, number, number] | undefined>
  */
 export function drawingExtent(model: Model): [number, number, number, number] | undefined {
   if (extents.has(model)) return extents.get(model);
+  // Things first, one vote each: a stray hatch can have more vertices than all the lines have.
+  const boxes = model.prims.map(boxOf);
+  const middles = (k: 0 | 1) => trimmedRange(Float64Array.from(boxes.filter((b) => b !== undefined), (b) => (b[k] + b[k + 2]) / 2).sort());
+  const [[west, east], [south, north]] = [middles(0), middles(1)];
+  // A long line that passes through the rest is no stray, wherever its middle is.
+  const prims = model.prims.filter((_, i) => {
+    const b = boxes[i];
+    return b && b[0] <= east && b[2] >= west && b[1] <= north && b[3] >= south;
+  });
   let n = 0;
-  for (const p of model.prims) n += p.k === 'line' || p.k === 'fill' ? p.d.reduce((sum, s) => sum + s.length, 0) : 1;
+  for (const p of prims) n += p.k === 'line' || p.k === 'fill' ? p.d.reduce((sum, s) => sum + s.length, 0) : 1;
   const xs = new Float64Array(n);
   const ys = new Float64Array(n);
   let i = 0;
@@ -241,7 +266,7 @@ export function drawingExtent(model: Model): [number, number, number, number] | 
       ys[i++] = y;
     }
   };
-  for (const p of model.prims) {
+  for (const p of prims) {
     if (p.k === 'line' || p.k === 'fill') for (const s of p.d) s.forEach(add);
     else add(p.at);
   }
@@ -335,7 +360,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
 
   /** The drawing as map features, and a note of why not when it can't be placed. */
   function build(l: Layer) {
-    const placing = opts.placing();
+    const placing = opts.placing(l.drawing);
     if ('why' in placing) {
       l.problem = placing.why;
       return { fill: empty, line: empty, text: empty };
@@ -384,7 +409,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
   }
 
   function bounds(l: Layer): maplibregl.LngLatBounds | undefined {
-    const placing = opts.placing();
+    const placing = opts.placing(l.drawing);
     const ext = drawingExtent(l.model);
     if ('why' in placing || !ext) return undefined;
     const b = new maplibregl.LngLatBounds();
@@ -399,9 +424,13 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     return any ? b : undefined;
   }
 
-  function zoomTo(l: Layer) {
-    const b = bounds(l);
-    if (!b) return;
+  function zoomTo(...of: Layer[]) {
+    const b = new maplibregl.LngLatBounds();
+    for (const l of of) {
+      const part = !l.problem && bounds(l);
+      if (part) b.extend(part);
+    }
+    if (b.isEmpty()) return;
     const narrow = window.matchMedia('(max-width: 700px)').matches;
     map.fitBounds(b, { padding: narrow ? 30 : 60, maxZoom: 19, duration: 600 });
   }
@@ -433,7 +462,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     ]
       .filter(Boolean)
       .join(' ');
-    return { counts: parts.join(', ') || 'nothing to draw in model space', missing, empty: !l.model.prims.length };
+    return { counts: parts.join(', ') || 'nothing to draw', missing, empty: !l.model.prims.length };
   }
 
   /**
@@ -445,7 +474,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     const old = layers.find((x) => x.fileName === fileName);
     if (old?.drawing === drawing) return describe(old);
     if (old) remove(old);
-    const l: Layer = { id: nextId++, fileName, name: fileName.replace(/\.dwg$/i, ''), drawing, model: drawing.model(), visible: true, off: new Set(), problem: '' };
+    const l: Layer = { id: nextId++, fileName, name: fileName.replace(/\.zip$/i, '').replace(DRAWING_FILE, ''), drawing, model: drawing.model(), visible: true, off: new Set(), problem: '' };
     layers.push(l);
     if (styleReady) addToMap(l);
     else build(l);
@@ -487,14 +516,19 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     popup = new maplibregl.Popup({ className: 'kml-popup', maxWidth: narrow ? '92vw' : '380px', focusAfterOpen: false })
       .setLngLat(map.unproject(at))
       .setHTML(
-        `<div class="kml-pop"><h3>${esc(String(p.layer))}</h3>` +
+        `<div class="kml-pop"><h3>${esc(String(p.layer) || l.name)}</h3>` +
           (p.kind === 'text' || p.kind === 'greek' ? `<div class="kml-desc"><p>${esc(String(p.text)).replace(/\n/g, '<br>')}</p></div>` : '') +
+          table(l.model.prims[Number(p.fid)]?.props) +
           `<p class="kml-from">${esc(entityName(String(p.src)))} on layer ${esc(String(p.layer))} · ${esc(l.fileName)}</p></div>`,
       )
       .addTo(map);
     popupOf = l;
     return true;
   }
+
+  /** What the file says about the thing tapped. */
+  const table = (props: Record<string, string> | undefined) =>
+    props ? `<div class="kml-desc"><table>${Object.entries(props).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table></div>` : '';
 
   // ------------------------------------------------------------ sidebar
 
@@ -525,7 +559,9 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
         <button class="icon-btn" data-act="zoom" title="Zoom to ${esc(l.name)}" aria-label="Zoom to ${esc(l.name)}">${ZOOM_ICON}</button>
         <button class="icon-btn" data-act="remove" title="Remove ${esc(l.name)}" aria-label="Remove ${esc(l.name)}">${REMOVE_ICON}</button>
       </div>
-      <div class="overlay-meta">${l.drawing.civil3d ? 'Civil 3D' : 'AutoCAD'} drawing · ${counts}</div>
+      <div class="overlay-meta">${esc(l.drawing.what)} · ${counts}</div>
+      ${l.drawing.system ? `<div class="overlay-meta">In ${esc(l.drawing.system.label)}, by its own account.</div>` : ''}
+      ${l.drawing.note ? `<div class="overlay-meta">${esc(l.drawing.note)}</div>` : ''}
       ${l.problem ? `<div class="overlay-meta drawing-problem">Not on the map: ${esc(l.problem)}.</div>` : ''}
       ${missing ? `<div class="overlay-meta">${esc(missing)}</div>` : ''}
       ${
@@ -582,15 +618,17 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
       const l = layers.find((x) => x.fileName === fileName);
       if (l && !inView(l)) zoomTo(l);
     },
+    /** Frame every drawing on the map: where to look when there is no job to say. */
+    showAll: () => zoomTo(...layers.filter((l) => l.visible)),
     /**
      * The middle, in meters north and east, of the first drawing whose
      * coordinates the coordinate system in use can't take. Undefined when all
      * of them fit, or when it's the job that keeps drawings off the map.
      */
     misfit(): { north: number; east: number } | undefined {
-      const placing = opts.placing();
-      if ('why' in placing || !placing.fits) return undefined;
       for (const l of layers) {
+        const placing = opts.placing(l.drawing);
+        if ('why' in placing || !placing.fits) continue;
         const ext = drawingExtent(l.model);
         if (!ext) continue;
         const north = ((ext[1] + ext[3]) / 2) * placing.meters;

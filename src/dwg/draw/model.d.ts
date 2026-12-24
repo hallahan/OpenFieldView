@@ -9,6 +9,8 @@ interface Painted {
   layer: string;
   /** The entity it came from: `LINE`, `LWPOLYLINE`, `AECC_TIN_SURFACE`, ... */
   src?: string;
+  /** What the file says about it beyond its shape, for the box a tap opens. */
+  props?: Record<string, string>;
 }
 
 export type Prim = Painted &
@@ -37,9 +39,27 @@ export interface Model {
 
 /** The tables of a drawing that drawing its entities needs. */
 export function loadDrawing(source: Dwg | Uint8Array | ArrayBuffer): { dwg: Dwg };
+/** The same tables from another kind of file, with `decode` giving an entity in the shapes decode.js does. */
+export interface LoadedDrawing {
+  dwg: { objects: { get(handle: unknown): unknown } };
+  ver: number;
+  layers: Map<unknown, unknown>;
+  ltypes: Map<unknown, unknown>;
+  blocks: Map<unknown, unknown>;
+  byName: Map<string, unknown>;
+  layerOrder: unknown[];
+  ltypeOrder: unknown[];
+  decode(o: unknown): unknown;
+}
 /** Everything in model space as lines, fills, text and points in the drawing's own coordinates. */
-export function modelSpace(drawing: Dwg | Uint8Array | ArrayBuffer | { dwg: Dwg }, options?: { cogoLabels?: boolean }): Model;
+export function modelSpace(drawing: Dwg | Uint8Array | ArrayBuffer | { dwg: Dwg } | LoadedDrawing, options?: { cogoLabels?: boolean }): Model;
 /** MTEXT with its formatting codes taken out. */
 export function plainText(text: string): string;
+/** Points along an arc, counterclockwise from `sa` to `ea` in radians, or the other way when `ccw` is false. */
+export function arcPts(cx: number, cy: number, r: number, sa: number, ea: number, ccw?: boolean): { x: number; y: number }[];
+/** Points along an ellipse from its center, its long half axis as a vector, and the short one as a share of it. */
+export function ellPts(c: { x: number; y: number }, maj: { x: number; y: number }, ratio: number, sa: number, ea: number): { x: number; y: number }[];
+/** Points along a B-spline. */
+export function deBoor(degree: number, knots: number[], ctrl: { x: number; y: number }[], weights: number[], n?: number): { x: number; y: number }[];
 /** AutoCAD's color index as red, green, blue. */
 export function aci(index: number): [number, number, number];

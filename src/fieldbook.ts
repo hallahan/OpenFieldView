@@ -47,7 +47,11 @@ import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { isDirectionsFile, parseDirections, type DirectionsView } from './linedirections';
 import { canPickFolder, closedLastTime, oldAndroidChrome, forgetFolder, pickFolder, reopenFolder, rememberedFolder, step, type PickedFile } from './folder';
-import { isPointsList, readSurvey, signatureOf, SURVEY_FILE, type FileProjection } from './open';
+import { isPointsList, mayKeep, readSurvey, signatureOf, SURVEY_FILE, worthKeeping, type FileProjection } from './open';
+import { bundleShapefiles, DRAWING_FILE, NotADrawing, textOf } from './drawings';
+import { isGeoJson } from './geojson';
+import type { JxlPoint } from './jxl';
+import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import type { ShownFile } from './together';
 import { shrinkPhoto } from './photo';
 import { photoKey } from './photolinks';
@@ -88,7 +92,12 @@ export interface FieldBookHost {
    * Draws a drawing's linework as a map layer, and says how many COGO points
    * it has and whether it had anything to draw.
    */
-  drawings: { addFile(file: File): Promise<{ points: number; drawn: boolean }>; removeFile(name: string): void };
+  drawings: {
+    addFile(file: File): Promise<{ points: number; drawn: boolean; what: string }>;
+    removeFile(name: string): void;
+    /** Frame every drawing on the map. */
+    showAll(): void;
+  };
   /**
    * What is drawn on the map by hand: where the sketch drawn here is kept,
    * and the book's sketch files. The book's own sketch is the one its owner
@@ -117,6 +126,8 @@ export interface FieldBookHost {
   setSheet(expanded: boolean): void;
   /** The unit the page shows lengths in, for a file in the unit `own`. */
   shownUnit(own: Unit): Unit;
+  /** The points of every file on the map. */
+  points(): JxlPoint[];
   /**
    * Where a grid position in meters goes on the map when the open job is
    * shown in its own coordinates or was placed by hand; undefined when the
@@ -162,6 +173,8 @@ const timeZone = () => {
 /** 1 for a list of points (a .csv, or a drawing with its COGO points), 0 for a job file: for sorting jobs first. */
 const pointsOnly = (e: Entry) => (isPointsList(e.shown.name) ? 1 : 0);
 const isDwg = (name: string) => /\.dwg$/i.test(name);
+/** A digital level's file could be one of these. */
+const mayBeLevels = (f: BookFile) => /\.dat$/i.test(f.name) && f.size < 5e6;
 const KIND_LABEL: Record<string, string> = {
   survey: 'Job file',
   overlay: 'Map layer',
@@ -226,7 +239,9 @@ export function initFieldBook(host: FieldBookHost) {
   const overlaysShown = new Map<string, string>();
   const drawingsShown = new Map<string, string>();
   /** What reading each drawing found, by file id: its COGO points, or why it couldn't be read. */
-  const drawingsRead = new Map<number, { points: number; drawn: boolean; unreadable?: string }>();
+  const drawingsRead = new Map<number, { points: number; drawn: boolean; what?: string; unreadable?: string; /** Not a drawing after all: an .xml or .zip of something else. */ other?: true }>();
+  /** Level runs as read, by file id; null for a .dat that isn't one. */
+  const levels = new Map<number, LevelRun | null>();
   const sketchesShown = new Map<string, string>();
   /** What reading each sketch found, by file id: how much is drawn in it, or why it couldn't be read. */
   const sketchesRead = new Map<number, { features: number; unreadable?: string }>();
@@ -371,7 +386,7 @@ export function initFieldBook(host: FieldBookHost) {
       today: localDay(),
       upTo: showingLatest() ? undefined : day,
       system: view.book.summary?.crs,
-      kindOf: (f) => (/\.csv$/i.test(f.name) ? 'Points file' : isSketchFile(f.name) ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File')),
+      kindOf: (f) => (/\.(csv|txt|xlsx?)$/i.test(f.name) ? 'Points file' : isSketchFile(f.name) ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File')),
       aiLayers: aiInZip().length,
     });
     const aiBytes = aiInZip().reduce((sum, l) => sum + l.size, 0);
@@ -479,14 +494,15 @@ export function initFieldBook(host: FieldBookHost) {
       }
     }
     // A drawing's linework is a map layer; its COGO points are read below like any list of points.
-    for (const e of entries.filter((x) => isDwg(x.shown.name))) {
+    const undrawn = !drawingsShown.size;
+    for (const e of entries.filter((x) => DRAWING_FILE.test(x.shown.name))) {
       const shown = drawingsShown.get(e.logicalId);
       if (on(e) && !shown) {
         try {
           drawingsRead.set(e.shown.id, await host.drawings.addFile(await download(e.shown)));
           drawingsShown.set(e.logicalId, e.shown.name);
         } catch (err) {
-          drawingsRead.set(e.shown.id, { points: 0, drawn: false, unreadable: (err as Error).message });
+          drawingsRead.set(e.shown.id, { points: 0, drawn: false, unreadable: (err as Error).message, ...(err instanceof NotADrawing ? { other: true } : {}) });
         }
       } else if (!on(e) && shown) {
         host.drawings.removeFile(shown);
@@ -508,6 +524,10 @@ export function initFieldBook(host: FieldBookHost) {
         sketchesShown.delete(e.logicalId);
       }
     }
+    for (const e of entries.filter((x) => mayBeLevels(x.shown) && !levels.has(x.shown.id))) {
+      const text = textOf(new Uint8Array(await (await download(e.shown)).arrayBuffer()));
+      levels.set(e.shown.id, isLevelRun(text) ? readLevelRun(text) : null);
+    }
     // Which lines run the other way: before the job files, so their linework is drawn once, the right way.
     await applyDirections();
     // Every survey file switched on is shown in full.
@@ -515,7 +535,7 @@ export function initFieldBook(host: FieldBookHost) {
     for (const e of entries) {
       if (!SURVEY_FILE.test(e.shown.name) || !on(e)) continue;
       // A drawing with no COGO points has nothing to list: it is a map layer and that's all.
-      if (isDwg(e.shown.name)) {
+      if (DRAWING_FILE.test(e.shown.name)) {
         if (!drawingsRead.get(e.shown.id)?.points) continue;
         // A .csv can be a report or a spreadsheet: one that isn't points is kept, and that's all.
       } else if (pointsOnly(e) && (await csvProblem(e.shown))) continue;
@@ -539,6 +559,8 @@ export function initFieldBook(host: FieldBookHost) {
     if (!lead) {
       host.companions([], false);
       if (opened !== undefined) host.close();
+      // With no job to frame, the map opens on the drawings, unless a map layer has taken it somewhere already.
+      else if (undrawn && drawingsShown.size && !overlaysShown.size) host.drawings.showAll();
       opened = undefined;
     } else if (opened !== lead.shown.id) {
       host.companions(others, false);
@@ -620,7 +642,7 @@ export function initFieldBook(host: FieldBookHost) {
       // Files that turned out to hold no points aren't read again on every visit.
       const empty = new Set<number>(JSON.parse(pref(`book.${book}.nopoints`) || '[]') as number[]);
       const waiting = view.files
-        .filter((f) => (f.kind === 'survey' || f.kind === 'drawing') && !f.hasPoints && !tabled.has(f.id) && !empty.has(f.id))
+        .filter((f) => SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && !f.hasPoints && !tabled.has(f.id) && !empty.has(f.id))
         .sort((a, b) => byAge(b, a))
         .slice(0, TABLES_PER_VISIT);
       for (const f of waiting) {
@@ -979,11 +1001,11 @@ export function initFieldBook(host: FieldBookHost) {
   /** Whether a file is drawn on the map, and so has a switch. */
   function hasSwitch(e: Entry): boolean {
     const f = e.shown;
-    const dwg = isDwg(f.name);
+    const drawing = DRAWING_FILE.test(f.name);
     const sketch = isSketchFile(f.name);
     const unread = csvProblems.get(f.id) || drawingsRead.get(f.id)?.unreadable || sketchesRead.get(f.id)?.unreadable;
-    const drawable = SURVEY_FILE.test(f.name) && !unread && (!dwg || !!drawingsRead.get(f.id)?.points);
-    return drawable || f.kind === 'overlay' || ((dwg || sketch) && !unread);
+    const drawable = SURVEY_FILE.test(f.name) && !unread && (!drawing || !!drawingsRead.get(f.id)?.points);
+    return drawable || f.kind === 'overlay' || ((drawing || sketch) && !unread);
   }
 
   /**
@@ -1017,8 +1039,12 @@ export function initFieldBook(host: FieldBookHost) {
     const change = changeOn(e);
     const n = e.versions.indexOf(f) + 1;
     const turned = isDirectionsFile(f.name) ? directionsRead.get(f.id) : undefined;
+    const run = levels.get(f.id);
+    const leveled = run && levelSummary(run, host.points(), host.shownUnit(unitOf(run.unit === 'ft' ? 'us survey feet' : 'meters')));
+    // Notes in a .txt, or a report in .xml, are no less welcome than a photo: nothing is wrong with them.
+    const plain = !!read?.other || (!!unread && /\.txt$/i.test(f.name));
     const meta = [
-      unread ? 'File' : /\.csv$/i.test(f.name) ? 'Points file' : sketch ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File'),
+      unread ? 'File' : run ? 'Level run' : /\.(csv|txt|xlsx?)$/i.test(f.name) ? 'Points file' : /\.ds$/i.test(f.name) ? 'NGS datasheet' : /\.(vce~?|vcl|asc)$/i.test(f.name) ? 'Business Center' : read?.what ? read.what : sketch ? 'Sketch' : isDirectionsFile(f.name) ? 'Line directions' : (KIND_LABEL[f.kind] ?? 'File'),
       e.versions.length > 1 ? `version ${n} of ${e.versions.length}` : '',
       formatBytes(f.size),
       `uploaded ${shortDay(f.day)}`,
@@ -1034,19 +1060,19 @@ export function initFieldBook(host: FieldBookHost) {
             : `${plural(turned.lines, 'line')} drawn the other way from how ${turned.lines === 1 ? 'it was' : 'they were'} measured. The job files are unchanged.${
                 owner() && showingLatest() ? ' Reverse a line from its details, or all of them under <strong>Features › Lines</strong>.' : ''
               }`
+        : leveled
+          ? `${leveled.lines.map(esc).join('<br>')}${leveled.checks ? `<br>${esc(leveled.checks)}` : ''}`
         : !toggles
-          ? unread
+          ? unread && !plain
             ? `Kept with the field book. Not on the map: ${esc(unread)}`
-            : f.kind === 'drawing'
-              ? "Kept with the field book. Drawing a DXF on the map isn't built yet."
-              : 'Kept with the field book.'
+            : 'Kept with the field book.'
           : sketch
             ? `Drawn on the map${drawn ? `: ${plural(drawn.features, 'thing')}` : ''}.${f.name === BOOK_SKETCH && owner() && showingLatest() ? ' <strong>Draw</strong> on the map changes it.' : ''}`
-            : dwg && read
+            : read
             ? // Where the linework sits, or why it's off the map, is said under Layers, which keeps up as jobs open.
               [
                 read.drawn ? 'Its linework is under Layers.' : '',
-                read.points ? '' : read.drawn ? 'It has no COGO points to list.' : 'Nothing in it can be shown: it has no COGO points, and nothing in its model space that can be drawn.',
+                read.points ? '' : read.drawn ? (dwg ? 'It has no COGO points to list.' : '') : `Nothing in it can be drawn${dwg ? ', and it has no COGO points' : ''}.`,
               ]
                 .filter(Boolean)
                 .join(' ')
@@ -1110,7 +1136,7 @@ export function initFieldBook(host: FieldBookHost) {
   }
 
   /** Only the kinds of file a field book keeps are read from a folder. */
-  const keep = (name: string) => kindOf(name) !== 'other';
+  const keep = mayKeep;
 
   /** "Add what's new from <folder>": shown once a folder has been picked for this book. */
   async function renderFolderButton() {
@@ -1208,9 +1234,23 @@ export function initFieldBook(host: FieldBookHost) {
     try {
       const book = view.book;
       let files: Candidate[] = picked.filter((p) => p.file.size > 0 && !p.file.name.startsWith('.'));
-      if (from) files = files.filter((p) => kindOf(p.file.name) !== 'other');
+      // GeoJSON is known by its extension in a book, where a .json is some program's settings.
+      for (const p of files) {
+        if (!/\.json$/i.test(p.file.name) || isSketchFile(p.file.name) || isDirectionsFile(p.file.name)) continue;
+        if (isGeoJson(await p.file.slice(0, 65536).text())) p.file = new File([p.file], p.file.name.replace(/\.json$/i, '.geojson'), { type: p.file.type, lastModified: p.file.lastModified });
+      }
+      if (files.length > 1 || from) files = await bundleShapefiles(files, from?.folder);
+      if (from) {
+        const kept: Candidate[] = [];
+        for (const [i, p] of files.entries()) {
+          if (i % 50 === 0) progress(`<p>Looking at ${i + 1} of ${files.length} files…</p>${bar(i / files.length)}`);
+          if (await worthKeeping(p.file)) kept.push(p);
+        }
+        progress('');
+        files = kept;
+      }
       if (!files.length) {
-        note(from ? `Nothing in “${from.folder}” is a kind of file a field book keeps: job files, map layers, drawings, CSVs or photos.` : 'Those files are empty.', true);
+        note(from ? `Nothing in “${from.folder}” is a kind of file a field book keeps: job files, lists of points, map layers, drawings or photos.` : 'Those files are empty.', true);
         return;
       }
       // A photo of the same name and size is the same photo: no need to read it

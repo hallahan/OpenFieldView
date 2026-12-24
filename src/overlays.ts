@@ -358,7 +358,7 @@ export function initOverlays(opts: OverlayOptions) {
     const o: Overlay = {
       id: nextId++,
       fileName: file.name,
-      name: doc.name || file.name.replace(/\.(kml|kmz)$/i, '').replace(/_/g, ' '),
+      name: doc.name || file.name.replace(/\.(kml|kmz|geojson|json)$/i, '').replace(/_/g, ' '),
       doc,
       assets,
       urls: new Map(),
@@ -390,7 +390,10 @@ export function initOverlays(opts: OverlayOptions) {
     // Go to it unless it's already in view.
     const b = bounds(o);
     const view = map.getBounds();
-    if (b && !(view.contains(b.getNorthEast()) || view.contains(b.getSouthWest()) || b.contains(view.getCenter()))) zoomTo(o);
+    const within = b && (view.contains(b.getNorthEast()) || view.contains(b.getSouthWest()) || b.contains(view.getCenter()));
+    // On a map of the whole world it can be in view and still be a speck.
+    const across = b ? Math.hypot(map.project(b.getNorthEast()).x - map.project(b.getSouthWest()).x, map.project(b.getNorthEast()).y - map.project(b.getSouthWest()).y) : 0;
+    if (b && (!within || across < 80)) zoomTo(o);
   }
 
   function describeSkipped(doc: KmlDocument): string {
@@ -528,7 +531,7 @@ export function initOverlays(opts: OverlayOptions) {
         <button class="icon-btn" data-act="zoom" title="Zoom to ${esc(o.name)}" aria-label="Zoom to ${esc(o.name)}">${ZOOM_ICON}</button>
         <button class="icon-btn" data-act="remove" title="Remove ${esc(o.name)}" aria-label="Remove ${esc(o.name)}">${REMOVE_ICON}</button>
       </div>
-      <div class="overlay-meta">${total} placemark${total === 1 ? '' : 's'}${o.doc.groundOverlays.length ? `, ${o.doc.groundOverlays.length} image${o.doc.groundOverlays.length === 1 ? '' : 's'}` : ''} ${o.name === o.fileName || o.name.replace(/ /g, '_') === o.fileName.replace(/\.(kml|kmz)$/i, '') ? '' : ` · ${esc(o.fileName)}`}</div>
+      <div class="overlay-meta">${total} placemark${total === 1 ? '' : 's'}${o.doc.groundOverlays.length ? `, ${o.doc.groundOverlays.length} image${o.doc.groundOverlays.length === 1 ? '' : 's'}` : ''} ${o.name === o.fileName || o.name.replace(/ /g, '_') === o.fileName.replace(/\.(kml|kmz|geojson|json)$/i, '') ? '' : ` · ${esc(o.fileName)}`}</div>
       <label class="overlay-datum"><span>Coordinates</span>
         <select data-act="datum">
           <option value="wgs84" ${o.datum === 'wgs84' ? 'selected' : ''}>WGS84 (KML standard)</option>

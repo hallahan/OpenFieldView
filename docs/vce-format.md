@@ -57,6 +57,16 @@ A zip with these parts:
 Strings are .NET `BinaryWriter` strings: a 7-bit-encoded length, then UTF-8.
 Everything is little-endian.
 
+### Copied objects: .vcl
+
+Business Center writes a `.vcl` when objects are copied out of a project. It
+is the same three parts without the zip: the string `Trimble VCL\n`, `u32`
+version, `u8` flag, `u32` where the field names start, `u32` where the class
+table starts, then the object data, the field names and the class table. Every
+point in the ones it was checked against is where the project has it.
+
+A `.vce~` is an ordinary project file: the one before the last save.
+
 ## ObjectData
 
 `SG`, then objects back to back, then `TE`. Each object:

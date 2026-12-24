@@ -8,11 +8,25 @@ const KINDS: Record<string, Kind> = {
   job: 'survey',
   rw5: 'survey',
   vce: 'survey',
+  'vce~': 'survey',
+  vcl: 'survey',
+  asc: 'survey',
+  ds: 'survey',
   csv: 'survey',
+  txt: 'survey',
+  xls: 'survey',
+  xlsx: 'survey',
   kml: 'overlay',
   kmz: 'overlay',
+  geojson: 'overlay',
   dwg: 'drawing',
   dxf: 'drawing',
+  dgn: 'drawing',
+  shp: 'drawing',
+  rxl: 'drawing',
+  // Which of these are drawings is only known from the inside. One that isn't is kept all the same.
+  xml: 'drawing',
+  zip: 'drawing',
   fxl: 'library',
   ggf: 'geoid',
   jpg: 'photo',
@@ -63,13 +77,13 @@ export const SAME_JOB = 0.6;
 const MIN_POINTS = 3;
 
 /**
- * A list of points (.csv) and an office project (.vce) are matched by name
+ * A list of points (.csv, .xlsx) and an office project (.vce) are matched by name
  * alone. A list can hold the very points of a job in the book, or the control
  * that a longer list starts with, and still be a file of its own. A project
  * holds the points of every job imported into it, and two projects can import
  * the same job. Taken for the job saved again, it would hide the crew's file.
  */
-export const byNameOnly = (name: string) => /\.(csv|vce)$/i.test(name);
+export const byNameOnly = (name: string) => /\.(csv|txt|xlsx?|ds|asc|vcl|vce~?)$/i.test(name);
 
 export function decide(existing: Existing[], file: Incoming): Decision {
   const same = existing.find((e) => e.sha256 === file.sha256);

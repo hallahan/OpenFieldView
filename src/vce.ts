@@ -13,6 +13,10 @@
 // reduction is needed: each point gets the grid coordinate TBC holds as its
 // answer, the same one TBC writes when it exports JobXML.
 //
+// A .vcl, which TBC writes when objects are copied out of a project, is the
+// same database without the zip around it. A .vce~ is the project as it was
+// before it was last saved.
+//
 // Read-only: nothing here writes VCE files.
 
 import proj4 from 'proj4';
@@ -39,8 +43,13 @@ export interface VceFile {
   bySerial: Map<number, VceObject>;
 }
 
-/** Whether these bytes are a TBC project: a zip with the VCE object database parts in it. */
+/** A .vcl's first bytes: a string of 12 characters. */
+const VCL = [...'\x0cTrimble VCL\n'].map((c) => c.charCodeAt(0));
+const isVcl = (bytes: Uint8Array) => bytes.length > 26 && VCL.every((c, i) => bytes[i] === c);
+
+/** Whether these bytes are a TBC project, or objects copied out of one: a zip with the VCE object database parts in it, or a .vcl. */
 export function isVce(bytes: Uint8Array): boolean {
+  if (isVcl(bytes)) return true;
   if (!isZip(bytes)) return false;
   try {
     const names = new Set(readZip(bytes).map((e) => e.name));
@@ -52,6 +61,12 @@ export function isVce(bytes: Uint8Array): boolean {
 
 /** Unzip and decode a VCE's object database. */
 export async function readVce(bytes: Uint8Array): Promise<VceFile> {
+  if (isVcl(bytes)) {
+    // Its version and a flag, then where its field names and its classes start. The objects are between.
+    const at = new DataView(bytes.buffer, bytes.byteOffset + VCL.length + 5, 8);
+    const [names, classes] = [at.getUint32(0, true), at.getUint32(4, true)];
+    return readObjectData(bytes.subarray(VCL.length + 13, names), readFieldNames(bytes.subarray(names)), readComponentGuids(bytes.subarray(classes)));
+  }
   const parts = new Map(readZip(bytes).map((e) => [e.name, e]));
   const read = async (name: string) => {
     const e = parts.get(name);

@@ -170,7 +170,45 @@ describe('reading a points file', () => {
   it('says why a file has nothing to draw', () => {
     expect(() => parseCsv('Date,Crew,Hours\n2026-12-19,Two,8')).toThrow(/No points found/);
     expect(() => parseCsv('')).toThrow(/No points found/);
-    expect(() => parseCsv('Name,Latitude,Longitude,Height\nCP1,37.9,-122.06,40')).toThrow(/latitudes and longitudes/);
+  });
+
+  it('reads latitudes and longitudes by their headings, and works out the grid', () => {
+    const doc = parseCsv('Name,Latitude,Longitude,Height\nCP1,37.9,-122.06,40');
+    expect(doc.csv).toMatchObject({ latLong: true, source: 'header' });
+    expect(doc.points[0].coords).toMatchObject({ lat: 37.9, lon: -122.06, height: 40 });
+    const [e, n] = proj4('EPSG:4326', PRESETS[0].proj4).forward([-122.06, 37.9]);
+    expect(doc.points[0].coords.north).toBeCloseTo(n, 6);
+    expect(doc.points[0].coords.east).toBeCloseTo(e, 6);
+    expect(doc.gridOnlyCount).toBe(0);
+  });
+
+  it('takes numbers that can only be latitudes and longitudes as those, without a heading', () => {
+    const doc = parseCsv('ab01,38.41650,-121.80420,21.375,\nab02,38.50010,-121.70022,12.5,roof');
+    expect(doc.csv).toMatchObject({ latLong: true, source: 'fit' });
+    expect(doc.points[1]).toMatchObject({ name: 'ab02', code: 'roof', coords: { lat: 38.5001, lon: -121.70022, height: 12.5 } });
+    // One that ends in zeros is a latitude all the same.
+    expect(parseCsv('a,38.41650,-121.80420,1\nb,38.50000,-121.70000,2\nc,38.41653,-121.80423,3').csv.latLong).toBe(true);
+    // Assumed coordinates are not.
+    expect(parseCsv('1,37.42,-22.2,5,CP').csv.latLong).toBeUndefined();
+  });
+
+  it('reads angles in degrees, minutes and seconds, and with their hemispheres', () => {
+    const doc = parseCsv('Name,Latitude,Longitude,Height\nCP1,37 54 00.00000,-122 03 36.00000,40\nCP2,37.9N,122.06W,41');
+    for (const p of doc.points) {
+      expect(p.coords.lat).toBeCloseTo(37.9, 10);
+      expect(p.coords.lon).toBeCloseTo(-122.06, 10);
+    }
+    // A code can be numbers with spaces between them, and stays one.
+    expect(parseCsv('1,2050000,6100000,53.4,12 30 10').points[0].code).toBe('12 30 10');
+  });
+
+  it('reads columns wherever the headings say they are, and each row in its own unit', () => {
+    const doc = parseCsv('Location,Point,Northing,Easting,Elevation,Comments,Epoch,Units\nMain St,CP1,1000,2000,10,"DISK, 3 in",2017.5,F\nElm St,CP2,300,600,,IP,1991.35,M');
+    expect(doc.points.map((p) => p.name)).toEqual(['CP1', 'CP2']);
+    expect(doc.points[0].coords.north).toBeCloseTo((1000 * 1200) / 3937, 6);
+    expect(doc.points[0].code).toBe('DISK, 3 in');
+    expect(doc.points[1].coords).toEqual({ north: 300, east: 600 });
+    expect(doc.points[0].observation[0].props).toContainEqual({ label: 'Epoch', value: '2017.5' });
   });
 });
 

@@ -226,6 +226,15 @@ describe('the part of a drawing worth framing', () => {
     expect(drawingExtent(model(prims))).toEqual([6_001_000, 2_109_000, 6_001_395, 2_109_197]);
   });
 
+  it('counts a stray once, however many corners it has, and never a line that runs through the rest', () => {
+    const prims: Prim[] = Array.from({ length: 60 }, (_, i) => line([[6_001_000 + i, 2_109_000], [6_001_001 + i, 2_109_050]]));
+    // A hatch drawn in meters among feet.
+    const ring = Array.from({ length: 500 }, (_, i): [number, number] => [1_829_000 + Math.cos(i), 642_000 + Math.sin(i)]);
+    expect(drawingExtent(model([...prims, line(ring)]))).toEqual([6_001_000, 2_109_000, 6_001_060, 2_109_050]);
+    const road = Array.from({ length: 50 }, (_, i): [number, number] => [6_001_030, 2_109_025 + i * 1000]);
+    expect(drawingExtent(model([...prims, line(road)]))![3]).toBe(2_158_025);
+  });
+
   it('has none for a drawing with nothing in it', () => {
     expect(drawingExtent(model([]))).toBeUndefined();
   });
@@ -269,6 +278,8 @@ describe('what an object in a drawing is called', () => {
     expect(entityName('INSERT')).toBe('Block');
     expect(entityName('MTEXT')).toBe('Text');
     expect(entityName('AECC_TIN_SURFACE')).toBe('Civil 3D tin surface');
+    expect(entityName('TANGENT')).toBe('Straight');
+    expect(entityName('PLAN_FEATURE')).toBe('Line');
     expect(entityName('')).toBe('Object');
     expect(entityName(undefined)).toBe('Object');
   });

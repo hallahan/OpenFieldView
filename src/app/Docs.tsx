@@ -177,9 +177,12 @@ const SECTIONS: Section[] = [
             </tr>
             <tr>
               <td>
-                Trimble Business Center <code>.vce</code>
+                Trimble Business Center <code>.vce</code> <code>.vcl</code> <code>.asc</code>
               </td>
-              <td>The project's points with TBC's own coordinates, and its hand-edited linework.</td>
+              <td>
+                The project's points with TBC's own coordinates, and its hand-edited linework. Objects copied out of a project (.vcl) and the data exchange file (.asc)
+                open the same way.
+              </td>
             </tr>
             <tr>
               <td>
@@ -189,24 +192,67 @@ const SECTIONS: Section[] = [
             </tr>
             <tr>
               <td>
-                Points file <code>.csv</code>
+                Points file <code>.csv</code> <code>.txt</code> <code>.xlsx</code> <code>.xls</code>
               </td>
               <td>
-                One point to a line: point, northing, easting, elevation, description (PNEZD) or easting first (PENZD). Pick its coordinate system, units and
-                column order under Files.
+                One point to a line: point, northing, easting, elevation, description (PNEZD), easting first (PENZD), or latitudes and longitudes. Pick its
+                coordinate system, units and column order under Files.
               </td>
             </tr>
             <tr>
               <td>
-                AutoCAD and Civil 3D <code>.dwg</code>
+                AutoCAD and Civil 3D <code>.dwg</code> <code>.dxf</code>
               </td>
-              <td>COGO points as a list of points, and the drawing's lines, text and blocks as a map layer with its CAD layers. Drawings saved as 2004 to 2018 and later.</td>
+              <td>
+                The drawing's lines, text and blocks as a map layer with its CAD layers, and the COGO points of a .dwg as a list of points. A .dwg has to be saved as 2004
+                to 2018 and later.
+              </td>
             </tr>
             <tr>
               <td>
-                Google Earth <code>.kml</code> <code>.kmz</code>
+                MicroStation <code>.dgn</code>
+              </td>
+              <td>
+                A V8 design as a map layer, with its levels.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                LandXML and Trimble roads <code>.xml</code> <code>.rxl</code>
+              </td>
+              <td>
+                Alignments drawn with their stations, curves and profile elevations. A LandXML file's points, parcels and plan features come too.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Shapefile <code>.shp</code>
+              </td>
+              <td>
+                Lines, areas and points with what the table says of each. Add its .dbf and .prj with it, or a .zip of them all: together they become one layer.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Google Earth <code>.kml</code> <code>.kmz</code>, GeoJSON <code>.geojson</code>
               </td>
               <td>Survey areas, control, limits of work: drawn under the job in their own styles, with their folders.</td>
+            </tr>
+            <tr>
+              <td>
+                Digital level <code>.dat</code>
+              </td>
+              <td>
+                A Trimble DiNi's level lines, with how each closed and how its elevations sit beside those of the book's points of the same names.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                NGS datasheet <code>.ds</code>
+              </td>
+              <td>
+                Control marks at their published positions, with their elevation, setting and description.
+              </td>
             </tr>
             <tr>
               <td>

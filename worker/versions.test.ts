@@ -13,6 +13,9 @@ describe('what an uploaded file is', () => {
     expect(kindOf('base.dwg')).toBe('drawing');
     expect(kindOf('codes.fxl')).toBe('library');
     expect(kindOf('g18us.ggf')).toBe('geoid');
+    for (const name of ['p.vcl', 'p.vce~', 'net.asc', 'marks.ds', 'control.txt', 'control.xlsx']) expect(kindOf(name)).toBe('survey');
+    for (const name of ['a.dxf', 'a.dgn', 'topo.shp', 'topo.shp.zip', 'A1.rxl', 'A1.xml']) expect(kindOf(name)).toBe('drawing');
+    expect(kindOf('limits.geojson')).toBe('overlay');
     expect(kindOf('notes.docx')).toBe('other');
     expect(kindOf('no extension')).toBe('other');
   });

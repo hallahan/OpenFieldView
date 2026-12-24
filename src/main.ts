@@ -19,8 +19,8 @@ import { initAiLayers } from './ailayers';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
-import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
-import { initDrawingLayers, type Placing } from './drawinglayer';
+import { drawingToDocument, type Drawing } from './c3d';
+import { drawingExtent, initDrawingLayers, type Placing } from './drawinglayer';
 import { DEFAULT_COLOR as SKETCH_COLOR, isSketchFile, KIND_NAMES } from './sketch';
 import { describeFeature } from './sketchtool';
 import { initSketch } from './sketchlayer';
@@ -66,7 +66,9 @@ import {
 } from './placement';
 import { formatArea, formatProp, latLonDms, unitOf, unitWords, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
-import { isUnknownText, unknownFile } from './open';
+import { isPointsFile, isUnknownText, surveyText, unknownFile } from './open';
+import { bundleShapefiles, isDrawing, NAMED_DRAWING, readAnyDrawing } from './drawings';
+import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import { mergeCredits } from './credits';
 import { DEFAULT_UNITS, shownFor, shownUnit, storedUnits, storeUnits, unitChoice, type UnitChoice } from './unitpref';
 import { openReport } from './report';
@@ -393,7 +395,7 @@ const overlays = initOverlays({
 // The linework of AutoCAD and Civil 3D drawings, above the KML layers and under the job.
 const drawings = initDrawingLayers({
   map,
-  placing: () => drawingPlacing(),
+  placing: (drawing) => placingOf(drawing),
   basemap: () => tone(),
   removed: () => settleDrawingView(),
   above: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
@@ -510,12 +512,13 @@ const fieldBook = initFieldBook({
   overlays,
   drawings: {
     addFile: async (file) => {
-      const drawing = readDrawing(new Uint8Array(await file.arrayBuffer()));
+      const drawing = await readAnyDrawing(new Uint8Array(await file.arrayBuffer()), file.name);
       const added = drawings.add(file.name, drawing);
       settleDrawingView();
-      return { points: drawing.points.length, drawn: !added.empty };
+      return { points: drawing.points.length, drawn: !added.empty, what: drawing.what };
     },
     removeFile: (name) => drawings.removeFile(name),
+    showAll: () => drawings.showAll(),
   },
   sketches: sketch,
   directions,
@@ -532,6 +535,7 @@ const fieldBook = initFieldBook({
   startAt,
   setSheet: (expanded) => setSheet(expanded),
   shownUnit: (own) => shownFor(units, own),
+  points: () => doc?.points ?? [],
   photoPoint: (name) => {
     const p = doc && photoIndex(doc).get(photoKey(name));
     return p && { name: p.name, show: (photo) => select(p.index, true, { photo }) };
@@ -1135,10 +1139,26 @@ async function loadFile(file: File) {
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
   if (isVce(bytes)) return loadVce(bytes, file.name, file.size);
-  if (isDwg(bytes)) return loadDwg(bytes, file.name, file.size);
-  const text = new TextDecoder().decode(bytes);
-  if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
+  if (isDrawing(bytes) || NAMED_DRAWING.test(file.name)) return loadDwg(bytes, file.name, file.size);
+  let text: string;
+  try {
+    text = await surveyText(bytes, file.name);
+  } catch (e) {
+    setStatus(esc((e as Error).message), true);
+    return;
+  }
+  if (isLevelRun(text)) showLevelRun(readLevelRun(text), file.name);
+  else if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
   else load(text, file.name, file.size);
+}
+
+/** A digital level's file has no positions to draw: what it leveled is said, beside the open job's elevations of the same points. */
+function showLevelRun(run: LevelRun, name: string) {
+  const { lines, checks } = levelSummary(run, doc?.points ?? [], shown());
+  setStatus(
+    `<strong>${esc(name)}</strong>: a level run. ${lines.map(esc).join(' ')}` +
+      (checks ? `<br><span class="muted">${esc(checks)}</span>` : doc ? '' : '<br><span class="muted">It has elevations and no positions, so it isn\'t on the map. Open the job first to compare them.</span>'),
+  );
 }
 
 /** A file of line directions dropped on the page: the lines it names are drawn the other way. */
@@ -1221,18 +1241,20 @@ async function loadJob(bytes: Uint8Array, name: string, size: number) {
 async function loadVce(bytes: Uint8Array, name: string, size: number) {
   try {
     setStatus('Reading the project…');
-    const jobName = name.replace(/\.vce$/i, '');
+    const jobName = name.replace(/\.(vce~?|vcl)$/i, '');
     load(vceToJxl(await readVce(bytes), { jobName }), name, size);
   } catch (e) {
     setStatus(esc((e as Error).message), true);
   }
 }
 
-// An AutoCAD or Civil 3D drawing: its linework becomes a map layer, and its
+// A drawing of any kind (src/drawings.ts): its linework becomes a map layer, and its
 // COGO points, when it has any, are opened as the job. The points are the
 // drawing's own, so there's no text to parse again: load() is handed the
 // drawing, and a made-up key in place of the file's text.
 let openDrawing: Drawing | undefined;
+/** A drawing that could have held survey points, which is worth saying when it has none. */
+const cad = (d: Drawing) => /^AC/.test(d.version);
 /** Set by loadDwg for the load() it is about to make. */
 let nextDrawing: Drawing | undefined;
 let drawingSerial = 0;
@@ -1244,7 +1266,7 @@ async function loadDwg(bytes: Uint8Array, name: string, size: number) {
     setStatus('Reading the drawing…');
     // Let the page say so before a big drawing keeps it busy.
     await new Promise((done) => setTimeout(done));
-    drawing = readDrawing(bytes);
+    drawing = await readAnyDrawing(bytes, name);
     added = drawings.add(name, drawing);
   } catch (e) {
     setStatus(esc((e as Error).message), true);
@@ -1254,7 +1276,7 @@ async function loadDwg(bytes: Uint8Array, name: string, size: number) {
   if (!drawing.points.length) {
     const missing = added.missing ? `<br><span class="muted">${esc(added.missing)}</span>` : '';
     if (added.empty) {
-      setStatus(`<strong>${esc(name)}</strong> has no COGO points, and nothing in its model space that can be drawn.${missing}`, true);
+      setStatus(`<strong>${esc(name)}</strong> has nothing in it that can be drawn${cad(drawing) ? ', and no COGO points' : ''}.${missing}`, true);
       return;
     }
     settleDrawingView();
@@ -1265,8 +1287,8 @@ async function loadDwg(bytes: Uint8Array, name: string, size: number) {
         ? `Shown in its own northings and eastings on a plain background: they don't fall inside ${noJobSystem().label}.`
         : '';
     setStatus(
-      `<strong>${esc(name)}</strong> added as a map layer: ${esc(added.counts)}. It has no COGO points to list.` +
-        (where ? `<br><span class="muted">${esc(where)}</span>` : '') +
+      `<strong>${esc(name)}</strong> added as a map layer: ${esc(added.counts)}.${cad(drawing) ? ' It has no COGO points to list.' : ''}` +
+        ([where, drawing.note].some(Boolean) ? `<br><span class="muted">${esc([where, drawing.note].filter(Boolean).join(' '))}</span>` : '') +
         missing,
       !!problem,
     );
@@ -1305,7 +1327,7 @@ async function addGeoid(bytes: Uint8Array, fileName: string) {
 
 function isLibraryFile(name: string, text: string) {
   if (/\.fxl$/i.test(name)) return true;
-  if (/\.(jxl|rw5|csv)$/i.test(name)) return false;
+  if (/\.(jxl|rw5|csv|xlsx?|asc|ds)$/i.test(name)) return false;
   // Unknown extension: XML that isn't a JobXML job is tried as a library. What isn't XML at all is
   // no kind of file the app reads, and load() says so.
   return !isUnknownText(name, text) && !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
@@ -1343,7 +1365,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   const drawing = nextDrawing ?? (loaded?.text === text ? openDrawing : undefined);
   const rw5 = !drawing && isRw5(text);
   // Any .csv is read as points, so one that isn't says why; another text file only when it looks like points.
-  const csv = !drawing && !rw5 && (/\.csv$/i.test(name) || isPointCsv(name, text));
+  const csv = !drawing && !rw5 && isPointsFile(name, text);
   if (!loaded || loaded.text !== text) {
     rw5Units = undefined;
     csvOrder = undefined;
@@ -1371,6 +1393,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
             projection,
             units,
             order: csvOrder,
+            name,
             usual: book?.order ?? oneOf(readPref('csv.order'), ORDERS),
           });
     } else {
@@ -1630,9 +1653,9 @@ function renderProjection() {
   const csv = doc.format === 'csv';
   const dwg = doc.format === 'dwg';
   $('#projection').hidden = !rw5 && !csv && !dwg && remaining === 0 && !assumedJob;
-  $('#units-row').hidden = !rw5 && !csv && !dwg;
+  $('#units-row').hidden = (!rw5 && !csv && !dwg) || !!doc.csv?.latLong;
   $<HTMLSelectElement>('#units-select').value = Object.entries(UNIT_LABELS).find(([, v]) => v === doc?.crs.distanceUnits)?.[0] ?? 'usft';
-  $('#order-row').hidden = !csv;
+  $('#order-row').hidden = !csv || !!doc.csv?.latLong;
   if (doc.csv) {
     $<HTMLSelectElement>('#order-select').value = doc.csv.order;
     $('#order-note').textContent = `${ORDER_HOW[doc.csv.source].replace(/^./, (c) => c.toUpperCase())}.`;
@@ -1650,7 +1673,9 @@ function renderProjection() {
       ? `RW5 files don't record their coordinate system. ${n} couldn't be placed with this one.`
       : `RW5 files don't record their coordinate system, so check this is the one the crew used.`;
   } else if (csv) {
-    text = remaining
+    text = doc.csv?.latLong
+      ? 'This file lists latitudes and longitudes. Its northings and eastings are worked out from them in this coordinate system.'
+      : remaining
       ? `A points file doesn't record its coordinate system. ${n} couldn't be placed with this one.`
       : `A points file doesn't record its coordinate system, units or column order, so check these are the ones it was written in.`;
   } else if (dwg) {
@@ -1771,8 +1796,12 @@ $<HTMLInputElement>('#file-input').addEventListener('change', (e) => {
  * drawings first, then the one job among them, which is what stays open.
  */
 async function openFiles(files: File[]) {
-  const job = files.find((f) => !/\.(kml|kmz)$/i.test(f.name));
-  for (const f of files) if (f !== job) await loadFile(f);
+  const all = (await bundleShapefiles(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })))).map((f) => f.file);
+  // Shapefile parts with no .shp among them: opening one says what it is.
+  if (!all.length) all.push(...files);
+  const LAYER = /\.(kml|kmz|geojson|dxf|dgn|shp|rxl|xml|zip|dat)$/i;
+  const job = all.find((f) => !LAYER.test(f.name) && !/\.dwg$/i.test(f.name)) ?? all.find((f) => !LAYER.test(f.name)) ?? all[0];
+  for (const f of all) if (f !== job) await loadFile(f);
   if (job) await loadFile(job);
 }
 
@@ -3708,6 +3737,34 @@ function drawingPlacing(): Placing {
   }
   const nad83 = /ellps=GRS80|NAD83/i.test(system.proj4);
   return projectedPlacing(system, system.meters, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
+}
+
+/**
+ * How one drawing gets on the map: the way the job's grid does, in the
+ * drawing's own unit where it says. One that says its coordinate system goes
+ * on the map through that, unless it's the job's own, whose site calibration
+ * and hand placing hold for the drawing too.
+ */
+function placingOf(d: Drawing): Placing {
+  const base = drawingPlacing();
+  const own = d.unit;
+  const sameFoot = own?.loose && !('why' in base) && Math.abs(own.meters / base.meters - 1) < 1e-3;
+  const meters = own && !sameFoot ? own.meters : 'why' in base ? 1 : base.meters;
+  const shared: Placing = 'why' in base ? base : { ...base, meters };
+  if (!d.system || plainView()) return shared;
+  const nad83 = /ellps=GRS80|NAD83/i.test(d.system.proj4);
+  const system = projectedPlacing(d.system, meters, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
+  if ('why' in system) return shared;
+  // A list of latitudes and longitudes has no zone to be outside of.
+  if (/\+proj=longlat/.test(d.system.proj4)) return { ...system, fits: undefined };
+  if ('why' in shared) return system;
+  const middle = drawingExtent(d.model());
+  if (!middle) return shared;
+  const [north, east] = [((middle[1] + middle[3]) / 2) * meters, ((middle[0] + middle[2]) / 2) * meters];
+  const a = system.toMap(north, east);
+  const b = shared.toMap(north, east);
+  const near = a && b && Math.hypot((a[1] - b[1]) * 111_320, (a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180)) < 10;
+  return near ? shared : system;
 }
 
 /** With no job open: the field book's coordinate system and unit, else the ones used last on this device. */

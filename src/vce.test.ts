@@ -113,7 +113,7 @@ function writeStruct(o: Out, fields: Fields) {
 
 const CLASSES = ['Project', 'CSDContainer', 'FeatureCode', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint', 'LineFeatureDefinition', 'LineFeature', 'Linestring'];
 
-function project(objects: { serial: number; cls: string; fields: Fields }[]): Uint8Array {
+function parts(objects: { serial: number; cls: string; fields: Fields }[]) {
   const data = new Out();
   data.tag('SG');
   for (const obj of objects) {
@@ -140,13 +140,31 @@ function project(objects: { serial: number; cls: string; fields: Fields }[]): Ui
     guids.u32(i + 1);
     guids.str(`Trimble.Vce.Test.${c}, Trimble.Vce.Test, Version=1.0.0.0`);
   });
+  return { data: data.bytes, names: fieldNames.bytes, classes: guids.bytes };
+}
+
+function project(objects: Parameters<typeof parts>[0]): Uint8Array {
+  const { data, names, classes } = parts(objects);
   return zip({
     '[Content_Types].xml': '<Types/>',
-    ObjectData: new Uint8Array(data.bytes),
-    FieldNames: new Uint8Array(fieldNames.bytes),
-    ComponentGuids: new Uint8Array(guids.bytes),
+    ObjectData: new Uint8Array(data),
+    FieldNames: new Uint8Array(names),
+    ComponentGuids: new Uint8Array(classes),
     FileStatus: new Uint8Array([6, 0, 0, 0, 1]),
   });
+}
+
+/** The same objects as TBC writes them when they're copied out of a project: a .vcl. */
+function copied(objects: Parameters<typeof parts>[0]): Uint8Array {
+  const { data, names, classes } = parts(objects);
+  const o = new Out();
+  o.str('Trimble VCL\n');
+  o.u32(1);
+  o.u8(1);
+  const start = o.bytes.length + 8;
+  o.u32(start + data.length);
+  o.u32(start + data.length + names.length);
+  return Uint8Array.from([...o.bytes, ...data, ...names, ...classes]);
 }
 
 // ---------------------------------------------------------------- the project
@@ -345,6 +363,13 @@ describe('VCE', () => {
     expect(v.bySerial.get(30)?.fields.m_EDMDistance).toBe(12.345);
     // Arrays of bytes and of 16-bit integers, as a surface has.
     expect(v.bySerial.get(22)?.fields).toMatchObject({ cstm_corner0: [1, 255], m_iMaterial: [-1, 7] });
+  });
+
+  it('reads the same objects copied out to a .vcl', async () => {
+    const point = { serial: 20, cls: 'Point', fields: { m_PointID: { str: 'CP1' } } };
+    const file = copied([point]);
+    expect(isVce(file)).toBe(true);
+    expect((await readVce(file)).objects).toEqual((await readVce(project([point]))).objects);
   });
 
   it('places points TBC never computed by the coordinates they were given', async () => {

@@ -1,6 +1,6 @@
 # OpenFieldView
 
-A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)) Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file (`.csv`, PNEZD or PENZD) and AutoCAD or Civil 3D drawings (`.dwg`), and will grow to cover other data collector formats.
+A free and open source way to get field data off your data collector, onto a map, and into the cloud, without paying for a SaaS subscription. It reads Trimble JobXML (`.jxl`), Trimble Access job files (`.job`, see [docs/job-format.md](docs/job-format.md)), Trimble Business Center projects (`.vce`, see [docs/vce-format.md](docs/vce-format.md)), Carlson SurvCE / SurvPC raw data (`.rw5`), points in a text file or an Excel workbook (`.csv`, `.txt`, `.xlsx`), AutoCAD, Civil 3D and MicroStation drawings (`.dwg`, `.dxf`, `.dgn`), alignments (LandXML, `.rxl`) and shapefiles, and will grow to cover other data collector formats. [What it reads](#what-it-reads) lists them all.
 
 Try it at https://openfieldview.org/. The [docs](https://openfieldview.org/docs) explain every part of the app for the people who use it, and [Getting Started](https://openfieldview.org/docs/getting-started) walks through it in eleven steps; this README is the longer version, with how things work.
 
@@ -9,7 +9,7 @@ There are two ways to use it:
 - **Open a file without an account** at https://openfieldview.org/viewer. The file is read in the browser and never leaves the device.
 - **Keep a job's files in a field book.** With a free account, a field book holds a job's field files, map layers and photos together, day by day, at one address the crew can open. See [Field books](#field-books).
 
-Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with COGO points in it, either way and you get:
+Open a job, a project, a list of points, or a `.dwg` with COGO points in it, either way and you get:
 
 - its points on a MapLibre map (streets, satellite, topo or grid lines basemap), colored by code
 - linework built from the points' feature codes, styled from a Trimble feature library (`.fxl`) if you add one, with each line's properties a tap away
@@ -21,7 +21,7 @@ Open a `.jxl`, `.job`, `.rw5`, `.vce` or points `.csv` file, or a `.dwg` with CO
 - links that open a point, or the job, in Google Maps, Apple Maps or Organic Maps, see below
 - metadata about the job: job properties, coordinate system, units, record counts, time span, and bounds
 - KML and KMZ files (survey areas, control, limits of work) drawn under the job as map layers, see below
-- the linework and text of an AutoCAD or Civil 3D drawing (`.dwg`) drawn under the job as a map layer, see below
+- the linework and text of a CAD drawing (`.dwg`, `.dxf`, `.dgn`), an alignment with its stations, or a shapefile, drawn under the job as a map layer, see below
 - **Draw**: lines, polygons, rectangles, circles, points and notes drawn on the map by tapping or by typing CAD-style commands, to mark a working area or leave a note for the crew, see [Drawing on the map](#drawing-on-the-map)
 - **Measure**: tap two points, two corners of anything drawn, or any two places on the map for the bearing between them and the distance on the grid and on the ground, see [Measuring on the map](#measuring-on-the-map)
 - lengths in US survey feet or meters, as each person chooses, see [Units](#units)
@@ -34,6 +34,23 @@ Files are always parsed in the browser. Only the files you add to a field book a
 **The map page** has a bar across the top with the field book's name and day, **Draft a plan**, **Share**, **Settings**, Help and You (lengths in feet or meters, storage). On the left, **Files** is the one place files go in, whatever they are (jobs, points files, drawings, map layers, photos), and **Layers** switches on and off what is drawn: each file, the linework, the surface (made only when you press **Make a surface**), and the field measurements. The points and lines of every job switched on are listed on the right under **Features**; tap one, there or on the map, for its details in the same place. **Basemap**, **Measure**, **Draw** and **3D** are in a row of their own under the top bar, with zoom, north up and Find my location at its far end, so nothing floats over the map. **Menu**, first in that row, puts the left panel away for all of the map and brings it back; each device remembers which, and the map keeps the job where it was on the screen. Where the screen is narrower (the controller, a small laptop), Features becomes the left panel's third tab, and tapping a point with the panel put away brings it back.
 
 **On a phone** the top bar keeps the OpenFieldView name and the field book's buttons as icons (Draft a plan, Share, Settings, Help, You). Under it one row holds every map button: **Basemap**, **Measure**, **Draw**, **3D** (press again to lay the map flat), zoom out and in, north up and find my location, so nothing floats over the map but its scale (bottom left). The menu is a drawer under the map, with a slim bar on top; the field book's name moves to the top of **Files**, with the day picker on a row under it. **Files**, **Layers** and **Features** are pinned to the foot of the screen: each opens the drawer on itself, and tapping the one that is showing puts the drawer away for all of the map. There are three ways to share the screen: all map, the two together, and all menu. The bar's **up arrow** gives the menu more of the screen and its **down arrow** the map, a step at a time. Drag the bar to give the map or the menu more of the screen, and the split is remembered on the device. Let go near the foot of the screen and the drawer is put away; near the top, it takes the screen. Picking a point on the map opens Features beside the map to show the point's properties.
+
+## What it reads
+
+| Files | | Read by |
+| --- | --- | --- |
+| Trimble Access | `.job`, JobXML `.jxl` | `src/job.ts`, `src/jxl.ts` |
+| Trimble Business Center | `.vce` and its `.vce~` backup, objects copied out of a project `.vcl`, data exchange file `.asc` | `src/vce.ts`, `src/asc.ts` |
+| Carlson SurvCE / SurvPC | `.rw5` | `src/rw5.ts` |
+| Points files | `.csv`, `.txt`, `.xlsx`, `.xls` | `src/csv.ts`, `src/xlsx.ts`, `src/xls.ts` |
+| AutoCAD, Civil 3D, MicroStation | `.dwg`, `.dxf`, `.dgn` | `src/dwg/`, `src/dxf.ts`, `src/dgn.ts` |
+| Alignments | LandXML `.xml`, Trimble road `.rxl` | `src/alignments.ts` |
+| Shapefiles | `.shp` with its `.dbf` and `.prj`, or a `.zip` of them | `src/shp.ts` |
+| Map layers | `.kml`, `.kmz`, `.geojson` | `src/kml.ts`, `src/geojson.ts` |
+| Control and levels | NGS datasheet `.ds`, digital level `.dat` (M5) | `src/datasheet.ts`, `src/level.ts` |
+| Feature libraries, geoid models | `.fxl`, `.ggf` | `src/fxl.ts`, `src/geoid.ts` |
+
+What a file is comes from what is inside it, not from its name. When a whole folder is added to a field book, a file whose name could mean anything (`.txt`, `.xml`, `.zip`, `.xlsx`, `.dat`, `.json`) is kept only when there is something to draw or list in it.
 
 ## Field books
 
@@ -68,11 +85,13 @@ The site's admin gets an **Admin** page: every account with its usage, a per-acc
 
 The site also runs on a computer of your own, without Cloudflare: on Windows, double-click **OpenFieldView Server.cmd**. It starts the server and opens the site in a browser, with nothing to set up. Uploaded files go to a folder on that computer, and the admin can change the folder, or send them to a Cloudflare R2 bucket, under **Where files are kept** on the Admin page. See [docs/own-server.md](docs/own-server.md).
 
-## KML and KMZ map layers
+## KML, KMZ and GeoJSON map layers
 
-Drop one or more `.kml` or `.kmz` files on the page, or pick them with **Open files** (or **Add files** in a field book), to show them as context under the job. They're drawn with their own KML styles: line colors and widths, polygon fills and outlines, point icons tinted and scaled, and point labels. Icons bundled in a KMZ are used as they are; Google Earth's stock icons (pushpins, paddles, shapes) are drawn as look-alikes rather than fetched from Google, so layers work offline. Image overlays (`GroundOverlay`) bundled in a KMZ are draped on the map. Folders can be switched on and off as in Google Earth, and anything hidden in the file starts hidden. Tap a placemark for its description (cleaned of scripts; images show only when bundled in the KMZ), or its `ExtendedData` when it has none. Network links, 3D models, photo and screen overlays aren't shown.
+Drop one or more `.kml`, `.kmz` or `.geojson` files on the page, or pick them with **Open files** (or **Add files** in a field book), to show them as context under the job. They're drawn with their own KML styles: line colors and widths, polygon fills and outlines, point icons tinted and scaled, and point labels. Icons bundled in a KMZ are used as they are; Google Earth's stock icons (pushpins, paddles, shapes) are drawn as look-alikes rather than fetched from Google, so layers work offline. Image overlays (`GroundOverlay`) bundled in a KMZ are draped on the map. Folders can be switched on and off as in Google Earth, and anything hidden in the file starts hidden. Tap a placemark for its description (cleaned of scripts; images show only when bundled in the KMZ), or its `ExtendedData` when it has none. Network links, 3D models, photo and screen overlays aren't shown.
 
 KML positions are WGS84 by definition, and are drawn as they are. Many survey KMLs are really NAD83(2011) latitudes and longitudes, though, which sit about 1.5 m off the imagery in California. A layer whose name or description mentions NAD83, or that was exported from Trimble Business Center, is read as NAD83(2011) and shifted to WGS84 the same way as the job's points (and not at all when that shift is switched off). The choice is under each layer and is remembered for the file.
+
+A GeoJSON file is drawn the same way, with each feature's properties a tap away and the colors of [simplestyle](https://github.com/mapbox/simplestyle-spec) where it has them. One that names a state plane zone or UTM, as older programs write, is moved to where it is.
 
 In a field book, KML and KMZ files are kept with the book's other files. Opened without an account, layers stay for the session.
 
@@ -109,9 +128,9 @@ An RW5 doesn't say which coordinate system it's in, so pick one under the point 
 - when GPS points carry both lat/long and a local grid, the rest of the job's local grid is fitted to them (a 2D similarity transformation), so total station work on a localized, assumed grid lands in the right place
 - otherwise, assumed coordinates such as N 5000, E 5000 don't fall in the zone, so they're left off the map rather than drawn hundreds of miles away
 
-## Points files (CSV)
+## Points files (CSV, text and Excel)
 
-A list of points in a text file opens like a job: one point to a line, as point, northing, easting, elevation, description (**PNEZD**) or point, easting, northing, elevation, description (**PENZD**). Commas, tabs, semicolons or spaces can separate the columns, a description in quotes can hold commas, and the elevation and description can be left out. A header row and lines starting with `#` are fine. Any `.csv` is read this way, and so is a `.txt`, `.pts` or `.asc` whose lines look like points. In a field book it's the `.csv` files that are drawn; one that isn't a list of points (a report, a spreadsheet) is kept with the book and left off the map. A points file uploaded again under the same name is a new version of it; unlike a job, it's never matched by its contents, since a list of a job's points is a file of its own. The description is the point's code, so linework, the surface and the PDF plan work as for a job.
+A list of points in a text file opens like a job: one point to a line, as point, northing, easting, elevation, description (**PNEZD**) or point, easting, northing, elevation, description (**PENZD**). Commas, tabs, semicolons or spaces can separate the columns, a description in quotes can hold commas, and the elevation and description can be left out. A header row and lines starting with `#` are fine. Any `.csv` is read this way, and so is a `.txt` or `.pts` whose lines look like points. In an Excel workbook the first sheet that is a list of points is read. One that isn't a list of points (a report, a timesheet) is kept with the book and left off the map. A points file uploaded again under the same name is a new version of it; unlike a job, it's never matched by its contents, since a list of a job's points is a file of its own. The description is the point's code, so linework, the surface and the PDF plan work as for a job.
 
 Such a file says nothing about itself, so three things are settled under the point list:
 
@@ -119,9 +138,13 @@ Such a file says nothing about itself, so three things are settled under the poi
 - **Distance units.** US survey feet unless you choose international feet or meters.
 - **Columns.** A header row that names northing and easting (or Y and X) settles the order. Without one, the order is the one that puts the points inside the coordinate system: in a state plane zone or UTM, a northing read as an easting lands far outside it. Assumed coordinates fit neither way, so PNEZD is taken, and the choice is there to change.
 
-The units and column order chosen last are remembered on the device. In a field book, the owner's choices are kept with the book's coordinate system, so everyone who opens the book sees the points in the same place. Points in assumed coordinates open in their own coordinates and can be placed by hand, like any other [job in assumed coordinates](#jobs-in-assumed-coordinates). A file of latitudes and longitudes isn't read yet.
+The units and column order chosen last are remembered on the device. In a field book, the owner's choices are kept with the book's coordinate system, so everyone who opens the book sees the points in the same place. Points in assumed coordinates open in their own coordinates and can be placed by hand, like any other [job in assumed coordinates](#jobs-in-assumed-coordinates). 
 
-## AutoCAD and Civil 3D drawings (DWG)
+A list of latitudes and longitudes is read too, when its headings say so or its numbers can't be anything else, in decimal degrees or in degrees, minutes and seconds. Its points are taken to be NAD83(2011), and get grid coordinates in the coordinate system chosen. A column of epochs or units is read when its heading says that is what it is.
+
+An NGS datasheet (`.ds`) is a list of control marks: each is put at its published position, not at one a later adjustment replaced, with its elevation, epoch, setting, stamping and description among its properties.
+
+## AutoCAD and Civil 3D drawings (DWG and DXF)
 
 A `.dwg` is read in the browser, with no AutoCAD or Civil 3D and nothing sent anywhere. It is two things at once:
 
@@ -134,9 +157,23 @@ Open one with **Open files** or by dropping it on the page; in a field book, add
 
 **Civil 3D objects** (surfaces, alignments, parcels, pipe networks, their labels) are drawn from the picture of each that Civil 3D keeps in the drawing. A drawing saved with `PROXYGRAPHICS` set to 0 keeps no such pictures: the row then says how many objects couldn't be drawn. Set `PROXYGRAPHICS` to 1 in Civil 3D, save, and add the drawing again. COGO points don't need it: they are read from the drawing's point database, and the app draws them itself in place of the drawing's own markers and labels.
 
-Read: drawings saved in the AutoCAD 2004, 2010, 2013 and 2018 formats (2018 is what AutoCAD and Civil 3D 2018 and later save). A drawing in the 2007 format, or 2000 and older, says so and asks for a **Save As** in the 2018 format. Not drawn yet: images, wipeouts (which only hide what's under them), 3D solids, dimensions, hatch patterns and linetype patterns (a line with a linetype is dashed), paper space layouts, and external references. DXF files aren't read yet. An arc is drawn as short chords that stay within a hundredth of a drawing unit of it.
+Read: drawings saved in the AutoCAD 2004, 2010, 2013 and 2018 formats (2018 is what AutoCAD and Civil 3D 2018 and later save). A drawing in the 2007 format, or 2000 and older, says so and asks for a **Save As** in the 2018 format. Not drawn yet: images, wipeouts (which only hide what's under them), 3D solids, dimensions, hatch patterns and linetype patterns (a line with a linetype is dashed), paper space layouts, and external references. An arc is drawn as short chords that stay within a hundredth of a drawing unit of it.
+
+A `.dxf` of any version is drawn the same way, as long as it was saved as text and not as a binary DXF. It holds Civil 3D's points and alignments only as the lines and text that were exported.
 
 In a field book a drawing uploaded again under the same name is a new version of it. The reader is in `src/dwg/` and has its own [README](src/dwg/README.md).
+
+## MicroStation, alignments and shapefiles
+
+These are map layers like a drawing, listed under **Layers** with their own layers to switch, and with what the file says of each thing a tap away. One that says its unit and coordinate system is placed by them; the rest go where the job's grid is.
+
+- **MicroStation** (`.dgn`): the first model of a V8 design, with its levels, colors, cells and text. Bentley doesn't publish the format; [docs/dgn-format.md](docs/dgn-format.md) is what has been worked out. A V7 design says so and asks for a **Save As** in V8. Dimensions, multilines, shared cells and referenced files aren't drawn.
+- **Alignments** (LandXML `.xml` and Trimble's `.rxl`): the centerline as straights, curves and spirals, with its stations marked, the points where curves begin and end, and any station equations. Tap one for its station, bearing or radius, and the elevation of its profile. A LandXML file's points are listed as points, and its parcels and plan features are drawn. Its surfaces aren't.
+- **Shapefiles** (`.shp`): each needs the files of the same name beside it, the `.dbf` for its attributes and the `.prj` for its coordinate system. Add them together, or a `.zip` of them. In a field book the shapefiles of one folder become one `.shp.zip`, so a topo exported as forty of them is one row, with a layer for each.
+
+## Digital levels
+
+A level run (`.dat`, the M5 format of Trimble's DiNi) has elevations and no positions, so there is nothing of it to put on the map. In a field book its row says each line's benchmarks, setups, sight distance and misclosure, and sets the leveled elevations beside those of the book's points of the same names. In the viewer it is compared with the job that is open.
 
 ## Linework from feature codes
 
