@@ -159,7 +159,7 @@ the job.
 | office features | `u32` count (not in 2021), then for each: string number, code, 2 bytes (`03 00`), the `LinkId` as a string, `u32` attribute count, attributes. JobXML's `ExtendedFeatures`: what Business Center knew of the point this one checks or stakes out |
 | name | string |
 | source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `F1` total station face 1, `F2` face 2, `MA` mean turned angle, `AJ` adjusted, `SN`… |
-| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 12 GpsFastStaticObservation, 13 GpsRTKControlPoint, 21 GpsSingleAutonomousPoint, 37 AngleOnly, 39 DirectReading, 44 DistanceOffset, 54 MeanTurnedAngle, 56 Resection, 57 a resection's position so far (taken back later), 59 CopiedPoint, 60 FromBase, 61 TraverseAdjusted. Not yet named: 32 (a point keyed in to replace a deleted shot) |
+| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 12 GpsFastStaticObservation, 13 GpsRTKControlPoint, 21 GpsSingleAutonomousPoint, 32 CogoCalculated (such as a point computed to replace a deleted shot), 37 AngleOnly, 39 DirectReading, 44 DistanceOffset, 54 MeanTurnedAngle, 56 Resection, 57 a resection's position so far (taken back later), 59 CopiedPoint, 60 FromBase, 61 TraverseAdjusted |
 | survey method | `u16`: 0 KeyedIn, 1 Autonomous, 3 Fix (total station), 14 RTK, 15 NetworkRTK |
 | classification | `u16`: 0 Check, 1 BackSight, 2 Stakeout, 3 Construction, 4 Normal, 5 MTA, 6 Adjusted, 7 Averaged, 8 NetworkAdjusted, 9 Control |
 | ? | `u8` 0 |

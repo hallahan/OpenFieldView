@@ -376,6 +376,16 @@ describe('more of what a job holds', () => {
     expect(p.coords.height).toBeCloseTo(20 - 2.18106, 5);
   });
 
+  it('names a point computed to replace a deleted shot', () => {
+    const p = parseJob(
+      sampleJob((add) => {
+        add(record(NEW, 0, 2, 150, point('corner', [], 'KI', 32, 0, 4)));
+        add(record(CHILD, 150, 17, 151, new Bytes().u8(0).f64(600010).f64(1900000).f64(25).bytes));
+      }),
+    ).points.find((q) => q.name === 'corner')!;
+    expect([p.method, p.coords.north]).toEqual(['Cogo calculated', 600010]);
+  });
+
   it('shows how well the IMU was aligned', () => {
     expect(shown('S1', 'Tilt')['IMU alignment']).toBe('Fine');
   });

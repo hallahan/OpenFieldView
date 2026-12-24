@@ -285,6 +285,7 @@ const METHODS: Record<number, string> = {
   12: 'GpsFastStaticObservation',
   13: 'GpsRTKControlPoint',
   21: 'GpsSingleAutonomousPoint',
+  32: 'CogoCalculated',
   37: 'AngleOnly',
   39: 'DirectReading',
   44: 'DistanceOffset',
