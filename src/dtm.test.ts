@@ -68,25 +68,25 @@ describe('groundCode', () => {
 });
 
 describe('groundCode with OpenFeatureLibrary', () => {
-  // It asks for Surface and Use elevation where Caltrans libraries ask for DTM_Type and IgnoreElev.
+  // It stores Surface and Use elevation where Caltrans libraries store DTM_Type and IgnoreElev.
   const open = parseFxl(readFileSync(resolve(__dirname, '../public/libraries/OpenFeatureLibrary.fxl'), 'utf8'), 'OpenFeatureLibrary.fxl');
   const shot = (code: string, attributes: Record<string, string>) => ({ ...one({ name: '1', code, e: 0, n: 0, z: 0 }), features: [{ name: code, attributes }] }) as JxlPoint;
 
   it('reads Surface and Use elevation', () => {
-    expect(groundCode(shot('EP', { Surface: 'Ground' }), 'EP', open)).toBe(true);
-    expect(groundCode(shot('EP', { Surface: 'Deck' }), 'EP', open)).toBe(false);
-    expect(groundCode(shot('EP', { Surface: 'Ground under' }), 'EP', open)).toBe(false);
-    expect(groundCode(shot('EP', { Surface: 'Ground', 'Use elevation': 'No' }), 'EP', open)).toBe(false);
-    expect(groundCode(shot('EP', { Surface: 'Ground', 'Use elevation': 'Yes' }), 'EP', open)).toBe(true);
+    expect(groundCode(shot('AC', { Surface: 'Ground' }), 'AC', open)).toBe(true);
+    expect(groundCode(shot('AC', { Surface: 'Deck' }), 'AC', open)).toBe(false);
+    expect(groundCode(shot('AC', { Surface: 'Ground under' }), 'AC', open)).toBe(false);
+    expect(groundCode(shot('AC', { Surface: 'Ground', 'Use elevation': 'No' }), 'AC', open)).toBe(false);
+    expect(groundCode(shot('AC', { Surface: 'Ground', 'Use elevation': 'Yes' }), 'AC', open)).toBe(true);
+    // The odd shot: a manhole rim the crew wants in the model.
+    expect(groundCode(shot('SMH', { Surface: 'Ground' }), 'SMH', open)).toBe(true);
   });
 
   it('falls back on what the library picks for each code', () => {
-    // Edge of pavement is ground unless the crew says otherwise; a found monument and a fire hydrant are not.
-    expect(groundCode(shot('EP', {}), 'EP', open)).toBe(true);
-    expect(groundCode(shot('EP12', {}), 'EP12', open)).toBe(true);
-    expect(groundCode(shot('FND', {}), 'FND', open)).toBe(false);
-    expect(groundCode(shot('FH', {}), 'FH', open)).toBe(false);
-    expect(groundCode(shot('BDK', {}), 'BDK', open)).toBe(false);
+    // Nobody is asked: a shot with no Surface takes the one its code normally sits on.
+    for (const code of ['AC', 'AC12', 'PCC', 'ACB', 'PCB', 'TC', 'GND', 'TOE', 'GR', 'CBR', 'WLB']) expect(groundCode(shot(code, {}), code, open), code).toBe(true);
+    // Monuments, hydrants, fences, trees, manholes and valves stand above or below the ground; a deck and its rail are on the bridge.
+    for (const code of ['FND', 'FH', 'FNC', 'TRD', 'SMH', 'WV', 'INL', 'WLT', 'BDK', 'BRL']) expect(groundCode(shot(code, {}), code, open), code).toBe(false);
   });
 
   it('builds a surface from a job coded with it', () => {

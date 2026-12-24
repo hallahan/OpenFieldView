@@ -63,9 +63,11 @@ export const GUIDES: Guide[] = [
     id: 'highway',
     title: 'Highway and DOT topo',
     about:
-      'Everything a transportation agency’s library asks of a topo crew, with the surface asked at every shot so decks, soffits and the ground under a bridge stay out of the ground model.',
+      'Everything a transportation agency’s library covers for a topo crew. Asphalt and concrete have codes of their own, so the plan shows where one ends and the other begins. Each code already knows its surface, so pavement goes in the ground model while decks, soffits and what stands above the ground stay out, with nothing asked at the shot.',
     groups: [
-      { title: 'Pavement', codes: ['EP', 'ETW', 'ES', 'HNG', 'CRN', 'PBK', 'PVS', 'JNT', 'RMB', 'DWY', 'DRD'] },
+      { title: 'Asphalt', codes: ['AC', 'ACB', 'ACP', 'ACA'] },
+      { title: 'Concrete', codes: ['PCC', 'PCB', 'PCP', 'PCA'] },
+      { title: 'Other pavement lines', codes: ['ETW', 'ES', 'HNG', 'CRN', 'JNT', 'RMB', 'EP', 'PBK', 'PVS', 'DWY', 'DRD'] },
       { title: 'Curb and walk', codes: ['TC', 'GFL', 'LIP', 'BOC', 'DIKE', 'SW', 'RAMP', 'DWS', 'XGT', 'MED'] },
       { title: 'Striping and markers', codes: ['STR', 'PMK', 'RPM', 'DLN', 'MKR'] },
       { title: 'Barriers', codes: ['GR', 'GRE', 'CBR', 'CSH', 'HRL', 'CTG'] },
@@ -82,7 +84,7 @@ export const GUIDES: Guide[] = [
     about: 'A design topo for an architect or civil engineer: the buildings, the paving, the trees with their trunks and driplines, and every utility that shows.',
     groups: [
       { title: 'Buildings', codes: ['BLD', 'BLDA', 'FFE', 'DOOR', 'OVH', 'STEP', 'DECK', 'POOL', 'ACU', 'RDL'] },
-      { title: 'Paving and walks', codes: ['DWY', 'PAVA', 'PKA', 'PKC', 'TC', 'GFL', 'SW', 'SLB', 'RAMP', 'WST', 'STR'] },
+      { title: 'Paving and walks', codes: ['AC', 'ACA', 'PCC', 'PCA', 'EP', 'DWY', 'PAVA', 'PKA', 'PKC', 'TC', 'GFL', 'SW', 'SLB', 'RAMP', 'WST', 'STR'] },
       { title: 'Walls, fences and furnishings', codes: ['WLT', 'WLB', 'FNC', 'FCL', 'FWD', 'GATE', 'PEN', 'BOL', 'LUM', 'SGN', 'MBX', 'FURN'] },
       { title: 'Trees and planting', codes: ['TRD', 'TRC', 'TRP', 'DRP', 'SHB', 'HDG', 'PLN', 'LSA'] },
       { title: 'Utilities at the surface', codes: ['WM', 'WV', 'FH', 'FDC', 'BFP', 'HSB', 'SCO', 'SMH', 'GM', 'EMR', 'TRF', 'CPD', 'ICV', 'EVC', 'INL', 'DMH'] },

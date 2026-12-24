@@ -2,10 +2,12 @@
 // feature library and the crew coded them, ready for buildSurface.
 //
 // A shot is in the surface when one of its codes is ground. That's the
-// surface attribute the crew recorded with the code: Caltrans libraries ask
-// for DTM_Type (Ground, Bridge deck or None) at every shot, and the Open
-// Feature Library for Surface (Ground, Ground under, Deck, Soffit or None).
-// Without one, the library's default for it, then its IncludeInSurface flag.
+// surface attribute stored with the code: DTM_Type (Ground, Bridge deck or
+// None) in Caltrans libraries, Surface (Ground, Ground under, Deck, Soffit or
+// None) in OpenFeatureLibrary. Each code comes with the surface its feature
+// normally sits on, so the crew changes it only for the odd shot. Where a
+// shot carries none, the library's default for the code is used, then its
+// IncludeInSurface flag.
 // IgnoreElev = Yes, or Use elevation = No, keeps a shot out. A line is a
 // breakline where both ends of a segment are ground for the line's code.
 // Only measured shots count: control keyed into a field job is left out, but

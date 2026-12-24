@@ -365,9 +365,9 @@ const SECTIONS: Section[] = [
         <h3 id="open-feature-library">OpenFeatureLibrary</h3>
         <p>
           One library needs no adding: <Link to="/docs/feature-library">OpenFeatureLibrary</Link> comes with OpenFieldView, listed as "(built in)". It is a
-          free library of 360 codes for boundary and public land surveys, topo, highways, site plans, utilities, streams, mining and construction, and it is
+          free library of 368 codes for boundary and public land surveys, topo, highways, site plans, utilities, streams, mining and construction, and it is
           yours to load on a data collector, change and pass on. <Link to="/docs/feature-library">Its reference</Link> shows every code with its symbol or line
-          style, what it asks at the shot and where to hold the rod, and lists the{' '}
+          style, its attributes and where to hold the rod, and lists the{' '}
           <Link to="/docs/feature-library#others">feature libraries other agencies publish</Link>.
         </p>
         <h3 id="line-direction">Which way a line runs</h3>

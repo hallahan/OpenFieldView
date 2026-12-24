@@ -124,6 +124,7 @@ export const SYMBOLS: SymbolSrc[] = [
 
   // Terrain
   symbol('Spot shot', plus(0.26)),
+  symbol('Concrete shot', plus(0.26), triangle(0.12, 0.2, 0.2)),
   symbol('High point', triangle(0.36), seg(-0.5, -0.3, 0.5, -0.3)),
   symbol('Low point', triangleDown(0.36), seg(-0.5, 0.3, 0.5, 0.3)),
   symbol(
@@ -346,6 +347,8 @@ export const LINE_STYLES: LineStyleSrc[] = [
   style('Surface limit', 6.4, [[0, 4.2]], square(0.38, 5.3, 0)),
 
   // Roadway and rail
+  style('Concrete edge', 4, 'solid', triangle(0.3, 1.2, -0.5), seg(2.6, -0.3, 2.9, -0.3), seg(3.2, -0.62, 3.5, -0.62)),
+  style('Concrete break', 4, [[0, 2.4]], triangle(0.3, 3.2, 0)),
   style('Stripe', 4.6, [[0, 3]]),
   style('Joint', 1, [dot(0)]),
   style('Rumble strip', 1, [], seg(0.5, -0.45, 0.5, 0.45)),

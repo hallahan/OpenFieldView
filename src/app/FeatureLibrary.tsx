@@ -1,11 +1,11 @@
 // OpenFeatureLibrary's reference (/docs/feature-library): every code
-// with its symbol or line style drawn, what it asks at the shot, and where to
+// with its symbol or line style drawn, the attributes it carries, and where to
 // hold the rod. It is drawn from the same source the .fxl file is written
 // from (src/ofl), so the page and the file cannot drift apart.
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { attributesOf, FILE_NAME, FILE_URL, OPEN_FEATURE_LIBRARY as LIB, type AttrSrc, type FeatureSrc } from '../ofl';
+import { attributesOf, FILE_NAME, FILE_URL, OPEN_FEATURE_LIBRARY as LIB, SURFACES, type AttrSrc, type FeatureSrc } from '../ofl';
 import { GUIDES, OTHER_LIBRARIES } from '../ofl/guides';
 import { drawLineStyle, drawSymbol, type Drawing } from '../ofl/preview';
 import { GITHUB, Icon } from './icons';
@@ -110,7 +110,7 @@ function AttributeTable({ attrs }: { attrs: AttrSrc[] }) {
           <tr key={a.name}>
             <td>
               <strong>{a.name}</strong>
-              {'required' in a && a.required && <em>must be filled in</em>}
+              {'required' in a && a.required && <em>{a.type === 'list' && a.pick !== undefined ? 'already set' : 'must be filled in'}</em>}
             </td>
             <td>
               {a.about}
@@ -142,14 +142,14 @@ const CodeRow = memo(function CodeRow({ f, open, target, toggle }: { f: FeatureS
           {f.layer} layer · {f.kind === 'point' ? `${f.style} symbol` : /\bline$/.test(f.style) ? `${f.style} style` : `${f.style} line style`} · {f.surface === 'None' ? 'not in the surface' : `surface: ${f.surface}`}
         </p>
         <button type="button" className="ofl-more" aria-expanded={open} onClick={() => toggle(f.code)}>
-          {open ? 'Hide' : 'Show'} what it asks{f.attrs.length ? ` (${f.attrs.length} of its own)` : ''}
+          {open ? 'Hide' : 'Show'} its attributes{f.attrs.length ? ` (${f.attrs.length} of its own)` : ''}
         </button>
         {open && (
           <>
             {f.attrs.length > 0 && <AttributeTable attrs={f.attrs} />}
             <p className="ofl-meta">
-              {f.attrs.length ? 'And' : 'Only'} what every shot asks: <strong>Surface</strong> ({f.surface} here unless you change it), <strong>Note</strong>, <strong>Photo</strong> and{' '}
-              <strong>Use elevation</strong>.
+              {f.attrs.length ? 'And' : 'Only'} what every code carries: <strong>Note</strong> and <strong>Photo</strong> to fill in when wanted, and two that are
+              already set and never asked, <strong>Surface</strong> ({f.surface} for this code) and <strong>Use elevation</strong> (Yes).
             </p>
           </>
         )}
@@ -179,7 +179,7 @@ function CodeChip({ code, go }: { code: string; go: (code: string) => void }) {
 const SECTIONS = [
   { id: 'get', icon: 'collector', title: 'Get the library' },
   { id: 'coding', icon: 'draw', title: 'How a code works' },
-  { id: 'every-shot', icon: 'surface', title: 'Asked at every shot' },
+  { id: 'every-shot', icon: 'surface', title: 'Set for you at every shot' },
   { id: 'work', icon: 'books', title: 'By kind of work' },
   { id: 'codes', icon: 'search', title: 'Every code' },
   { id: 'drawings', icon: 'points', title: 'Symbols and line styles' },
@@ -327,7 +327,7 @@ export function FeatureLibrary() {
             <li>
               <strong>Trimble Access:</strong> copy the file into the <em>Trimble Data › System Files</em> folder on the controller, then pick it as the{' '}
               <strong>Feature library</strong> in the job’s properties. Switch on <strong>Use attributes of base code</strong> so that a numbered line such as{' '}
-              <kbd>EP2</kbd> asks what <kbd>EP</kbd> asks.
+              <kbd>AC2</kbd> carries the attributes of <kbd>AC</kbd>.
             </li>
             <li>
               <strong>Trimble Business Center:</strong> pick the same file as the project’s feature definition library and process the feature codes. Feature
@@ -347,9 +347,15 @@ export function FeatureLibrary() {
           </h2>
           <p>
             A code is a few capital letters. A <strong>point</strong> code draws a symbol at the shot. A <strong>line</strong> code joins its shots in the order they
-            were taken, and an <strong>area</strong> code closes them into a filled shape. Put a number after a line code to run several at once: <kbd>EP1</kbd> and{' '}
-            <kbd>EP2</kbd> are two edges of pavement that never join each other. A shot can carry more than one code, with a space between:{' '}
-            <kbd>EP1 TC2</kbd>.
+            were taken, and an <strong>area</strong> code closes them into a filled shape. Put a number after a line code to run several at once: <kbd>AC1</kbd> and{' '}
+            <kbd>AC2</kbd> are two edges of asphalt that never join each other. A shot can carry more than one code, with a space between:{' '}
+            <kbd>AC1 TC2</kbd>.
+          </p>
+          <p>
+            What a thing is made of is an attribute, with one exception a road agency cares about: <strong>asphalt and concrete have codes of their own</strong>.{' '}
+            <a href="#code-AC">AC</a>, <a href="#code-ACB">ACB</a>, <a href="#code-ACP">ACP</a> and <a href="#code-ACA">ACA</a> are asphalt.{' '}
+            <a href="#code-PCC">PCC</a>, <a href="#code-PCB">PCB</a>, <a href="#code-PCP">PCP</a> and <a href="#code-PCA">PCA</a> are concrete. Each has its own
+            layer, color and line style, so a plan shows where one ends and the other begins. <a href="#code-EP">EP</a> is left for paving that is neither.
           </p>
           <p>A control code after the feature code shapes the line. No feature code ends in a number or is spelled like a control code, so the two are never mixed up.</p>
           <table className="doc-table compact">
@@ -379,14 +385,30 @@ export function FeatureLibrary() {
         <section id="every-shot">
           <h2>
             <Icon name="surface" />
-            Asked at every shot
+            Set for you at every shot
           </h2>
-          <p>Four things are asked whatever the code, so the office never has to guess. Each code comes with the answers that usually fit, ready to accept.</p>
-          <AttributeTable attrs={attributesOf(FEATURE.get('GND')!).filter((a) => ['Surface', 'Note', 'Photo', 'Use elevation'].includes(a.name))} />
+          <p>
+            Nobody is asked which surface a shot is on. Every code already knows where its feature normally sits, and the collector stores that with the shot
+            without a prompt: <em>Ground</em> for what belongs in the terrain model, such as pavement, curbs, breaklines and ground shots, <em>Deck</em> for what
+            is on a bridge deck, and <em>None</em> for what stands above or below the ground, such as fences, trees, manholes, signs and monuments.
+          </p>
+          <ul className="ofl-facts">
+            {SURFACES.map((s) => (
+              <li key={s}>
+                <strong>{LIB.features.filter((f) => f.surface === s).length}</strong> {s === 'None' ? 'in no surface' : s}
+              </li>
+            ))}
+          </ul>
+          <p>
+            Open the attributes only for the odd shot: a stripe or an asphalt edge that runs across a bridge is <em>Deck</em>, the top of a barrier is{' '}
+            <em>None</em>, a manhole rim you want in the model is <em>Ground</em>. <strong>Use elevation</strong> works the same way. It is already Yes, and you
+            change it to No for a shot whose height is not to be trusted.
+          </p>
+          <AttributeTable attrs={attributesOf(FEATURE.get('GND')!).filter((a) => ['Surface', 'Use elevation', 'Note', 'Photo'].includes(a.name))} />
           <p>
             <strong>Surface</strong> is what keeps a terrain model honest. Only <em>Ground</em> shots build it. A bridge deck, the soffit over a road and the ground
-            under a structure are each kept apart, so the model does not climb onto the bridge. OpenFieldView’s <strong>Make a surface</strong> follows it, and so
-            does <strong>Use elevation</strong> for a shot whose height is not to be trusted.
+            under a structure are each kept apart, so the model does not climb onto the bridge. OpenFieldView’s <strong>Make a surface</strong> follows it, and uses
+            a code’s own surface for any shot that came in without one.
           </p>
         </section>
 
@@ -395,7 +417,7 @@ export function FeatureLibrary() {
             <Icon name="books" />
             By kind of work
           </h2>
-          <p>Where to start for the job in front of you. Press a code to see what it asks.</p>
+          <p>Where to start for the job in front of you. Press a code to see its details.</p>
           {GUIDES.map((g) => (
             <details key={g.id} id={`work-${g.id}`} className="ofl-guide">
               <summary>

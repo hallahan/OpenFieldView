@@ -42,7 +42,7 @@ describe('the OpenFeatureLibrary file', () => {
       else expect(parsed.lineStyles.has(got.style.lineStyle!), f.code).toBe(true);
     }
     // A numbered line takes its base code's definition, and control codes are told from features.
-    expect(lookupFeature(parsed, 'EP12')?.code).toBe('EP');
+    expect(lookupFeature(parsed, 'AC12')?.code).toBe('AC');
     expect(lookupControl(parsed, 'BL')?.action).toBe('start');
     expect(lookupControl(parsed, 'C2')?.action).toBe('circleCenter');
   });
@@ -94,6 +94,41 @@ describe('the OpenFeatureLibrary codes', () => {
         expect(dupes(a.items), `${f.code} ${a.name}`).toEqual([]);
         if (a.pick !== undefined) expect(a.items[a.pick], `${f.code} ${a.name}`).toBeDefined();
       }
+    }
+  });
+
+  it('never ask which surface a shot is on: every code comes with its own, stored without a prompt', () => {
+    for (const f of lib.features) {
+      const attrs = attributesOf(f);
+      // The feature's own attributes come first; the two that are already filled in come last.
+      expect(attrs.slice(0, f.attrs.length), f.code).toEqual(f.attrs);
+      expect(attrs.slice(f.attrs.length).map((a) => a.name), f.code).toEqual(['Note', 'Photo', 'Surface', 'Use elevation']);
+      // Trimble Access prompts only for a required attribute that has no value, so both need a default.
+      for (const name of ['Surface', 'Use elevation']) {
+        const a = attrs.find((x) => x.name === name)!;
+        expect(a.type === 'list' && a.required && a.pick !== undefined, `${f.code} ${name}`).toBe(true);
+      }
+    }
+    const surfaceOf = (code: string) => lib.features.find((f) => f.code === code)!.surface;
+    // What normally sits on the ground is Ground, what is on a bridge deck is Deck, and what stands above or below the ground is in no surface.
+    for (const code of ['GND', 'BRK', 'TOE', 'AC', 'ACB', 'PCC', 'PCB', 'TC', 'GFL', 'SW', 'STR', 'FL', 'GR', 'CBR', 'WLB']) expect(surfaceOf(code), code).toBe('Ground');
+    for (const code of ['BDK', 'BDS', 'BJT', 'BRL', 'SCP']) expect(surfaceOf(code), code).toBe('Deck');
+    for (const code of ['CP', 'FND', 'SET', 'FNC', 'FPT', 'TRD', 'SMH', 'DMH', 'WV', 'WM', 'INL', 'PBX', 'FH', 'PP', 'SGN', 'BLD', 'WLT', 'UE', 'OHE']) expect(surfaceOf(code), code).toBe('None');
+  });
+
+  it('keep asphalt and concrete apart by code, layer and line style, never by an attribute', () => {
+    const feature = (code: string) => lib.features.find((f) => f.code === code)!;
+    for (const code of ['AC', 'ACB', 'ACP', 'ACA']) expect(feature(code).layer, code).toBe('Asphalt');
+    for (const code of ['PCC', 'PCB', 'PCP', 'PCA']) expect(feature(code).layer, code).toBe('Concrete');
+    expect(feature('AC').style).not.toBe(feature('PCC').style);
+    expect(feature('ACB').style).not.toBe(feature('PCB').style);
+    const layer = (name: string) => lib.layers.find((l) => l.name === name)!;
+    expect(new Set([layer('Asphalt').color, layer('Concrete').color, layer('Pavement').color]).size).toBe(3);
+    // None of the asphalt or concrete codes asks for a material, and the codes for other paving do not offer those two.
+    for (const code of ['AC', 'ACB', 'ACP', 'ACA', 'PCC', 'PCB', 'PCP', 'PCA']) expect(feature(code).attrs.map((a) => a.name), code).not.toContain('Material');
+    for (const code of ['EP', 'PBK', 'PVS', 'PAVA', 'DWY', 'ES']) {
+      const material = feature(code).attrs.find((a) => a.name === 'Material')!;
+      expect(material.type === 'list' && material.items.some((m) => /^(asphalt|concrete)$/i.test(m)), code).toBe(false);
     }
   });
 

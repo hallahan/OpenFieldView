@@ -24,25 +24,30 @@ const photo = (name: string, about: string): AttrSrc => ({ type: 'photo', name, 
 
 export const SURFACES: SurfaceChoice[] = ['Ground', 'Ground under', 'Deck', 'Soffit', 'None'];
 
-/** Asked at every shot, before the feature's own attributes. */
+/**
+ * The surface a shot is on. Each code comes with the one its feature normally
+ * sits on, so nobody is asked: a required attribute that has a default is
+ * stored without a prompt. The crew changes it only for the odd shot.
+ */
 export const surfaceAttr = (pick: SurfaceChoice): AttrSrc =>
   list(
     'Surface',
-    'The surface this shot belongs to. Ground builds the terrain model. Ground under is ground beneath a bridge or overhang, Deck the top of a structure, Soffit its underside.',
+    'Already set to where this feature normally sits. Change it only for the odd shot. Ground builds the terrain model. Ground under is beneath a structure, Deck is on top of one, Soffit is its underside.',
     SURFACES,
     SURFACES.indexOf(pick),
     true,
   );
 
-/** Asked at every shot, after the feature's own attributes. */
-export const COMMON_AFTER: AttrSrc[] = [
-  text('Note', 'Anything worth writing down about this shot', 120),
-  photo('Photo', 'A photo of the feature or its surroundings'),
-  list('Use elevation', 'No when the elevation is not good, such as a shot to a point that could not be reached', ['Yes', 'No'], 0, true),
-];
+/** There to be filled in at any shot, after the feature's own attributes. */
+export const NOTES: AttrSrc[] = [text('Note', 'Anything worth writing down about this shot', 120), photo('Photo', 'A photo of the feature or its surroundings')];
+
+/** Already Yes. Stored without a prompt, like Surface. */
+export const USE_ELEVATION: AttrSrc = list('Use elevation', 'Already Yes. Change it to No when the elevation is not good, such as a shot to a point that could not be reached.', ['Yes', 'No'], 0, true);
 
 // Materials and kinds shared by several features.
 const PAVING = ['Asphalt', 'Concrete', 'Gravel', 'Dirt', 'Pavers', 'Brick', 'Chip seal', 'Aggregate base', 'Decomposed granite', 'Wood', 'Other'];
+/** Paving that is neither asphalt nor concrete. Those two have codes of their own. */
+const OTHER_PAVING = PAVING.filter((m) => m !== 'Asphalt' && m !== 'Concrete');
 const GROUND = ['Dirt', 'Grass', 'Gravel', 'Rock', 'Sand', 'Aggregate base', 'Decomposed granite', 'Mulch', 'Mud', 'Other'];
 const LINING = ['Earth', 'Grass', 'Concrete', 'Asphalt', 'Rock', 'Grouted rock', 'Sacked concrete', 'Shotcrete', 'Wire and rock', 'Metal', 'Other'];
 const PIPE = ['Reinforced concrete', 'Corrugated metal', 'Corrugated plastic', 'PVC', 'Clay', 'Ductile iron', 'Cast iron', 'Steel', 'Copper', 'Asbestos cement', 'Brick', 'Wood', 'Unknown', 'Other'];
@@ -208,7 +213,9 @@ export const LAYERS: LayerSrc[] = [
   layer('Terrain', 'Ground', 'A1887F'),
   layer('Terrain', 'Breaklines', '8D6E63'),
   layer('Terrain', 'Rock', '90A4AE'),
-  layer('Roadway', 'Pavement', 'B0BEC5'),
+  layer('Roadway', 'Asphalt', 'B0BEC5'),
+  layer('Roadway', 'Concrete', '4DD0E1'),
+  layer('Roadway', 'Pavement', 'BCAAA4'),
   layer('Roadway', 'Curb and Walk', 'CFD8DC'),
   layer('Roadway', 'Striping', 'FDD835'),
   layer('Roadway', 'Barriers', 'FF7043'),
@@ -256,8 +263,8 @@ export const LINE_POINTS_LAYER: LayerSrc = { name: 'Line Points', color: '757575
 const control = (code: string, type: string, name: string, note: string, example: string): ControlSrc => ({ code, type, name, note, example });
 
 export const CONTROLS: ControlSrc[] = [
-  control('BL', 'Start', 'Begin line', 'Starts a new line. Every shot after it with the same code joins on, until the line ends.', 'EP BL'),
-  control('EL', 'End', 'End line', 'Ends the line at this shot.', 'EP EL'),
+  control('BL', 'Start', 'Begin line', 'Starts a new line. Every shot after it with the same code joins on, until the line ends.', 'AC BL'),
+  control('EL', 'End', 'End line', 'Ends the line at this shot.', 'AC EL'),
   control('CL', 'Close', 'Close line', 'Ends the line and joins it back to its first shot.', 'BLD CL'),
   control('BC', 'StartCurve', 'Begin smooth curve', 'From this shot the line bends smoothly through each shot.', 'TC BC'),
   control('EC', 'EndCurve', 'End smooth curve', 'The smooth curve ends at this shot and the line goes straight again.', 'TC EC'),
@@ -266,7 +273,7 @@ export const CONTROLS: ControlSrc[] = [
   control('BN', 'NewArc', 'Begin arc', 'An arc through three shots starts here: this shot, one on the arc, and its end.', 'TC BN'),
   control('EN', 'EndOnArc', 'End arc', 'The three shot arc ends at this shot.', 'TC EN'),
   control('JP', 'JoinToPoint', 'Join to point', 'Draws a line from this shot to the point named after it.', 'FNC JP 1042'),
-  control('NJ', 'NoJoin', 'No join', 'Keeps this shot out of the line, though it has the line code.', 'EP NJ'),
+  control('NJ', 'NoJoin', 'No join', 'Keeps this shot out of the line, though it has the line code.', 'AC NJ'),
   control('R3', 'StartRectangle', 'Rectangle from 3 shots', 'Three shots make a rectangle: two along one side, the third on the far side.', 'INB R3'),
   control('C3', 'StartCircleEdge', 'Circle from 3 shots', 'Three shots on the rim make a circle.', 'TNK C3'),
   control('C2', 'StartCircleCenter', 'Circle from center', 'One shot at the center makes a circle of the radius typed after it.', 'TNK C2 4.5'),
@@ -411,7 +418,7 @@ const LETTERED = 2;
     'Line of occupation',
     L,
     'Occupation',
-    G,
+    N,
     [list('Evidence', 'What shows the use', ['Cultivation edge', 'Mowed edge', 'Landscaping edge', 'Worn path', 'Old fence remains', 'Tree row', 'Rock row', 'Ditch', 'Storage or use area', 'Grazing limit', 'Other']), text('Age', 'How long it looks to have been there', 40)],
     'The edge of where someone uses the land, where no fence or wall marks it.',
   );
@@ -471,26 +478,43 @@ const LETTERED = 2;
   ar('VOID', 'Surface void', 'Ground', N, [list('Why', 'Why there is no surface here', ['Building', 'Water', 'Dense vegetation', 'No access', 'Under construction', 'Not surveyed'])], 'An area to leave out of the surface.', 'Surface limit');
 }
 
-// ---- Roadway: pavement
+// ---- Roadway: pavement. Asphalt and concrete each have codes and a layer of
+// their own, so the material is in the code and where one meets the other is
+// a line on the map. It is never left to an attribute.
 {
+  const PART = list('Part', 'What the paving is', ['Traveled way', 'Shoulder', 'Ramp or connector', 'Median', 'Driveway', 'Parking', 'Path', 'Patch', 'Other']);
+  const BREAK = list('Break', 'The kind of break', ['Grade break', 'Flowline', 'Lane line', 'Conform', 'Other'], 0);
+
+  const A = 'Asphalt';
+  ln('AC', 'Asphalt edge', A, 'Solid', G, [PART], 'The edge of asphalt: a road, shoulder, driveway or lot. Where asphalt meets concrete, the line between them is shot once, as AC or as PCC.');
+  ln('ACB', 'Asphalt breakline', A, 'Dash', G, [BREAK], 'A grade break or flowline within asphalt.');
+  pt('ACP', 'Asphalt shot', A, 'Spot shot', G, [], 'A shot on asphalt that is not on a line.', SMALL);
+  ar('ACA', 'Asphalt area', A, G, [PART], 'An area of asphalt as a whole.');
+
+  const C = 'Concrete';
+  ln('PCC', 'Concrete edge', C, 'Concrete edge', G, [PART], 'The edge of concrete paving: a road, shoulder, driveway or lot. Keep the concrete on the right so the marks draw on it.');
+  ln('PCB', 'Concrete breakline', C, 'Concrete break', G, [BREAK], 'A grade break or flowline within concrete paving.');
+  pt('PCP', 'Concrete shot', C, 'Concrete shot', G, [], 'A shot on concrete paving that is not on a line.', SMALL);
+  ar('PCA', 'Concrete area', C, G, [PART], 'An area of concrete paving as a whole.', 'Concrete edge');
+
   const L = 'Pavement';
-  const SURF = material(PAVING, 0);
-  ln('EP', 'Edge of pavement', L, 'Solid', G, [SURF], 'The outer edge of the paved road.');
-  ln('ETW', 'Edge of traveled way', L, 'Dash', G, [SURF], 'The edge of the lanes, where it is not the edge of pavement.');
-  ln('ES', 'Edge of shoulder', L, 'Long dash', G, [material(['Paved', 'Gravel', 'Dirt', 'Grass'], 0)], 'The outer edge of the shoulder.');
+  const OTHER = material(OTHER_PAVING);
+  ln('EP', 'Edge of pavement, other', L, 'Solid', G, [OTHER], 'The edge of paving that is neither asphalt nor concrete, such as pavers, brick or chip seal. Asphalt is AC and concrete is PCC.');
+  ln('PBK', 'Pavement breakline, other', L, 'Dash', G, [list('Break', 'The kind of break', ['Grade break', 'Flowline', 'Other'], 0), OTHER], 'A grade break or flowline within paving that is neither asphalt nor concrete. In asphalt it is ACB and in concrete PCB.');
+  pt('PVS', 'Pavement shot, other', L, 'Spot shot', G, [OTHER], 'A shot on paving that is neither asphalt nor concrete and is not on a line. On asphalt it is ACP and on concrete PCP.', SMALL);
+  ar('PAVA', 'Paved area, other', L, G, [OTHER, text('Use', 'What it is used for', 60)], 'An area of paving that is neither asphalt nor concrete. Asphalt is ACA and concrete is PCA.');
+  ln('ETW', 'Edge of traveled way', L, 'Dash', G, [], 'The edge of the lanes, where it is not the edge of the paving.');
+  ln('ES', 'Edge of shoulder', L, 'Long dash', G, [material(['Gravel', 'Aggregate base', 'Dirt', 'Grass'], 0)], 'The outer edge of an unpaved shoulder. A paved shoulder ends at an AC or PCC line.');
   ln('HNG', 'Hinge point', L, 'Dash dot', G, [material(GROUND)], 'Where the shoulder or roadbed breaks over into the side slope.');
-  ln('CRN', 'Crown', L, 'Dash dot', G, [SURF], 'The high line of the pavement.');
-  ln('PBK', 'Pavement breakline', L, 'Solid', G, [list('Break', 'The kind of break', ['Grade break', 'Flowline', 'Lane line', 'Other'], 0), SURF], 'A grade break or flowline within paving.');
-  pt('PVS', 'Pavement shot', L, 'Spot shot', G, [SURF], 'A shot on a paved or hard surface that is not on a line.', SMALL);
-  ln('JNT', 'Pavement joint', L, 'Joint', G, [list('Joint', 'What it is', ['Lane joint', 'Sawcut', 'Construction joint', 'Expansion joint', 'Conform line', 'Overlay edge', 'Grind edge', 'Patch edge', 'Trench patch edge']), SURF], 'A joint, sawcut or the edge of a patch or overlay.');
-  ln('DWY', 'Driveway edge', L, 'Solid', G, [SURF, list('Use', 'What it serves', ['Residential', 'Commercial', 'Farm or field', 'Shared', 'Emergency', 'Abandoned'])], 'The edge of a driveway.');
+  ln('CRN', 'Crown', L, 'Dash dot', G, [], 'The high line of the road.');
+  ln('JNT', 'Pavement joint', L, 'Joint', G, [list('Joint', 'What it is', ['Lane joint', 'Sawcut', 'Construction joint', 'Expansion joint', 'Conform line', 'Overlay edge', 'Grind edge', 'Patch edge', 'Trench patch edge']), material(['Asphalt', 'Concrete', 'Other'])], 'A joint, sawcut or the edge of a patch or overlay, within one kind of paving.');
+  ln('DWY', 'Driveway edge', L, 'Solid', G, [OTHER, list('Use', 'What it serves', ['Residential', 'Commercial', 'Farm or field', 'Shared', 'Emergency', 'Abandoned'])], 'The edge of a driveway that is neither asphalt nor concrete. An asphalt driveway is AC and a concrete one PCC, with Part set to Driveway.');
   ln('DRD', 'Unpaved road', L, 'Short dash', G, [shot(['Left edge', 'Right edge', 'Centerline']), material(['Gravel', 'Dirt', 'Sand', 'Two track', 'Rock']), list('Use', 'The kind of road', ['Local', 'Ranch or farm', 'Logging', 'Mine', 'Utility access', 'Fire road', 'Other'])], 'A dirt or gravel road.');
-  ln('TRAIL', 'Trail or path', L, 'Trail', G, [list('Kind', 'The kind of trail', ['Hiking trail', 'Paved path', 'Bike path', 'Equestrian', 'Cart path', 'Game trail', 'Off road vehicle', 'Other']), SURF, width()], 'A trail or path. Shoot its center, or both edges when it is wide.');
+  ln('TRAIL', 'Trail or path', L, 'Trail', G, [list('Kind', 'The kind of trail', ['Hiking trail', 'Paved path', 'Bike path', 'Equestrian', 'Cart path', 'Game trail', 'Off road vehicle', 'Other']), material(PAVING), width()], 'The center of a trail or path. Shoot the edges of a wide paved one as AC or PCC, with Part set to Path.');
   ln('RMB', 'Rumble strip', L, 'Rumble strip', G, [], 'The center of a rumble strip.');
   ln('SPB', 'Speed bump', L, 'Solid', G, [], 'The top of a speed bump or hump.');
   ln('WST', 'Wheel stop', L, 'Solid', N, [], 'A parking wheel stop, end to end.');
-  ar('PAVA', 'Paved area', L, G, [SURF, text('Use', 'What it is used for', 60)], 'A paved area as a whole.');
-  ar('PKA', 'Parking area', L, G, [SURF, count('Stalls', 'Marked stalls in all'), count('Accessible', 'Accessible stalls among them')], 'A parking lot or bay as a whole, with its stall count.');
+  ar('PKA', 'Parking area', L, G, [material(PAVING), count('Stalls', 'Marked stalls in all'), count('Accessible', 'Accessible stalls among them')], 'A parking lot or bay as a whole, with its stall count.');
 }
 
 // ---- Roadway: curb and walk
@@ -530,9 +554,9 @@ const LETTERED = 2;
 // ---- Roadway: barriers, signs, signals, rail
 {
   const B = 'Barriers';
-  ln('GR', 'Guardrail', B, 'Guardrail', N, [list('Rail', 'The kind of rail', ['W-beam', 'Thrie beam', 'Cable', 'Box beam', 'Timber', 'Steel backed timber', 'Pipe', 'Other']), list('Posts', 'What the posts are', ['Wood', 'Steel', 'Concrete']), shot(['Face of rail', 'Center of post', 'Back of post'])], 'Guardrail. Keep the posts on the right so they draw on the correct side.');
+  ln('GR', 'Guardrail', B, 'Guardrail', G, [list('Rail', 'The kind of rail', ['W-beam', 'Thrie beam', 'Cable', 'Box beam', 'Timber', 'Steel backed timber', 'Pipe', 'Other']), list('Posts', 'What the posts are', ['Wood', 'Steel', 'Concrete']), shot(['Face of rail', 'Center of post', 'Back of post'])], 'Guardrail, shot on the ground at the rail. Keep the posts on the right so they draw on the correct side.');
   pt('GRE', 'Guardrail end', B, 'Guardrail end', N, [list('End', 'How the rail ends', ['Flared terminal', 'Tangent terminal', 'Buried in slope', 'Anchor block', 'Turned down', 'Crash cushion', 'Bridge connection', 'Blunt end'])], 'The end of a run of guardrail.');
-  ln('CBR', 'Concrete barrier', B, 'Barrier', N, [list('Barrier', 'The kind of barrier', ['Permanent', 'Temporary', 'Median', 'Transition', 'On a wall']), list('Shape', 'Its shape', ['Safety shape', 'Single slope', 'Vertical']), shot(['Face at base', 'Top center', 'Back at base']), height()], 'Concrete barrier.');
+  ln('CBR', 'Concrete barrier', B, 'Barrier', G, [list('Barrier', 'The kind of barrier', ['Permanent', 'Temporary', 'Median', 'Transition', 'On a wall']), list('Shape', 'Its shape', ['Safety shape', 'Single slope', 'Vertical']), shot(['Face at base', 'Top center', 'Back at base']), height()], 'Concrete barrier. Shot at its base it is ground. A shot on its top is not: set Surface to None there.');
   ln('CSH', 'Crash cushion', B, 'Crash cushion', N, [text('Kind', 'Make or kind, such as sand barrels', 60)], 'A crash cushion, from its nose to its backup.');
   ln('HRL', 'Handrail', B, 'Handrail', N, [material(['Steel', 'Aluminum', 'Wood', 'Cable', 'Other']), height()], 'A handrail or pedestrian railing.');
   ln('CTG', 'Cattle guard', B, 'Cattle guard', G, [], 'A cattle guard. Three shots with R3 draw its outline.');
@@ -546,7 +570,7 @@ const LETTERED = 2;
   const T = 'Signals and Lighting';
   pt('SIG', 'Signal pole', T, 'Signal pole', N, [list('Pole', 'The kind of pole', ['Mast arm', 'Pedestal', 'Strain pole', 'Push button post', 'Flashing beacon', 'Ramp meter', 'Other']), num('Arm', 'Length of the mast arm, in job units', 1, 0, 99), num('Button height', 'Height of the pedestrian button above the walk, in job units', 2, 0, 9)], 'A traffic signal pole or pedestrian button post.');
   pt('LUM', 'Light pole', T, 'Light pole', N, [list('Light', 'The kind of light', ['Street light', 'Parking lot light', 'High mast', 'Flood light', 'Pedestrian light', 'Bollard light', 'Wall light', 'Sports light', 'Landscape light', 'Other']), count('Heads', 'Number of lamps', 9), height()], 'A light pole or fixture.');
-  pt('PBX', 'Pull box', T, 'Pull box', G, [utility(), size('Lid size with its unit'), text('Lid reads', 'What the lid says', 40)], 'A pull box or handhole. Shoot the center of the lid.');
+  pt('PBX', 'Pull box', T, 'Pull box', N, [utility(), size('Lid size with its unit'), text('Lid reads', 'What the lid says', 40)], 'A pull box or handhole. Shoot the center of the lid.');
   pt('CAB', 'Cabinet', T, 'Cabinet', N, [list('Cabinet', 'What it controls', ['Signal controller', 'Electric service', 'Lighting', 'Traffic monitoring', 'Telephone', 'Cable TV', 'Fiber hub', 'Irrigation controller', 'Railroad', 'Unknown']), ident('Asset ID', 'Number on the cabinet')], 'A utility or signal cabinet. Shoot its center, or outline it with UBX.');
   ln('DET', 'Detector loop', T, 'Dash', G, [list('Kind', 'The kind of detector', ['Round loop', 'Square loop', 'Lead in', 'Magnetometer', 'Weigh in motion', 'Other'])], 'A detector cut into the pavement. One shot at the center with C2 draws a round loop.');
   pt('ITS', 'Traffic monitoring device', T, 'Camera', N, [list('Device', 'What it is', ['Camera', 'Detector station', 'Message sign', 'Weather station', 'Advisory radio', 'Ramp meter', 'Weigh in motion', 'Count station', 'Beacon', 'Wireless reader', 'Other']), ident('Asset ID', 'Number on the device')], 'A camera, sensor or other traffic monitoring device.');
@@ -569,9 +593,9 @@ const LETTERED = 2;
   ln('BDK', 'Bridge deck edge', L, 'Solid', D, [], 'The edge of a bridge deck.');
   pt('BDS', 'Bridge deck shot', L, 'Spot shot', D, [], 'A shot on a bridge deck that is not on a line.', SMALL);
   ln('BJT', 'Bridge joint', L, 'Dash dot', D, [list('Joint', 'What it is', ['Expansion joint', 'Paving notch', 'Begin bridge', 'End bridge', 'Construction joint']), material(['Steel', 'Rubber', 'Concrete', 'Asphalt', 'Other'])], 'A joint across the deck, or the line where the bridge begins or ends.');
-  ln('BRL', 'Bridge rail', L, 'Barrier', N, [list('Rail', 'The kind of rail', ['Concrete barrier', 'Steel rail', 'Timber rail', 'Pedestrian rail', 'Combination', 'Fence on rail']), shot(['Face at deck', 'Top']), height()], 'The railing or barrier along a bridge.');
-  ln('ABT', 'Abutment', L, 'Solid', N, [shot(['Face at ground', 'Top of seat', 'Top of backwall', 'Footing']), material(WALL_MATERIAL, 0)], 'An abutment.');
-  ln('WGW', 'Wingwall', L, 'Solid', N, [shot(['Top', 'Base at ground']), material(WALL_MATERIAL, 0), height()], 'A wingwall of a bridge or culvert.');
+  ln('BRL', 'Bridge rail', L, 'Barrier', D, [list('Rail', 'The kind of rail', ['Concrete barrier', 'Steel rail', 'Timber rail', 'Pedestrian rail', 'Combination', 'Fence on rail']), shot(['Face at deck', 'Top']), height()], 'The railing or barrier along a bridge, shot where it meets the deck. Set Surface to None for a shot on its top.');
+  ln('ABT', 'Abutment', L, 'Solid', G, [shot(['Face at ground', 'Top of seat', 'Top of backwall', 'Footing']), material(WALL_MATERIAL, 0)], 'An abutment, shot where its face meets the ground. Set Surface to None for a shot on its seat or backwall.');
+  ln('WGW', 'Wingwall', L, 'Solid', G, [shot(['Top', 'Base at ground']), material(WALL_MATERIAL, 0), height()], 'A wingwall of a bridge or culvert. It goes in the ground surface, as the fill meets it. Set Surface to None where it stands clear of the ground.');
   ln('PIER', 'Pier or bent', L, 'Solid', N, [shot(['At ground', 'Top of footing', 'Top of cap']), list('Shape', 'Its shape', ['Round column', 'Square column', 'Wall pier', 'Pile bent', 'Hammerhead'])], 'The outline of a pier, bent or large column. One shot at the center with C2 draws a round one.');
   pt('COL', 'Column', L, 'Column', N, [list('Shape', 'Its shape', ['Round', 'Square', 'Rectangular', 'Other']), size(), shot(['Center', 'Face', 'Corner'])], 'A column or post that holds something up, on a bridge, a building or a canopy.');
   ln('SOF', 'Soffit or low chord', L, 'Dash', S, [list('Member', 'What was shot', ['Girder bottom', 'Slab soffit', 'Low chord of truss', 'Arch', 'Pipe or utility under deck']), material(['Concrete', 'Steel', 'Timber', 'Other'])], 'The underside of a bridge or overhead structure.');
@@ -585,7 +609,7 @@ const LETTERED = 2;
   ln('APS', 'Approach slab', L, 'Solid', G, [], 'The edge of a bridge approach slab.');
   ln('SPV', 'Slope protection', L, 'Revetment', G, [material(LINING, 2)], 'The edge of slope paving or rock on a slope, as under a bridge end.');
   ln('TUN', 'Tunnel', L, 'Solid', N, [shot(['Portal face', 'Wall at floor', 'Springline', 'Crown', 'Floor'])], 'A tunnel or large undercrossing.');
-  pt('CLR', 'Clearance shot', L, 'Clearance', N, [list('Under', 'What is overhead', ['Bridge', 'Sign', 'Signal', 'Wire', 'Tree limb', 'Canopy', 'Pipe rack', 'Tunnel', 'Other']), num('Clearance', 'Measured clearance, in job units', 2, 0, 999)], 'The clearance beneath something overhead, shot on the ground below it.');
+  pt('CLR', 'Clearance shot', L, 'Clearance', G, [list('Under', 'What is overhead', ['Bridge', 'Sign', 'Signal', 'Wire', 'Tree limb', 'Canopy', 'Pipe rack', 'Tunnel', 'Other']), num('Clearance', 'Measured clearance, in job units', 2, 0, 999)], 'The clearance beneath something overhead, shot on the ground below it.');
   ln('STRL', 'Structure line, other', L, 'Solid', N, [text('What', 'What it is', 60, true), material(WALL_MATERIAL)], 'A line on a structure that no other code fits.');
   pt('STRP', 'Structure point, other', L, 'Column', N, [text('What', 'What it is', 60, true)], 'A point on a structure that no other code fits.');
 }
@@ -608,7 +632,7 @@ const LETTERED = 2;
   pt('DOOR', 'Door', L, 'Door', N, [list('Door', 'The kind of door', ['Entrance', 'Overhead door', 'Loading dock', 'Garage', 'Emergency exit', 'Gate in wall'])], 'A door or entrance, at its threshold.');
   ln('STEP', 'Steps', L, 'Steps', N, [material(PAVING, 1), count('Risers', 'Number of risers', 99)], 'The nose of the top or bottom step, or each step in turn.');
   ln('DECK', 'Deck or porch', L, 'Solid', N, [list('Kind', 'What it is', ['Deck', 'Porch', 'Balcony', 'Landing', 'Loading dock', 'Boardwalk']), material(['Wood', 'Composite', 'Concrete', 'Steel', 'Other'])], 'The edge of a deck, porch or loading dock.');
-  ln('FDN', 'Foundation or ruins', L, 'Short dash', G, [], 'A bare foundation, or what is left of a building.');
+  ln('FDN', 'Foundation or ruins', L, 'Short dash', N, [], 'A bare foundation, or what is left of a building.');
   ln('TNK', 'Tank', L, 'Solid', N, [list('Holds', 'What it holds', ['Water', 'Fuel', 'Propane', 'Chemical', 'Sewage', 'Grain or feed', 'Unknown', 'Other']), list('Where', 'How it sits', ['Above ground', 'Underground', 'Elevated']), text('Capacity', 'Its capacity, as marked', 40)], 'The outline of a tank. Three shots on the rim with C3 draw a round one.');
   pt('TNKC', 'Tank center', L, 'Tank center', N, [list('Holds', 'What it holds', ['Water', 'Fuel', 'Propane', 'Chemical', 'Sewage', 'Unknown', 'Other']), num('Diameter', 'Diameter, in job units', 1, 0, 999)], 'The center of a tank too small to outline.');
   pt('TWR', 'Tower or mast', L, 'Tower', N, [list('Kind', 'What it is', ['Transmission tower', 'Cell or radio tower', 'Water tower', 'Wind turbine', 'Windmill', 'Lookout', 'Antenna or dish', 'Stack', 'Other']), height(), ident('Asset ID', 'Number on the tower')], 'A tower or mast, at its center.');
@@ -624,13 +648,13 @@ const LETTERED = 2;
   const L = 'Site Features';
   const F = 'Fences and Gates';
   const FENCE = [height(), condition, shot(['Center', 'Face', 'Post'])];
-  ln('FNC', 'Fence', F, 'Fence', G, [list('Fence', 'The kind of fence', ['Wood rail', 'Pipe rail', 'Vinyl', 'Wrought iron', 'Cable', 'Masonry and iron', 'Electric', 'Snow', 'Temporary', 'Other']), ...FENCE], 'A fence of any kind not given its own code.');
-  ln('FCL', 'Chain link fence', F, 'Chain link fence', G, [list('Top', 'What tops it', ['Plain', 'Barbed wire', 'Razor wire', 'Slats']), ...FENCE], 'A chain link fence.');
-  ln('FBW', 'Wire fence', F, 'Wire fence', G, [list('Wire', 'The kind of wire', ['Barbed wire', 'Woven wire', 'Barbed and woven', 'Smooth wire', 'Mesh', 'Other']), count('Strands', 'Number of strands', 20), ...FENCE], 'A barbed or woven wire fence.');
-  ln('FWD', 'Wood fence', F, 'Wood fence', G, [list('Boards', 'How it is built', ['Solid board', 'Picket', 'Grape stake', 'Lattice', 'Other']), ...FENCE], 'A wood board fence.');
-  ln('GATE', 'Gate', F, 'Gate', G, [list('Gate', 'The kind of gate', ['Swing', 'Double swing', 'Slide', 'Cantilever', 'Pedestrian', 'Stock gate', 'Barrier arm', 'Other']), width()], 'A gate, from hinge post to latch post.');
-  pt('FPT', 'Fence post', F, 'Fence post', G, [list('Post', 'Where the post sits in the fence', ['Corner post', 'End post', 'Line post', 'Gate post', 'Brace post', 'Old post remains']), material(POST_MATERIAL), text('Age', 'How old it looks', 40)], 'A single fence post, such as an old corner post that may show where a line was held.');
-  ln('PEN', 'Enclosure', F, 'Solid', G, [list('Kind', 'What it encloses', ['Trash', 'Equipment', 'Storage', 'Corral', 'Animal pen', 'Dog run', 'Garden', 'Other']), material(WALL_MATERIAL)], 'A small walled or fenced enclosure.');
+  ln('FNC', 'Fence', F, 'Fence', N, [list('Fence', 'The kind of fence', ['Wood rail', 'Pipe rail', 'Vinyl', 'Wrought iron', 'Cable', 'Masonry and iron', 'Electric', 'Snow', 'Temporary', 'Other']), ...FENCE], 'A fence of any kind not given its own code.');
+  ln('FCL', 'Chain link fence', F, 'Chain link fence', N, [list('Top', 'What tops it', ['Plain', 'Barbed wire', 'Razor wire', 'Slats']), ...FENCE], 'A chain link fence.');
+  ln('FBW', 'Wire fence', F, 'Wire fence', N, [list('Wire', 'The kind of wire', ['Barbed wire', 'Woven wire', 'Barbed and woven', 'Smooth wire', 'Mesh', 'Other']), count('Strands', 'Number of strands', 20), ...FENCE], 'A barbed or woven wire fence.');
+  ln('FWD', 'Wood fence', F, 'Wood fence', N, [list('Boards', 'How it is built', ['Solid board', 'Picket', 'Grape stake', 'Lattice', 'Other']), ...FENCE], 'A wood board fence.');
+  ln('GATE', 'Gate', F, 'Gate', N, [list('Gate', 'The kind of gate', ['Swing', 'Double swing', 'Slide', 'Cantilever', 'Pedestrian', 'Stock gate', 'Barrier arm', 'Other']), width()], 'A gate, from hinge post to latch post.');
+  pt('FPT', 'Fence post', F, 'Fence post', N, [list('Post', 'Where the post sits in the fence', ['Corner post', 'End post', 'Line post', 'Gate post', 'Brace post', 'Old post remains']), material(POST_MATERIAL), text('Age', 'How old it looks', 40)], 'A single fence post, such as an old corner post that may show where a line was held.');
+  ln('PEN', 'Enclosure', F, 'Solid', N, [list('Kind', 'What it encloses', ['Trash', 'Equipment', 'Storage', 'Corral', 'Animal pen', 'Dog run', 'Garden', 'Other']), material(WALL_MATERIAL)], 'A small walled or fenced enclosure.');
 
   pt('BOL', 'Bollard', L, 'Bollard', N, [list('Bollard', 'The kind of bollard', ['Fixed', 'Removable', 'Lighted', 'Crash rated', 'Wood post', 'Other']), material(POST_MATERIAL), height()], 'A bollard.');
   pt('POST', 'Post', L, 'Post', N, [material(POST_MATERIAL), text('For', 'What it is for', 60)], 'A post that is not part of a fence or sign.', SMALL);
@@ -652,8 +676,8 @@ const LETTERED = 2;
   ln('FL', 'Flowline', L, 'Flowline', G, [CHANNEL, LINED], 'The low line water follows in a ditch, swale or channel. Shoot it downstream and the arrows point with the flow.');
   ln('DTT', 'Top of ditch', L, 'Dash', G, [CHANNEL, LINED], 'The top edge of a ditch, canal or channel bank.');
   ln('DTB', 'Ditch bottom edge', L, 'Solid', G, [CHANNEL, LINED], 'The edge of the flat bottom of a ditch, canal or channel.');
-  ln('DDR', 'Downdrain', L, 'Downdrain', G, [list('Kind', 'What it is', ['Pipe downdrain', 'Flume', 'Overside drain', 'Slope drain', 'Spillway']), material(['Asphalt', 'Concrete', 'Corrugated metal', 'Plastic', 'Rock', 'Other'])], 'A drain that carries water down a slope.');
-  ln('WEIR', 'Weir or spillway', L, 'Weir', G, [list('Kind', 'What it is', ['Weir', 'Spillway', 'Check structure', 'Drop structure', 'Grade control', 'Low water crossing', 'Other']), material(['Concrete', 'Rock', 'Boards', 'Metal', 'Earth', 'Other'])], 'The crest of a weir, spillway or drop.');
+  ln('DDR', 'Downdrain', L, 'Downdrain', N, [list('Kind', 'What it is', ['Pipe downdrain', 'Flume', 'Overside drain', 'Slope drain', 'Spillway']), material(['Asphalt', 'Concrete', 'Corrugated metal', 'Plastic', 'Rock', 'Other'])], 'A drain that carries water down a slope.');
+  ln('WEIR', 'Weir or spillway', L, 'Weir', N, [list('Kind', 'What it is', ['Weir', 'Spillway', 'Check structure', 'Drop structure', 'Grade control', 'Low water crossing', 'Other']), material(['Concrete', 'Rock', 'Boards', 'Metal', 'Earth', 'Other'])], 'The crest of a weir, spillway or drop.');
   ln('DAM', 'Dam or embankment crest', L, 'Solid', G, [shot(['Upstream edge', 'Downstream edge', 'Centerline'])], 'The crest of a dam or embankment.');
   ln('LVE', 'Levee crown', L, 'Solid', G, [shot(['Waterside edge', 'Landside edge', 'Centerline'])], 'The crown of a levee.');
   pt('HGT', 'Gate or diversion', L, 'Control gate', N, [list('Kind', 'What it is', ['Headgate', 'Slide gate', 'Flap gate', 'Tide gate', 'Turnout', 'Diversion box', 'Siphon', 'Check gate', 'Fish screen', 'Other']), size()], 'A gate or structure that controls or diverts water.');
@@ -661,9 +685,9 @@ const LETTERED = 2;
   ln('RRP', 'Riprap edge', L, 'Riprap', G, [text('Rock size', 'Typical rock size, with its unit', 40)], 'The edge of placed rock.');
   ar('RRA', 'Riprap area', L, G, [text('Rock size', 'Typical rock size, with its unit', 40)], 'Placed rock as a filled area.', 'Riprap');
 
-  pt('INL', 'Inlet', SD, 'Inlet', G, [list('Inlet', 'The kind of inlet', ['Curb opening', 'Grate', 'Combination', 'Drop inlet', 'Area drain', 'Median drain', 'Catch basin', 'Pipe riser', 'Flume', 'Other']), size('Grate or opening size, with its unit'), shot(['Top of grate', 'Flowline at opening', 'Top of curb', 'Rim'])], 'A storm drain inlet.');
-  ln('INB', 'Inlet outline', SD, 'Solid', G, [material(['Concrete', 'Metal', 'Asphalt', 'Plastic', 'Other'], 0)], 'The outline of an inlet box. Three shots with R3 draw it.');
-  pt('DMH', 'Storm drain manhole', SD, 'Storm manhole', G, [diameter('Lid diameter in inches (millimeters on a metric job)'), text('Lid reads', 'What the lid says', 40), ident('Structure ID', 'Its number on the plans or the lid')], 'A storm drain manhole. Shoot the center of the lid.');
+  pt('INL', 'Inlet', SD, 'Inlet', N, [list('Inlet', 'The kind of inlet', ['Curb opening', 'Grate', 'Combination', 'Drop inlet', 'Area drain', 'Median drain', 'Catch basin', 'Pipe riser', 'Flume', 'Other']), size('Grate or opening size, with its unit'), shot(['Top of grate', 'Flowline at opening', 'Top of curb', 'Rim'])], 'A storm drain inlet.');
+  ln('INB', 'Inlet outline', SD, 'Solid', N, [material(['Concrete', 'Metal', 'Asphalt', 'Plastic', 'Other'], 0)], 'The outline of an inlet box. Three shots with R3 draw it.');
+  pt('DMH', 'Storm drain manhole', SD, 'Storm manhole', N, [diameter('Lid diameter in inches (millimeters on a metric job)'), text('Lid reads', 'What the lid says', 40), ident('Structure ID', 'Its number on the plans or the lid')], 'A storm drain manhole. Shoot the center of the lid.');
   pt(
     'INV',
     'Pipe invert',
@@ -677,15 +701,15 @@ const LETTERED = 2;
   pt('CUE', 'Culvert end', SD, 'Culvert end', N, [list('End', 'How the pipe ends', ['Projecting', 'Headwall', 'Flared end section', 'Mitered', 'Wingwalls', 'Drop inlet', 'Buried', 'Plugged']), material(PIPE), size('Pipe size, with its unit'), list('Condition', 'The state it is in', ['Good', 'Crushed', 'Separated', 'Rusted through', 'Buried', 'Plugged']), shot(['Invert', 'Top of pipe', 'Lip of flared end'])], 'The end of a culvert or pipe.');
   pt('OUTF', 'Outfall', SD, 'Outfall', N, [list('Into', 'What it lets out into', ['Channel', 'Stream', 'Basin', 'Bay or ocean', 'Street', 'Unknown']), size('Pipe size, with its unit')], 'Where a pipe lets out.');
   ln('SDL', 'Storm drain pipe', SD, 'Storm drain line', N, BURIED, 'A buried storm drain pipe.', LETTERED);
-  ln('TDR', 'Trench drain', SD, 'Grate', G, [list('Kind', 'What it is', ['Trench drain', 'Slotted drain', 'Channel drain'])], 'A trench or slotted drain.');
+  ln('TDR', 'Trench drain', SD, 'Grate', N, [list('Kind', 'What it is', ['Trench drain', 'Slotted drain', 'Channel drain'])], 'A trench or slotted drain.');
   pt('UDR', 'Underdrain', SD, 'Underdrain', N, [list('Part', 'The part shot', ['Outlet', 'Cleanout', 'Vent'])], 'An outlet, cleanout or vent of an underdrain or edge drain.');
   pt('RSR', 'Riser', SD, 'Riser', N, [list('Kind', 'What it is', ['Basin riser', 'Standpipe', 'Overflow', 'Perforated riser', 'Other']), size()], 'A riser or standpipe in a basin.');
-  ln('HDW', 'Headwall', SD, 'Solid', N, [shot(['Top', 'Top center', 'Base']), material(WALL_MATERIAL, 0), height()], 'A headwall at the end of a pipe.');
+  ln('HDW', 'Headwall', SD, 'Solid', G, [shot(['Top', 'Top center', 'Base']), material(WALL_MATERIAL, 0), height()], 'A headwall at the end of a pipe. It goes in the ground surface, as the fill meets it. Set Surface to None where it stands clear of the ground.');
   pt('BMP', 'Stormwater treatment device', SD, 'Treatment device', N, [list('Device', 'What it is', ['Bioswale', 'Filter strip', 'Permeable pavement', 'Dry well', 'Sand filter', 'Separator', 'Trash capture', 'Infiltration trench', 'Media filter', 'Other'])], 'A device that treats or soaks away stormwater.');
   pt('PMP', 'Pump', SD, 'Pump', N, [list('Pump', 'What it pumps', ['Storm water', 'Sewage', 'Well water', 'Irrigation', 'Booster', 'Sump', 'Fuel', 'Air', 'Other']), ident('Asset ID', 'Number on the pump')], 'A pump or the center of a pump station. Outline a pump house with EQP.');
 
   const E = 'Erosion Control';
-  ln('ECL', 'Erosion control line', E, 'Silt fence', G, [list('Kind', 'What it is', ['Silt fence', 'Fiber roll', 'Straw bales', 'Gravel bag berm', 'Compost sock', 'Check dam', 'Sandbags', 'Turbidity curtain', 'Other'])], 'A silt fence, fiber roll or other line of erosion control.');
+  ln('ECL', 'Erosion control line', E, 'Silt fence', N, [list('Kind', 'What it is', ['Silt fence', 'Fiber roll', 'Straw bales', 'Gravel bag berm', 'Compost sock', 'Check dam', 'Sandbags', 'Turbidity curtain', 'Other'])], 'A silt fence, fiber roll or other line of erosion control.');
   ar('ECA', 'Erosion control area', E, G, [list('Kind', 'What it is', ['Blanket', 'Hydroseed', 'Mulch', 'Fabric', 'Plastic sheeting', 'Stabilized entrance', 'Sediment trap', 'Other'])], 'Ground covered or treated for erosion control.');
 }
 
@@ -757,12 +781,12 @@ const LETTERED = 2;
   pt('WHT', 'Wire height shot', E, 'Wire height', N, [list('Wire', 'Which wire was shot', ['Lowest communication', 'Neutral', 'Secondary', 'Primary', 'Transmission', 'Guy', 'Unknown']), num('Height', 'Height of the wire above the ground below it, in job units', 2, 0, 999)], 'A shot on an overhead wire, for its height or sag.');
   pt('TRF', 'Transformer or switchgear', E, 'Transformer', N, [list('Kind', 'What it is', ['Pad transformer', 'Switchgear', 'Capacitor', 'Sectionalizer', 'Service cabinet', 'Generator', 'Battery storage', 'Substation equipment', 'Other']), ASSET], 'Electrical equipment on a pad. Shoot its center, or outline it with UBX.');
   pt('EMR', 'Electric meter or service', E, 'Electric meter', N, [list('Kind', 'What it is', ['Meter', 'Meter pedestal', 'Service panel', 'Disconnect', 'Solar inverter', 'Other']), ASSET], 'An electric meter or service.');
-  pt('EMH', 'Electric manhole or vault', E, 'Electric manhole', G, [LID, size('Lid size, with its unit'), ASSET], 'An electric manhole or vault lid.');
+  pt('EMH', 'Electric manhole or vault', E, 'Electric manhole', N, [LID, size('Lid size, with its unit'), ASSET], 'An electric manhole or vault lid.');
   pt('EVC', 'Vehicle charger', E, 'Vehicle charger', N, [count('Plugs', 'Number of plugs', 20)], 'An electric vehicle charger.');
 
   ln('UG', 'Buried gas line', GS, 'Gas line', N, BURIED, 'A buried gas line.', LETTERED);
   ln('UOL', 'Fuel or oil pipeline', GS, 'Fuel line', N, [list('Carries', 'What it carries', ['Crude oil', 'Refined fuel', 'Jet fuel', 'Gas liquids', 'Hydrogen', 'Carbon dioxide', 'Unknown']), ...BURIED], 'A buried fuel or oil pipeline.', LETTERED);
-  pt('GV', 'Gas valve', GS, 'Gas valve', G, [size(), ASSET], 'A gas valve.');
+  pt('GV', 'Gas valve', GS, 'Gas valve', N, [size(), ASSET], 'A gas valve.');
   pt('GM', 'Gas meter', GS, 'Gas meter', N, [list('Kind', 'What it is', ['Meter', 'Regulator', 'Meter set', 'Riser', 'Farm tap']), ASSET], 'A gas meter, regulator or riser.');
   pt('CPT', 'Cathodic test station', GS, 'Test station', N, [owner], 'A test station or rectifier for cathodic protection of a pipeline.');
   pt('FUEL', 'Fuel system feature', GS, 'Fuel feature', N, [list('Part', 'What it is', ['Dispenser', 'Tank fill', 'Vent riser', 'Tank monitor', 'Vapor recovery', 'Emergency shutoff', 'Oil and water separator', 'Other'])], 'A part of a fueling system, such as a dispenser or a tank fill.');
@@ -770,12 +794,12 @@ const LETTERED = 2;
   ln('UC', 'Buried communication line', CM, 'Communication line', N, [list('Kind', 'The kind of line', ['Telephone', 'Cable TV', 'Traffic interconnect', 'Unknown']), ...BURIED], 'A buried telephone or cable line.', LETTERED);
   ln('UFO', 'Buried fiber optic line', CM, 'Fiber optic line', N, BURIED, 'A buried fiber optic line.', LETTERED);
   ln('OHC', 'Overhead communication line', CM, 'Overhead communication', N, [count('Wires', 'Number of cables', 99), num('Low wire', 'Height of the lowest cable above the ground, in job units', 1, 0, 999)], 'Overhead telephone, cable or fiber, pole to pole.', LETTERED);
-  pt('CMH', 'Communication manhole or vault', CM, 'Communication manhole', G, [LID, size('Lid size, with its unit'), ASSET], 'A telephone or communication manhole or vault lid.');
+  pt('CMH', 'Communication manhole or vault', CM, 'Communication manhole', N, [LID, size('Lid size, with its unit'), ASSET], 'A telephone or communication manhole or vault lid.');
   pt('CPD', 'Communication pedestal', CM, 'Pedestal', N, [list('Kind', 'What it is', ['Telephone', 'Cable TV', 'Fiber', 'Cross connect cabinet', 'Cell equipment', 'Other']), ASSET], 'A communication pedestal or small cabinet.');
 
   ln('UW', 'Water line', WA, 'Water line', N, [list('Kind', 'The kind of line', ['Main', 'Service', 'Fire service', 'Transmission', 'Raw water']), ...BURIED], 'A buried water line.', LETTERED);
-  pt('WV', 'Water valve', WA, 'Valve', G, [list('Valve', 'The kind of valve', ['Gate', 'Butterfly', 'Air release', 'Blow off', 'Pressure reducing', 'Check', 'Curb stop', 'Other']), size(), ASSET], 'A water valve. Shoot the center of its lid.');
-  pt('WM', 'Water meter', WA, 'Water meter', G, [size('Meter size, with its unit'), list('Box', 'What it sits in', ['Concrete box', 'Plastic box', 'Vault', 'Above ground']), ASSET], 'A water meter.');
+  pt('WV', 'Water valve', WA, 'Valve', N, [list('Valve', 'The kind of valve', ['Gate', 'Butterfly', 'Air release', 'Blow off', 'Pressure reducing', 'Check', 'Curb stop', 'Other']), size(), ASSET], 'A water valve. Shoot the center of its lid.');
+  pt('WM', 'Water meter', WA, 'Water meter', N, [size('Meter size, with its unit'), list('Box', 'What it sits in', ['Concrete box', 'Plastic box', 'Vault', 'Above ground']), ASSET], 'A water meter.');
   pt('FH', 'Fire hydrant', WA, 'Fire hydrant', N, [list('Hydrant', 'The kind of hydrant', ['Dry barrel', 'Wet barrel', 'Wall hydrant', 'Yard hydrant']), count('Outlets', 'Number of outlets', 9), shot(['Top nut', 'Ground at base', 'Flange']), ASSET], 'A fire hydrant.');
   pt('FDC', 'Fire connection', WA, 'Fire connection', N, [list('Kind', 'What it is', ['Fire department connection', 'Post indicator valve', 'Standpipe', 'Sprinkler riser', 'Test header'])], 'A fire department connection or post indicator valve.');
   pt('BFP', 'Backflow preventer', WA, 'Backflow preventer', N, [size(), list('Kind', 'The kind of device', ['Double check', 'Reduced pressure', 'Pressure vacuum breaker', 'Other'])], 'A backflow preventer.');
@@ -784,29 +808,29 @@ const LETTERED = 2;
 
   ln('USS', 'Sewer line', SW, 'Sewer line', N, [list('Kind', 'The kind of line', ['Gravity main', 'Lateral', 'Trunk', 'Septic line']), ...BURIED], 'A buried sanitary sewer line.', LETTERED);
   ln('UFM', 'Sewer force main', SW, 'Force main', N, BURIED, 'A buried sewer force main.', LETTERED);
-  pt('SMH', 'Sewer manhole', SW, 'Sewer manhole', G, [diameter('Lid diameter in inches (millimeters on a metric job)'), LID, ident('Structure ID', 'Its number on the plans or the lid')], 'A sanitary sewer manhole. Shoot the center of the lid, then each pipe with INV.');
-  pt('SCO', 'Cleanout', SW, 'Cleanout', G, [list('System', 'The system it is on', ['Sewer', 'Storm', 'Pool', 'Unknown'], 0), size()], 'A cleanout.');
-  pt('SEPT', 'Septic tank', SW, 'Septic tank', G, [list('Part', 'The part shot', ['Tank lid', 'Riser', 'Distribution box', 'Pump chamber', 'Inspection port'])], 'A septic tank lid or riser.');
-  ln('LEACH', 'Leach field', SW, 'Leach line', G, [list('Kind', 'What it is', ['Leach line', 'Leach field limit', 'Seepage pit', 'Mound system', 'Reserve area'])], 'A leach line or the edge of a leach field.');
-  pt('GRS', 'Interceptor or separator', SW, 'Interceptor', G, [list('Kind', 'What it is', ['Grease interceptor', 'Sand and oil separator', 'Clarifier', 'Sample box', 'Other'])], 'The lid of an interceptor or separator.');
+  pt('SMH', 'Sewer manhole', SW, 'Sewer manhole', N, [diameter('Lid diameter in inches (millimeters on a metric job)'), LID, ident('Structure ID', 'Its number on the plans or the lid')], 'A sanitary sewer manhole. Shoot the center of the lid, then each pipe with INV.');
+  pt('SCO', 'Cleanout', SW, 'Cleanout', N, [list('System', 'The system it is on', ['Sewer', 'Storm', 'Pool', 'Unknown'], 0), size()], 'A cleanout.');
+  pt('SEPT', 'Septic tank', SW, 'Septic tank', N, [list('Part', 'The part shot', ['Tank lid', 'Riser', 'Distribution box', 'Pump chamber', 'Inspection port'])], 'A septic tank lid or riser.');
+  ln('LEACH', 'Leach field', SW, 'Leach line', N, [list('Kind', 'What it is', ['Leach line', 'Leach field limit', 'Seepage pit', 'Mound system', 'Reserve area'])], 'A leach line or the edge of a leach field.');
+  pt('GRS', 'Interceptor or separator', SW, 'Interceptor', N, [list('Kind', 'What it is', ['Grease interceptor', 'Sand and oil separator', 'Clarifier', 'Sample box', 'Other'])], 'The lid of an interceptor or separator.');
 
   ln('URW', 'Reclaimed water line', RC, 'Reclaimed water line', N, BURIED, 'A buried reclaimed water line.', LETTERED);
   ln('UIR', 'Irrigation line', RC, 'Irrigation line', N, BURIED, 'A buried irrigation line.', LETTERED);
-  pt('ICV', 'Irrigation valve', RC, 'Irrigation valve', G, [list('Kind', 'What it is', ['Control valve', 'Valve box', 'Gate valve', 'Quick coupler', 'Master valve', 'Flow sensor', 'Meter', 'Other'])], 'An irrigation valve or valve box.');
-  pt('SPK', 'Sprinkler head', RC, 'Sprinkler', G, [list('Head', 'The kind of head', ['Spray', 'Rotor', 'Bubbler', 'Drip', 'Impact'])], 'A sprinkler head.', SMALL);
+  pt('ICV', 'Irrigation valve', RC, 'Irrigation valve', N, [list('Kind', 'What it is', ['Control valve', 'Valve box', 'Gate valve', 'Quick coupler', 'Master valve', 'Flow sensor', 'Meter', 'Other'])], 'An irrigation valve or valve box.');
+  pt('SPK', 'Sprinkler head', RC, 'Sprinkler', N, [list('Head', 'The kind of head', ['Spray', 'Rotor', 'Bubbler', 'Drip', 'Impact'])], 'A sprinkler head.', SMALL);
 
   ln('UHT', 'Steam or heating line', O, 'Heating line', N, BURIED, 'A buried steam, hot water or chilled water line.', LETTERED);
   ln('UUK', 'Unknown buried line', O, 'Unknown utility line', N, BURIED, 'A buried line whose utility is not known.', LETTERED);
   ln('AGP', 'Above ground pipe', O, 'Pipe', N, [utility(), text('Carries', 'What it carries', 40), size(), material(PIPE)], 'A pipe or conduit that runs above the ground.');
-  pt('MH', 'Manhole, other', O, 'Manhole', G, [utility(), LID, diameter('Lid diameter in inches (millimeters on a metric job)'), ASSET], 'A manhole of a utility that has no manhole code of its own, or of none that can be told.');
-  pt('VLT', 'Vault', O, 'Vault', G, [utility(), size('Lid size, with its unit'), LID, ASSET], 'A utility vault. Shoot the center of its lid, or outline it with UBX.');
-  ln('UBX', 'Utility box outline', O, 'Solid', G, [utility(), LID, ASSET], 'The outline of a vault, box, cabinet or pad. Three shots with R3 draw it.');
-  pt('VLV', 'Valve, other', O, 'Valve', G, [utility(), text('Kind', 'The kind of valve', 40), size(), ASSET], 'A valve on any utility but water and gas.');
+  pt('MH', 'Manhole, other', O, 'Manhole', N, [utility(), LID, diameter('Lid diameter in inches (millimeters on a metric job)'), ASSET], 'A manhole of a utility that has no manhole code of its own, or of none that can be told.');
+  pt('VLT', 'Vault', O, 'Vault', N, [utility(), size('Lid size, with its unit'), LID, ASSET], 'A utility vault. Shoot the center of its lid, or outline it with UBX.');
+  ln('UBX', 'Utility box outline', O, 'Solid', N, [utility(), LID, ASSET], 'The outline of a vault, box, cabinet or pad. Three shots with R3 draw it.');
+  pt('VLV', 'Valve, other', O, 'Valve', N, [utility(), text('Kind', 'The kind of valve', 40), size(), ASSET], 'A valve on any utility but water and gas.');
   pt('VNT', 'Vent', O, 'Vent', N, [utility(), size()], 'A vent pipe.');
   pt('URS', 'Utility riser', O, 'Utility riser', N, [utility(), list('On', 'What it is fixed to', ['Pole', 'Building', 'Pedestal', 'Standing alone'])], 'Where a buried utility comes up out of the ground.');
   pt('UTP', 'Utility feature, other', O, 'Utility feature', N, [utility(), text('What', 'What it is', 60, true), ASSET], 'Any utility feature that no other code fits.');
 
-  pt('UMK', 'Utility locate mark', K, 'Locate mark', G, [list('Utility', 'The utility the mark shows, by its color', ['Electric (red)', 'Gas or oil (yellow)', 'Communication (orange)', 'Water (blue)', 'Sewer or drain (green)', 'Reclaimed or irrigation (purple)', 'Proposed excavation (white)', 'Survey (pink)', 'Unknown'], undefined, true), list('Mark', 'What the mark is', ['Paint', 'Flag', 'Whisker', 'Stake', 'Offset mark']), text('Reads', 'What is written at the mark, such as the owner, size or depth', 60)], 'A paint mark or flag left by a utility locator.', SMALL);
+  pt('UMK', 'Utility locate mark', K, 'Locate mark', N, [list('Utility', 'The utility the mark shows, by its color', ['Electric (red)', 'Gas or oil (yellow)', 'Communication (orange)', 'Water (blue)', 'Sewer or drain (green)', 'Reclaimed or irrigation (purple)', 'Proposed excavation (white)', 'Survey (pink)', 'Unknown'], undefined, true), list('Mark', 'What the mark is', ['Paint', 'Flag', 'Whisker', 'Stake', 'Offset mark']), text('Reads', 'What is written at the mark, such as the owner, size or depth', 60)], 'A paint mark or flag left by a utility locator.', SMALL);
   pt('PHL', 'Test hole', K, 'Test hole', N, [ident('Test hole ID', 'The number of the test hole'), utility(), size('Size of the utility, with its unit'), material(PIPE), num('Depth', 'Depth from the ground to the top of the utility, in job units', 2, 0, 99), shot(['Top of utility', 'Ground', 'Bottom of utility'])], 'A utility exposed in a pothole or test hole and shot directly.');
   pt('UMP', 'Utility marker post', K, 'Marker post', N, [utility(), owner, text('Reads', 'What it says', 60)], 'A post or sign that warns of a buried utility.');
 }
@@ -815,14 +839,14 @@ const LETTERED = 2;
 {
   const T = 'Trees';
   const V = 'Vegetation';
-  pt('TRD', 'Broadleaf tree', T, 'Broadleaf tree', G, TREE, 'A broadleaf tree. Shoot the ground at the trunk and give the trunk its diameter.', BIG);
-  pt('TRC', 'Conifer tree', T, 'Conifer tree', G, TREE, 'A conifer. Shoot the ground at the trunk and give the trunk its diameter.', BIG);
-  pt('TRP', 'Palm tree', T, 'Palm tree', G, TREE, 'A palm. Shoot the ground at the trunk.', BIG);
-  pt('STMP', 'Stump', T, 'Stump', G, [SPECIES, num('Diameter', 'Diameter across the cut, in inches (centimeters on a metric job)', 1, 0, 999), list('Cut', 'How old the cut looks', ['Old', 'Recent', 'Fresh'])], 'A stump, as counted when timber has been cut across a line.');
+  pt('TRD', 'Broadleaf tree', T, 'Broadleaf tree', N, TREE, 'A broadleaf tree. Shoot the ground at the trunk and give the trunk its diameter.', BIG);
+  pt('TRC', 'Conifer tree', T, 'Conifer tree', N, TREE, 'A conifer. Shoot the ground at the trunk and give the trunk its diameter.', BIG);
+  pt('TRP', 'Palm tree', T, 'Palm tree', N, TREE, 'A palm. Shoot the ground at the trunk.', BIG);
+  pt('STMP', 'Stump', T, 'Stump', N, [SPECIES, num('Diameter', 'Diameter across the cut, in inches (centimeters on a metric job)', 1, 0, 999), list('Cut', 'How old the cut looks', ['Old', 'Recent', 'Fresh'])], 'A stump, as counted when timber has been cut across a line.');
   ln('DRP', 'Dripline', T, 'Dripline', N, [], 'The outer edge of a tree’s canopy, or of a group of trees.');
   ln('WDS', 'Tree line', T, 'Tree line', N, [], 'The edge of woods or of a solid stand of trees.');
   ln('LOG', 'Down log', T, 'Log', N, [diameter()], 'A fallen tree or log, end to end.');
-  pt('SHB', 'Shrub', V, 'Shrub', G, [SPECIES, CANOPY], 'A single shrub or bush.');
+  pt('SHB', 'Shrub', V, 'Shrub', N, [SPECIES, CANOPY], 'A single shrub or bush.');
   pt('VGP', 'Vegetation point', V, 'Ground cover', G, [list('Cover', 'What grows here', COVER)], 'A shot that says what covers the ground here.', SMALL);
   ln('HDG', 'Hedge', V, 'Hedge', G, [height(), width()], 'The center of a hedge.');
   ln('VGE', 'Vegetation edge', V, 'Vegetation edge', G, [list('Cover', 'What grows inside the edge', COVER)], 'The edge between one kind of plant cover and another.');

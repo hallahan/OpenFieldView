@@ -10,6 +10,7 @@ import type { LibrarySrc } from './model.ts';
 
 export type { AttrSrc, CategorySrc, ControlSrc, FeatureSrc, LayerSrc, LibrarySrc, LineStyleSrc, Prim, SymbolSrc } from './model.ts';
 export { attributesOf } from './write.ts';
+export { SURFACES } from './catalog.ts';
 
 /** The library's file, as jobs name it and as the site serves it. */
 export const FILE_NAME = `${NAME}.fxl`;

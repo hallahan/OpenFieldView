@@ -4,7 +4,7 @@
 // like any other library.
 
 import type { AttrSrc, FeatureSrc, LibrarySrc, LineStyleSrc, Prim, SymbolSrc } from './model.ts';
-import { COMMON_AFTER, LINE_POINTS_LAYER, surfaceAttr } from './catalog.ts';
+import { LINE_POINTS_LAYER, NOTES, surfaceAttr, USE_ELEVATION } from './catalog.ts';
 
 const BY_LAYER = 'FE000000';
 /** How see-through an area's fill is, in percent. */
@@ -13,9 +13,12 @@ const FILL_TRANSPARENCY = 70;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n6 = (n: number) => n.toFixed(6);
 
-/** Every attribute a feature asks for, in the order the crew sees them. */
+/**
+ * Every attribute a feature carries, in the order the crew sees them: its
+ * own, then Note and Photo, then the two that are already filled in.
+ */
 export function attributesOf(feature: FeatureSrc): AttrSrc[] {
-  return [surfaceAttr(feature.surface), ...feature.attrs, ...COMMON_AFTER];
+  return [...feature.attrs, ...NOTES, surfaceAttr(feature.surface), USE_ELEVATION];
 }
 
 function prim(p: Prim, pad: string, inLineStyle: boolean): string {
