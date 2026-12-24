@@ -7,6 +7,10 @@
 public/sample.csv -text
 public/sample.rw5 -text
 
+# The CAD template's files are kept byte for byte as scripts/cad-templates.ts
+# writes them, with the CRLF line endings CAD programs write.
+public/templates/* -text
+
 # Windows runs batch files with CRLF line endings.
 *.cmd text eol=crlf
 *.bat text eol=crlf
