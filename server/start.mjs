@@ -167,6 +167,8 @@ async function main() {
   const settingsFile = join(data, 'server.json');
   const settings = readSettings(settingsFile);
   const filesFolder = join(data, 'files');
+  // There from the start, so the path the window shows is one that can be opened.
+  mkdirSync(filesFolder, { recursive: true });
   const host = settings.host || '0.0.0.0';
 
   prepare();
