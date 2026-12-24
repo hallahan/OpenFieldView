@@ -51,7 +51,7 @@ import { isPointsList, mayKeep, readSurvey, signatureOf, SURVEY_FILE, worthKeepi
 import { bundleShapefiles, DRAWING_FILE, NotADrawing, textOf } from './drawings';
 import { isGeoJson } from './geojson';
 import { logJob, saysOf, why } from './gnssjxl';
-import { BOOK_POSITIONS, isGnssFile, type Kept, LOG_FILE, ORBIT_FILE, parsePositions, serializePositions, solveMore, type LogFile, type SolvedLog } from './gnsslogs';
+import { BOOK_POSITIONS, isGnssFile, isStation, type Kept, LOG_FILE, ORBIT_FILE, parsePositions, serializePositions, solveMore, type LogFile, type SolvedLog } from './gnsslogs';
 import { solveTogether } from './gnsspool';
 import type { JxlPoint } from './jxl';
 import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
@@ -505,8 +505,9 @@ export function initFieldBook(host: FieldBookHost) {
     const problem = why(log);
     if (problem) throw new Error(problem);
     const others: { name: string; doc: JxlDocument }[] = [];
-    if (log.ties.length) {
-      for (const e of entries.filter((x) => SURVEY_FILE.test(x.shown.name) && !LOG_FILE.test(x.shown.name) && !off.has(x.logicalId))) {
+    if (log.ties.length || isStation(log)) {
+      const read = entries.filter((x) => SURVEY_FILE.test(x.shown.name) && !LOG_FILE.test(x.shown.name) && !off.has(x.logicalId));
+      for (const e of read.sort((a, b) => byAge(b.shown, a.shown))) {
         if (DRAWING_FILE.test(e.shown.name) || csvProblems.get(e.shown.id)) continue;
         const doc = await readFile(e.shown);
         if (doc) others.push({ name: e.shown.name, doc });

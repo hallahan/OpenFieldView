@@ -200,7 +200,8 @@ describe('logs taken together', () => {
     expect(Math.hypot(n, e)).toBeLessThan(p.expected.across);
 
     const at = nad(STATION);
-    const known = new Map([['TSTA', { ...at, nad83: true, file: 'control.vce' }]]);
+    const list = (file: string, more: object = {}) => ({ file, marks: new Map([['TSTA', { ...at, nad83: true, ...more }]]) });
+    const known = [list('control.vce')];
     const best = placeLog(one, solved, known)!;
     expect(best.how).toBe('measured from station TSTA, at its coordinates in control.vce');
     expect(best.expected.across).toBeLessThan(p.expected.across / 2);
@@ -208,8 +209,12 @@ describe('logs taken together', () => {
     expect(Math.hypot(bn, be)).toBeLessThan(0.03);
     expect(Math.abs(bh)).toBeLessThan(0.12);
 
+    // The station's own log goes there too.
+    expect(placeLog(base, solved, known)!.how).toBe('at its coordinates in control.vce');
     // A mark of the same name somewhere else isn't this station.
-    expect(placeLog(one, solved, new Map([['TSTA', { ...at, lat: at.lat + 0.01, nad83: true, file: 'other.csv' }]]))!.how).toBe(p.how);
+    const elsewhere = list('other.csv', { lat: at.lat + 0.01 });
+    expect(placeLog(one, solved, [elsewhere])!.how).toBe(p.how);
+    expect(placeLog(one, solved, [elsewhere, ...known])!.how).toBe(best.how);
   });
 
   it('become a job with a point for each', async () => {
@@ -238,8 +243,13 @@ describe('logs taken together', () => {
     const solved = await solveLogs(files);
     const other = parseJxl(logsToJxl([solved[1]], { jobName: 'x' }), {});
     const known = knownMarks(new Set(['TSTA']), [{ name: 'control.jxl', doc: other }]);
-    expect(known.get('TSTA')).toMatchObject({ nad83: true, file: 'control.jxl' });
-    expect(knownMarks(new Set(['NOPE']), [{ name: 'control.jxl', doc: other }]).size).toBe(0);
+    expect(known.map((k) => k.file)).toEqual(['control.jxl']);
+    expect(known[0].marks.get('TSTA')).toMatchObject({ nad83: true });
+    expect(knownMarks(new Set(['NOPE']), [{ name: 'control.jxl', doc: other }])).toEqual([]);
+    // All stations from one file: the one with the most of them, and then the first given, which is the newest.
+    const both = { ...other, points: [...other.points, { ...other.points[0], name: 'tstb ' }] };
+    const lists = [{ name: 'newest.csv', doc: other }, { name: 'new.vce', doc: both }, { name: 'old.csv', doc: both }];
+    expect(knownMarks(new Set(['TSTA', 'TSTB']), lists).map((k) => k.file)).toEqual(['new.vce', 'old.csv', 'newest.csv']);
   });
 
   it('say so when the receiver was carried, or stood still too briefly', async () => {

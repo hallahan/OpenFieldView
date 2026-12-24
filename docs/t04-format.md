@@ -131,7 +131,9 @@ out what both saw alike. The phase counts between them are whole numbers, and
 are fixed one after another, the surest first. The station's coordinates come
 from the other files beside it (a mark of the station's name in a project or a
 points file, within 1.5 m of where its own log puts it) or else from its own
-log.
+log. All stations are taken from one file where possible, the one with the most
+of them and then the newest, because lists of different years are often on
+different epochs.
 
 **Slips.** Receivers flag many more slips than there are. Breaking the phase
 at each one made a two-receiver solution no better than one log alone, so a

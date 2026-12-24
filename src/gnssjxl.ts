@@ -40,10 +40,14 @@ export interface KnownMark {
   height?: number;
   /** NAD83 rather than WGS84. */
   nad83: boolean;
-  file: string;
 }
-/** By name, upper case. */
-export type KnownMarks = Map<string, KnownMark>;
+/** A file's marks by name, upper case. */
+export interface KnownFile {
+  file: string;
+  marks: Map<string, KnownMark>;
+}
+/** The best file first. */
+export type KnownMarks = KnownFile[];
 
 const both = (a: Expected, b: Expected): Expected => ({ across: Math.hypot(a.across, b.across), height: Math.hypot(a.height, b.height) });
 
@@ -66,8 +70,10 @@ function tieError(t: TieTo): Expected {
 
 const epochOf = (s: SolvedLog) => currentEpoch(gpsToDate(s.facts!.start!));
 const markName = (s: SolvedLog) => s.facts?.marker || s.name.replace(/\.[^.]*$/, '');
+/** A CORS station's file is named for the station, day and hour. */
+const DAILY = /^[a-z0-9]{4}\d{3}[a-x0-9]\./i;
 /** Names a station may go by in the field book: its marker's, or the four letters its files start with. */
-export const stationNames = (s: SolvedLog): string[] => [...new Set([markName(s), ...(/^[a-z0-9]{4}\d{3}[a-x0-9]\./i.test(s.name) ? [s.name.slice(0, 4)] : [])].map((n) => n.trim().toUpperCase()))];
+export const stationNames = (s: SolvedLog): string[] => [...new Set([markName(s), ...(DAILY.test(s.name) ? [s.name.slice(0, 4)] : [])].map((n) => n.trim().toUpperCase()))];
 
 /** The phase center of the usual choke ring antenna, above its reference point. */
 const CHOKE_RING = 0.05;
@@ -75,30 +81,32 @@ const CHOKE_RING = 0.05;
 const above = (s: SolvedLog) => (s.facts!.antennaHeight ?? 0) + (s.facts!.phaseCenter ?? (s.facts!.antennaHeight === undefined ? 0 : CHOKE_RING));
 
 /** A station's antenna by the field book's coordinates for its mark, if they are for this station: its own data says so too. */
-function knownAntenna(s: SolvedLog, known: KnownMarks): { at: Ecef; mark: KnownMark; name: string } | undefined {
+function knownAntenna(s: SolvedLog, known: KnownMarks): { at: Ecef; mark: KnownMark; name: string; file: string } | undefined {
   if (!s.alone || s.facts!.antennaHeight === undefined) return undefined;
   const own = toGeodetic(...s.alone.at);
-  for (const name of stationNames(s)) {
-    const mark = known.get(name);
+  for (const [{ file, marks }, name] of known.flatMap((f) => stationNames(s).map((n) => [f, n] as const))) {
+    const mark = marks.get(name);
     if (!mark) continue;
     const g = mark.nad83 ? nad83ToWgs84(mark.lat, mark.lon, mark.height ?? 0, epochOf(s)) : { lat: mark.lat, lon: mark.lon, height: mark.height ?? 0 };
     const height = mark.height === undefined ? own.height : g.height + above(s);
     const at = toEcef(g.lat, g.lon, height);
-    if (Math.hypot(...minus(at, s.alone.at)) < 1.5) return { at, mark, name };
+    if (Math.hypot(...minus(at, s.alone.at)) < 1.5) return { at, mark, name, file };
   }
   return undefined;
 }
 
 /** Where the log's antenna was, by the surest way there is. */
-export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = new Map()): Placed | undefined {
+export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = []): Placed | undefined {
+  const own = isStation(s) && knownAntenna(s, known);
+  if (own) return { at: own.at, expected: { across: 0.02, height: own.mark.height === undefined ? 0.3 : 0.05 }, how: `at its coordinates in ${own.file}` };
   const ways: Placed[] = [];
   for (const t of s.ties) {
     const base = all.find((b) => b.id === t.base);
     if (!base?.alone) continue;
     const from = (at: Ecef): Ecef => [at[0] + t.vector[0], at[1] + t.vector[1], at[2] + t.vector[2]];
     const mark = knownAntenna(base, known);
-    const station = `${mark?.name ?? stationNames(base).at(-1)}, ${t.km.toFixed(t.km < 10 ? 1 : 0)} km away (${base.name})`;
-    if (mark) ways.push({ at: from(mark.at), expected: both(tieError(t), mark.mark.height === undefined ? { across: 0, height: 0.3 } : { across: 0, height: 0 }), how: `measured from station ${mark.name}, at its coordinates in ${mark.mark.file}`, station });
+    const station = `${mark?.name ?? (DAILY.test(base.name) ? base.name.slice(0, 4).toUpperCase() : markName(base))}, ${t.km.toFixed(t.km < 10 ? 1 : 0)} km away (${base.name})`;
+    if (mark) ways.push({ at: from(mark.at), expected: both(tieError(t), mark.mark.height === undefined ? { across: 0, height: 0.3 } : { across: 0, height: 0 }), how: `measured from station ${mark.name}, at its coordinates in ${mark.file}`, station });
     ways.push({ at: from(base.alone.at), expected: both(tieError(t), both(aloneError(base), { across: 0, height: 0.1 })), how: `measured from station ${station.split(',')[0]}, placed by its own data`, station });
   }
   if (s.alone) ways.push({ at: s.alone.at, expected: aloneError(s), how: "from the log's own code and phase, with the satellites' broadcast orbits" });
@@ -108,10 +116,15 @@ export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = new
   return undefined;
 }
 
-/** The marks among other files' points that logs' stations go by. */
+/**
+ * The marks among other files' points that logs' stations go by. Lists of
+ * different years are often on different epochs, a foot apart, so the
+ * stations should all come from one file: the one with the most of them, and
+ * of those the first given.
+ */
 export function knownMarks(names: Set<string>, docs: { name: string; doc: JxlDocument }[], geoid?: Geoid): KnownMarks {
-  const known: KnownMarks = new Map();
-  for (const { name: file, doc } of docs) {
+  const files = docs.map(({ name: file, doc }) => {
+    const marks = new Map<string, KnownMark>();
     for (const p of doc.points) {
       const key = p.name.trim().toUpperCase();
       const c = p.coords;
@@ -119,11 +132,13 @@ export function knownMarks(names: Set<string>, docs: { name: string; doc: JxlDoc
       const n = c.height === undefined && c.elevation !== undefined ? geoid?.height(c.lat, c.lon) : undefined;
       const height = c.height ?? (n === undefined ? undefined : c.elevation! + n);
       // One with a height says more than one without.
-      if (known.get(key)?.height !== undefined || (known.has(key) && height === undefined)) continue;
-      known.set(key, { lat: c.lat, lon: c.lon, height, nad83: doc.crs.nad83, file });
+      if (marks.get(key)?.height !== undefined || (marks.has(key) && height === undefined)) continue;
+      marks.set(key, { lat: c.lat, lon: c.lon, height, nad83: doc.crs.nad83 });
     }
-  }
-  return known;
+    return { file, marks };
+  });
+  const worth = (f: KnownFile) => [...f.marks.values()].reduce((n, m) => n + (m.height === undefined ? 1 : 1.5), 0);
+  return files.filter((f) => f.marks.size).sort((x, y) => worth(y) - worth(x));
 }
 
 /** NAD83 is for the North American plate, near enough. */
@@ -289,7 +304,7 @@ export function why(s: SolvedLog): string | undefined {
 export interface LogJobOptions extends Omit<LogDocOptions, 'known' | 'geoid'> {
   /** Finds a geoid model by name, for elevations. */
   geoid?: (name: string) => Promise<Geoid | undefined>;
-  /** The other files read with the logs, which may have the stations' coordinates. */
+  /** The other files read with the logs, which may have the stations' coordinates, newest first. */
   others?: { name: string; doc: JxlDocument }[];
 }
 
