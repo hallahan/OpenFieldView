@@ -85,6 +85,11 @@ class Reader {
     this.o += 4;
     return v;
   }
+  i16() {
+    const v = this.view.getInt16(this.o, true);
+    this.o += 2;
+    return v;
+  }
   i32() {
     const v = this.view.getInt32(this.o, true);
     this.o += 4;
@@ -161,7 +166,8 @@ const enum F {
   SerialArray = 12,
   Struct = 14,
   StructArray = 16,
-  EmptyArray = 17,
+  ByteArray = 17,
+  Int16Array = 18,
   Int32ArrayB = 19,
   Int64 = 20,
 }
@@ -215,6 +221,8 @@ function readObjectData(b: Uint8Array, names: Map<number, string>, classes: Map<
       case F.Int32Array:
       case F.Int32ArrayB:
         return array(() => r.i32());
+      case F.Int16Array:
+        return array(() => r.i16());
       case F.StringArray:
         return array(() => r.str());
       case F.BoolArray:
@@ -223,10 +231,8 @@ function readObjectData(b: Uint8Array, names: Map<number, string>, classes: Map<
         return struct();
       case F.StructArray:
         return array(struct);
-      case F.EmptyArray:
-        return array(() => {
-          throw new VceParseError(`Unknown array item at byte ${r.o}.`);
-        });
+      case F.ByteArray:
+        return array(() => r.u8());
       case F.Int64:
         return r.i64();
       default:
@@ -460,6 +466,26 @@ function stakedResult(point: VceObject): Result | undefined {
   return undefined;
 }
 
+/**
+ * The coordinate a point was given: imported from a file, typed in at the
+ * office, or x east, y north, z elevation for one made from a drawing. TBC
+ * has it as the result of a computation only once the project is computed. Of
+ * several, the one of the best quality counts, and the last of those.
+ */
+function givenResult(point: VceObject): Result | undefined {
+  let best: { grid: Coordinate; quality: number } | undefined;
+  for (const c of (point.fields.Coordinates as VceFields[]) ?? []) {
+    const f = c.Coordinate as VceFields | undefined;
+    if (!f) continue;
+    const [east, north, elevation] = [f['m_Point.x'], f['m_Point.y'], f['m_Point.z']].map(finite);
+    const grid = gridOf(f) ?? (north !== undefined && east !== undefined ? { north, east, elevation } : undefined);
+    if (!grid) continue;
+    const quality = Math.max(0, ...((f.Components as VceFields[]) ?? []).map((k) => finite((k.Component as VceFields)?.m_Quality) ?? 0));
+    if (!best || quality >= best.quality) best = { grid, quality };
+  }
+  return best && { grid: best.grid, how: 'Keyed in' };
+}
+
 /** Raw observation classes, and what a point measured by one of them is. */
 const TS_OBSERVATIONS = new Set(['RDTSObservation', 'RDEccObservation']);
 
@@ -577,11 +603,12 @@ export function vceToJxl(v: VceFile, opts: VceOptions = {}): string {
   }
   const written: Written[] = [];
   for (const point of v.objects) {
-    if (!POINT_TYPES.has(point.type)) continue;
+    // A point drawn in CAD has a class of the same name, and no point ID.
+    if (!POINT_TYPES.has(point.type) || point.fields.m_PointID === undefined) continue;
     const pointName = String(point.fields.m_PointID ?? '');
     const own = raw.get(point.serial) ?? [];
-    const result = computed.get(point.serial) ?? stakedResult(point);
     const live = own.filter((o) => o.fields.m_Status !== 1);
+    const result = computed.get(point.serial) ?? stakedResult(point) ?? (own.length && !live.length ? undefined : givenResult(point));
     // Status 1 is a record deleted on the controller. With nothing else
     // behind it TBC has no coordinate for the point.
     const deleted = !result && own.length > 0 && !live.length;

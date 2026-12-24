@@ -84,7 +84,8 @@ Each field is `MF`, a `u16` type, a `u32` field name number (from
 | 7, 8, 9, 10, 11, 12, 19 | array: `u32` rank (always 1), `u32` count, then items: 7 `f64`, 8 `u32`, 9 and 19 `i32`, 10 strings, 11 `u8` booleans, 12 serials |
 | 14 | struct: `bs`, `u32` field count, fields, `cq` |
 | 16 | array of structs |
-| 17 | array, only seen empty |
+| 17 | array of bytes, seen in surfaces |
+| 18 | array of `i16`, seen in surfaces |
 | 20 | `i64` (.NET ticks) |
 
 **Known:** this reads every byte of both sample projects, 13 000+ objects
@@ -121,6 +122,13 @@ residuals and covariances), `PointDerivedFromCoordinate`,
 
 **Known:** these are exactly the grid coordinates and elevations TBC exports to
 JobXML.
+
+A project that was never computed has an empty block. Its points still have
+the coordinates they were given in `Coordinates`: imported from a file or
+typed in, in grid, each component with an `m_Quality` (3000 for control), or
+`m_Point.x` east, `.y` north, `.z` elevation for points made from a drawing.
+CAD's own point entities are also of a class called `Point`; they have
+`m_Point0` and no `m_PointID`.
 
 ### Deleted points
 

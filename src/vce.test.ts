@@ -56,6 +56,8 @@ type Value =
   | { bool: boolean }
   | { f64s: number[] }
   | { serials: number[] }
+  | { u8s: number[] }
+  | { i16s: number[] }
   | { struct: Fields }
   | { structs: Fields[] };
 type Fields = Record<string, Value>;
@@ -69,7 +71,7 @@ const fieldId = (name: string) => {
 function writeFields(o: Out, fields: Fields) {
   for (const [name, v] of Object.entries(fields)) {
     o.tag('MF');
-    const type = 'f64' in v ? 1 : 'i32' in v ? 2 : 'u32' in v ? 3 : 'str' in v ? 4 : 'bool' in v ? 6 : 'f64s' in v ? 7 : 'serials' in v ? 12 : 'struct' in v ? 14 : 16;
+    const type = 'f64' in v ? 1 : 'i32' in v ? 2 : 'u32' in v ? 3 : 'str' in v ? 4 : 'bool' in v ? 6 : 'f64s' in v ? 7 : 'serials' in v ? 12 : 'u8s' in v ? 17 : 'i16s' in v ? 18 : 'struct' in v ? 14 : 16;
     o.u16(type);
     o.u32(fieldId(name));
     if ('f64' in v) o.f64(v.f64);
@@ -85,6 +87,14 @@ function writeFields(o: Out, fields: Fields) {
       o.u32(1);
       o.u32(v.serials.length);
       v.serials.forEach((x) => o.u32(x));
+    } else if ('u8s' in v) {
+      o.u32(1);
+      o.u32(v.u8s.length);
+      v.u8s.forEach((x) => o.u8(x));
+    } else if ('i16s' in v) {
+      o.u32(1);
+      o.u32(v.i16s.length);
+      v.i16s.forEach((x) => o.u16(x & 0xffff));
     } else if ('struct' in v) writeStruct(o, v.struct);
     else {
       o.u32(1);
@@ -229,7 +239,7 @@ const gridResult = (serial: number, n: number, e: number, z: number, type: strin
 
 const attr = (type: string, name: string, value: string): Fields => ({ Type: { str: type }, m_Name: { str: name }, m_Value: { str: value } });
 
-const bytes = project([
+const base: Parameters<typeof project>[0] = [
   { serial: 1, cls: 'Project', fields: { ProjectProperties: { struct: { m_strCreated: { str: '12/01/2026 07:23:45' }, m_strVerticalDatum: { str: 'NAVD88' } } } } },
   {
     serial: 2,
@@ -246,11 +256,15 @@ const bytes = project([
       },
     },
   },
+];
+
+const bytes = project([
+  ...base,
   { serial: 10, cls: 'FeatureCode', fields: { m_Code: { str: 'CTRLP' }, m_AttributeCollection: { struct: { m_List: { structs: [attr('String', 'Desc_1', 'IRON PIPE'), attr('List', 'Accuracy', 'Project control')] } } } } },
   { serial: 11, cls: 'FeatureCode', fields: { m_Code: { str: 'TOC BL' }, m_AttributeCollection: { struct: { m_List: { structs: [attr('List', 'Material', 'Concrete')] } } } } },
   { serial: 20, cls: 'Point', fields: { m_PointID: { str: 'CP1' }, m_FeatureCodeHosts: { serials: [10] }, m_FeatureSerialNumber: { u32: 0 }, m_Description1: { str: '' } } },
   { serial: 21, cls: 'Point', fields: { m_PointID: { str: '1001' }, m_FeatureCodeHosts: { serials: [] }, m_FeatureSerialNumber: { u32: 0 } } },
-  { serial: 22, cls: 'Point', fields: { m_PointID: { str: '1002' }, m_FeatureCodeHosts: { serials: [] }, m_FeatureSerialNumber: { u32: 0 } } },
+  { serial: 22, cls: 'Point', fields: { m_PointID: { str: '1002' }, cstm_corner0: { u8s: [1, 255] }, m_iMaterial: { i16s: [-1, 7] }, m_FeatureCodeHosts: { serials: [] }, m_FeatureSerialNumber: { u32: 0 } } },
   {
     serial: 30,
     cls: 'RDTSObservation',
@@ -329,6 +343,34 @@ describe('VCE', () => {
     expect(v.objects.map((o) => o.type)).toEqual(['Project', 'CSDContainer', 'FeatureCode', 'FeatureCode', 'Point', 'Point', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint', 'LineFeatureDefinition', 'LineFeature', 'Linestring']);
     expect(v.bySerial.get(20)?.fields.m_PointID).toBe('CP1');
     expect(v.bySerial.get(30)?.fields.m_EDMDistance).toBe(12.345);
+    // Arrays of bytes and of 16-bit integers, as a surface has.
+    expect(v.bySerial.get(22)?.fields).toMatchObject({ cstm_corner0: [1, 255], m_iMaterial: [-1, 7] });
+  });
+
+  it('places points TBC never computed by the coordinates they were given', async () => {
+    const component = (guid: string, quality: number, at: number[]): Fields => ({ 'Component.GUID': { str: guid }, Component: { struct: { m_Quality: { i32: quality }, m_Position: { f64s: at } } } });
+    const imported = (n: number, e: number, z: number, quality: number): Fields => ({
+      'Coordinate.GUID': { str: 'a66281ba-ffa3-4a8b-b219-a99f6d34a3dc' },
+      Coordinate: { struct: { m_CoordSystem: { i32: 2 }, Components: { structs: [component(H, quality, [n, e]), component(EL, quality, [z])] } } },
+    });
+    const drawn: Fields = {
+      'Coordinate.GUID': { str: '9a4758fd-ce6b-464c-86d2-c41e79436a9f' },
+      Coordinate: { struct: { 'm_Point.x': { f64: 1863020 }, 'm_Point.y': { f64: 626020 }, 'm_Point.z': { f64: NaN } } },
+    };
+    const doc = await parseVce(
+      project([
+        ...base,
+        // Of two coordinates, the better one, though it came first.
+        { serial: 20, cls: 'Point', fields: { m_PointID: { str: 'IMPORTED' }, Coordinates: { structs: [imported(626010, 1863010, 5, 3000), imported(626011, 1863011, 6, 1000)] } } },
+        { serial: 21, cls: 'Point', fields: { m_PointID: { str: 'DRAWN' }, Coordinates: { structs: [drawn] } } },
+        // A point drawn in CAD isn't a survey point.
+        { serial: 22, cls: 'Point', fields: { m_Point0: { struct: { x: { f64: 1863000 }, y: { f64: 626000 } } } } },
+      ]),
+    );
+    expect(doc.points.map((p) => [p.name, p.type, p.coords.north, p.coords.east, p.coords.elevation])).toEqual([
+      ['IMPORTED', 'Keyed in', 626010, 1863010, 5],
+      ['DRAWN', 'Keyed in', 626020, 1863020, undefined],
+    ]);
   });
 
   it('reads the coordinate system blob', () => {
