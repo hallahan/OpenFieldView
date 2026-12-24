@@ -42,7 +42,7 @@ import {
 import { pointTable } from './agenttools';
 import { PRESETS } from './crs';
 import type { Geoid } from './geoid';
-import { decodePoints, encodePoints } from './pointtable';
+import { decodePoints, encodePoints, READER } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { isDirectionsFile, parseDirections, type DirectionsView } from './linedirections';
@@ -744,53 +744,84 @@ export function initFieldBook(host: FieldBookHost) {
         }
         await sendTable(book, f, doc);
       }
-      await retableWithGeoid(book);
+      await renewTables(book);
     } finally {
       tabling = false;
     }
   }
 
-  async function sendTable(book: string, f: BookFile, doc: JxlDocument) {
+  /** Keep the table of a file's points in the book. False when it couldn't be stored. */
+  async function sendTable(book: string, f: BookFile, doc: JxlDocument): Promise<boolean> {
     const grid = doc.crs.projection;
     const system = !grid ? undefined : doc.gridOnlyCount && !gridFitsProjection(doc.points, grid.proj4) ? 'Assumed coordinates' : grid.label;
     const geoid = noGeoid.get(f.id);
     const table = pointTable(doc.points, unitOf(doc.crs.distanceUnits), system);
     if (geoid) table.note = `${NO_GEOID} the job uses the geoid model ${geoid}, which the device that made this table couldn't get.`;
+    table.reader = READER;
     try {
       await api.sendPoints(book, f.id, encodePoints(table));
       f.hasPoints = true;
+      return true;
     } catch {
       // Over the account's limit, or offline: the connector does without this one for now.
+      return false;
     }
   }
 
   /**
-   * Tables of .job files made before the site served geoid models, or on a
-   * device that couldn't fetch one, have no elevations for GNSS points. Make
-   * those again, a few a visit; each file is looked at once on a device.
+   * Make a table again when it is out of date: one an older reader made
+   * (READER), or one of a .job file with no elevations for GNSS points, from
+   * before the site served geoid models or from a device that couldn't fetch
+   * one. Newest first, a few a visit; each file is looked at once on a device.
    */
-  async function retableWithGeoid(book: string) {
-    const key = `book.${book}.geoidtables`;
+  async function renewTables(book: string) {
+    const key = `book.${book}.tables${READER}`;
     const checked = new Set<number>(JSON.parse(pref(key) || '[]') as number[]);
-    const jobs = view!.files.filter((f) => f.kind === 'survey' && f.hasPoints && /\.job$/i.test(f.name) && !checked.has(f.id) && !tabled.has(f.id));
-    for (const f of jobs.slice(0, TABLES_PER_VISIT)) {
+    const made = view!.files
+      .filter((f) => f.hasPoints && SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && !checked.has(f.id) && !tabled.has(f.id))
+      .sort((a, b) => byAge(b, a));
+    let renewed = 0;
+    for (const f of made) {
+      if (renewed >= TABLES_PER_VISIT) break;
       tabled.add(f.id);
-      let note: string | undefined;
+      let head: string;
       try {
-        const res = await fetch(`/api/books/${encodeURIComponent(book)}/files/${f.id}/points`);
-        if (!res.ok) continue;
-        note = decodePoints(await res.text()).note;
+        head = await tableHead(book, f);
       } catch {
         continue;
       }
-      if (note?.startsWith(NO_GEOID)) {
+      const { note, reader } = decodePoints(head);
+      const flat = !!note?.startsWith(NO_GEOID);
+      if (flat || (reader ?? 1) < READER) {
+        renewed++;
+        try {
+          if (!LOG_FILE.test(f.name)) await download(f);
+        } catch {
+          continue;
+        }
         const doc = await readFile(f);
-        if (!doc || noGeoid.has(f.id)) continue;
-        await sendTable(book, f, doc);
+        // Without the geoid model, a new table would lose the elevations the old one may have.
+        if (doc && noGeoid.has(f.id)) continue;
+        if (doc?.points.some((p) => !p.deleted) && !(await sendTable(book, f, doc))) continue;
       }
       checked.add(f.id);
-      setPref(key, JSON.stringify([...checked].slice(-500)));
+      setPref(key, JSON.stringify([...checked].slice(-1000)));
     }
+  }
+
+  /** The first line of a file's table, without fetching all of its points. */
+  async function tableHead(book: string, f: BookFile): Promise<string> {
+    const res = await fetch(`/api/books/${encodeURIComponent(book)}/files/${f.id}/points`);
+    if (!res.ok || !res.body) throw new Error(`The table of ${f.name} couldn't be fetched (${res.status}).`);
+    const from = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    while (!text.includes('\n')) {
+      const { done, value } = await from.read();
+      if (done) break;
+      text += value;
+    }
+    void from.cancel();
+    return text.split('\n', 1)[0];
   }
 
   /** Work out what changed in the points between `since` and the day shown, and show it. */
