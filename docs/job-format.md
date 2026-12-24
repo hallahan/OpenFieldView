@@ -13,7 +13,9 @@ Checked against Trimble Access 25.10, 25.20 and 26.10 (database versions
 and topo work with site calibrations. Also against one job from Trimble
 Access 2024.10 (database 24.10.2): a total station traverse of 26 setups,
 shot in rounds and adjusted on the controller. A few records are shorter in
-that older version, noted where they are. Everything is little-endian. Confidence is marked
+that older version, noted where they are. Then against 81 pairs from
+2022.10 to 26.10 with stakeouts, resections, checks and total station work:
+15,422 points, each within 1.5 mm of its JobXML. Everything is little-endian. Confidence is marked
 where it matters: **known** means it matches JobXML on every point of every
 sample, **guess** means it fits the samples but hasn't been tested by a job
 that would tell it apart from something else.
@@ -56,8 +58,12 @@ Kinds:
 | --- | --- |
 | `0x2a30` | a new record |
 | `0x2a31` | a replacement for the record whose ID is in the parent field |
-| `0x2a32` | a replacement child (seen once; treated like `0x2a33`) |
+| `0x2a32` | a child, like `0x2a33`: seen on the records of a stakeout, whose parent is the point's end marker |
 | `0x2a33` | a child of the parent record: position, edit, delete, note… |
+| `0x2a36` | the record whose ID is in the parent field is taken back. Seen on the position a resection had after each of its shots, which JobXML leaves out |
+
+A note (type 1) that replaces a point (`0x2a31`) doesn't replace it: it is a
+note about it, added later.
 
 ## Value encodings
 
@@ -78,6 +84,7 @@ Kinds:
 | 2 | `PointRecord` | see below |
 | 8 | `ECEFDeltas` … | GNSS vector, no tilt |
 | 9 | `ECEFDeltas`, `DeviceAxisOrientation` | GNSS vector with IMU tilt |
+| 10 | `ECEF`, `AntennaID` | child of a point measured without a base (autonomous, or RTK control over a VRS): `u8` 0, X, Y, Z of the antenna's phase center, `u32` antenna record ID |
 | 15 | `WGS84` | keyed-in or base position: lat, lon (radians), height |
 | 17 | `Grid` | keyed-in grid: north, east, elevation (meters) |
 | 19 | `SourcePoint`, `Polar` | COGO point: source name, azimuth, horizontal and vertical distance |
@@ -107,6 +114,12 @@ Kinds:
 | 68 | `InitialisationRecord` | `u8` 0, `u8` event (7 RTKInitialised, 8 RTKNotInitialised), `u8`, `u16` GPS week, `f64` seconds, `u8` type (3 OnTheFly, 4 ResetRTK) |
 | 70 | `ReferenceRecord` | GNSS base |
 | 87 | `CoordinateSystemRecord` | |
+| 94 | `Stakeout` / `GridDeltas` | see Stakeouts below |
+| 95 | `Stakeout` / `LinearDeltas` | see below |
+| 96 | `Stakeout` / `PointDesign` | see below |
+| 98 | `Stakeout` / `RoadDesign` | see below |
+| 119 | — | a setup's residuals at each of its backsights, not decoded |
+| 120 | `ResectionStandardErrors` | north, east, elevation; not read |
 | 125 | `LinkedFilesRecord` | not decoded |
 | 127 | `ActiveMapFilesRecord` | `u8` 0, then the file's path when there is one. **Guess** for more than one file |
 | 128 | `JobPropertiesRecord` | not decoded |
@@ -137,15 +150,17 @@ the job.
 | What | Encoding |
 | --- | --- |
 | note | string, usually empty. A point whose attributes were edited before it was stored opens with "Modified 2:01:25 PM 11/6/2026", "Old values CTRLP", a line each |
-| feature codes | `u32` count, then for each: string number, code, `u8` 3, `u16` 0 (one zero byte only before Access 2025.10), `u32` attribute count, attributes. The string number is usually empty (a lone zero byte); JobXML appends it to the code, so `1` + `EL` is `EL1` |
-| attribute | `u16` type, name, value: type 0 Numeric `f64`; 1 Text string; 2 Menu `u16` item index + string; 5 File string; 8 Photo string (file name only; JobXML adds `<job> Files/`) |
+| feature codes | `u32` count, then for each: string number, code, `u8` 3, `u16` 0 (one zero byte only in 2024.10, and neither the 3 nor the zeros in 2022.10 and before), `u32` attribute count, attributes. The string number is usually empty (a lone zero byte); JobXML appends it to the code, so `1` + `EL` is `EL1` |
+| attribute | `u16` type, name, value: type 0 Numeric `f64`; 1 Text string; 2 Menu `u16` item index + string; 5 File string; 7 Integer `i32` (`01 00 00 80` when empty); 8 Photo string (file name only; JobXML adds `<job> Files/`) |
 | description 1 | string |
-| ? | 7 bytes, all zero in the samples. **Guess:** the first is an empty description 2 |
+| description 2 | string |
+| ? | 2 bytes, 0 |
+| office features | `u32` count (not in 2021), then for each: string number, code, 2 bytes (`03 00`), the `LinkId` as a string, `u32` attribute count, attributes. JobXML's `ExtendedFeatures`: what Business Center knew of the point this one checks or stakes out |
 | name | string |
 | source | 2 ASCII letters: `KI` keyed in, `TP` topo, `SI` base, `CN` control, `CC` copied, `AV` averaged, `F1` total station face 1, `F2` face 2, `MA` mean turned angle, `AJ` adjusted, `SN`… |
-| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 13 GpsRTKControlPoint, 37 AngleOnly, 39 DirectReading, 54 MeanTurnedAngle, 59 CopiedPoint, 60 FromBase, 61 TraverseAdjusted. Not yet named: 44 (a total station shot), 32 (a point keyed in to replace a deleted shot) |
+| method | `u16`: 1 Coordinates, 6 BearingDistancePointIntersection, 11 GpsStaticObservation, 12 GpsFastStaticObservation, 13 GpsRTKControlPoint, 21 GpsSingleAutonomousPoint, 37 AngleOnly, 39 DirectReading, 44 DistanceOffset, 54 MeanTurnedAngle, 56 Resection, 57 a resection's position so far (taken back later), 59 CopiedPoint, 60 FromBase, 61 TraverseAdjusted. Not yet named: 32 (a point keyed in to replace a deleted shot) |
 | survey method | `u16`: 0 KeyedIn, 1 Autonomous, 3 Fix (total station), 14 RTK, 15 NetworkRTK |
-| classification | `u16`: 0 Check, 1 BackSight, 2 Stakeout, 3 Construction, 4 Normal, 5 MTA, 6 Adjusted, 7 Averaged, 9 Control |
+| classification | `u16`: 0 Check, 1 BackSight, 2 Stakeout, 3 Construction, 4 Normal, 5 MTA, 6 Adjusted, 7 Averaged, 8 NetworkAdjusted, 9 Control |
 | ? | `u8` 0 |
 | source file | string: for a copied point, the path of the file it came from |
 | ? | `u16` 0 or 1 |
@@ -184,7 +199,8 @@ Access 25 also lists the plain ones (BL, EL…).
 
 `u8` 0, ΔX, ΔY, ΔZ (`f64`, ECEF meters), `u32` reference record ID, `u32`
 antenna record ID. Type 9 then has `u8` 3 (IMU tilt), yaw, pitch, roll
-(radians), and their standard deviations.
+(radians), their standard deviations, and `u8` IMU alignment (3 Fine, the
+only one seen).
 
 The vector runs from the base antenna's phase center to the rover's. To get
 the ground mark (**known**, matches JobXML to < 0.01 mm on every point):
@@ -218,6 +234,21 @@ bytes (not understood), `u32` ID of the observation's point record, `u8`
 included in the average, north, east and elevation residuals, three empty
 doubles (the angle residuals of a total station observation), 2 bytes.
 
+### Stakeouts (94, 95, 96, 98)
+
+Children of the end marker (31) of the point that was staked, or that checked
+another one. Every stakeout has 94, with 96 for a point's design or 98 and 95
+for a road's. A delta is the design less the stake, so an elevation above
+zero is fill.
+
+- **Grid deltas (94):** `u8` 0, north, east, elevation.
+- **Linear deltas (95):** `u8` 0, station, offset, elevation, more not read.
+- **Point design (96):** `u8` 0, a string ("Default" or empty), the design
+  point's name, `u16` 0, its code, its elevation twice.
+- **Road design (98):** `u8` 0, the same string, `u16` method (6
+  StationAndOffset), `u16`, the road's name, station twice, `i32` −1, `u32`
+  station class (1 CrossSection), offset, elevation, more not read.
+
 ### Total station (21, 23, 26, 27, 29, 135)
 
 Worked out from two real jobs: one setup shot on face 2 (Access 26.10),
@@ -225,8 +256,9 @@ checked against TBC's export of it and against the design point of a shot it
 staked out, and a traverse of 26 setups shot in rounds (Access 2024.10),
 checked against its JobXML. Angles are radians, distances meters.
 
-- **Station (29):** `u8` 0, station point name, instrument height, 18 zero
-  bytes, `u32` instrument record ID, `u32` atmosphere record ID (type 26),
+- **Station (29):** `u8` 0, station point name, instrument height as
+  measured, `u16` what it was measured to (0 true height, 1 the bottom
+  notch), how far out and up from there the axis is, `u32` instrument record ID, `u32` atmosphere record ID (type 26),
   `u32` 1, `u32` 1, 2 bytes, the station scale factor, then an empty double,
   `u32` 1 and three empty doubles.
 - **Atmosphere (26):** `u8` 0, pressure (millibars), temperature (°C), PPM,
@@ -238,12 +270,14 @@ checked against its JobXML. Angles are radians, distances meters.
   replaced (kind `0x2a31`) once face 2 has been read. The azimuth to the
   backsight is not stored (below).
 - **Target (135):** `u8` 0, name ("Target 2"), `u16` target number, `u8` 0,
-  target height, bytes not decoded (53 of them, 22 before Access 2025.10),
-  prism constant, 19 bytes. The prism constant is always the double 27 bytes
-  from the end.
+  target height with the same three values after it as an instrument
+  height, bytes not decoded (31 of them, none before Access 2025.10), `u32`
+  prism type (1 VX/S Series MultiTrack, 9 S Series traverse), prism
+  constant, `u32`, `u32` the prism's shape (below), 11 bytes. The prism
+  constant is always the double 27 bytes from the end.
 - **Observation (21, child of the point):** `u8` 0, horizontal circle,
   vertical circle, slope distance as measured (no prism constant, no PPM;
-  empty for a shot of angles alone), `u16` 1, three standard deviations,
+  empty for a shot of angles alone), `u16` face (1 or 2), three standard deviations,
   `u16` 0 or 2, an empty double (absent before Access 2025.10, so 67 bytes
   instead of 75), then the record IDs of the station, target and backsight,
   and `54 08`. The IDs are best read from the end: they start 14 bytes
@@ -254,6 +288,17 @@ checked against its JobXML. Angles are radians, distances meters.
   (empty when the rounds were angles alone), three standard errors, three
   `u32` counts (horizontal angles, vertical angles, distances), then the
   same three record IDs and `54 08`.
+
+A height measured up to a notch, *m*, is a slope: the true height is
+√(*m*² − out²) + up (**known**, on 286 shots from a bottom notch).
+
+A MultiTrack prism's center isn't on the axis of its pole, so Trimble
+corrects the vertical circle and distance of a shot from above or below, and
+JobXML has both the corrected values and the raw ones. The job only stores
+the raw ones. With *k* 15 mm when the target's shape number is 3 and 22 mm
+when it is 0 or 4, and *e* the angle above level, the circle turns by
+*k* sin *e* / (distance + prism constant) (**known**, 3,631 shots), and the
+distance shortens by (*k* + 9.2 mm)(1 − cos *e*) (a fit, within 0.03 mm).
 
 Trimble Access reduces a shot like this. It matches JobXML on the 542 shots
 of the traverse job: across the line 0.00 mm, elevation within 0.14 mm.
@@ -399,9 +444,10 @@ needed for others. The job's file name picks one:
 
 ## Still to work out
 
-- Resections; stakeouts; types 92, 124, 138 and 220; point method 44.
-- The two bytes that end an atmosphere record, and the bytes of a target record between its height and its prism constant.
-- What's in the 7 bytes after description 1, using a point with description 2.
+- A resection's orientation. Trimble averages it over the backsights; the
+  reader turns from the first one, up to 1.5 mm out on the samples.
+- Types 92, 119, 124, 138 and 220; the construction offsets (105) and cross section (113) of a road stake.
+- The two bytes that end an atmosphere record, and the bytes of a target record between its height and its prism type.
 - Enum values not in the samples: other projections, units, methods.
 - The satellite list and warning flags in quality control 1.
 - Survey options (47, 48), IMU alignment (204), tilt sensor calibration (173).
