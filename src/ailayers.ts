@@ -11,7 +11,7 @@
 import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type ImageSource, type LayerSpecification, type SymbolLayerSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
 import { aboutAiLayers, AI_FOLDER, changesText, featuresKml, imageKml, planAiZip, pointsCsv, STYLE_KEYS, worldFile, worldFileExt } from './aiexport';
-import { AI_COLOR, cleanColor, UNIT_WORDS, type AiLayer, type FeatureCollectionLike, type PointChange } from './aigeo';
+import { AI_COLOR, cleanColor, UNIT_WORDS, type AiLayer, type FeatureCollectionLike, type LonLat, type PointChange } from './aigeo';
 import { afterOpening, ASSISTANTS, bookMessage, launch, setupLine, setupPressed, wherePressed, WHERE_CHANGED, type Where } from './aiopen';
 import { aiLayerUrl, api, type AiKey } from './api';
 import { decodePoints } from './pointtable';
@@ -117,7 +117,8 @@ export function styled(collection: FeatureCollectionLike, layer: string): Featur
           _fo: Number.isFinite(opacity) && opacity >= 0 && opacity <= 1 ? opacity : 0.18,
           _w: Number.isFinite(width) && width > 0 && width <= 20 ? width : 2.5,
           _lbl: label.slice(0, 200),
-          _dot: p['marker-symbol'] === 'none' ? 0 : 1,
+          // A ring is for a note about a survey point: the point shows inside it.
+          _dot: p['marker-symbol'] === 'none' ? 0 : p['marker-symbol'] === 'ring' ? 2 : 1,
         },
       };
     }),
@@ -147,7 +148,13 @@ export function initAiLayers(host: AiHost) {
   let off = new Set<string>();
   let strength: Record<string, number> = {};
   /** What is on the map: a layer's id to the version drawn and the map layers it made. */
-  const drawn = new Map<string, { version: string; ids: string[] }>();
+  interface Drawn {
+    version: string;
+    ids: string[];
+    /** Where a layer's rings are, each round a survey point, and which feature it is. */
+    rings?: { at: LonLat; i: number }[];
+  }
+  const drawn = new Map<string, Drawn>();
   const shapes = new Map<string, Promise<FeatureCollectionLike>>();
   /** A smaller copy of an image too large for this device to draw, by the layer's address. */
   const shrunk = new Map<string, Promise<string>>();
@@ -214,8 +221,9 @@ export function initAiLayers(host: AiHost) {
     const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
     const labeled: ExpressionSpecification = ['!=', ['get', '_lbl'], ''];
     const marked: ExpressionSpecification = ['all', isPoint, ['==', ['get', '_dot'], 1]];
+    const ringed: ExpressionSpecification = ['all', isPoint, ['==', ['get', '_dot'], 2]];
     const text: SymbolLayerSpecification['paint'] = { 'text-color': ['get', '_s'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
-    return put(
+    const under = put(
       [
         { id: `${s}-fill`, type: 'fill', source: s, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', '_f'], 'fill-opacity': ['get', '_fo'] } },
         { id: `${s}-casing`, type: 'line', source: s, filter: ['!=', ['geometry-type'], 'Point'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['+', ['get', '_w'], 2.5], 'line-opacity': 0.75 } },
@@ -226,7 +234,7 @@ export function initAiLayers(host: AiHost) {
           id: `${s}-label`,
           type: 'symbol',
           source: s,
-          filter: ['all', labeled, ['!=', ['geometry-type'], 'LineString']],
+          filter: ['all', labeled, ['!=', ['geometry-type'], 'LineString'], ['!', ringed]],
           layout: { 'text-field': ['get', '_lbl'], 'text-font': FONT, 'text-size': 13, 'text-max-width': 14, 'text-anchor': ['case', marked, 'top', 'center'], 'text-offset': ['case', marked, ['literal', [0, 0.95]], ['literal', [0, 0]]] },
           paint: text,
         },
@@ -241,6 +249,23 @@ export function initAiLayers(host: AiHost) {
       ],
       host.before(),
     );
+    // Over the job's points, as for an AI copy's: a dot under a point couldn't be seen, nor tapped.
+    const over = put(
+      [
+        { id: `${s}-ring`, type: 'circle', source: s, filter: ringed, paint: { 'circle-radius': 12, 'circle-color': ['get', '_c'], 'circle-opacity': 0.12, 'circle-stroke-color': ['get', '_c'], 'circle-stroke-width': 2.5 } },
+        { id: `${s}-badge`, type: 'symbol', source: s, filter: ringed, layout: { 'icon-image': 'ai-badge', 'icon-offset': [...MARK_OFFSET], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
+        {
+          id: `${s}-ringlabel`,
+          type: 'symbol',
+          source: s,
+          filter: ['all', labeled, ringed],
+          layout: { 'text-field': ['get', '_lbl'], 'text-font': FONT, 'text-size': 13, 'text-max-width': 14, 'text-anchor': 'top', 'text-offset': [0, 1.15] },
+          paint: text,
+        },
+      ],
+      undefined,
+    );
+    return [...under, ...over];
   }
 
   function drawCopy(l: AiLayer) {
@@ -329,7 +354,7 @@ export function initAiLayers(host: AiHost) {
     for (const l of wanted.values()) {
       if (drawn.has(l.id)) continue;
       // Held at once, so a second pass while its data is on the way doesn't draw it twice.
-      const entry = { version: l.updatedAt, ids: [] as string[] };
+      const entry: Drawn = { version: l.updatedAt, ids: [] };
       drawn.set(l.id, entry);
       const done = (ids: string[]) => {
         if (drawn.get(l.id) === entry) entry.ids = ids;
@@ -341,7 +366,14 @@ export function initAiLayers(host: AiHost) {
       };
       if (l.kind === 'points') done(drawCopy(l));
       else if (l.kind === 'image') drawImage(l).then(done, failed);
-      else loadShapes(l).then((data) => (drawn.get(l.id) === entry && styleReady ? done(drawShapes(l, styled(data, l.id))) : undefined), failed);
+      else {
+        loadShapes(l).then((data) => {
+          if (drawn.get(l.id) !== entry || !styleReady) return;
+          const shapes = styled(data, l.id);
+          entry.rings = shapes.features.flatMap((f) => (f.geometry.type === 'Point' && f.properties?._dot === 2 ? [{ at: f.geometry.coordinates as LonLat, i: f.properties._i as number }] : []));
+          done(drawShapes(l, shapes));
+        }, failed);
+      }
     }
   }
 
@@ -422,13 +454,22 @@ export function initAiLayers(host: AiHost) {
 
   /**
    * A tap on the AI mark at the corner of a survey point: what the AI copy
-   * changed there. Worked out from where the mark is drawn, so a tap on the
-   * point itself stays the job's to answer for.
+   * changed there, or the note a layer's ring has about it. Worked out from
+   * where the mark is drawn, so a tap on the point itself stays the job's to
+   * answer for.
    */
   function handleMark(point: maplibregl.Point): boolean {
     if (!ctx) return false;
     const reach = window.matchMedia('(pointer: coarse)').matches ? 14 : 10;
     for (const l of shown()) {
+      const ring = drawn.get(l.id)?.rings?.find((r) => {
+        const at = map.project(r.at);
+        return Math.hypot(at.x + MARK_OFFSET[0] - point.x, at.y + MARK_OFFSET[1] - point.y) <= reach;
+      });
+      if (ring) {
+        void showFeature(l, ring.i, ring.at);
+        return true;
+      }
       if (l.kind !== 'points' || !drawn.get(l.id)?.ids.length) continue;
       const changes = l.meta.copy?.changes ?? [];
       for (let i = 0; i < changes.length; i++) {

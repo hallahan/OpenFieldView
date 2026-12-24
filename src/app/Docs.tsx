@@ -806,7 +806,7 @@ const SECTIONS: Section[] = [
         <h3>The AI mark</h3>
         <p>
           Everything an assistant made carries the violet AI mark, a four-point sparkle: the tab, each layer in the list, the shapes and labels it drew, and
-          a small badge on every point an AI copy changed. Nothing measured in the field is ever drawn in that color. Tap anything with the mark and the
+          a small badge on every point an AI copy changed or a note is about. Nothing measured in the field is ever drawn in that color. Tap anything with the mark and the
           card that opens starts with <strong>AI layer</strong>, the layer's name and who made it, so nobody takes it for a shot. Tap the survey point
           under a badge and you still get the point as it was measured.
         </p>
