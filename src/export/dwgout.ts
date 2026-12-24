@@ -9,7 +9,7 @@
 
 import { Drawing, type AuthorSpace, type EntityProps } from '../dwg/author.js';
 import { planCad, type CadExtras, type DrawingResult } from './drawing';
-import { colorIndex, isPlain, tableName, type Cad, type CadSheet, type CadSpace, type DxfSetup, type LayerOptions, type LinetypeInsert, type Look, type Rgb255, type SheetSetup, type TextLook, type Viewport } from './dxf';
+import { colorIndex, isPlain, tableName, textStart, type Cad, type CadSheet, type CadSpace, type DxfSetup, type LayerOptions, type LinetypeInsert, type Look, type Rgb255, type SheetSetup, type TextLook, type Viewport } from './dxf';
 import type { Plan } from './plantypes';
 import type { SheetOptions } from './sheet';
 
@@ -55,12 +55,14 @@ class DwgSpace implements CadSpace {
   text(x: number, y: number, text: string, t: TextLook, look: Look) {
     const value = text.replace(/[\r\n\t]+/g, ' ');
     if (!value.trim() || !(t.height > 0)) return;
-    this.target().text(value, [x, y], {
+    // AutoCAD draws a DWG's text from its first point as it finds it, so centered text carries where it begins.
+    this.target().text(value, textStart(x, y, value, t), {
       ...this.props(look),
       height: t.height,
       style: t.style ? this.out.styleName(t.style) : 'Standard',
       rotation: t.angle ? ((t.angle % 360) + 360) % 360 : 0,
       align: t.align ?? 'left',
+      alignTo: [x, y],
     });
   }
   insert(block: string, x: number, y: number, scale: number, angle: number, look: Look) {
@@ -193,11 +195,18 @@ export class DwgOut implements Cad {
     if (layout.paperUnit !== 'in') throw new Error('A DWG sheet is measured in inches.');
     const metric = setup.unit === 'm';
     const ext = setup.extents ?? [0, 0, 1, 1];
+    // Rounded, so a sheet of 36 by 24 inches worked out from millimeters is the plotter's own 36 by 24.
+    const inches = (v: number) => Math.round(v * 1e6) / 1e6;
     this.drawing.setVars({
       EXTMIN: { x: ext[0], y: ext[1], z: 0 },
       EXTMAX: { x: ext[2], y: ext[3], z: 0 },
       LIMMIN: { x: ext[0], y: ext[1] },
       LIMMAX: { x: ext[2], y: ext[3] },
+      // The sheet that is open in paper space: its limits and extents are its paper.
+      PLIMMIN: { x: 0, y: 0 },
+      PLIMMAX: { x: inches(layout.width), y: inches(layout.height) },
+      PEXTMIN: { x: 0, y: 0, z: 0 },
+      PEXTMAX: { x: inches(layout.width), y: inches(layout.height), z: 0 },
       PDMODE: setup.pointMode ?? 0,
       PDSIZE: setup.pointSize ?? 0,
       LUNITS: 2,
@@ -210,8 +219,6 @@ export class DwgOut implements Cad {
     });
     this.sheets[0].layout = layout;
     for (const s of this.sheets) {
-      // Rounded, so a sheet of 36 by 24 inches worked out from millimeters is the plotter's own 36 by 24.
-      const inches = (v: number) => Math.round(v * 1e6) / 1e6;
       const sheet = (this.sheet = this.drawing.layout(s.layout!.name, { paper: [inches(s.layout!.width), inches(s.layout!.height)] }));
       for (const draw of s.draw) draw();
       for (const v of s.viewports) {

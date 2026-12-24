@@ -50,13 +50,18 @@ template looks like the plan OpenFieldView drafts. Apache License 2.0.
 ${TEMPLATE_NAME}.dwt
   The drawing template for AutoCAD and Civil 3D, in US survey feet. Start a
   new drawing from it, or put it in your template folder. It holds:
-  - the library's ${s.layers.length} layers, in their colors
+  - the library's ${s.layers.length} layers, in the colors OpenFieldView's plans draw them:
+    the library's own, darkened where one is too light to read on white paper
   - its ${s.linetypes.length} linetypes, named OFL_ and the line style
   - its ${s.blocks.length} point symbols as blocks, named OFL_ and the symbol, one
     unit across: insert one at the size wanted on paper times the plot scale
   - a layout for each sheet with its border and title block: Record of
     survey (18 x 26 in, with the statements of Business and Professions Code
     section 8764.5), Corner record, Letter, 11x17, 22x34 and 24x36
+  Record of survey is 18 x 26 in, which AutoCAD's PDF plotter does not list,
+  so that layout says "No Matching Media" until the size is added, once: in
+  PLOT pick DWG To PDF.pc3, then Properties, Custom Paper Sizes, Add, and
+  make one 26 wide and 18 high in inches with no margins.
 
 ${TEMPLATE_NAME}.dxf
   The same drawing as a DXF, for Carlson, BricsCAD and any other program:

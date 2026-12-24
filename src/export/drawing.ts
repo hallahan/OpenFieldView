@@ -13,11 +13,11 @@
 import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Stroke } from '../fxl';
 import { draftMarks, isShape, LINETYPES, shapeParts, type LineLook, type Mark, type PointLook } from './drafting';
 import type { CadStandards } from '../cad/standards';
-import { Dxf, type Cad, type CadSheet, type CadSpace, type Look, type Rgb255, type SheetSetup } from './dxf';
+import { Dxf, isPlain, type Cad, type CadSheet, type CadSpace, type Look, type Rgb255, type SheetSetup } from './dxf';
 import type { SheetName } from './layout';
 import type { Font, Rgb, TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
-import { drawFrame, drawTicks, layoutSheet, type Canvas, type SheetLayout, type SheetOptions } from './sheet';
+import { drawFrame, drawTicks, ink, layoutSheet, type Canvas, type SheetLayout, type SheetOptions } from './sheet';
 
 /** Layers of the drawing that aren't named after a code. */
 export const LAYERS = {
@@ -51,11 +51,17 @@ export interface DrawingResult {
   problems: string[];
 }
 
-function rgb255(css: string | undefined): Rgb255 {
+/**
+ * A CSS color as a drawing carries it: the PDF's ink, darkened where it is
+ * too light to read on white paper. White and black stay as they are, and
+ * are written as the color that turns with the drawing's background.
+ */
+export function cadColor(css: string | undefined): Rgb255 {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(css?.trim() ?? '');
   if (!m) return [0, 0, 0];
   const hex = m[1].length === 3 ? [...m[1]].map((ch) => ch + ch).join('') : m[1];
-  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb255;
+  const raw = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb255;
+  return isPlain(raw) ? raw : (ink(css).map((v) => Math.round(v * 255)) as Rgb255);
 }
 
 const same = (a: Rgb255, b: Rgb255) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
@@ -129,7 +135,7 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions, extras: Cad
   // another color on the same layer carries its own.
   const layerColors = standards ? addStandards(dxf, standards) : new Map<string, Rgb255>();
   const look = (layer: string, css: string): Look => {
-    const rgb: Rgb255 = color ? rgb255(css) : [0, 0, 0];
+    const rgb: Rgb255 = color ? cadColor(css) : [0, 0, 0];
     const name = dxf.layer(layer, { rgb });
     const of = layerColors.get(name) ?? (layerColors.set(name, rgb), rgb);
     return same(of, rgb) ? { layer: name } : { layer: name, rgb };
@@ -140,7 +146,9 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions, extras: Cad
     const d = line.look;
     if (d?.hidden) continue;
     const closed = line.polygon && line.pts.length > 2;
-    const pts = closed ? line.pts.slice(0, -1) : line.pts;
+    // A polygon's ring ends where it began; a closed polyline has each corner once.
+    const [first, last] = [line.pts[0], line.pts[line.pts.length - 1]];
+    const pts = closed && first[0] === last[0] && first[1] === last[1] ? line.pts.slice(0, -1) : line.pts;
     const style = line.style;
     const base = style?.base ?? 'solid';
     // The style's ticks, posts and crosses, along the line the way it runs, as on the PDF.
@@ -192,19 +200,25 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions, extras: Cad
     const h = (d?.textMm ?? options.labelCap ?? capHeight(feet)) * k;
     const l = look(d?.cadLayer ?? p.layer, d?.color ?? p.color);
     dxf.model.point(p.x, p.y, p.z ?? 0, l);
-    let reach = 0.5;
+    // A point with no symbol is a dot, smaller where it is a corner of a line, as on the PDF.
+    const dot = p.onLine ? 0.3 : 0.5;
+    let reach = dot;
+    let marked = false;
     const half = d?.symbolMm ? d.symbolMm / 2 : SYMBOL;
     if (isShape(d?.symbol)) {
       const block = shapeBlock(dxf, d.symbol, d.weight);
       if (block) dxf.model.insert(block, p.x, p.y, half * 2 * k, level, l);
       reach = d.symbol === 'none' ? 0.5 : half;
+      marked = true;
     } else if ((d?.symbol ?? p.symbol) && options.library) {
       const block = symbolBlock(dxf, (d?.symbol ?? p.symbol)!, options.library, 0, ownBlocks);
       if (block) {
         dxf.model.insert(block.name, p.x, p.y, (half * k) / block.reach, level, l);
         reach = half;
+        marked = true;
       }
     }
+    if (!marked) dxf.model.insert(shapeBlock(dxf, 'filled_circle')!, p.x, p.y, dot * 2 * k, 0, l);
     // To the right of the point: its name above, its elevation beside it and
     // its code below. Each number is where that text's baseline sits, in text heights.
     const dx = reach * k + h * 0.6;
@@ -290,9 +304,9 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions, extras: Cad
   const bytes = dxf.bytes({
     unit: plan.unit.label,
     extents: [x0, y0, x1, y1],
-    // A point is a small cross, a twentieth of an inch on paper at the plot's scale.
-    pointMode: 2,
-    pointSize: 1.3 * k,
+    // A point itself is a dot: its symbol, or the dot drawn for one with none, is what shows, as on the PDF.
+    pointMode: 0,
+    pointSize: 0,
     ltscale,
     psltscale: extras.template === undefined ? 0 : 1,
     template: extras.template,
@@ -316,7 +330,7 @@ interface Into {
 
 /** One of the drafting's marks, drawn into model or paper space. */
 function drawMark(dxf: Cad, space: CadSpace, m: Mark, into: Into) {
-  const layer = dxf.layer(m.layer, { rgb: into.color ? rgb255(m.color) : [0, 0, 0] });
+  const layer = dxf.layer(m.layer, { rgb: into.color ? cadColor(m.color) : [0, 0, 0] });
   const look = (more: Partial<Look> = {}): Look => ({ layer, ...more });
   for (const part of m.parts) {
     switch (part.kind) {

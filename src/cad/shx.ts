@@ -32,8 +32,9 @@ export function shapeBytes(prims: Prim[]): number[] {
   const out: number[] = [3, DIVISOR];
   let [px, py] = [0, 0];
   let down = true;
-  // Zero, not the negative zero a rounded small negative number is.
-  const unit = (v: number) => Math.round(v * DIVISOR) || 0;
+  // A half rounds away from zero, so a mark that is the same on both sides of the line stays so.
+  // Zero is zero, not the negative zero a rounded small negative number is.
+  const unit = (v: number) => Math.sign(v) * Math.round(Math.abs(v) * DIVISOR) || 0;
   const pen = (want: boolean) => {
     if (down !== want) out.push(want ? 1 : 2);
     down = want;

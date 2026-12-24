@@ -22,3 +22,7 @@
   Content-Type: application/acad
 /templates/*.shx
   Content-Type: application/octet-stream
+/templates/*.lin
+  Content-Type: text/plain; charset=utf-8
+/templates/*.shp
+  Content-Type: text/plain; charset=utf-8

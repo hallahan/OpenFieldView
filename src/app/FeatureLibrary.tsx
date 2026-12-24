@@ -529,7 +529,7 @@ export function FeatureLibrary() {
           </p>
           <ul className="ofl-facts">
             <li>
-              <strong>{LIB.layers.length}</strong> layers in their colors
+              <strong>{LIB.layers.length}</strong> layers in the colors a plan draws them
             </li>
             <li>
               <strong>{LIB.lineStyles.length - 1}</strong> linetypes, named <kbd>OFL_</kbd> and the line style
@@ -545,7 +545,9 @@ export function FeatureLibrary() {
             <li>
               <strong>The sheets:</strong> a California record of survey (18 × 26 in, an inch of blank margin, and the surveyor’s, county surveyor’s and recorder’s
               statements in the words of Business and Professions Code section 8764.5), a corner record’s sketch, letter, 11 × 17, 22 × 34 and 24 × 36 in.{' '}
-              <strong>Draft a plan</strong> draws on the same six, as a PDF, a DXF or a DWG.
+              <strong>Draft a plan</strong> draws on the same six, as a PDF, a DXF or a DWG. AutoCAD’s PDF plotter does not list 18 × 26 in, so the record of
+              survey layout says “No Matching Media” until that size is added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom Paper Sizes, Add, and
+              make one 26 wide and 18 high in inches with no margins.
             </li>
             <li>
               <strong>Corner record:</strong> California’s form may not be redrawn, so its layout is a letter page with the form’s sketch box on it (7.076 × 9.895 in),

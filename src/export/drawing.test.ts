@@ -88,9 +88,14 @@ describe('a plan as a DXF drawing', () => {
     const onConcrete = points.find((r) => r.get(8) === 'Roadbed')!;
     expect(onConcrete.num(420)).toBe(0xc2410c);
     expect(points[0].get(420)).toBeUndefined();
-    // Points show as a small cross sized for the plot scale.
-    expect(file.header.get('$PDMODE')).toEqual([[70, '2']]);
-    expect(Number(file.header.get('$PDSIZE')![0][1])).toBeCloseTo(1.3 * k, 5);
+    // A point itself is a dot: what shows is its symbol, or the dot drawn for a point with none.
+    expect(file.header.get('$PDMODE')).toEqual([[70, '0']]);
+    const dots = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'OFV_FILLED_CIRCLE');
+    const symbols = model(file).filter((r) => r.type === 'INSERT' && r.get(2)!.startsWith('SYM_'));
+    expect(dots.length + symbols.length).toBe(points.length);
+    // A millimeter across on paper, at the point.
+    expect([dots[0].num(10), dots[0].num(20)]).toEqual([6000020, 2000020]);
+    expect(dots[0].num(41)).toBeCloseTo(1 * k, 5);
   });
 
   it('draws the linework as polylines: a dashed edge with its curve, a fence and a closed building', () => {
@@ -148,7 +153,7 @@ describe('a plan as a DXF drawing', () => {
   it('draws a library symbol once, as a block, and places it on each point', () => {
     const blocks = file.section('BLOCKS');
     // The fence's marks along it are a block too (below).
-    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'SYM_Circle']);
+    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'OFV_FILLED_CIRCLE', 'SYM_Circle']);
     const start = blocks.findIndex((r) => r.get(2) === 'SYM_Circle');
     expect(blocks[start + 1].type).toBe('CIRCLE');
     // On layer 0, so the symbol takes the layer it is placed on.

@@ -8,6 +8,7 @@
 
 import { OPEN_FEATURE_LIBRARY } from '../ofl/index.ts';
 import type { FeatureSrc, LibrarySrc, LineStyleSrc, Prim } from '../ofl/model.ts';
+import { cadColor } from '../export/drawing';
 import { compileShx, shapeBytes, shpSource, type Shape } from './shx.ts';
 
 /** The shape file the linetypes draw their marks from. It goes beside the drawing or on the CAD program's support path. */
@@ -79,6 +80,25 @@ const round = (v: number, places = 4) => Number(v.toFixed(places));
 /** A dash this short stands where a pattern has marks and no line: a linetype has to begin with a dash. */
 const HAIR = 0.0001 * INCH;
 
+/** Where, along one repeat, a mark first meets the line it is drawn along: 0 where none does. */
+function crossing(marks: Prim[], period: number): number {
+  const found: number[] = [];
+  const on = (x: number, y: number) => {
+    if (Math.abs(y) < 1e-6 && x > -1e-9 && x < period - 1e-9) found.push(Math.max(0, x));
+  };
+  for (const m of marks) {
+    if (m.kind === 'line') {
+      on(m.x1, m.y1);
+      on(m.x2, m.y2);
+      // A stroke from one side of the line to the other.
+      if (m.y1 * m.y2 < 0) on(m.x1 + ((m.x2 - m.x1) * -m.y1) / (m.y2 - m.y1), 0);
+    } else if (m.kind === 'arc') {
+      for (const deg of [m.start, m.start + m.delta]) on(m.x + m.radius * Math.cos((deg * Math.PI) / 180), m.y + m.radius * Math.sin((deg * Math.PI) / 180));
+    }
+  }
+  return found.length ? round(Math.min(...found), 6) : 0;
+}
+
 /**
  * A line style as a linetype. `scale` is how much larger than drawn the
  * library's codes use the style. Returns nothing for a plain solid line,
@@ -91,8 +111,9 @@ export function linetypeOf(style: LineStyleSrc, scale: number, shape: Shape | un
   const period = style.period;
   // Halved, a solid line has two dashes for its marks to sit between.
   const dashes: [number, number][] = style.dashes === 'solid' ? [[0, period / 2], [period / 2, period]] : style.dashes;
-  // The pattern starts where its first dash does; the marks keep their places.
-  const shift = dashes.length ? dashes[0][0] : 0;
+  // The pattern starts where its first dash does; the marks keep their places. With no dashes, the
+  // dot a linetype has to begin with goes where a mark crosses the line, so it does not show.
+  const shift = dashes.length ? dashes[0][0] : crossing(marks, period);
   /** Each element's length, signed, and where it starts, in the style's millimeters. */
   const els: { length: number; from: number }[] = [];
   let at = 0;
@@ -164,7 +185,8 @@ export function cadStandards(lib: LibrarySrc = OPEN_FEATURE_LIBRARY): CadStandar
     const lt = linetypeOf(style, scales.get(style.name) ?? 1, shape);
     if (lt) linetypes.push(lt);
   }
-  const hex = (c: string) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
+  // A layer's color as a drafted plan carries it: the library's, darkened where it is too light to read on white paper.
+  const hex = (c: string) => cadColor(`#${c}`);
   const standards: CadStandards = {
     library: lib.name,
     version: lib.version,

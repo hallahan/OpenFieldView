@@ -81,7 +81,7 @@ A,.1181,-.063
 *OFL_JOINT,Joint
 A,.0079,-.0315
 *OFL_RUMBLE_STRIP,Rumble strip
-A,.0001,[RUMBLE_STRIP,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0393
+A,.0001,[RUMBLE_STRIP,OpenFeatureLibrary.shx,S=.03937,X=-.0198],-.0393
 *OFL_GUARDRAIL,Guardrail
 A,.0591,[GUARDRAIL,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
 *OFL_BARRIER,Barrier
@@ -89,9 +89,9 @@ A,.0787,[BARRIER,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
 *OFL_HANDRAIL,Handrail
 A,.0787,[HANDRAIL,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
 *OFL_CRASH_CUSHION,Crash cushion
-A,.0001,[CRASH_CUSHION,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.059
+A,.0001,[CRASH_CUSHION,OpenFeatureLibrary.shx,S=.03937,X=-.0355],-.059
 *OFL_CATTLE_GUARD,Cattle guard
-A,.0001,[CATTLE_GUARD,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0314
+A,.0001,[CATTLE_GUARD,OpenFeatureLibrary.shx,S=.03937,X=-.0158],-.0314
 *OFL_SIGN_LINE,Sign line
 A,.0984,[SIGN_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.0984],.0984
 *OFL_TRACK,Track
@@ -127,7 +127,7 @@ A,.0001,[CULVERT,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1416
 *OFL_DOWNDRAIN,Downdrain
 A,.0591,[DOWNDRAIN,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
 *OFL_GRATE,Grate
-A,.0001,[GRATE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0275
+A,.0001,[GRATE,OpenFeatureLibrary.shx,S=.03937,X=-.0139],-.0275
 *OFL_WEIR,Weir
 A,.0394,[WEIR,OpenFeatureLibrary.shx,S=.03937,X=-.0394],.0394
 *OFL_RIPRAP,Riprap
@@ -147,7 +147,7 @@ A,.0079,[TIDE_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.0236],-.0315,.0079,-.0315
 *OFL_WETLAND,Wetland
 A,.1417,[WETLAND,OpenFeatureLibrary.shx,S=.03937,X=-.1417],-.1339
 *OFL_LOG,Log
-A,.0001,[LOG,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.118
+A,.0001,[LOG,OpenFeatureLibrary.shx,S=.03937,X=-.0592],-.118
 *OFL_SCARP,Scarp
 A,.0591,[SCARP,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
 *OFL_REVETMENT,Revetment
@@ -193,7 +193,7 @@ A,.126,-.063,.126,-.0472,["OE",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
 *OFL_OVERHEAD_COMMUNICATION,Overhead communication
 A,.126,-.063,.126,-.0472,["OC",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
 *OFL_PIPE,Pipe
-A,.0001,[PIPE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1574
+A,.0001,[PIPE,OpenFeatureLibrary.shx,S=.03937,X=-.0788],-.1574
 *OFL_LEACH_LINE,Leach line
 A,.0472,-.0236,.0079,-.0236
 *OFL_CREST,Crest
@@ -201,13 +201,13 @@ A,.0591,[CREST,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
 *OFL_STOCKPILE,Stockpile
 A,.0079,[STOCKPILE,OpenFeatureLibrary.shx,S=.03937,X=-.0236],-.0315,.0079,-.126
 *OFL_CONVEYOR,Conveyor
-A,.0001,[CONVEYOR,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.118
+A,.0001,[CONVEYOR,OpenFeatureLibrary.shx,S=.03937,X=-.0592],-.118
 *OFL_LINER,Liner
 A,.0591,[LINER,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
 *OFL_FAULT,Fault
 A,.1575,[FAULT,OpenFeatureLibrary.shx,S=.03937,X=-.1575],.1575
 *OFL_TRENCH,Trench
-A,.0001,[TRENCH,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0786
+A,.0001,[TRENCH,OpenFeatureLibrary.shx,S=.03937,X=-.0198],-.0786
 *OFL_CRACK,Crack
 A,.0001,[CRACK,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0786
 *OFL_DEBRIS,Debris

@@ -89,7 +89,8 @@ export const SCHEMAS = {
     ['CMC', 'color'],
     ['H', 'xrefBlock'], ['H', 'plotStyle'], ['H', 'material'], ['H', 'ltype'], ['H', 'unknownH']],
   STYLE: [...TABLE,
-    ['B', 'vertical'], ['B', 'isShape'], ['BD', 'fixedHeight'], ['BD', 'widthFactor'], ['BD', 'oblique'],
+    // Seen: AutoCAD 2027 reads the first bit as a shape file (flag 1) and the second as vertical (flag 4).
+    ['B', 'isShape'], ['B', 'vertical'], ['BD', 'fixedHeight'], ['BD', 'widthFactor'], ['BD', 'oblique'],
     ['RC', 'generation'], ['BD', 'lastHeight'], ['TV', 'font'], ['TV', 'bigFont'], ['H', 'xrefBlock']],
   LTYPE: [...TABLE,
     ['TV', 'description'], ['BD', 'patternLength'], ['RC', 'alignment'], ['RC', 'numDashes'],

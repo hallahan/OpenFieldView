@@ -4,6 +4,8 @@
 // find is there, each with its handle and its owner, because AutoCAD refuses
 // a drawing that is short of one.
 
+import { textWidth } from './pdf';
+
 export type Rgb255 = [number, number, number];
 
 /** How an entity looks. Whatever is left out comes from its layer. */
@@ -26,6 +28,23 @@ export interface LayerOptions {
   plot?: boolean;
   /** Line weight in millimeters. */
   weight?: number;
+}
+
+/** The height of Arial's capitals, as a share of its font size. */
+const CAPITALS = 0.716;
+
+/**
+ * Where text that is centered on a point, or ends at it, begins. A program
+ * that opens a DXF works this out again, but one that opens a DWG draws the
+ * text from the point it finds there, so both files carry it. Arial is as
+ * wide as Helvetica, letter for letter.
+ */
+export function textStart(x: number, y: number, text: string, t: TextLook): [number, number] {
+  if (!t.align || t.align === 'left') return [x, y];
+  const width = textWidth(text, t.style === 'Bold' ? 'Helvetica-Bold' : 'Helvetica', t.height / CAPITALS);
+  const back = t.align === 'center' ? width / 2 : width;
+  const a = ((t.angle ?? 0) * Math.PI) / 180;
+  return [x - back * Math.cos(a), y - back * Math.sin(a)];
 }
 
 export interface TextLook {
@@ -313,11 +332,12 @@ export class Space implements CadSpace {
   text(x: number, y: number, text: string, t: TextLook, look: Look) {
     const value = dxfText(text);
     if (!value.trim() || !(t.height > 0)) return;
-    const g = this.start('TEXT', look, 'AcDbText').xyz(x, y, 0).add(40, t.height).add(1, value);
+    const [x0, y0] = textStart(x, y, value, t);
+    const g = this.start('TEXT', look, 'AcDbText').xyz(x0, y0, 0).add(40, t.height).add(1, value);
     if (t.angle) g.add(50, ((t.angle % 360) + 360) % 360);
     if (t.style) g.add(7, this.dxf.styleName(t.style));
     const align = t.align === 'center' ? 1 : t.align === 'right' ? 2 : 0;
-    // Text that isn't left aligned is placed by its second point.
+    // Text that isn't left aligned is placed by its second point; its first is where its letters begin.
     if (align) g.int(72, align).xyz(x, y, 0, 1);
     g.add(100, 'AcDbText');
   }
@@ -490,14 +510,14 @@ export class Dxf implements Cad {
 
     // The sheet's own view comes first among its viewports, then the windows onto the model.
     const sheetSpace = new Space(this, this.paperRecord, true);
-    const viewportLayer = this.pendingViewports[0]?.layer ?? '0';
-    const mainViewport = sheetSpace.viewport({ x: w / 2, y: h / 2, width: w * 1.1, height: h * 1.1, center: [w / 2, h / 2], viewHeight: h * 1.1, twist: 0, layer: viewportLayer }, 1, true);
+    // A sheet's view of itself has to be on layer 0, or AutoCAD's audit calls it an error.
+    const mainViewport = sheetSpace.viewport({ x: w / 2, y: h / 2, width: w * 1.1, height: h * 1.1, center: [w / 2, h / 2], viewHeight: h * 1.1, twist: 0, layer: '0' }, 1, true);
     for (const v of this.pendingViewports) sheetSpace.viewport(v, 2 + this.viewports++);
     // The other sheets, each a block of its own: its view of itself, its windows, then what is drawn on it.
     const others = this.extras.map((e, i) => {
       const views = new Space(this, e.record, true);
       const [ew, eh] = [e.layout.width, e.layout.height];
-      const main = views.viewport({ x: ew / 2, y: eh / 2, width: ew * 1.1, height: eh * 1.1, center: [ew / 2, eh / 2], viewHeight: eh * 1.1, twist: 0, layer: e.viewports[0]?.layer ?? viewportLayer }, 1, true);
+      const main = views.viewport({ x: ew / 2, y: eh / 2, width: ew * 1.1, height: eh * 1.1, center: [ew / 2, eh / 2], viewHeight: eh * 1.1, twist: 0, layer: '0' }, 1, true);
       e.viewports.forEach((v, n) => views.viewport(v, 2 + n));
       return { ...e, key: `*paper${i}`, block: `*Paper_Space${i}`, views, main, handle: this.handle() };
     });

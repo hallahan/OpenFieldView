@@ -19,7 +19,7 @@ export interface AuthorSpace {
   arc(c: XY, r: number, start: number, end: number, props?: EntityProps): number;
   point(p: readonly [number, number, number?], props?: EntityProps): number;
   polyline(points: XY[], props?: EntityProps & { closed?: boolean; plinegen?: boolean }): number;
-  text(str: string, at: XY, props?: EntityProps & { height?: number; style?: string; rotation?: number; align?: 'left' | 'center' | 'right' }): number;
+  text(str: string, at: XY, props?: EntityProps & { height?: number; style?: string; rotation?: number; align?: 'left' | 'center' | 'right'; alignTo?: XY }): number;
   hatch(loops: XY[][], props?: EntityProps): number;
   insert(name: string, at: XY, props?: EntityProps & { scale?: number; rotation?: number }): number;
   /** In a layout: a window onto the model. Sizes in paper inches; scale is model units per paper inch. */

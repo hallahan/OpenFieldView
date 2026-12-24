@@ -43,7 +43,7 @@ const lines: Plan['lines'] = strung.map((f, i) => {
   const x = Math.floor(i / rows) * 150;
   const y = -(i % rows) * 8;
   mark(f.code, '', x, y + 2.5, f.layer);
-  const pts: [number, number][] = f.kind === 'area' ? [[x, y], [x + 120, y], [x + 120, y - 5], [x, y - 5]] : [[x, y], [x + 70, y], [x + 95, y - 4], [x + 120, y - 4]];
+  const pts: [number, number][] = f.kind === 'area' ? [[x, y], [x + 120, y], [x + 120, y - 5], [x, y - 5], [x, y]] : [[x, y], [x + 70, y], [x + 95, y - 4], [x + 120, y - 4]];
   return { code: f.code, description: f.name, color: color(f.layer), polygon: f.kind === 'area', style: library.lineStyles.get(f.style), styleScale: f.scale, layer: f.layer, pts: pts.map(([a, b]) => [E + a, N + b]) };
 });
 
