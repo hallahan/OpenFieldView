@@ -420,6 +420,7 @@ npm run preview  # the built site and the API together, as deployed
 npm run server   # the site as a server of your own (docs/own-server.md)
 npm run feature-library  # write OpenFeatureLibrary's .fxl again after changing src/ofl
 npm run cad-templates    # write its CAD template (public/templates) again after changing src/ofl, src/cad or how a drawing is made
+npm run cad-sample -- out # draft a made-up job with every code as a PDF, DXF and DWG, to check in a CAD program
 ```
 
 For a local admin account, put `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.dev.vars` file (it's git-ignored) and sign in with them.
