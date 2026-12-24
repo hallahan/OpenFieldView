@@ -65,6 +65,8 @@ const CAP_HEIGHT = 0.714;
 /** Text smaller than this many pixels is left off: it would only be specks. */
 const MIN_TEXT_PX = 6.5;
 const EARTH = 40075016.686;
+/** What has arrowheads, which are solid. Other fills are areas, and let the map show through. */
+const ARROWED = /^(DIMENSION|LEADER|MULTILEADER)/;
 const INK = '#23231f';
 const SOURCES = ['fill', 'line', 'text'] as const;
 
@@ -163,7 +165,7 @@ export function drawingFeatures(model: Model, placing: { toMap: ToMap; meters: n
       if (!rings.length) return;
       // A hatch's loops, or an area's, are an outline and the islands in it; anything else is separate faces.
       const coordinates = p.src === 'HATCH' || p.src === 'POLYGON' ? [[...rings].sort((a, b) => ringArea(b) - ringArea(a))] : rings.map((r) => [r]);
-      fills.push({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates }, properties: { ...base, kind: 'fill', opacity: p.pattern ? 0.16 : 0.45 } });
+      fills.push({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates }, properties: { ...base, kind: 'fill', opacity: p.pattern ? 0.16 : ARROWED.test(p.src ?? '') ? 1 : 0.45 } });
     } else if (p.k === 'point') {
       const q = at(p.at);
       if (q) texts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: q }, properties: { ...base, kind: 'point' } });
@@ -286,7 +288,8 @@ export function drawingStyleLayers(id: string, basemap: string, visible: boolean
   const halo = basemap === 'satellite' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.85)';
   const color: ExpressionSpecification = ['get', 'color'];
   // Doubling with each zoom level keeps the text one size on the ground.
-  const textSize: ExpressionSpecification = ['interpolate', ['exponential', 2], ['zoom'], 0, ['get', 'size'], 24, ['*', ['get', 'size'], 2 ** 24]];
+  // Each zoom level needs its own stop: MapLibre cuts the size at a stop off at 255 pixels, and works out the sizes between from what is left.
+  const textSize = ['interpolate', ['exponential', 2], ['zoom'], ...Array.from({ length: 25 }, (_, z) => [z, ['*', ['get', 'size'], 2 ** z]]).flat()] as unknown as ExpressionSpecification;
   const line = (name: string, dashed: boolean, casing: boolean): LayerSpecification => ({
     id: `${id}-${name}`,
     type: 'line',

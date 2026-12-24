@@ -89,6 +89,8 @@ describe('a drawing as map features', () => {
     expect(polygons[0]).toHaveLength(2);
     expect((s.geometry as MultiPolygon).coordinates).toHaveLength(2);
     expect(h.properties?.opacity).toBeLessThan(s.properties?.opacity);
+    // An arrowhead is solid.
+    expect(drawingFeatures(model([{ ...solid, src: 'DIMENSION' } as Prim]), placing, 'streets').fill.features[0].properties?.opacity).toBe(1);
   });
 
   it('gives text a size that is true on the ground, and the zoom it becomes readable at', () => {
@@ -268,7 +270,11 @@ describe("a drawing's map layers", () => {
 
   it('doubles the text size with each zoom level, so it stays one size on the ground', () => {
     const symbol = drawingStyleLayers('d', 'streets', true).find((l) => l.type === 'symbol')!;
-    expect(JSON.stringify(symbol.layout?.['text-size'])).toBe(JSON.stringify(['interpolate', ['exponential', 2], ['zoom'], 0, ['get', 'size'], 24, ['*', ['get', 'size'], 2 ** 24]]));
+    const [how, base, by, ...stops] = symbol.layout?.['text-size'] as unknown[];
+    expect([how, base, by]).toEqual(['interpolate', ['exponential', 2], ['zoom']]);
+    // A stop at each level: MapLibre cuts a stop's size off at 255 pixels, which would shrink the text at every level below it.
+    expect(stops.filter((_, i) => i % 2 === 0)).toEqual(Array.from({ length: 25 }, (_, z) => z));
+    expect(stops[2 * 19 + 1]).toEqual(['*', ['get', 'size'], 2 ** 19]);
   });
 });
 
