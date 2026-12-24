@@ -61,6 +61,7 @@ import { ASSISTANTS, setupLine, setupPressed, wherePressed, WHERE_CHANGED } from
 import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcard';
 import { pictureOfMap } from './mappicture';
 import { kindOf, packSignature } from '../worker/versions';
+import { sha256Hex } from './sha256';
 
 export interface FieldBookHost {
   map: maplibregl.Map;
@@ -198,10 +199,6 @@ function setPref(key: string, value: string) {
   } catch {
     // Private mode: the choice lasts until the page is closed.
   }
-}
-
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function initFieldBook(host: FieldBookHost) {

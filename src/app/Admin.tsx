@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, reportFileUrl, type AdminOverview, type AdminUser, type SharedLibrary } from '../api';
+import { api, reportFileUrl, type AdminOverview, type AdminStorage, type AdminUser, type SharedLibrary, type StoragePlace } from '../api';
 import { parseFxl } from '../fxl';
 import { formatBytes } from '../util';
 import { RequireUser } from './App';
@@ -64,6 +64,7 @@ function AdminPage({ me }: { me: number }) {
         </p>
       )}
       <SiteSettings data={data} act={act} />
+      {data.storage && <Storage storage={data.storage} reload={load} />}
       <SharedLibraries libraries={data.libraries} act={act} reload={load} />
       <Reports data={data} act={act} />
       <div className="admin-users-head">
@@ -130,11 +131,219 @@ function SiteSettings({ data, act }: { data: AdminOverview; act: Act }) {
       </form>
       {!data.turnstile && (
         <p className="warn">
-          The robot check on the signup page is off, because the Turnstile keys aren't set on the Worker. Signups work, but nothing stops a script from making
-          accounts.
+          The robot check on the signup page is off, because the Turnstile keys aren't set{' '}
+          {data.storage ? "in this server's settings file" : 'on the Worker'}. Signups work, but nothing stops a script from making accounts.
         </p>
       )}
     </div>
+  );
+}
+
+const placeName = (p: StoragePlace) => (p.kind === 'folder' ? p.path : `the R2 bucket ${p.bucket}`);
+
+/**
+ * Where a server of your own keeps the uploaded files: a folder on it, or a
+ * Cloudflare R2 bucket. Not shown on Cloudflare, where wrangler.jsonc says.
+ */
+function Storage({ storage, reload }: { storage: AdminStorage; reload: () => Promise<void> }) {
+  const { place } = storage;
+  const r2 = place.kind === 'r2' ? place : undefined;
+  const [kind, setKind] = useState(place.kind);
+  const [path, setPath] = useState(place.kind === 'folder' ? place.path : storage.defaultFolder);
+  const [account, setAccount] = useState(r2?.account ?? '');
+  const [accessKeyId, setAccessKeyId] = useState(r2?.accessKeyId ?? '');
+  const [secret, setSecret] = useState('');
+  const [bucket, setBucket] = useState(r2?.bucket ?? '');
+  const [buckets, setBuckets] = useState<string[]>();
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+
+  // The secret is never sent back: the one saved with this key is used unless another is typed.
+  const savedSecret = !!r2 && account.trim() === r2.account && accessKeyId.trim() === r2.accessKeyId;
+  const changed =
+    kind !== place.kind ||
+    (kind === 'folder' ? place.kind === 'folder' && path.trim() !== place.path : !!r2 && (account.trim() !== r2.account || accessKeyId.trim() !== r2.accessKeyId || bucket.trim() !== r2.bucket || !!secret));
+
+  async function run(what: string, work: () => Promise<string>) {
+    setBusy(what);
+    setError('');
+    setDone('');
+    try {
+      setDone(await work());
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy('');
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    void run(kind === 'folder' ? 'Trying the folder…' : 'Trying the bucket…', async () => {
+      const { storage: now } = await api.adminStorage(
+        kind === 'folder' ? { kind, path } : { kind, account, accessKeyId, bucket, ...(secret ? { secretAccessKey: secret } : {}) },
+      );
+      setSecret('');
+      if (now.place.kind === 'folder') setPath(now.place.path);
+      await reload();
+      return `New files are now kept in ${placeName(now.place)}. A test file was written there, read back and removed.`;
+    });
+  }
+
+  const listBuckets = () =>
+    run('Asking Cloudflare…', async () => {
+      const found = (await api.adminBuckets({ account, accessKeyId, ...(secret ? { secretAccessKey: secret } : {}) })).buckets;
+      setBuckets(found);
+      if (found.length && !found.includes(bucket)) setBucket(found[0]);
+      return found.length ? `That token can see ${found.length} ${found.length === 1 ? 'bucket' : 'buckets'}. Pick one below.` : 'That account has no buckets yet. Make one on the R2 page of the Cloudflare dashboard.';
+    });
+
+  return (
+    <div className="card storage">
+      <h2>Where files are kept</h2>
+      <p className="muted small">
+        This copy of OpenFieldView runs on its own server, so you choose where uploaded files go: a folder on the server, or a Cloudflare R2 bucket. They are
+        laid out the same way in either: <code>email / field book / upload time / file</code>.
+      </p>
+      <p>
+        New files go to <strong>{placeName(place)}</strong>
+        {place.kind === 'folder' && storage.freeBytes !== null && <span className="muted"> · {formatBytes(storage.freeBytes)} free on that disk</span>}.
+      </p>
+      {storage.problem && (
+        <p className="error" role="alert">
+          {storage.problem}
+        </p>
+      )}
+      <form onSubmit={save}>
+        <div className="choices" role="radiogroup" aria-label="Keep files in">
+          <label className="tick">
+            <input type="radio" name="storage" checked={kind === 'folder'} onChange={() => setKind('folder')} />
+            <span>A folder on this server</span>
+          </label>
+          <label className="tick">
+            <input type="radio" name="storage" checked={kind === 'r2'} onChange={() => setKind('r2')} />
+            <span>A Cloudflare R2 bucket</span>
+          </label>
+        </div>
+        {kind === 'folder' ? (
+          <label>
+            <span>Folder</span>
+            <input type="text" spellCheck={false} autoComplete="off" value={path} onChange={(e) => setPath(e.target.value)} placeholder={storage.defaultFolder} />
+            <small className="muted">
+              Its full path on the server, such as <code>D:\OpenFieldView\files</code> or a network share. It is made if it isn't there. Left empty, it is the
+              server's own folder, {storage.defaultFolder}.
+            </small>
+          </label>
+        ) : (
+          <>
+            <p className="muted small">
+              In the Cloudflare dashboard, open <strong>R2</strong>, then <strong>Manage API tokens</strong>, and create a token with{' '}
+              <strong>Object Read &amp; Write</strong>. It shows the access key ID and the secret access key once. The account ID is on the R2 page.
+            </p>
+            <div className="limits">
+              <label>
+                <span>Account ID</span>
+                <input type="text" spellCheck={false} autoComplete="off" required value={account} onChange={(e) => setAccount(e.target.value)} />
+              </label>
+              <label>
+                <span>Access key ID</span>
+                <input type="text" spellCheck={false} autoComplete="off" required value={accessKeyId} onChange={(e) => setAccessKeyId(e.target.value)} />
+              </label>
+              <label>
+                <span>Secret access key</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required={!savedSecret}
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                  placeholder={savedSecret ? 'Saved. Type one to replace it.' : ''}
+                />
+              </label>
+            </div>
+            <div className="limits">
+              <label>
+                <span>Bucket</span>
+                {buckets?.length ? (
+                  <select value={bucket} onChange={(e) => setBucket(e.target.value)}>
+                    {buckets.map((b) => (
+                      <option key={b}>{b}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input type="text" spellCheck={false} autoComplete="off" required value={bucket} onChange={(e) => setBucket(e.target.value)} />
+                )}
+              </label>
+              <button type="button" className="btn" disabled={!!busy || !account.trim() || !accessKeyId.trim() || !(secret || savedSecret)} onClick={() => void listBuckets()}>
+                List the account's buckets
+              </button>
+            </div>
+          </>
+        )}
+        <div className="row">
+          <button className="btn primary" disabled={!!busy || !changed}>
+            {kind === 'folder' ? 'Keep files in this folder' : 'Keep files in this bucket'}
+          </button>
+          {busy && <span className="muted small">{busy}</span>}
+        </div>
+      </form>
+      {done && (
+        <p className="ok" role="status">
+          {done}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="muted small">
+        Changing the place moves nothing. Files already uploaded stay where they are and still open, and deleting one removes it from wherever it is.
+      </p>
+      {storage.earlier.length > 0 && (
+        <>
+          <h3>Still read from</h3>
+          <ul className="library-list">
+            {storage.earlier.map((p, i) => (
+              <li key={`${p.kind}:${placeName(p)}`}>
+                <div className="library-main">
+                  <strong>{placeName(p)}</strong>
+                  <p className="muted small">Files uploaded while this was the place are read from here.</p>
+                </div>
+                <ForgetPlace name={placeName(p)} forget={() => run('', async () => (await api.adminForgetStorage(i), await reload(), `${placeName(p)} is no longer read from.`))} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ForgetPlace({ name, forget }: { name: string; forget: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button className="btn small danger" onClick={() => setAsking(!asking)} aria-expanded={asking}>
+        Stop reading
+      </button>
+      {asking && (
+        <div className="user-panel">
+          <p>
+            Stop reading from <strong>{name}</strong>? Files that are only there will no longer open. Nothing is deleted, and choosing the place again brings them
+            back.
+          </p>
+          <div className="row">
+            <button className="btn danger small" onClick={() => void forget()}>
+              Stop reading from it
+            </button>
+            <button className="btn small" onClick={() => setAsking(false)}>
+              Keep reading
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -155,8 +364,8 @@ function Reports({ data, act }: { data: AdminOverview; act: Act }) {
       </p>
       {!data.reportsToGitHub && (
         <p className="warn">
-          Reports are only kept here, because the Worker has no <code>GITHUB_TOKEN</code> secret. Add one that can write issues on {data.reportsRepo} and they are
-          filed on GitHub as they arrive. Ones already here get a <strong>File on GitHub</strong> button.
+          Reports are only kept here, because {data.storage ? "this server's settings file" : 'the Worker'} has no <code>GITHUB_TOKEN</code>
+          {data.storage ? '' : ' secret'}. Add one that can write issues on {data.reportsRepo} and they are filed on GitHub as they arrive. Ones already here get a <strong>File on GitHub</strong> button.
         </p>
       )}
       <div className={`pause ${settings.reportsPaused ? 'on' : ''}`}>

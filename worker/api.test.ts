@@ -339,6 +339,16 @@ describe('admin', () => {
     await upload(user, book, '2026-12-19', [{ name: 'a.txt', bytes: bytesOf('x'.repeat(1000)) }]);
   });
 
+  it('keeps files in the bucket from wrangler.jsonc, with nothing to choose', async () => {
+    // Choosing a folder or another bucket is for a server of your own (worker/ownserver.test.ts).
+    expect((await admin.get('/admin/overview')).data.storage).toBeNull();
+    const tried = await admin.put('/admin/storage', { kind: 'folder', path: '/tmp/files' });
+    expect(tried.status).toBe(400);
+    expect(tried.data.error).toMatch(/wrangler\.jsonc/);
+    expect((await admin.post('/admin/storage/buckets', {})).status).toBe(400);
+    expect((await admin.del('/admin/storage/earlier/0')).status).toBe(400);
+  });
+
   it('is only for the admin', async () => {
     expect((await user.get('/admin/overview')).status).toBe(403);
     expect((await client().get('/admin/overview')).status).toBe(403);

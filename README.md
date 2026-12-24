@@ -54,7 +54,7 @@ Each account has an upload limit (100 MB unless the site's admin changes it), an
 
 ### What's stored where
 
-Accounts, field books and the list of files are in a Cloudflare D1 database. The files themselves are in a Cloudflare R2 bucket, laid out to be read by a person:
+Accounts, field books and the list of files are in a Cloudflare D1 database. The files themselves are in a Cloudflare R2 bucket, laid out to be read by a person (on [a server of your own](#running-your-own), a folder on it laid out the same way):
 
 ```
 <email>/<book code>-<book name>/<upload time, UTC>/<file>
@@ -65,6 +65,8 @@ Uploading a file again adds a new folder with a later time; nothing is overwritt
 ### Running your own
 
 The site's admin gets an **Admin** page: every account with its usage, a per-account upload limit, set a password, disable or delete an account, a cap on the whole site's storage, **Pause signups**, **Feature libraries for everyone** (see "Linework from feature codes" below), and **Problem reports**: each report with its issue, the file that came with it, and a switch to stop taking them. Signup is protected by Cloudflare Turnstile and rate limits. Setup steps are in [docs/cloudflare-hosting.md](docs/cloudflare-hosting.md).
+
+The site also runs on a computer of your own, without Cloudflare: on Windows, double-click **OpenFieldView Server.cmd**. It starts the server and opens the site in a browser, with nothing to set up. Uploaded files go to a folder on that computer, and the admin can change the folder, or send them to a Cloudflare R2 bucket, under **Where files are kept** on the Admin page. See [docs/own-server.md](docs/own-server.md).
 
 ## KML and KMZ map layers
 
@@ -398,11 +400,14 @@ npm run dev      # the app with hot reload; it passes /api to the line above
 npm test         # parser, upload and API tests
 npm run build    # type check and production build into dist/
 npm run preview  # the built site and the API together, as deployed
+npm run server   # the site as a server of your own (docs/own-server.md)
 ```
 
 For a local admin account, put `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.dev.vars` file (it's git-ignored) and sign in with them.
 
-The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono) and the connector for AI apps (`worker/mcp.ts`), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers.
+The code is in three parts: `worker/` is the API (a Cloudflare Worker written with Hono) and the connector for AI apps (`worker/mcp.ts`), `src/app/` is the account pages (React), and the rest of `src/` is the map viewer and the file parsers. `server/` runs the same Worker on a computer of your own.
+
+It builds and tests on Windows, macOS and Linux. `.gitattributes` keeps line endings the same on all three.
 
 ## License
 

@@ -9,6 +9,7 @@
     "prebuild": "node scripts/preview-storage.mjs",
     "build": "tsc --noEmit && tsc --noEmit -p worker && vite build",
     "preview": "npm run build && wrangler dev",
+    "server": "node server/start.mjs",
     "test": "vitest run",
     "deploy": "npm run build && wrangler deploy"
   },

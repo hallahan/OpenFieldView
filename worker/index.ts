@@ -13,12 +13,23 @@ import { linkPreview, type PreviewBook } from './linkpreview';
 import { AI_BYTES_OF_SITE, AI_BYTES_OF_USER, aiRoutes, aiStore, bookLayers, forgetBook, forgetUser, keyOpens, type AiHelpers } from './ailayers';
 import { fileArrived, readReport, reportBody, reportTitle } from './report';
 import { ensureSchema } from './schema';
+import { accountId, listBuckets, validBucket } from './r2s3';
+import { checkFolder, choosePlace, deletePrefix, forgetPlace, lazyStore, onOwnServer, placeJson, places, storeFor, tryPlace, type Place, type Store } from './storage';
 import { decide, kindOf, packSignature, safeFileName, slugify, unpackSignature, type Existing } from './versions';
 
 export interface Env {
   DB: D1Database;
+  /** The bucket the files are in, on Cloudflare (wrangler.jsonc). */
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
+  /**
+   * Only on a server of your own (docs/own-server.md): the folders of the
+   * machine the site runs on. There the admin chooses where files are kept,
+   * and BUCKET is not used (worker/storage.ts).
+   */
+  LOCAL_FILES?: Fetcher;
+  /** Only on a server of your own: the folder files are kept in until the admin chooses another place. */
+  FILES_FOLDER?: string;
   /** The one account that gets the admin page. Set as a secret, not in the repo. */
   ADMIN_EMAIL?: string;
   /** Creates the admin account the first time it signs in with this password. */
@@ -115,7 +126,7 @@ interface LibraryRow {
   updated_at: string;
 }
 
-type App = { Bindings: Env; Variables: { user?: UserRow } };
+type App = { Bindings: Env; Variables: { user?: UserRow; files?: Store } };
 type Ctx = Context<App>;
 
 const MB = 1024 * 1024;
@@ -311,17 +322,22 @@ async function publicUser(db: D1Database, u: UserRow) {
 const userPrefix = (email: string) => `${email.toLowerCase()}/`;
 const bookPrefix = (email: string, book: Pick<BookRow, 'id' | 'slug'>) => `${userPrefix(email)}${book.id}-${book.slug}/`;
 
-async function deletePrefix(bucket: R2Bucket, prefix: string) {
-  let cursor: string | undefined;
-  do {
-    const page = await bucket.list({ prefix, cursor, limit: 1000 });
-    if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
+/** Whether this copy of the site has somewhere to keep files. */
+const hasStorage = (env: Env) => !!env.BUCKET || onOwnServer(env);
+
+/** Where the files are kept: the bucket on Cloudflare, or the place a server's admin chose (worker/storage.ts). */
+function files(c: Ctx): Store {
+  let store = c.get('files');
+  if (!store) {
+    store = lazyStore(() => storeFor(c.env));
+    c.set('files', store);
+  }
+  return store;
 }
 
-async function deleteUser(env: Env, user: UserRow) {
-  await deletePrefix(env.BUCKET, userPrefix(user.email));
+async function deleteUser(c: Ctx, user: UserRow) {
+  const env = c.env;
+  await deletePrefix(files(c), userPrefix(user.email));
   await env.DB.batch([
     ...forgetUser(env.DB, user.id),
     env.DB.prepare('DELETE FROM files WHERE book_id IN (SELECT id FROM books WHERE user_id = ?)').bind(user.id),
@@ -421,7 +437,7 @@ const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jp
 
 app.use('/api/*', async (c, next) => {
   // A preview deployed without its own database and bucket (wrangler.jsonc, "previews").
-  if (!c.env.DB || !c.env.BUCKET) {
+  if (!c.env.DB || !hasStorage(c.env)) {
     // scripts/preview-storage.mjs leaves the reason here when it couldn't set the storage up.
     const why = c.env.PREVIEW_STORAGE_ERROR ? ` (Setting up the preview's storage failed: ${c.env.PREVIEW_STORAGE_ERROR})` : '';
     return fail(c, 503, `This copy of OpenFieldView has no database, so accounts and field books are switched off here. Opening files on this device still works.${why}`, {
@@ -622,7 +638,7 @@ app.post('/api/account/delete', async (c) => {
   if (user.is_admin) return fail(c, 403, "The admin account can't be deleted.");
   const b = await body(c);
   if (!(await checkPassword(str(b.password, 1000) ?? '', user.pass_hash))) return fail(c, 403, "That isn't your password.");
-  await deleteUser(c.env, user);
+  await deleteUser(c, user);
   deleteCookie(c, SESSION_COOKIE, { path: '/' });
   return c.json({ ok: true });
 });
@@ -674,6 +690,7 @@ app.get('/api/admin/overview', async (c) => {
     ).results.map(reportJson),
     reportsToGitHub: !!c.env.GITHUB_TOKEN,
     reportsRepo: reportRepo(c),
+    storage: await storageJson(c),
   });
 });
 
@@ -695,6 +712,93 @@ app.put('/api/admin/settings', async (c) => {
     await putSetting(db, key, n);
   }
   return c.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ where a server keeps its files
+
+// Only on a server of your own (docs/own-server.md). On Cloudflare the files
+// are in the bucket wrangler.jsonc names, and there is nothing to choose.
+
+/** What the admin page shows about where files are kept. Null on Cloudflare. */
+async function storageJson(c: Ctx) {
+  if (!onOwnServer(c.env)) return null;
+  const now = await places(c.env);
+  let freeBytes: number | null = null;
+  let problem: string | null = null;
+  if (now.place.kind === 'folder') {
+    try {
+      freeBytes = (await checkFolder(c.env.LOCAL_FILES!, now.place.path)).freeBytes;
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+  }
+  return { place: placeJson(now.place), earlier: now.earlier.map(placeJson), defaultFolder: c.env.FILES_FOLDER ?? '', freeBytes, problem };
+}
+
+const NOT_A_SERVER = 'On Cloudflare the files are kept in the bucket wrangler.jsonc names. Only a copy running on its own server chooses.';
+
+/** The R2 account a form names. The secret is only sent when it is typed: left out, the one saved with that key is used. */
+async function r2Account(c: Ctx, b: Record<string, unknown>): Promise<{ account: string; accessKeyId: string; secretAccessKey: string } | string> {
+  const account = accountId(str(b.account, 200) ?? '');
+  if (!account) return 'Enter the Cloudflare account ID: 32 letters and digits, shown on the R2 page of the Cloudflare dashboard.';
+  const accessKeyId = str(b.accessKeyId, 200)?.trim();
+  if (!accessKeyId) return "Enter the R2 API token's access key ID.";
+  let secretAccessKey = str(b.secretAccessKey, 400)?.trim();
+  if (!secretAccessKey) {
+    const now = await places(c.env);
+    secretAccessKey = [now.place, ...now.earlier].flatMap((p) => (p.kind === 'r2' && p.account === account && p.accessKeyId === accessKeyId ? [p.secretAccessKey] : []))[0];
+  }
+  if (!secretAccessKey) return "Enter the R2 API token's secret access key.";
+  return { account, accessKeyId, secretAccessKey };
+}
+
+// Change where new files go. The place is tried first: a small file is written, read back and removed.
+app.put('/api/admin/storage', async (c) => {
+  if (!onOwnServer(c.env)) return fail(c, 400, NOT_A_SERVER);
+  const b = await body(c);
+  let place: Place;
+  if (b.kind === 'folder') {
+    // Left empty, it's the server's own folder again.
+    const path = str(b.path, 1000)?.trim() || c.env.FILES_FOLDER;
+    if (!path) return fail(c, 400, "Enter the folder's full path.");
+    place = { kind: 'folder', path };
+  } else if (b.kind === 'r2') {
+    const account = await r2Account(c, b);
+    if (typeof account === 'string') return fail(c, 400, account);
+    const bucket = str(b.bucket, 63)?.trim().toLowerCase() ?? '';
+    if (!validBucket(bucket)) return fail(c, 400, "Enter the bucket's name as it is in Cloudflare: small letters, digits and dashes.");
+    place = { kind: 'r2', ...account, bucket };
+  } else return fail(c, 400, 'Choose a folder on this server or a Cloudflare R2 bucket.');
+  try {
+    const about = await tryPlace(c.env, place);
+    // Kept as the full path, so it means the same folder wherever the server is started from.
+    if (place.kind === 'folder' && about.path) place.path = about.path;
+  } catch (e) {
+    return fail(c, 400, `${place.kind === 'folder' ? "That folder can't be used" : "That bucket can't be used"}, so nothing was changed. ${(e as Error).message}`);
+  }
+  await choosePlace(c.env, place);
+  return c.json({ storage: await storageJson(c) });
+});
+
+// The buckets of an account, for the admin to pick from.
+app.post('/api/admin/storage/buckets', async (c) => {
+  if (!onOwnServer(c.env)) return fail(c, 400, NOT_A_SERVER);
+  const account = await r2Account(c, await body(c));
+  if (typeof account === 'string') return fail(c, 400, account);
+  try {
+    return c.json({ buckets: await listBuckets(account) });
+  } catch (e) {
+    const message = (e as Error).message;
+    // A token made for one bucket is a good token that can't do this.
+    return fail(c, 400, /isn't allowed/.test(message) ? "That token can't list the account's buckets, as one made for a single bucket can't. Type the bucket's name instead." : message);
+  }
+});
+
+// Stop reading from a place files were kept in before.
+app.delete('/api/admin/storage/earlier/:index', async (c) => {
+  if (!onOwnServer(c.env)) return fail(c, 400, NOT_A_SERVER);
+  await forgetPlace(c.env, Number(c.req.param('index')));
+  return c.json({ storage: await storageJson(c) });
 });
 
 app.patch('/api/admin/users/:id', async (c) => {
@@ -732,7 +836,7 @@ app.delete('/api/admin/users/:id', async (c) => {
   const target = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(Number(c.req.param('id'))).first<UserRow>();
   if (!target) return fail(c, 404, 'No such user.');
   if (target.id === c.get('user')!.id) return fail(c, 400, "You can't delete your own account.");
-  await deleteUser(c.env, target);
+  await deleteUser(c, target);
   return c.json({ ok: true });
 });
 
@@ -763,7 +867,7 @@ app.get('/api/libraries', async (c) => {
 
 app.get('/api/libraries/:name', async (c) => {
   const library = await findLibrary(c);
-  const object = library ? await c.env.BUCKET.get(library.r2_key) : null;
+  const object = library ? await files(c).get(library.r2_key) : null;
   if (!library || !object) return fail(c, 404, "That feature library isn't here. It may have been removed.");
   // The page asks for the version it was told about (?v= the start of its
   // hash), so those bytes never change and a browser can keep them for good.
@@ -809,7 +913,7 @@ app.put('/api/admin/libraries/:name', async (c) => {
     features: Number.isInteger(features) && features >= 0 ? features : null,
     updated_at: now(),
   };
-  await c.env.BUCKET.put(row.r2_key, bytes, { httpMetadata: { contentType: 'application/xml' } });
+  await files(c).put(row.r2_key, bytes, { replaces: true, httpMetadata: { contentType: 'application/xml' } });
   await db
     .prepare(
       `INSERT INTO libraries (name, size, sha256, r2_key, features, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -823,7 +927,7 @@ app.put('/api/admin/libraries/:name', async (c) => {
 app.delete('/api/admin/libraries/:name', async (c) => {
   const library = await findLibrary(c);
   if (!library) return fail(c, 404, "That feature library isn't here.");
-  await c.env.BUCKET.delete(library.r2_key);
+  await files(c).delete(library.r2_key);
   await c.env.DB.prepare('DELETE FROM libraries WHERE name = ?').bind(library.name).run();
   return c.json({ ok: true });
 });
@@ -942,7 +1046,7 @@ app.put('/api/reports/:id/file', async (c) => {
   }
   const r2 = `${REPORT_PREFIX}${id}/${row.file_name}`;
   try {
-    await c.env.BUCKET.put(r2, c.req.raw.body, { customMetadata: { report: String(id) } });
+    await files(c).put(r2, c.req.raw.body, { size: row.file_wanted ?? undefined, customMetadata: { report: String(id) } });
   } catch (e) {
     console.error('report file failed', e);
     return fail(c, 400, "The file didn't arrive intact. The report itself was sent.");
@@ -955,7 +1059,7 @@ app.put('/api/reports/:id/file', async (c) => {
 
 app.get('/api/admin/reports/:id/file', async (c) => {
   const row = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(Number(c.req.param('id'))).first<ReportRow>();
-  const object = row?.r2_key ? await c.env.BUCKET.get(row.r2_key) : null;
+  const object = row?.r2_key ? await files(c).get(row.r2_key) : null;
   if (!row || !object) return fail(c, 404, 'That report has no file.');
   return new Response(object.body, {
     headers: {
@@ -985,7 +1089,7 @@ app.post('/api/admin/reports/:id/issue', async (c) => {
 app.delete('/api/admin/reports/:id', async (c) => {
   const row = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(Number(c.req.param('id'))).first<ReportRow>();
   if (!row) return fail(c, 404, "That report isn't here.");
-  if (row.r2_key) await c.env.BUCKET.delete(row.r2_key);
+  if (row.r2_key) await files(c).delete(row.r2_key);
   await c.env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(row.id).run();
   return c.json({ ok: true });
 });
@@ -1098,7 +1202,7 @@ app.patch('/api/books/:book', async (c) => {
     if ((crs || null) !== book.crs) {
       // The tables of points were made with the old coordinate system and units. The owner's page makes them again.
       const { results } = await db.prepare('SELECT * FROM files WHERE book_id = ? AND points_size IS NOT NULL').bind(book.id).all<FileRow>();
-      for (let i = 0; i < results.length; i += 1000) await c.env.BUCKET.delete(results.slice(i, i + 1000).map(pointsKey));
+      for (let i = 0; i < results.length; i += 1000) await files(c).delete(results.slice(i, i + 1000).map(pointsKey));
       if (results.length) await db.prepare('UPDATE files SET points_size = NULL WHERE book_id = ?').bind(book.id).run();
     }
   }
@@ -1120,7 +1224,7 @@ async function ownerEmail(db: D1Database, book: BookRow): Promise<string> {
 app.delete('/api/books/:book', async (c) => {
   const book = await findBook(c);
   if (!book || !(owns(c, book) || c.get('user')?.is_admin)) return fail(c, 404, "That field book isn't yours to delete.");
-  await deletePrefix(c.env.BUCKET, bookPrefix(await ownerEmail(c.env.DB, book), book));
+  await deletePrefix(files(c), bookPrefix(await ownerEmail(c.env.DB, book), book));
   await c.env.DB.batch([
     ...forgetBook(c.env.DB, book.id),
     c.env.DB.prepare('DELETE FROM files WHERE book_id = ?').bind(book.id),
@@ -1270,8 +1374,9 @@ app.put('/api/books/:book/files/:file', async (c) => {
   if (Number(c.req.header('content-length')) !== file.size || !c.req.raw.body) return fail(c, 400, "That isn't the size the upload was planned as.");
   try {
     // R2 checks the bytes against the hash the app computed, and refuses a mismatch.
-    await c.env.BUCKET.put(file.r2_key, c.req.raw.body, {
+    await files(c).put(file.r2_key, c.req.raw.body, {
       sha256: file.sha256,
+      size: file.size,
       customMetadata: { book: book.name, day: file.day },
     });
   } catch (e) {
@@ -1290,7 +1395,7 @@ app.get('/api/books/:book/files/:file', async (c) => {
   if (!book) return fail(c, 404, "That field book doesn't exist.");
   if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
   const file = await findFile(c, book);
-  const object = file?.ready ? await c.env.BUCKET.get(file.r2_key) : null;
+  const object = file?.ready ? await files(c).get(file.r2_key) : null;
   if (!file || !object) return fail(c, 404, "That file isn't in this field book.");
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   const image = IMAGE_TYPES[ext];
@@ -1318,7 +1423,7 @@ app.delete('/api/books/:book/files/:file', async (c) => {
   const { results } = all
     ? await c.env.DB.prepare('SELECT * FROM files WHERE book_id = ? AND logical_id = ?').bind(book.id, file.logical_id).all<FileRow>()
     : { results: [file] };
-  await c.env.BUCKET.delete(results.flatMap((f) => (f.points_size != null ? [f.r2_key, pointsKey(f)] : [f.r2_key])));
+  await files(c).delete(results.flatMap((f) => (f.points_size != null ? [f.r2_key, pointsKey(f)] : [f.r2_key])));
   await c.env.DB.batch([
     ...results.map((f) => c.env.DB.prepare('DELETE FROM files WHERE id = ?').bind(f.id)),
     c.env.DB.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id),
@@ -1367,7 +1472,7 @@ app.put('/api/books/:book/files/:file/points', async (c) => {
   if ((await siteBytes(db)) + adding > (await setting(db, 'site_cap_bytes'))) return fail(c, 507, 'OpenFieldView is out of storage space for now.', { siteFull: true });
   // Counted with the day's uploads, so sending tables in a loop runs into the same limit.
   if (!(await allow(db, `files:${user.id}`, MAX_FILES_PER_DAY, 86_400))) return fail(c, 429, 'Too many uploads today. Try again tomorrow.');
-  await c.env.BUCKET.put(pointsKey(file), c.req.raw.body, { httpMetadata: { contentType: 'text/tab-separated-values; charset=utf-8' } });
+  await files(c).put(pointsKey(file), c.req.raw.body, { size, replaces: true, httpMetadata: { contentType: 'text/tab-separated-values; charset=utf-8' } });
   await db.prepare('UPDATE files SET points_size = ? WHERE id = ?').bind(size, file.id).run();
   return c.json({ file: fileJson({ ...file, points_size: size }) });
 });
@@ -1377,7 +1482,7 @@ app.get('/api/books/:book/files/:file/points', async (c) => {
   if (!book) return fail(c, 404, "That field book doesn't exist.");
   if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
   const file = await findFile(c, book);
-  const object = file?.ready && file.points_size != null ? await c.env.BUCKET.get(pointsKey(file)) : null;
+  const object = file?.ready && file.points_size != null ? await files(c).get(pointsKey(file)) : null;
   if (!file || !object) return fail(c, 404, "That file's points haven't been made into a table yet.");
   return new Response(object.body, {
     headers: {
@@ -1405,7 +1510,7 @@ function mcpBackend(c: Ctx): McpBackend {
   return {
     origin,
     headerKey: bearer ?? url.searchParams.get('key') ?? undefined,
-    ai: aiStore(c, aiHelpers, c.env, origin, (p) => c.executionCtx.waitUntil(p)),
+    ai: aiStore(c, aiHelpers, { DB: c.env.DB, BUCKET: files(c) }, origin, (p) => c.executionCtx.waitUntil(p)),
     async open(code, password, key) {
       // As on the book's own page: asking for one address after another is looking for other people's books.
       const misses = `mcp-miss:${clientIp(c)}`;
@@ -1447,12 +1552,12 @@ function mcpBackend(c: Ctx): McpBackend {
     },
     async points(file) {
       const row = rows.get(file.id);
-      const object = row && row.points_size != null ? await c.env.BUCKET.get(pointsKey(row)) : null;
+      const object = row && row.points_size != null ? await files(c).get(pointsKey(row)) : null;
       return object ? object.text() : undefined;
     },
     async bytes(file, offset, length) {
       const row = rows.get(file.id);
-      const object = row ? await c.env.BUCKET.get(row.r2_key, { range: { offset, length } }) : null;
+      const object = row ? await files(c).get(row.r2_key, { range: { offset, length } }) : null;
       return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
     },
   };
@@ -1460,7 +1565,7 @@ function mcpBackend(c: Ctx): McpBackend {
 
 app.all('/mcp', async (c) => {
   if (c.req.method === 'POST') {
-    if (!c.env.DB || !c.env.BUCKET) {
+    if (!c.env.DB || !hasStorage(c.env)) {
       return c.json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'This copy of OpenFieldView has no database, so it has no field books to read.' } }, 503);
     }
     await ensureSchema(c.env.DB);
@@ -1494,6 +1599,7 @@ const aiHelpers: AiHelpers<Ctx> = {
   allow,
   over,
   clientIp,
+  files,
 };
 aiRoutes(app, aiHelpers);
 
@@ -1509,7 +1615,7 @@ app.get('/b/:code/tools', (c) => {
 });
 
 app.get('/b/:code/tools/:tool', async (c) => {
-  if (!c.env.DB || !c.env.BUCKET) return c.json({ error: 'This copy of OpenFieldView has no database, so it has no field books to read.' }, 503);
+  if (!c.env.DB || !hasStorage(c.env)) return c.json({ error: 'This copy of OpenFieldView has no database, so it has no field books to read.' }, 503);
   await ensureSchema(c.env.DB);
   const url = new URL(c.req.url);
   return answerLink(url.origin, bookId(c.req.param('code')), c.req.param('tool'), url.searchParams, mcpBackend(c));
@@ -1526,7 +1632,7 @@ app.put('/api/books/:book/thumbnail', async (c) => {
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   // A JPEG starts FF D8 FF.
   if (bytes.length > MAX_THUMB_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail(c, 400, 'Send a small JPEG.');
-  await c.env.BUCKET.put(thumbKey(user.email, book), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  await files(c).put(thumbKey(user.email, book), bytes, { replaces: true, httpMetadata: { contentType: 'image/jpeg' } });
   await c.env.DB.prepare('UPDATE books SET has_thumb = 1 WHERE id = ?').bind(book.id).run();
   return c.json({ ok: true });
 });
@@ -1534,7 +1640,7 @@ app.put('/api/books/:book/thumbnail', async (c) => {
 app.get('/api/books/:book/thumbnail', async (c) => {
   const book = await findBook(c);
   if (!book || !(await canView(c, book))) return fail(c, 404, 'No picture.');
-  const object = book.has_thumb ? await c.env.BUCKET.get(thumbKey(await ownerEmail(c.env.DB, book), book)) : null;
+  const object = book.has_thumb ? await files(c).get(thumbKey(await ownerEmail(c.env.DB, book), book)) : null;
   if (!object) return fail(c, 404, 'No picture.');
   return new Response(object.body, {
     headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' },
@@ -1556,7 +1662,7 @@ app.put('/api/books/:book/link-card.jpg', async (c) => {
   if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   if (bytes.length > MAX_LINK_CARD_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail(c, 400, 'Send a small JPEG.');
-  await c.env.BUCKET.put(linkCardKey(user.email, book), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  await files(c).put(linkCardKey(user.email, book), bytes, { replaces: true, httpMetadata: { contentType: 'image/jpeg' } });
   const at = now();
   await c.env.DB.prepare('UPDATE books SET link_card_at = ? WHERE id = ?').bind(at, book.id).run();
   return c.json({ ok: true, linkCardAt: at });
@@ -1566,7 +1672,7 @@ app.put('/api/books/:book/link-card.jpg', async (c) => {
 app.get('/api/books/:book/link-card.jpg', async (c) => {
   const book = await findBook(c);
   if (!book) return fail(c, 404, 'No picture.');
-  const object = book.link_card_at ? await c.env.BUCKET.get(linkCardKey(await ownerEmail(c.env.DB, book), book)) : null;
+  const object = book.link_card_at ? await files(c).get(linkCardKey(await ownerEmail(c.env.DB, book), book)) : null;
   if (!object) return fail(c, 404, 'No picture.');
   return new Response(object.body, {
     headers: {
@@ -1618,7 +1724,7 @@ function previewOf(row: BookRow, files: FileRow[]): PreviewBook {
  * table, newest file first, up to PAGE_TABLE_BYTES read in all and
  * PAGE_POINTS kept. Read side by side, since each is a trip to the bucket.
  */
-async function pageTables(bucket: R2Bucket, rows: FileRow[], files: McpFile[]): Promise<TextTable[]> {
+async function pageTables(bucket: Store, rows: FileRow[], files: McpFile[]): Promise<TextTable[]> {
   const byId = new Map(rows.map((r) => [r.id, r]));
   let left = PAGE_TABLE_BYTES;
   const plan: { file: McpFile; length: number }[] = [];
@@ -1673,14 +1779,14 @@ async function bookPage(c: Ctx): Promise<Response> {
       await allow(c.env.DB, misses, MAX_MISSES, 600);
       return page;
     }
-    const { row, files } = found;
-    tags = linkPreview(previewOf(row, files), origin, at[2]);
+    const { row, files: rows } = found;
+    tags = linkPreview(previewOf(row, rows), origin, at[2]);
     try {
       const open = await canView(c, row);
-      const shown = files.map(mcpFile);
+      const shown = rows.map(mcpFile);
       const summary = bookJson(row).summary;
       const book = { id: row.id, name: row.name, summary: summary && typeof summary === 'object' ? (summary as Record<string, unknown>) : null, hasPassword: !!row.view_pass_hash, files: shown };
-      const tables = open && c.env.BUCKET ? await pageTables(c.env.BUCKET, files, tablesToRead(book, at[2])) : [];
+      const tables = open && hasStorage(c.env) ? await pageTables(files(c), rows, tablesToRead(book, at[2])) : [];
       const aiLayers = open ? (await bookLayers(c.env.DB, row.id)).filter((l) => l.ready) : [];
       text = bookText({ origin, book, open, day: at[2], tables, aiLayers });
     } catch (e) {
