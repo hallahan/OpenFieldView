@@ -150,9 +150,9 @@ Without a feature library the Caltrans control codes are used, and any code that
 
 Libraries are kept in the browser (IndexedDB), so each one is added once per device. When a job names the library it was coded with (`FeatureCodingRecord`), that library is picked automatically if it's on the device.
 
-One library needs no adding. The **Open Feature Library** comes with OpenFieldView and is listed as "(built in)": 360 codes of our own for boundary and public land (BLM) surveys, subdivision maps, ALTA surveys, topo, highways, site plans, utilities, streams and wetlands, mining and construction, with 146 symbols and 103 line styles drawn for it. It is free under the Apache License 2.0, so it can go in a public demo, on any crew's data collector, or into another library, with no one's permission. [Its reference](https://openfieldview.org/docs/feature-library) shows every code with its symbol or line style, what it asks at the shot and where to hold the rod, and links the feature libraries that Trimble and several state DOTs publish; those are theirs, so they are linked and never kept here.
+One library needs no adding. **OpenFeatureLibrary** comes with OpenFieldView and is listed as "(built in)": 360 codes of our own for boundary and public land (BLM) surveys, subdivision maps, ALTA surveys, topo, highways, site plans, utilities, streams and wetlands, mining and construction, with 146 symbols and 103 line styles drawn for it. It is free under the Apache License 2.0, so it can go in a public demo, on any crew's data collector, or into another library, with no one's permission. [Its reference](https://openfieldview.org/docs/feature-library) shows every code with its symbol or line style, what it asks at the shot and where to hold the rod, and links the feature libraries that Trimble and several state DOTs publish; those are theirs, so they are linked and never kept here.
 
-- The file is `public/libraries/Open Feature Library.fxl`, a Trimble feature library like any other: copy it to the controller's *System Files* folder for Trimble Access, or open it in Business Center.
+- The file is `public/libraries/OpenFeatureLibrary.fxl`, a Trimble feature library like any other: copy it to the controller's *System Files* folder for Trimble Access, or open it in Business Center.
 - Its source is `src/ofl/`: `catalog.ts` is the codes, layers and attributes, `draw.ts` the symbols and line styles, `write.ts` the `.fxl` writer and `guides.ts` the reference page's lists by kind of work. After a change, `npm run feature-library` writes the file again; `npm test` fails if the two differ, if a code repeats or ends in a number, or if a name is too long for Trimble software.
 - A copy on the device or shared by the site under the same name wins over the built-in one, so an edited library is not second-guessed.
 
@@ -178,7 +178,7 @@ Grid distance is horizontal, between the points' grid coordinates. Ground distan
 
 A job's surface is made when you press **Make a surface** under **Layers**, so a new user isn't met with contours they didn't ask for, and is then rebuilt whenever its linework is (a new library, the imagery shift, a job placed by hand). It's a TIN of the job's ground shots, with the lines through them as breaklines:
 
-- A shot is ground when the crew recorded `DTM_Type` as Ground with its code, as Caltrans libraries ask at every shot (Bridge deck and None are not), or `Surface` as Ground, as the Open Feature Library asks (Ground under, Deck, Soffit and None are not). Where a shot has neither, the library's default for it counts, then the feature's **Include in surface** setting. `IgnoreElev` = Yes, or `Use elevation` = No, keeps a shot out. With no library and neither attribute anywhere, every coded shot is used.
+- A shot is ground when the crew recorded `DTM_Type` as Ground with its code, as Caltrans libraries ask at every shot (Bridge deck and None are not), or `Surface` as Ground, as OpenFeatureLibrary asks (Ground under, Deck, Soffit and None are not). Where a shot has neither, the library's default for it counts, then the feature's **Include in surface** setting. `IgnoreElev` = Yes, or `Use elevation` = No, keeps a shot out. With no library and neither attribute anywhere, every coded shot is used.
 - Control, checks, backsights, stakeouts and construction points are left out, and so are points keyed in to a field job, unless they carry a feature code (a shot the crew deleted and keyed in again).
 - A line is a breakline between consecutive ground shots; it's split where a shot on it isn't ground. Shapes (rectangles, circles), polygons and offset lines aren't breaklines.
 - Where two breaklines cross, the TIN can only follow one: it keeps the first and the crossing is listed under **Surface** and ringed in pink on the map, with how far apart the two lines are in elevation there. Tap one in the list to go to it.
@@ -413,7 +413,7 @@ npm test         # parser, upload and API tests
 npm run build    # type check and production build into dist/
 npm run preview  # the built site and the API together, as deployed
 npm run server   # the site as a server of your own (docs/own-server.md)
-npm run feature-library  # write the Open Feature Library's .fxl again after changing src/ofl
+npm run feature-library  # write OpenFeatureLibrary's .fxl again after changing src/ofl
 ```
 
 For a local admin account, put `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.dev.vars` file (it's git-ignored) and sign in with them.
@@ -424,7 +424,7 @@ It builds and tests on Windows, macOS and Linux. `.gitattributes` keeps line end
 
 ## License
 
-Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute OpenFieldView or build on it, keep the NOTICE file so the project is credited. The Open Feature Library is part of the project and under the same license. The geoid models in `public/geoid/` are the agencies' data, not the project's: see [Geoid models](#geoid-models).
+Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute OpenFieldView or build on it, keep the NOTICE file so the project is credited. OpenFeatureLibrary is part of the project and under the same license. The geoid models in `public/geoid/` are the agencies' data, not the project's: see [Geoid models](#geoid-models).
 
 ## Deployment
 

@@ -1,4 +1,4 @@
-// The Open Feature Library's point symbols and line styles, drawn here from
+// OpenFeatureLibrary's point symbols and line styles, drawn here from
 // scratch with a few lines and arcs each. Symbols fit a box one unit wide,
 // centered on the point. Line styles are in paper millimeters along the line
 // (x) and across it (y, positive to the left of the direction of travel).

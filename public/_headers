@@ -8,7 +8,7 @@
 /geoid/*
   Cache-Control: public, max-age=86400
 
-# The Open Feature Library, written by scripts/feature-library.mjs. It is XML,
+# OpenFeatureLibrary, written by scripts/feature-library.mjs. It is XML,
 # and it changes only with a new version of the app.
 /libraries/*
   Content-Type: application/xml; charset=utf-8

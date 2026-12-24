@@ -1,4 +1,4 @@
-// The shapes the Open Feature Library is written in (catalog.ts, draw.ts),
+// The shapes OpenFeatureLibrary is written in (catalog.ts, draw.ts),
 // before it becomes a Trimble .fxl file (write.ts). Nothing here needs a
 // browser, and nothing here is imported from the rest of the app, so Node
 // can run the files as they are.

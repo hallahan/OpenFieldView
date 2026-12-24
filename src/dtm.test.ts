@@ -67,9 +67,9 @@ describe('groundCode', () => {
   });
 });
 
-describe('groundCode with the Open Feature Library', () => {
+describe('groundCode with OpenFeatureLibrary', () => {
   // It asks for Surface and Use elevation where Caltrans libraries ask for DTM_Type and IgnoreElev.
-  const open = parseFxl(readFileSync(resolve(__dirname, '../public/libraries/Open Feature Library.fxl'), 'utf8'), 'Open Feature Library.fxl');
+  const open = parseFxl(readFileSync(resolve(__dirname, '../public/libraries/OpenFeatureLibrary.fxl'), 'utf8'), 'OpenFeatureLibrary.fxl');
   const shot = (code: string, attributes: Record<string, string>) => ({ ...one({ name: '1', code, e: 0, n: 0, z: 0 }), features: [{ name: code, attributes }] }) as JxlPoint;
 
   it('reads Surface and Use elevation', () => {

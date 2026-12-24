@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<!--Open Feature Library 1.0. Copyright 2026 Nick Hallahan and the OpenFieldView contributors. Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0-->
-<FeatureCodingDefinitions CreationDate="2026-12-24T12:00:00" DateModified="2026-12-24T12:00:00" Description="Open Feature Library 1.0. Free to use, change and share under the Apache License 2.0. openfieldview.org/docs/feature-library" SchemaVersion="9" Author="OpenFieldView" xmlns="http://trimble.com/schema/fxl">
+<!--OpenFeatureLibrary 1.0. Copyright 2026 Nick Hallahan and the OpenFieldView contributors. Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0-->
+<FeatureCodingDefinitions CreationDate="2026-12-24T12:00:00" DateModified="2026-12-24T12:00:00" Description="OpenFeatureLibrary 1.0. Free to use, change and share under the Apache License 2.0. openfieldview.org/docs/feature-library" SchemaVersion="9" Author="OpenFieldView" xmlns="http://trimble.com/schema/fxl">
   <LineStyleDefinitions Version="3.0" xmlns="http://trimble.com/schema/linestyle">
     <LineStyleDefinition Name="Solid" Description="">
       <Units Reference="Ground" Length="Metric" />

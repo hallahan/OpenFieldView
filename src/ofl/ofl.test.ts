@@ -11,7 +11,7 @@ import { writeFxl } from './write';
 const file = readFileSync(resolve(__dirname, '../../public/libraries', FILE_NAME), 'utf8');
 const dupes = (names: string[]) => names.filter((n, i) => names.indexOf(n) !== i);
 
-describe('the Open Feature Library file', () => {
+describe('the OpenFeatureLibrary file', () => {
   it('is what the source writes (run `npm run feature-library` after a change)', () => {
     expect(writeFxl(lib) === file).toBe(true);
   });
@@ -24,7 +24,7 @@ describe('the Open Feature Library file', () => {
 
   it('reads back through the app the way it was written', () => {
     const parsed = parseFxl(file, FILE_NAME);
-    expect(parsed.name).toBe('Open Feature Library');
+    expect(parsed.name).toBe('OpenFeatureLibrary');
     expect(parsed.features.size).toBe(lib.features.length);
     expect(parsed.controls.size).toBe(lib.controls.length);
     expect(parsed.unknownControls.size).toBe(0);
@@ -59,7 +59,7 @@ describe('the Open Feature Library file', () => {
   });
 });
 
-describe('the Open Feature Library codes', () => {
+describe('the OpenFeatureLibrary codes', () => {
   const controls = new Set(lib.controls.map((c) => c.code));
 
   it('are unique capital letters that no control code or line number can be mistaken for', () => {

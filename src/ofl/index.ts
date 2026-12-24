@@ -1,6 +1,6 @@
-// The Open Feature Library: an original, openly licensed feature library
+// OpenFeatureLibrary: an original, openly licensed feature library
 // for land surveying, kept here as plain data. scripts/feature-library.mjs
-// writes it out as public/libraries/Open Feature Library.fxl, the file that
+// writes it out as public/libraries/OpenFeatureLibrary.fxl, the file that
 // goes on a data collector; the map page offers that file as a built-in
 // library, and /docs/feature-library is its reference.
 

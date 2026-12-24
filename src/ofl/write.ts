@@ -1,4 +1,4 @@
-// Write the Open Feature Library as a Trimble feature library (.fxl, schema
+// Write OpenFeatureLibrary as a Trimble feature library (.fxl, schema
 // version 9), laid out the way Trimble Business Center's Feature Definition
 // Manager writes one, so Trimble Access and Trimble Business Center read it
 // like any other library.

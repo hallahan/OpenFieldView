@@ -19,10 +19,10 @@ describe('findLibrary', () => {
   });
 
   it('finds the built-in library with nothing added, unless the person or the site keeps one by that name', () => {
-    expect(findLibrary('open feature library', [], [])).toEqual({ name: 'Open Feature Library', builtIn: true });
-    expect(findLibrary('Open Feature Library', ['Open Feature Library'], SITE)).toEqual({ name: 'Open Feature Library' });
-    const sites = shared('Open Feature Library');
-    expect(findLibrary('Open Feature Library', [], [sites])).toEqual({ name: 'Open Feature Library', shared: sites });
+    expect(findLibrary('openfeaturelibrary', [], [])).toEqual({ name: 'OpenFeatureLibrary', builtIn: true });
+    expect(findLibrary('OpenFeatureLibrary', ['OpenFeatureLibrary'], SITE)).toEqual({ name: 'OpenFeatureLibrary' });
+    const sites = shared('OpenFeatureLibrary');
+    expect(findLibrary('OpenFeatureLibrary', [], [sites])).toEqual({ name: 'OpenFeatureLibrary', shared: sites });
   });
 });
 
@@ -37,7 +37,7 @@ describe('the built-in library', () => {
     const fetched = vi.fn(async (_url: string) => new Response('<FeatureCodingDefinitions/>'));
     vi.stubGlobal('fetch', fetched);
     expect(await builtInText()).toBe('<FeatureCodingDefinitions/>');
-    expect(fetched.mock.calls[0][0]).toBe('/libraries/Open%20Feature%20Library.fxl');
+    expect(fetched.mock.calls[0][0]).toBe('/libraries/OpenFeatureLibrary.fxl');
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
     await expect(builtInText()).rejects.toThrow('connection');
   });
@@ -49,18 +49,18 @@ describe('libraryChoices', () => {
       { name: 'Agency 2026.09', shared: true },
       { name: 'global', shared: false },
       { name: 'Mine', shared: false },
-      { name: 'Open Feature Library', shared: false, builtIn: true },
+      { name: 'OpenFeatureLibrary', shared: false, builtIn: true },
     ]);
   });
 
   it('always offers the built-in library, once', () => {
-    expect(libraryChoices([], [])).toEqual([{ name: 'Open Feature Library', shared: false, builtIn: true }]);
-    expect(libraryChoices(['open feature library'], [])).toEqual([{ name: 'open feature library', shared: false }]);
-    expect(libraryChoices([], [], 'Open Feature Library')).toHaveLength(1);
+    expect(libraryChoices([], [])).toEqual([{ name: 'OpenFeatureLibrary', shared: false, builtIn: true }]);
+    expect(libraryChoices(['openfeaturelibrary'], [])).toEqual([{ name: 'openfeaturelibrary', shared: false }]);
+    expect(libraryChoices([], [], 'OpenFeatureLibrary')).toHaveLength(1);
   });
 
   it('always offers the library in use', () => {
-    expect(libraryChoices([], SITE, 'Opened once').map((c) => c.name)).toEqual(['Agency 2026.09', 'Global', 'Open Feature Library', 'Opened once']);
+    expect(libraryChoices([], SITE, 'Opened once').map((c) => c.name)).toEqual(['Agency 2026.09', 'Global', 'Opened once', 'OpenFeatureLibrary']);
     expect(libraryChoices([], SITE, 'global')).toHaveLength(3);
   });
 });

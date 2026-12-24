@@ -362,9 +362,9 @@ const SECTIONS: Section[] = [
           feature as it defines it: colors, dashes, guardrail posts and fence crosses, symbols, fills and offset lines. A library is kept on the device, and a job
           that names the library it was coded with picks it up by itself. The site's admin can also share libraries with everyone; they're listed as "(shared)".
         </p>
-        <h3 id="open-feature-library">The Open Feature Library</h3>
+        <h3 id="open-feature-library">OpenFeatureLibrary</h3>
         <p>
-          One library needs no adding: the <Link to="/docs/feature-library">Open Feature Library</Link> comes with OpenFieldView, listed as "(built in)". It is a
+          One library needs no adding: <Link to="/docs/feature-library">OpenFeatureLibrary</Link> comes with OpenFieldView, listed as "(built in)". It is a
           free library of 360 codes for boundary and public land surveys, topo, highways, site plans, utilities, streams, mining and construction, and it is
           yours to load on a data collector, change and pass on. <Link to="/docs/feature-library">Its reference</Link> shows every code with its symbol or line
           style, what it asks at the shot and where to hold the rod, and lists the{' '}

@@ -1,4 +1,4 @@
-// The Open Feature Library's reference (/docs/feature-library): every code
+// OpenFeatureLibrary's reference (/docs/feature-library): every code
 // with its symbol or line style drawn, what it asks at the shot, and where to
 // hold the rod. It is drawn from the same source the .fxl file is written
 // from (src/ofl), so the page and the file cannot drift apart.
@@ -189,7 +189,7 @@ const SECTIONS = [
 
 export function FeatureLibrary() {
   useHashScroll();
-  useTitle('Open Feature Library · OpenFieldView');
+  useTitle('OpenFeatureLibrary · OpenFieldView');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
@@ -282,7 +282,7 @@ export function FeatureLibrary() {
         </ul>
       </nav>
       <article className="docs-body">
-        <h1>Open Feature Library</h1>
+        <h1>OpenFeatureLibrary</h1>
         <p className="lede">
           A free feature library for land surveying: {LIB.features.length} codes for boundary and public land surveys, topo, highways, site plans, utilities, streams
           and wetlands, mining and construction. Load it on a Trimble data collector, change it, pass it on.

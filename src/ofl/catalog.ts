@@ -1,4 +1,4 @@
-// The Open Feature Library's codes: what a crew can shoot, the layer each
+// OpenFeatureLibrary's codes: what a crew can shoot, the layer each
 // goes on, how it's drawn, and what's asked about it.
 //
 // Every code here is original to this library. It is written so that one
@@ -9,7 +9,7 @@
 
 import type { AttrSrc, CategorySrc, ControlSrc, FeatureKind, FeatureSrc, LayerSrc, SurfaceChoice } from './model.ts';
 
-export const NAME = 'Open Feature Library';
+export const NAME = 'OpenFeatureLibrary';
 export const VERSION = '1.0';
 export const DATE = '2026-12-24T12:00:00';
 export const DESCRIPTION = `${NAME} ${VERSION}. Free to use, change and share under the Apache License 2.0. openfieldview.org/docs/feature-library`;

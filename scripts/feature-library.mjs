@@ -1,4 +1,4 @@
-// Write the Open Feature Library (src/ofl) out as the .fxl file the site
+// Write OpenFeatureLibrary (src/ofl) out as the .fxl file the site
 // serves and crews load on a data collector:
 //
 //   npm run feature-library

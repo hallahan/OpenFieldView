@@ -1,4 +1,4 @@
-// Feature libraries nobody has to add: the Open Feature Library, which comes
+// Feature libraries nobody has to add: OpenFeatureLibrary, which comes
 // with the app (src/ofl), and the ones the site's admin shares with everyone
 // (the Admin page, worker/index.ts). The map page offers them beside the
 // libraries a person keeps on their own device (librarystore.ts), and a job
@@ -23,11 +23,11 @@ export async function listShared(): Promise<SharedLibrary[]> {
 }
 
 /**
- * The library that comes with the app: the Open Feature Library, written by
+ * The library that comes with the app: OpenFeatureLibrary, written by
  * scripts/feature-library.mjs into public/libraries. Its name is the file's,
  * which is what a job coded with it records.
  */
-export const BUILT_IN = { name: 'Open Feature Library', file: 'libraries/Open Feature Library.fxl' } as const;
+export const BUILT_IN = { name: 'OpenFeatureLibrary', file: 'libraries/OpenFeatureLibrary.fxl' } as const;
 
 /** The built-in library's file, which the site serves like any other page. */
 export async function builtInText(): Promise<string> {
