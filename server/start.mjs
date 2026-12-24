@@ -158,7 +158,9 @@ function openBrowser(url) {
 
 async function main() {
   const args = readArgs(process.argv.slice(2));
-  if (Number(process.versions.node.split('.')[0]) < 22) stop(`OpenFieldView needs Node.js 22 or later. This is ${process.versions.node}. Get the current LTS from https://nodejs.org`);
+  // The runtime (wrangler) asks for Node.js 22.19 or later.
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major < 22 || (major === 22 && minor < 19)) stop(`OpenFieldView needs Node.js 22.19 or later. This is ${process.versions.node}. Get the current LTS from https://nodejs.org`);
 
   const data = resolve(args.data || process.env.OPENFIELDVIEW_DATA || defaultDataFolder());
   try {

@@ -4,7 +4,7 @@ OpenFieldView's home is Cloudflare ([cloudflare-hosting.md](cloudflare-hosting.m
 
 ## Start it
 
-1. Install [Node.js](https://nodejs.org) 22 or later (the LTS version), and get the code: `git clone https://github.com/hallahan/OpenFieldView`.
+1. Install [Node.js](https://nodejs.org) 22.19 or later (the current LTS version is fine), and get the code: `git clone https://github.com/hallahan/OpenFieldView`.
 2. Double-click **OpenFieldView Server.cmd** in the folder you cloned.
 
 That's all. The first start takes a minute or two: it installs what the site runs on and builds the app. Then a window says where the site is, and the site opens in your browser:
