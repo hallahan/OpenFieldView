@@ -2,7 +2,7 @@
 // standard scale inside a border, turned to fit when that lets it plot
 // larger, with grid ticks, a title strip, a scale bar and a north arrow.
 
-import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
+import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Stroke } from '../fxl';
 import { isFeet, layoutSheet, roundDown, trim, unitName, unitShort, type PlotScale, type SheetLayout, type SheetOptions, type XY } from './layout';
 import { CAPS, colorOf, draftMarks, isShape, shapeParts, type LineLook, type Mark, type MarkPart, type PointLook } from './drafting';
 import { Pdf, textWidth, type Font, type Page, type Rgb, type TextOptions } from './pdf';
@@ -448,9 +448,10 @@ function reachOf(s: Stroke, library: FeatureLibrary | undefined, depth = 0): num
     case 'line':
       return Math.max(0, ...s.points.map(([x, y]) => Math.hypot(x, y)));
     case 'arc':
-      return Math.hypot(s.x, s.y) + s.radius;
+      // Only as far as the part of the circle that is drawn.
+      return Math.max(...arcPoints(s).map(([x, y]) => Math.hypot(x, y)));
     case 'text':
-      return Math.hypot(s.x, s.y) + s.height * Math.max(1, s.text.length * 0.7);
+      return Math.max(...textCorners(s).map(([x, y]) => Math.hypot(x, y)));
     case 'symbol': {
       const symbol = library?.symbols.get(s.name);
       if (!symbol || depth > 2) return Math.hypot(s.x, s.y);

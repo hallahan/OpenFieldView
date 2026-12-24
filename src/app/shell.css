@@ -324,6 +324,73 @@ ul.facts .ico { width: 15px; height: 15px; }
 .doc-table td:first-child { white-space: nowrap; }
 kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--panel); font: 14.5px var(--font-mono); white-space: nowrap; }
 
+/* ---------------------------------------------------------------- feature library reference */
+.ofl .docs-body { max-width: 860px; }
+.docs-body .ofl-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; font: 14.5px var(--font-sans); }
+.docs-body .ofl-facts li { margin: 0; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); }
+.ofl-facts strong { font: 600 16px var(--font-mono); }
+/* Drawings sit on a dark tile, the way a controller's map shows them, whatever the page's theme. */
+.ofl-pic { display: block; flex: none; border-radius: 7px; background: #20272c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.ofl-pic path { fill: none; stroke: currentColor; stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.ofl-pic text { fill: currentColor; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace; font-weight: 600; }
+.ofl-pic .ofl-fill { fill: currentColor; fill-opacity: .28; }
+.ofl-tools { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 -8px; padding: 10px 8px; background: var(--bg); }
+.ofl-tools .search { position: relative; display: block; flex: 1 1 260px; }
+.ofl-tools .search .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.ofl-tools .search input { width: 100%; padding-left: 40px; }
+.ofl-kinds { display: flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.ofl-kinds button { padding: 9px 13px; border: none; border-left: 1px solid var(--border); background: var(--bg); color: var(--fg); font: 600 14.5px var(--font-sans); cursor: pointer; }
+.ofl-kinds button:first-child { border-left: none; }
+.ofl-kinds button.on { background: var(--active); color: var(--bg); }
+.ofl-kinds button:focus-visible, .ofl-more:focus-visible, .ofl-guide summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.ofl-count { margin: 4px 0 0; font: 14px var(--font-sans); color: var(--muted); }
+.ofl-group h3 { margin-top: 26px; font-size: 25px; scroll-margin-top: 76px; }
+.ofl-group h3 small, .ofl-guide summary small { margin-left: 6px; font: 600 13px var(--font-sans); color: var(--muted); }
+.docs-body .ofl-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.docs-body .ofl-code { display: flex; gap: 14px; margin: 0; padding: 14px 8px; border-top: 1px solid var(--border); scroll-margin-top: 80px; }
+.ofl-code.is-target { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
+.ofl-code-pic { flex: none; width: 150px; display: flex; justify-content: center; align-items: flex-start; }
+.ofl-code-main { min-width: 0; flex: 1; }
+.ofl-code-main h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 3px; font: 600 18px/1.3 var(--font-sans); }
+.ofl-code-main h4 code, .ofl-chip code { font: 700 17px var(--font-mono); color: var(--accent); }
+.ofl-code-main p { margin: 0 0 5px; font-size: 16px; line-height: 1.45; }
+.ofl-kind { padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; font: 600 12px var(--font-sans); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ofl-code-main p.ofl-meta, p.ofl-meta { font: 13.5px/1.45 var(--font-sans); color: var(--muted); }
+.ofl-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); vertical-align: -1px; }
+.ofl-more { padding: 0; border: none; background: none; color: var(--link); font: 600 14px var(--font-sans); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.doc-table.ofl-attrs { margin: 8px 0 6px; font-size: 14.5px; }
+.ofl-attrs td:first-child { width: 150px; white-space: normal; }
+.ofl-attrs td:first-child em { display: block; font: 12px var(--font-sans); color: var(--accent); }
+.ofl-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.ofl-items span { padding: 1px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); font: 13px var(--font-sans); }
+.ofl-items span.pick { border-color: var(--active); background: var(--active); color: var(--bg); font-weight: 600; }
+.ofl-type { display: block; margin-top: 3px; font: 13px var(--font-sans); color: var(--muted); }
+.ofl-guide { margin: 0 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.ofl-guide summary { padding: 11px 14px; font: 600 19px var(--font-head); cursor: pointer; }
+.ofl-guide > p { margin: 0 14px 10px; font-size: 15.5px; line-height: 1.5; }
+.ofl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 14px 12px; }
+.ofl-chips strong { flex: 1 1 100%; font: 700 12.5px var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.ofl-chip { padding: 3px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: 13.5px var(--font-sans); text-decoration: none; }
+.ofl-chip:hover { border-color: var(--accent); }
+.ofl-chip code { font-size: 14px; }
+.docs-body .ofl-symbols, .docs-body .ofl-styles { display: grid; gap: 12px 10px; margin: 10px 0 18px; padding: 0; list-style: none; }
+.ofl-symbols { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.ofl-styles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.docs-body .ofl-symbols li, .docs-body .ofl-styles li { display: flex; flex-direction: column; gap: 3px; margin: 0; font: 13px/1.3 var(--font-sans); }
+.ofl-symbols li { align-items: center; text-align: center; }
+.ofl-symbols small, .ofl-styles small { display: flex; flex-wrap: wrap; gap: 2px 6px; font: 12.5px var(--font-mono); color: var(--muted); }
+.ofl-symbols small { justify-content: center; }
+.ofl-styles .ofl-pic { width: 100%; }
+/* Phones: the drawing above the words, and the search scrolls away with the page. */
+@media (max-width: 640px) {
+  .docs-body .ofl-code { flex-direction: column; gap: 8px; padding: 12px 0; scroll-margin-top: 8px; }
+  .ofl-code.is-target { padding-left: 10px; }
+  .ofl-code-pic { width: auto; justify-content: flex-start; }
+  .ofl-tools { position: static; margin: 0; padding: 8px 0; }
+  .ofl-group h3 { scroll-margin-top: 8px; }
+  .ofl-attrs td:first-child { width: 104px; }
+}
+
 /* ---------------------------------------------------------------- getting started */
 .tour-page { max-width: 1080px; margin: 0 auto; }
 .tour-head { max-width: 720px; margin-bottom: 30px; }

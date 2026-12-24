@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FxlParseError, jobLibraryName, lookupControl, lookupFeature, parseColor, parseFxl } from './fxl';
+import { arcPoints, FxlParseError, jobLibraryName, lookupControl, lookupFeature, parseColor, parseFxl, textCorners } from './fxl';
 import { dashArray, patternUnit } from './linestyle';
 
 const text = readFileSync(resolve(__dirname, 'fixtures/library.fxl'), 'utf8');
@@ -119,5 +119,28 @@ describe('helpers', () => {
     );
     expect(jobLibraryName('<FeatureCodeLibrary>C:\\Trimble\\Global.fxl</FeatureCodeLibrary>')).toBe('Global');
     expect(jobLibraryName('<JOBFile/>')).toBeUndefined();
+  });
+});
+
+describe('how far a stroke reaches', () => {
+  const reach = (points: [number, number][]) => Math.max(...points.map(([x, y]) => Math.hypot(x, y)));
+
+  it('follows only the part of a circle that an arc draws', () => {
+    // A door swing: a quarter circle hinged at one corner of the symbol, far from its center.
+    const swing = { x: -0.38, y: -0.34, radius: 0.72, start: 0, delta: 90 };
+    expect(reach(arcPoints(swing))).toBeCloseTo(Math.hypot(0.38, 0.38));
+    expect(reach(arcPoints({ x: 0, y: 0, radius: 0.5, start: 0, delta: 360 }))).toBeCloseTo(0.5);
+    expect(arcPoints({ x: 1, y: 0, radius: 1, start: 180, delta: -90 }).at(-1)).toEqual([expect.closeTo(1), expect.closeTo(1)]);
+  });
+
+  it('boxes text from its lower left corner, each letter a little narrower than it is tall', () => {
+    expect(textCorners({ x: -0.445, y: -0.5, height: 1, text: 'E', angle: 0 })).toEqual([
+      [-0.445, -0.5],
+      [expect.closeTo(0.445), -0.5],
+      [expect.closeTo(0.445), 0.5],
+      [-0.445, 0.5],
+    ]);
+    // Turned a quarter turn, the box stands up from the same corner.
+    expect(textCorners({ x: 0, y: 0, height: 1, text: 'AB', angle: 90 })[2]).toEqual([expect.closeTo(-1), expect.closeTo(1.78)]);
   });
 });

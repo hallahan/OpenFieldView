@@ -2,10 +2,11 @@
 // walk through it with pictures (/docs/getting-started). Written for the
 // crew and the office, not for developers: the README has the rest.
 
-import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { COMING_SOON } from './formats';
 import { Icon } from './icons';
+import { useHashScroll, useTitle } from './pagehooks';
 
 /** A picture from the walk-through, with what it shows. */
 function Shot({ src, alt, wide = false }: { src: string; alt: string; wide?: boolean }) {
@@ -18,26 +19,6 @@ function Shot({ src, alt, wide = false }: { src: string; alt: string; wide?: boo
 
 /** A key on the keyboard or a word to type. */
 const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
-
-/** The tab's title while the page is open, and the site's again after. */
-function useTitle(title: string) {
-  useEffect(() => {
-    const before = document.title;
-    document.title = title;
-    return () => {
-      document.title = before;
-    };
-  }, [title]);
-}
-
-/** Scroll to the section the address names, once the page has drawn. */
-function useHashScroll() {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-  }, [hash]);
-}
 
 interface Section {
   id: string;
@@ -380,6 +361,14 @@ const SECTIONS: Section[] = [
           Add a Trimble feature library (<code>.fxl</code>) under <strong>Layers › Linework › Feature library</strong> to use its own control codes and draw each
           feature as it defines it: colors, dashes, guardrail posts and fence crosses, symbols, fills and offset lines. A library is kept on the device, and a job
           that names the library it was coded with picks it up by itself. The site's admin can also share libraries with everyone; they're listed as "(shared)".
+        </p>
+        <h3 id="open-feature-library">The Open Feature Library</h3>
+        <p>
+          One library needs no adding: the <Link to="/docs/feature-library">Open Feature Library</Link> comes with OpenFieldView, listed as "(built in)". It is a
+          free library of 360 codes for boundary and public land surveys, topo, highways, site plans, utilities, streams, mining and construction, and it is
+          yours to load on a data collector, change and pass on. <Link to="/docs/feature-library">Its reference</Link> shows every code with its symbol or line
+          style, what it asks at the shot and where to hold the rod, and lists the{' '}
+          <Link to="/docs/feature-library#others">feature libraries other agencies publish</Link>.
         </p>
         <h3 id="line-direction">Which way a line runs</h3>
         <p>

@@ -67,6 +67,44 @@ describe('groundCode', () => {
   });
 });
 
+describe('groundCode with the Open Feature Library', () => {
+  // It asks for Surface and Use elevation where Caltrans libraries ask for DTM_Type and IgnoreElev.
+  const open = parseFxl(readFileSync(resolve(__dirname, '../public/libraries/Open Feature Library.fxl'), 'utf8'), 'Open Feature Library.fxl');
+  const shot = (code: string, attributes: Record<string, string>) => ({ ...one({ name: '1', code, e: 0, n: 0, z: 0 }), features: [{ name: code, attributes }] }) as JxlPoint;
+
+  it('reads Surface and Use elevation', () => {
+    expect(groundCode(shot('EP', { Surface: 'Ground' }), 'EP', open)).toBe(true);
+    expect(groundCode(shot('EP', { Surface: 'Deck' }), 'EP', open)).toBe(false);
+    expect(groundCode(shot('EP', { Surface: 'Ground under' }), 'EP', open)).toBe(false);
+    expect(groundCode(shot('EP', { Surface: 'Ground', 'Use elevation': 'No' }), 'EP', open)).toBe(false);
+    expect(groundCode(shot('EP', { Surface: 'Ground', 'Use elevation': 'Yes' }), 'EP', open)).toBe(true);
+  });
+
+  it('falls back on what the library picks for each code', () => {
+    // Edge of pavement is ground unless the crew says otherwise; a found monument and a fire hydrant are not.
+    expect(groundCode(shot('EP', {}), 'EP', open)).toBe(true);
+    expect(groundCode(shot('EP12', {}), 'EP12', open)).toBe(true);
+    expect(groundCode(shot('FND', {}), 'FND', open)).toBe(false);
+    expect(groundCode(shot('FH', {}), 'FH', open)).toBe(false);
+    expect(groundCode(shot('BDK', {}), 'BDK', open)).toBe(false);
+  });
+
+  it('builds a surface from a job coded with it', () => {
+    const pts = points([
+      { name: '1', code: 'TOE BL', e: 0, n: 0, z: 10 },
+      { name: '2', code: 'TOE', e: 10, n: 0, z: 10.2 },
+      { name: '3', code: 'TOE EL', e: 20, n: 0, z: 10.4 },
+      { name: '4', code: 'GND', e: 10, n: 10, z: 11 },
+      { name: '5', code: 'FH', e: 12, n: 8, z: 13 },
+      { name: '6', code: 'CP', e: 5, n: 5, z: 10.5 },
+    ]);
+    const input = dtmInput(pts, buildLinework(pts, open).figures, open);
+    expect(input.basis).toBe('library');
+    expect(input.pointOf.map((i) => pts[i].name)).toEqual(['1', '2', '3', '4']);
+    expect(input.lines.map((l) => l.nodes)).toEqual([[0, 1, 2]]);
+  });
+});
+
 describe('dtmInput', () => {
   const site: Shot[] = [
     { name: '1', code: 'PCC BL', e: 0, n: 0, z: 10 },

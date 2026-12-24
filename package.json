@@ -11,6 +11,7 @@
     "preview": "npm run build && wrangler dev",
     "server": "node server/start.mjs",
     "test": "vitest run",
+    "feature-library": "node scripts/feature-library.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

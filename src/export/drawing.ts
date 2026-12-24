@@ -5,7 +5,7 @@
 // paper space layout: a viewport onto the model at the plot scale, turned as
 // the PDF plan is turned, inside the same border and title strip.
 
-import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
+import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Stroke } from '../fxl';
 import { draftMarks, isShape, LINETYPES, shapeParts, type LineLook, type Mark, type PointLook } from './drafting';
 import { Dxf, type Cad, type CadSpace, type Look, type Rgb255 } from './dxf';
 import type { Font, Rgb, TextOptions } from './pdf';
@@ -366,9 +366,10 @@ function reachOf(s: Stroke, library: FeatureLibrary, depth = 0): number {
     case 'line':
       return Math.max(0, ...s.points.map(([x, y]) => Math.hypot(x, y)));
     case 'arc':
-      return Math.hypot(s.x, s.y) + s.radius;
+      // Only as far as the part of the circle that is drawn.
+      return Math.max(...arcPoints(s).map(([x, y]) => Math.hypot(x, y)));
     case 'text':
-      return Math.hypot(s.x, s.y) + s.height * Math.max(1, s.text.length * 0.7);
+      return Math.max(...textCorners(s).map(([x, y]) => Math.hypot(x, y)));
     case 'symbol': {
       const symbol = library.symbols.get(s.name);
       if (!symbol || depth > 2) return Math.hypot(s.x, s.y);

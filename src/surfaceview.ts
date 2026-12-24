@@ -164,7 +164,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
       $('#dtm-status').textContent =
         empty && empty.vertices.length
           ? 'Too few ground shots for a surface.'
-          : 'No ground shots in this job, so no surface. Shots coded with a feature the library puts in the surface (or that the crew recorded as DTM_Type Ground) make one.';
+          : 'No ground shots in this job, so no surface. Shots coded with a feature the library puts in the surface (or that the crew recorded as ground) make one.';
       $('#dtm-crossings').innerHTML = '';
       return;
     }
@@ -173,7 +173,7 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     const u = job.unit.label;
     const n = (v: number) => `${Number(v.toFixed(2))}`;
     const why = {
-      attributes: 'The shots the crew recorded as DTM_Type Ground',
+      attributes: 'The shots the crew recorded as ground',
       library: `The shots whose feature ${esc(job.library?.name ?? 'the library')} puts in the surface`,
       all: 'With no feature library, every coded shot except control and checks',
     }[input.basis];

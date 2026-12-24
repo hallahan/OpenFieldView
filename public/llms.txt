@@ -67,5 +67,6 @@ This file is for AI assistants. There are three ways to work with a field book f
 
 - [Use with AI](https://openfieldview.org/ai): setup steps for people
 - [Docs](https://openfieldview.org/docs): what every part of the app does, written for the crew and the office; [Getting Started](https://openfieldview.org/docs/getting-started) walks through it in eleven steps
+- [Open Feature Library](https://openfieldview.org/docs/feature-library): the free feature library that comes with OpenFieldView, 360 survey codes with their symbols, line styles and attributes; the file is at https://openfieldview.org/libraries/Open%20Feature%20Library.fxl
 - [Source code](https://github.com/hallahan/OpenFieldView): open source, Apache 2.0
 - [README](https://raw.githubusercontent.com/hallahan/OpenFieldView/main/README.md): every feature described, as plain text

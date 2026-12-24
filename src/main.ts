@@ -8,7 +8,7 @@ import proj4 from 'proj4';
 import { applyPlaneAdjustment, currentEpoch, nad83ToWgs84, NAD83_TO_ITRF2020, removePlaneAdjustment, type Helmert, type PlaneAdjustment } from './datum';
 import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type FeatureLibrary } from './fxl';
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
-import { findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
+import { builtInText, findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
 import { initLineMap, LINE_LAYERS } from './linemap';
 import { initObservationLines, observationFeatures, OBSERVATION_LAYERS } from './observations';
 import { initExport } from './export/ui';
@@ -1834,8 +1834,8 @@ window.addEventListener('drop', (e) => {
 
 // ---------------------------------------------------------------- feature library
 
-// Libraries are kept on the device, or shared with everyone by the site's
-// admin (sharedlibraries.ts); the one in use is remembered by name.
+// Libraries are kept on the device, shared with everyone by the site's admin,
+// or built in (sharedlibraries.ts); the one in use is remembered by name.
 let storedLibraries: string[] = [];
 let sharedLibraries: SharedLibrary[] = [];
 let libraryNote = '';
@@ -1856,13 +1856,13 @@ function useLibrary(lib: FeatureLibrary | undefined, note = '') {
   renderLibrary();
 }
 
-/** Use a library by name: the copy on this device, or else the one the site shares. */
+/** Use a library by name: the copy on this device, or else the one the site shares or the one built in. */
 async function activateLibrary(name: string, note = ''): Promise<boolean> {
   const found = findLibrary(name, storedLibraries, sharedLibraries);
   if (!found) return false;
   let text: string | undefined;
   try {
-    text = found.shared ? await sharedText(found.shared) : (await getLibrary(found.name))?.text;
+    text = found.shared ? await sharedText(found.shared) : found.builtIn ? await builtInText() : (await getLibrary(found.name))?.text;
   } catch (e) {
     // The site's copy didn't arrive. Leave things as they were, so it's tried again next time.
     libraryNote = (e as Error).message;
@@ -1893,7 +1893,7 @@ async function addLibrary(text: string, fileName: string) {
   useLibrary(lib, kept ? '' : "This browser won't keep it, so add it again next time.");
 }
 
-/** Switch to the library a job was coded with, if it's on the device or shared by the site. */
+/** Switch to the library a job was coded with, if it's on the device, shared by the site or built in. */
 async function matchJobLibrary(jxl: string) {
   const wanted = jobLibraryName(jxl);
   if (!wanted || library?.name.toLowerCase() === wanted.toLowerCase()) return;
@@ -1910,7 +1910,7 @@ function renderLibrary() {
   const choices = libraryChoices(storedLibraries, sharedLibraries, library?.name);
   select.innerHTML =
     `<option value="">None (default control codes)</option>` +
-    choices.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}${c.shared ? ' (shared)' : ''}</option>`).join('');
+    choices.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}${c.shared ? ' (shared)' : c.builtIn ? ' (built in)' : ''}</option>`).join('');
   select.value = choices.find((c) => c.name.toLowerCase() === library?.name.toLowerCase())?.name ?? '';
   const status = $('#fxl-status');
   const parts: string[] = [];
@@ -1918,7 +1918,9 @@ function renderLibrary() {
     const n = (kind: string) => [...library!.features.values()].filter((f) => f.kind === kind).length;
     const counts = [`${n('line')} line`, `${n('polygon')} polygon`, `${n('point')} point`].filter((c) => !c.startsWith('0 '));
     parts.push(`${library.features.size} feature codes (${counts.join(', ')}).`);
-    if (findLibrary(library.name, storedLibraries, sharedLibraries)?.shared) parts.push('Shared by this site with everyone who opens a job here.');
+    const found = findLibrary(library.name, storedLibraries, sharedLibraries);
+    if (found?.shared) parts.push('Shared by this site with everyone who opens a job here.');
+    if (found?.builtIn) parts.push('Comes with OpenFieldView. <a href="/docs/feature-library" target="_blank" rel="noopener">See its codes</a>, or download it for your data collector.');
   } else {
     parts.push(`Lines are joined using the Caltrans control codes ${DEFAULT_CONTROLS.map((c) => c.code).join(', ')}.`);
   }

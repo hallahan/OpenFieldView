@@ -5,7 +5,7 @@
 // dash array, and ticks, crosses and text become a repeating line-pattern
 // image laid over it. Point symbols become icons.
 
-import type { FeatureLibrary, LineStyle, Stroke } from './fxl';
+import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Stroke } from './fxl';
 
 /** Screen pixels per paper millimeter (96 dpi). */
 export const PX_PER_MM = 96 / 25.4;
@@ -13,6 +13,13 @@ export const PX_PER_MM = 96 / 25.4;
 export const LINE_WIDTH = 2;
 /** Size of point symbols, in CSS pixels. */
 export const SYMBOL_SIZE = 22;
+/**
+ * A library gives the height of text as the height of its capital letters,
+ * which are about this share of a monospace font's size. Sized this way a
+ * letter is also about as wide as Trimble draws it (0.9 of its height), so a
+ * letter centered in a symbol or a gap in a line stays centered.
+ */
+const CAP_HEIGHT = 0.7;
 
 /**
  * Pixels per pattern unit, rounded so one repeat is a whole number of pixels
@@ -154,7 +161,7 @@ function draw(ctx: CanvasRenderingContext2D, library: FeatureLibrary, s: Stroke,
       ctx.rotate((s.angle * Math.PI) / 180);
       // Text is drawn upright and sized in pixels: undo the unit scale and y flip.
       ctx.scale(1 / unit, -1 / unit);
-      ctx.font = `600 ${Math.max(6, s.height * unit)}px ui-monospace, monospace`;
+      ctx.font = `600 ${Math.max(6, (s.height / CAP_HEIGHT) * unit)}px ui-monospace, monospace`;
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(s.text, 0, 0);
       ctx.restore();
@@ -186,9 +193,10 @@ function extent(library: FeatureLibrary, s: Stroke, across = true, depth = 0): n
     case 'line':
       return Math.max(0, ...s.points.map(([x, y]) => at(x, y)));
     case 'arc':
-      return at(s.x, s.y) + s.radius;
+      // Only as far as the part of the circle that is drawn.
+      return Math.max(...arcPoints(s).map(([x, y]) => at(x, y)));
     case 'text':
-      return at(s.x, s.y) + s.height * (across ? 1 : Math.max(1, s.text.length * 0.7));
+      return Math.max(...textCorners(s).map(([x, y]) => at(x, y)));
     case 'symbol': {
       const symbol = library.symbols.get(s.name);
       if (!symbol || depth > 2) return at(s.x, s.y);

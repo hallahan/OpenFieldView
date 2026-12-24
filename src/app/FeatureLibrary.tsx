@@ -1,0 +1,543 @@
+// The Open Feature Library's reference (/docs/feature-library): every code
+// with its symbol or line style drawn, what it asks at the shot, and where to
+// hold the rod. It is drawn from the same source the .fxl file is written
+// from (src/ofl), so the page and the file cannot drift apart.
+
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { attributesOf, FILE_NAME, FILE_URL, OPEN_FEATURE_LIBRARY as LIB, type AttrSrc, type FeatureSrc } from '../ofl';
+import { GUIDES, OTHER_LIBRARIES } from '../ofl/guides';
+import { drawLineStyle, drawSymbol, type Drawing } from '../ofl/preview';
+import { GITHUB, Icon } from './icons';
+import { useHashScroll, useTitle } from './pagehooks';
+
+const LAYER = new Map(LIB.layers.map((l) => [l.name, l]));
+const STYLE = new Map(LIB.lineStyles.map((s) => [s.name, s]));
+const SYMBOL = new Map(LIB.symbols.map((s) => [s.name, s]));
+const FEATURE = new Map(LIB.features.map((f) => [f.code, f]));
+const categoryOf = (f: FeatureSrc) => LAYER.get(f.layer)!.category;
+const colorOf = (f: FeatureSrc) => `#${LAYER.get(f.layer)!.color}`;
+
+const KINDS = [
+  { id: 'all', label: 'All' },
+  { id: 'point', label: 'Points' },
+  { id: 'line', label: 'Lines' },
+  { id: 'area', label: 'Areas' },
+] as const;
+type KindFilter = (typeof KINDS)[number]['id'];
+const KIND_NAME = { point: 'Point', line: 'Line', area: 'Area' } as const;
+const count = (kind: FeatureSrc['kind']) => LIB.features.filter((f) => f.kind === kind).length;
+
+/** Everything a search can match in a code, lower case. */
+const HAYSTACK = new Map(
+  LIB.features.map((f) => [
+    f.code,
+    [f.code, f.name, f.note, f.layer, categoryOf(f), f.style, ...f.attrs.flatMap((a) => [a.name, a.about, ...(a.type === 'list' ? a.items : [])])].join('\n').toLowerCase(),
+  ]),
+);
+
+/** Screen pixels per paper millimeter. */
+const PX_PER_MM = 96 / 25.4;
+/** Line styles are drawn at least this much larger than they plot, so their marks can be told apart. */
+const MAGNIFY = 1.75;
+
+function Strokes({ drawing }: { drawing: Drawing }) {
+  return (
+    <>
+      <path d={drawing.path} />
+      {drawing.letters.map((l, i) => (
+        <text key={i} x={l.x} y={l.y} fontSize={l.size} textLength={l.width} lengthAdjust="spacingAndGlyphs">
+          {l.text}
+        </text>
+      ))}
+    </>
+  );
+}
+
+/** A point symbol, drawn in its layer's color on a dark tile the way a data collector shows it. */
+const SymbolPicture = memo(function SymbolPicture({ name, color, size = 48 }: { name: string; color: string; size?: number }) {
+  const symbol = SYMBOL.get(name);
+  if (!symbol) return null;
+  return (
+    <svg className="ofl-pic" width={size} height={size} viewBox="-0.68 -0.68 1.36 1.36" role="img" aria-label={`${name} symbol`} style={{ color }}>
+      <Strokes drawing={drawSymbol(symbol)} />
+    </svg>
+  );
+});
+
+/** A stretch of a line style, a little larger than it plots. With `fill`, the edge of an area. */
+const LinePicture = memo(function LinePicture({ name, color, scale = 1, width = 150, height = 48, fill = false }: { name: string; color: string; scale?: number; width?: number; height?: number; fill?: boolean }) {
+  const style = STYLE.get(name);
+  if (!style) return null;
+  const unit = PX_PER_MM * Math.max(scale, MAGNIFY);
+  const [long, tall] = [width / unit, height / unit];
+  return (
+    <svg className="ofl-pic" width={width} height={height} viewBox={`0 ${-tall / 2} ${long} ${tall}`} role="img" aria-label={`${name} line style`} style={{ color }}>
+      {fill && <rect className="ofl-fill" x={0} y={0} width={long} height={tall / 2} />}
+      <Strokes drawing={drawLineStyle(style, long)} />
+    </svg>
+  );
+});
+
+function Choices({ a }: { a: AttrSrc }) {
+  switch (a.type) {
+    case 'list':
+      return (
+        <span className="ofl-items">
+          {a.items.map((item, i) => (
+            <span key={item} className={i === a.pick ? 'pick' : undefined} title={i === a.pick ? 'Picked unless you change it' : undefined}>
+              {item}
+            </span>
+          ))}
+        </span>
+      );
+    case 'text':
+      return <span className="ofl-type">Text, up to {a.max} characters</span>;
+    case 'number':
+      return <span className="ofl-type">A number{a.decimals ? `, to ${a.decimals} decimal ${a.decimals === 1 ? 'place' : 'places'}` : ''}</span>;
+    case 'count':
+      return <span className="ofl-type">A whole number</span>;
+    case 'photo':
+      return <span className="ofl-type">A photo from the controller’s camera</span>;
+  }
+}
+
+function AttributeTable({ attrs }: { attrs: AttrSrc[] }) {
+  return (
+    <table className="doc-table compact ofl-attrs">
+      <tbody>
+        {attrs.map((a) => (
+          <tr key={a.name}>
+            <td>
+              <strong>{a.name}</strong>
+              {'required' in a && a.required && <em>must be filled in</em>}
+            </td>
+            <td>
+              {a.about}
+              <Choices a={a} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const CodeRow = memo(function CodeRow({ f, open, target, toggle }: { f: FeatureSrc; open: boolean; target: boolean; toggle: (code: string) => void }) {
+  const color = colorOf(f);
+  return (
+    <li id={`code-${f.code}`} className={target ? 'ofl-code is-target' : 'ofl-code'}>
+      <div className="ofl-code-pic">
+        {f.kind === 'point' ? <SymbolPicture name={f.style} color={color} /> : <LinePicture name={f.style} color={color} scale={f.scale} fill={f.kind === 'area'} />}
+      </div>
+      <div className="ofl-code-main">
+        <h4>
+          <code>{f.code}</code>
+          <span>{f.name}</span>
+          <small className={`ofl-kind ${f.kind}`}>{KIND_NAME[f.kind]}</small>
+        </h4>
+        <p>{f.note}</p>
+        <p className="ofl-meta">
+          <i className="ofl-dot" style={{ background: color }} />
+          {f.layer} layer · {f.kind === 'point' ? `${f.style} symbol` : /\bline$/.test(f.style) ? `${f.style} style` : `${f.style} line style`} · {f.surface === 'None' ? 'not in the surface' : `surface: ${f.surface}`}
+        </p>
+        <button type="button" className="ofl-more" aria-expanded={open} onClick={() => toggle(f.code)}>
+          {open ? 'Hide' : 'Show'} what it asks{f.attrs.length ? ` (${f.attrs.length} of its own)` : ''}
+        </button>
+        {open && (
+          <>
+            {f.attrs.length > 0 && <AttributeTable attrs={f.attrs} />}
+            <p className="ofl-meta">
+              {f.attrs.length ? 'And' : 'Only'} what every shot asks: <strong>Surface</strong> ({f.surface} here unless you change it), <strong>Note</strong>, <strong>Photo</strong> and{' '}
+              <strong>Use elevation</strong>.
+            </p>
+          </>
+        )}
+      </div>
+    </li>
+  );
+});
+
+/** A code as a small link that jumps to it in the list. */
+function CodeChip({ code, go }: { code: string; go: (code: string) => void }) {
+  const f = FEATURE.get(code);
+  if (!f) return null;
+  return (
+    <a
+      className="ofl-chip"
+      href={`#code-${code}`}
+      onClick={(e) => {
+        e.preventDefault();
+        go(code);
+      }}
+    >
+      <code>{code}</code> {f.name}
+    </a>
+  );
+}
+
+const SECTIONS = [
+  { id: 'get', icon: 'collector', title: 'Get the library' },
+  { id: 'coding', icon: 'draw', title: 'How a code works' },
+  { id: 'every-shot', icon: 'surface', title: 'Asked at every shot' },
+  { id: 'work', icon: 'books', title: 'By kind of work' },
+  { id: 'codes', icon: 'search', title: 'Every code' },
+  { id: 'drawings', icon: 'points', title: 'Symbols and line styles' },
+  { id: 'others', icon: 'link', title: 'Other public libraries' },
+  { id: 'yours', icon: 'file', title: 'Make it your own' },
+];
+
+export function FeatureLibrary() {
+  useHashScroll();
+  useTitle('Open Feature Library · OpenFieldView');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [kind, setKind] = useState<KindFilter>('all');
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // The code a link asked for, and a tick so asking for it twice scrolls twice.
+  const [target, setTarget] = useState<{ code: string; tick: number } | undefined>();
+  const wanted = useDeferredValue(query).trim().toLowerCase();
+
+  const toggle = useCallback((code: string) => {
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(code)) next.add(code);
+      return next;
+    });
+  }, []);
+
+  /** Clear the filters, open the code and bring it into view. */
+  const go = useCallback((code: string) => {
+    if (!FEATURE.has(code)) return;
+    setQuery('');
+    setCategory('');
+    setKind('all');
+    setOpen((was) => new Set(was).add(code));
+    setTarget((was) => ({ code, tick: (was?.tick ?? 0) + 1 }));
+    history.replaceState(null, '', `#code-${code}`);
+  }, []);
+
+  // An address that names a code, such as /docs/feature-library#code-FND.
+  useEffect(() => {
+    const named = decodeURIComponent(location.hash).match(/^#code-(\w+)$/)?.[1].toUpperCase();
+    if (named) go(named);
+  }, [go]);
+  useEffect(() => {
+    if (target) document.getElementById(`code-${target.code}`)?.scrollIntoView();
+  }, [target]);
+
+  const shown = useMemo(() => {
+    const words = wanted.split(/\s+/).filter(Boolean);
+    return LIB.features.filter((f) => (kind === 'all' || f.kind === kind) && (!category || categoryOf(f) === category) && words.every((w) => HAYSTACK.get(f.code)!.includes(w)));
+  }, [wanted, category, kind]);
+  const groups = useMemo(() => LIB.categories.map((c) => ({ ...c, features: shown.filter((f) => categoryOf(f) === c.name) })).filter((g) => g.features.length), [shown]);
+  const usedBy = useMemo(() => {
+    const out = new Map<string, string[]>();
+    for (const f of LIB.features) out.set(`${f.kind === 'point' ? 'symbol' : 'style'}:${f.style}`, [...(out.get(`${f.kind === 'point' ? 'symbol' : 'style'}:${f.style}`) ?? []), f.code]);
+    return out;
+  }, []);
+  const codesFor = (key: string) => {
+    const codes = usedBy.get(key) ?? [];
+    return (
+      <>
+        {codes.slice(0, 6).map((code) => (
+          <a
+            key={code}
+            href={`#code-${code}`}
+            onClick={(e) => {
+              e.preventDefault();
+              go(code);
+            }}
+          >
+            {code}
+          </a>
+        ))}
+        {codes.length > 6 && <span>and {codes.length - 6} more</span>}
+      </>
+    );
+  };
+
+  return (
+    <div className="docs ofl">
+      <nav className="docs-toc" aria-label="On this page">
+        <a className="toc-tour" href={FILE_URL} download={FILE_NAME}>
+          <Icon name="collector" />
+          Download the library
+        </a>
+        <ul>
+          {SECTIONS.map((s) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`}>
+                <Icon name={s.icon} />
+                {s.title}
+              </a>
+            </li>
+          ))}
+          <li>
+            <Link to="/docs">
+              <Icon name="docs" />
+              All the docs
+            </Link>
+          </li>
+        </ul>
+      </nav>
+      <article className="docs-body">
+        <h1>Open Feature Library</h1>
+        <p className="lede">
+          A free feature library for land surveying: {LIB.features.length} codes for boundary and public land surveys, topo, highways, site plans, utilities, streams
+          and wetlands, mining and construction. Load it on a Trimble data collector, change it, pass it on.
+        </p>
+        <ul className="ofl-facts">
+          <li>
+            <strong>{count('point')}</strong> points
+          </li>
+          <li>
+            <strong>{count('line')}</strong> lines
+          </li>
+          <li>
+            <strong>{count('area')}</strong> areas
+          </li>
+          <li>
+            <strong>{LIB.controls.length}</strong> control codes
+          </li>
+          <li>
+            <strong>{LIB.symbols.length}</strong> symbols
+          </li>
+          <li>
+            <strong>{LIB.lineStyles.length}</strong> line styles
+          </li>
+        </ul>
+
+        <section id="get">
+          <h2>
+            <Icon name="collector" />
+            Get the library
+          </h2>
+          <p>
+            <a className="btn primary big" href={FILE_URL} download={FILE_NAME}>
+              <Icon name="collector" />
+              Download {FILE_NAME}
+            </a>
+          </p>
+          <p className="muted small">
+            Version {LIB.version}, a Trimble feature library (.fxl). Free under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>: use it
+            on any job, change it and share it, with no permission to ask for.
+          </p>
+          <ul>
+            <li>
+              <strong>Trimble Access:</strong> copy the file into the <em>Trimble Data › System Files</em> folder on the controller, then pick it as the{' '}
+              <strong>Feature library</strong> in the job’s properties. Switch on <strong>Use attributes of base code</strong> so that a numbered line such as{' '}
+              <kbd>EP2</kbd> asks what <kbd>EP</kbd> asks.
+            </li>
+            <li>
+              <strong>Trimble Business Center:</strong> pick the same file as the project’s feature definition library and process the feature codes. Feature
+              Definition Manager opens it to change codes, layers and styles.
+            </li>
+            <li>
+              <strong>OpenFieldView:</strong> nothing to do. The library is built in: a job coded with it is drawn with its colors, line styles and symbols as soon as
+              it opens, and it is always in the list under <strong>Layers › Linework › Feature library</strong>.
+            </li>
+          </ul>
+        </section>
+
+        <section id="coding">
+          <h2>
+            <Icon name="draw" />
+            How a code works
+          </h2>
+          <p>
+            A code is a few capital letters. A <strong>point</strong> code draws a symbol at the shot. A <strong>line</strong> code joins its shots in the order they
+            were taken, and an <strong>area</strong> code closes them into a filled shape. Put a number after a line code to run several at once: <kbd>EP1</kbd> and{' '}
+            <kbd>EP2</kbd> are two edges of pavement that never join each other. A shot can carry more than one code, with a space between:{' '}
+            <kbd>EP1 TC2</kbd>.
+          </p>
+          <p>A control code after the feature code shapes the line. No feature code ends in a number or is spelled like a control code, so the two are never mixed up.</p>
+          <table className="doc-table compact">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>What it does</th>
+                <th>Keyed in as</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LIB.controls.map((c) => (
+                <tr key={c.code}>
+                  <td>
+                    <kbd>{c.code}</kbd> {c.name}
+                  </td>
+                  <td>{c.note}</td>
+                  <td>
+                    <kbd>{c.example}</kbd>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section id="every-shot">
+          <h2>
+            <Icon name="surface" />
+            Asked at every shot
+          </h2>
+          <p>Four things are asked whatever the code, so the office never has to guess. Each code comes with the answers that usually fit, ready to accept.</p>
+          <AttributeTable attrs={attributesOf(FEATURE.get('GND')!).filter((a) => ['Surface', 'Note', 'Photo', 'Use elevation'].includes(a.name))} />
+          <p>
+            <strong>Surface</strong> is what keeps a terrain model honest. Only <em>Ground</em> shots build it. A bridge deck, the soffit over a road and the ground
+            under a structure are each kept apart, so the model does not climb onto the bridge. OpenFieldView’s <strong>Make a surface</strong> follows it, and so
+            does <strong>Use elevation</strong> for a shot whose height is not to be trusted.
+          </p>
+        </section>
+
+        <section id="work">
+          <h2>
+            <Icon name="books" />
+            By kind of work
+          </h2>
+          <p>Where to start for the job in front of you. Press a code to see what it asks.</p>
+          {GUIDES.map((g) => (
+            <details key={g.id} id={`work-${g.id}`} className="ofl-guide">
+              <summary>
+                {g.title}
+                <small>{new Set(g.groups.flatMap((x) => x.codes)).size} codes</small>
+              </summary>
+              <p>{g.about}</p>
+              {g.groups.map((group) => (
+                <div key={group.title} className="ofl-chips">
+                  <strong>{group.title}</strong>
+                  {group.codes.map((code) => (
+                    <CodeChip key={code} code={code} go={go} />
+                  ))}
+                </div>
+              ))}
+            </details>
+          ))}
+        </section>
+
+        <section id="codes">
+          <h2>
+            <Icon name="search" />
+            Every code
+          </h2>
+          <div className="ofl-tools">
+            <label className="search">
+              <Icon name="search" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search codes, names and choices: rebar, curb, bearing tree" aria-label="Search the codes" />
+            </label>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+              <option value="">All categories</option>
+              {LIB.categories.map((c) => (
+                <option key={c.name}>{c.name}</option>
+              ))}
+            </select>
+            <div className="ofl-kinds" role="group" aria-label="Kind of feature">
+              {KINDS.map((k) => (
+                <button key={k.id} type="button" className={kind === k.id ? 'on' : undefined} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="ofl-count" aria-live="polite">
+            {shown.length === LIB.features.length ? `All ${shown.length} codes` : `${shown.length} of ${LIB.features.length} codes`}
+          </p>
+          {!groups.length && <p className="none">No code matches. Try fewer words, or another category.</p>}
+          {groups.map((g) => (
+            <div key={g.name} className="ofl-group">
+              <h3 id={`category-${g.name.toLowerCase()}`}>
+                {g.name} <small>{g.features.length}</small>
+              </h3>
+              <p className="muted">{g.about}</p>
+              <ul className="ofl-list">
+                {g.features.map((f) => (
+                  <CodeRow key={f.code} f={f} open={open.has(f.code)} target={target?.code === f.code} toggle={toggle} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+
+        <section id="drawings">
+          <h2>
+            <Icon name="points" />
+            Symbols and line styles
+          </h2>
+          <p>
+            Every symbol and line style in the library was drawn for it from scratch, with a few lines and arcs each so they stay readable at the size of a shot on a
+            controller. They take the color of the layer a code is on; here they are in white.
+          </p>
+          <h3>{LIB.symbols.length} point symbols</h3>
+          <ul className="ofl-symbols">
+            {LIB.symbols.map((s) => (
+              <li key={s.name}>
+                <SymbolPicture name={s.name} color="#f4f1e8" size={56} />
+                <span>{s.name}</span>
+                <small>{codesFor(`symbol:${s.name}`)}</small>
+              </li>
+            ))}
+          </ul>
+          <h3>{LIB.lineStyles.length} line styles</h3>
+          <ul className="ofl-styles">
+            {LIB.lineStyles.map((s) => (
+              <li key={s.name}>
+                <LinePicture name={s.name} color="#f4f1e8" width={200} height={40} scale={s.marks.some((m) => m.kind === 'text') ? 2 : 1} />
+                <span>{s.name}</span>
+                <small>{codesFor(`style:${s.name}`)}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="others">
+          <h2>
+            <Icon name="link" />
+            Other public libraries
+          </h2>
+          <p>
+            Several agencies publish the feature libraries their own crews use. They are worth reading beside this one, and each helped show what a complete library
+            has to cover. They belong to the organizations that publish them, so they are linked here and not copied: get each from its source, under its
+            publisher’s terms. A library you download can be added to OpenFieldView under <strong>Layers › Linework › Feature library</strong>.
+          </p>
+          <table className="doc-table">
+            <thead>
+              <tr>
+                <th>Library</th>
+                <th>What it is</th>
+              </tr>
+            </thead>
+            <tbody>
+              {OTHER_LIBRARIES.map((l) => (
+                <tr key={l.name}>
+                  <td>
+                    <a href={l.page}>{l.name}</a>
+                    <br />
+                    <span className="muted small">{l.by}</span>
+                  </td>
+                  <td>
+                    {l.note} {l.file && <a href={l.file}>The file itself</a>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section id="yours">
+          <h2>
+            <Icon name="file" />
+            Make it your own
+          </h2>
+          <p>
+            The library is free under the Apache License 2.0, the same as OpenFieldView. Rename codes to the ones your crews already key in, drop what you never
+            shoot, add your agency’s asset numbers. Open the file in Feature Definition Manager to change it there, or change its source and write the file again:
+            the codes are plain text in <a href={`${GITHUB}/tree/main/src/ofl`}>src/ofl</a>, and <code>npm run feature-library</code> writes the .fxl.
+          </p>
+          <p>
+            Found a feature it cannot code, or a choice a list is missing? <a href={`${GITHUB}/issues`}>Open an issue on GitHub</a>.
+          </p>
+        </section>
+      </article>
+    </div>
+  );
+}

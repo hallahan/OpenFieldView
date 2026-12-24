@@ -7,3 +7,9 @@
 # published, but a rebuild keeps the same names, so a day rather than for good.
 /geoid/*
   Cache-Control: public, max-age=86400
+
+# The Open Feature Library, written by scripts/feature-library.mjs. It is XML,
+# and it changes only with a new version of the app.
+/libraries/*
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=3600

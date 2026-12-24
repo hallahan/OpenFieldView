@@ -164,6 +164,35 @@ export function parseFxl(source: string, fileName = ''): FeatureLibrary {
   return library;
 }
 
+/**
+ * Points along an arc stroke, its ends included, close enough together to
+ * tell how far the part that is drawn reaches. An arc is often a small piece
+ * of a circle whose center is well off to one side.
+ */
+export function arcPoints(arc: { x: number; y: number; radius: number; start: number; delta: number }): [number, number][] {
+  const steps = Math.max(2, Math.ceil(Math.abs(arc.delta) / 10));
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const a = ((arc.start + (arc.delta * i) / steps) * Math.PI) / 180;
+    return [arc.x + arc.radius * Math.cos(a), arc.y + arc.radius * Math.sin(a)];
+  });
+}
+
+/** How wide Trimble draws one letter of a symbol or line style, as a share of the text's height. */
+export const TEXT_ADVANCE = 0.89;
+
+/** The corners of the box a text stroke fills. Text is placed by its lower left corner and may be turned. */
+export function textCorners(t: { x: number; y: number; height: number; text: string; angle: number }): [number, number][] {
+  const width = TEXT_ADVANCE * t.height * t.text.length;
+  const a = (t.angle * Math.PI) / 180;
+  const corners = [
+    [0, 0],
+    [width, 0],
+    [width, t.height],
+    [0, t.height],
+  ];
+  return corners.map(([dx, dy]) => [t.x + dx * Math.cos(a) - dy * Math.sin(a), t.y + dx * Math.sin(a) + dy * Math.cos(a)]);
+}
+
 /** Look up a code, falling back to the code without a trailing string number (PCC1 → PCC). */
 export function lookupFeature(library: FeatureLibrary | undefined, code: string): FeatureDef | undefined {
   if (!library) return undefined;
