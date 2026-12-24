@@ -7,6 +7,7 @@ import { isFeet, layoutSheet, roundDown, trim, unitName, unitShort, type PlotSca
 import { CAPS, colorOf, draftMarks, isShape, shapeParts, type LineLook, type Mark, type MarkPart, type PointLook } from './drafting';
 import { Pdf, textWidth, type Font, type Page, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
+import { drawTitleBlock } from './titleblock';
 
 export { INCH, layoutSheet, plotScale, SHEETS, standardScales, type PlotScale, type Sheet, type SheetLayout, type SheetName, type SheetOptions } from './layout';
 
@@ -524,9 +525,10 @@ function labelPoint(pdf: Page, at: XY, reach: number, lines: { text: string; fon
   return false;
 }
 
-/** The border, the title strip, the scale bar and the north arrow. */
+/** The border, the title strip or title block, the scale bar and the north arrow. */
 export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }) {
   const { sheet, area, scale, rotation } = layout;
+  if (sheet.frame !== 'strip') return drawTitleBlock(pdf, plan, layout, options, labels, { north: drawNorth, bar: drawScaleBar });
   const [x0, y0, w] = [sheet.margin, sheet.margin, area.w];
   const strip = sheet.strip;
   pdf.stroke(BLACK, 0.5);

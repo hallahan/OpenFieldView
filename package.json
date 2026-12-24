@@ -12,6 +12,7 @@
     "server": "node server/start.mjs",
     "test": "vitest run",
     "feature-library": "node scripts/feature-library.mjs",
+    "cad-templates": "vite-node scripts/cad-templates.ts",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

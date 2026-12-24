@@ -6,7 +6,7 @@
 // every array with its items.
 
 import type { JsonSchema } from '../toolspec';
-import { COLOR_NAMES, CORNERS, LINETYPES, SHAPES } from './drafting';
+import { COLOR_NAMES, CORNERS, DRAFT_SHEETS, LINETYPES, SHAPES } from './drafting';
 
 const obj = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema => ({ type: 'object', properties, required, additionalProperties: false });
 const str = (description: string, more: JsonSchema = {}): JsonSchema => ({ type: 'string', description, ...more });
@@ -27,15 +27,29 @@ export function draftingSchema(): JsonSchema {
   const linetype = str('A line type.', { enum: Object.keys(LINETYPES) });
   const color = str(`A color: #rrggbb, or one of ${Object.keys(COLOR_NAMES).filter((c) => c !== 'grey').join(', ')}.`);
   return obj({
-    sheet: str('The sheet: letter, 11x17, or 18x26 (the California record of survey sheet). Landscape.', { enum: ['letter', '11x17', '18x26'] }),
+    sheet: str('The sheet. letter and 11x17 have a title strip along the bottom; 22x34 and 24x36 a title block down the right side; 18x26 is the California record of survey sheet, with the statements the law asks for; corner is the sketch area of page 2 of a California Corner Record, upright, to place in the Board\'s form.', { enum: [...DRAFT_SHEETS] }),
     scale: num('The plot scale: feet to an inch for a job in feet (20 is 1 in = 20 ft), or N of 1:N for meters. Without it, the largest standard scale that fits.'),
     turn: str('fit: turned to plot largest; north: north straight up; angle: turned by angle; align: turned so the line in align runs across the sheet.', { enum: ['fit', 'north', 'angle', 'align'] }),
     angle: num('For turn angle: degrees counterclockwise, north this far left of straight up.'),
     align: obj({ from: str('A point, by name.'), to: str('Another point.') }, ['from', 'to']),
     center: place(),
     color: { type: 'boolean', description: 'False draws everything in black.' },
-    title: str("The title in the title strip. Without it, the job's name."),
-    subtitle: { type: 'array', description: 'Up to 6 lines under the title: the client, the address, the job number.', items: { type: 'string', description: 'A line.' } },
+    title: str("The title in the title strip or title block. Without it, the job's name."),
+    subtitle: { type: 'array', description: 'Up to 6 lines under the title: the client, the address, the job number. On a record of survey, the legal designation of the property.', items: { type: 'string', description: 'A line.' } },
+    title_block: {
+      ...obj({
+      firm: { type: 'array', description: "Who prepared the sheet: the firm's name, then up to 5 lines of address and phone.", items: { type: 'string', description: 'A line.' } },
+      client: str('Who it was prepared for. On a record of survey, the person who asked for the survey.'),
+      job: str('The job number.'),
+      drawn: str('Who drew it: initials.'),
+      checked: str('Who checked it: initials.'),
+      sheet: str('This sheet among the set, such as 1 of 3. 1 of 1 without it.'),
+      surveyor: str("Record of survey: the surveyor's name, under the signature line."),
+      license: str("Record of survey: the surveyor's license number."),
+      county: str('Record of survey: the county the land is in.'),
+      }),
+      description: 'Who made the sheet and for whom, for the sheets with a title block (22x34, 24x36) and the record of survey (18x26). What is left out stays blank, to fill in by hand.',
+    },
     labels: obj({ ...(labels.properties as Record<string, JsonSchema>), text_mm: num('Height of the capitals of point labels.') }),
     styles: {
       type: 'array',

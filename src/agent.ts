@@ -40,7 +40,7 @@ import { linesAtPoint, measureFigure, shapeName } from './lineprops';
 import { mapLinks } from './maplinks';
 import { photosOf } from './photolinks';
 import { formatProp, type PropGroup, type Unit } from './properties';
-import { draftingItems, readDrafting, type Drafting } from './export/drafting';
+import { draftingItems, readDrafting, SHEET_OF, type DraftSheet, type Drafting } from './export/drafting';
 import { areaOf, isClosed, lengthOf, type SketchFeature } from './sketch';
 import { callConnector, connectorTools } from './connectorcall';
 
@@ -585,7 +585,7 @@ export function initAgent(host: AgentHost) {
       if (!button || !sheet || !area || !scale || !note || button.closest('#export-row[hidden]')) throw new ToolError('Plans are not offered for what is open just now.');
       if (button.disabled) throw new ToolError('A plan is already being drawn. Ask again in a moment.');
       // The controls are set without telling the page they changed, so the person's own remembered choices stay as they were.
-      if (args.sheet !== undefined) sheet.value = { letter: 'letter', '11x17': 'tabloid', '18x26': 'ros' }[args.sheet as string]!;
+      if (args.sheet !== undefined) sheet.value = SHEET_OF[args.sheet as DraftSheet];
       if (args.area !== undefined) area.value = args.area as string;
       if (args.scale !== undefined) {
         const offered = [...scale.options].filter((o) => o.value).map((o) => Number(o.value));

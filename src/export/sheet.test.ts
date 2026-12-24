@@ -8,7 +8,7 @@ import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
 import { METERS, US_SURVEY_FEET, type Unit } from '../properties';
 import { buildPlan, type Plan } from './plan';
-import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn } from './sheet';
+import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn, type SheetName } from './sheet';
 
 /** A plan of bare points, for laying out. */
 function planOf(pts: [number, number][], unit: Unit = US_SURVEY_FEET): Plan {
@@ -80,8 +80,9 @@ describe('laying a plan out on a sheet', () => {
     expect(layoutSheet(planOf(box), { sheet: 'tabloid', title: 'Box' }).scale.text).toBe('1 in = 30 ft');
     const ros = layoutSheet(planOf(box), { sheet: 'ros', title: 'Box' });
     expect(ros.scale.text).toBe('1 in = 20 ft');
-    // 18 by 26 inches with an inch of margin all around.
-    expect(ros.area.w).toBeCloseTo(24 * 25.4, 6);
+    // 18 by 26 inches with an inch of margin all around, and the statements in a column 5 inches wide down the right side.
+    expect(ros.area.w).toBeCloseTo((24 - 5) * 25.4, 6);
+    expect(ros.area.h).toBeCloseTo(16 * 25.4, 6);
     expect(SHEETS.ros.height).toBeCloseTo(18 * 25.4, 6);
   });
 
@@ -311,7 +312,7 @@ describe('drawing a sheet', () => {
     const linework = lineworkFor(doc, library, 1);
     const plan = buildPlan(doc, linework, library, { point: () => '#c2410c', line: (_code, color) => color ?? '#1d4ed8' });
     expect(plan.points.length).toBeGreaterThan(10);
-    for (const sheet of ['letter', 'tabloid', 'ros'] as const) {
+    for (const sheet of Object.keys(SHEETS) as SheetName[]) {
       const { pdf, layout } = drawSheet(plan, { sheet, title: 'Sample job', system: doc.crs.projection?.label, labels: { name: true, code: true }, library, now });
       const bytes = await pdf.bytes();
       save(`sample-${sheet}`, bytes);

@@ -8,8 +8,8 @@
 // it was last saved by c3d-dwg, not by an Autodesk program.
 
 import { Drawing, type AuthorSpace, type EntityProps } from '../dwg/author.js';
-import { planCad, type DrawingResult } from './drawing';
-import { colorIndex, isPlain, tableName, type Cad, type CadSpace, type DxfSetup, type LayerOptions, type Look, type Rgb255, type TextLook, type Viewport } from './dxf';
+import { planCad, type CadExtras, type DrawingResult } from './drawing';
+import { colorIndex, isPlain, tableName, type Cad, type CadSheet, type CadSpace, type DxfSetup, type LayerOptions, type LinetypeInsert, type Look, type Rgb255, type SheetSetup, type TextLook, type Viewport } from './dxf';
 import type { Plan } from './plantypes';
 import type { SheetOptions } from './sheet';
 
@@ -76,10 +76,10 @@ export class DwgOut implements Cad {
   private drawing: Drawing;
   private names = { layer: new Map<string, string>(), linetype: new Map<string, string>(), style: new Map<string, string>(), block: new Map<string, string>() };
   private blocks = new Map<string, DwgSpace>();
+  /** The sheet being filled in, while the drawing is saved. */
   private sheet?: AuthorSpace;
-  private viewports: Viewport[] = [];
-  /** Paper space's entities, drawn once the layout is made. */
-  private onPaper: (() => void)[] = [];
+  /** The sheets: the first is the one `bytes` is told of. What is drawn on each waits until its layout is made. */
+  private sheets: { layout?: SheetSetup; draw: (() => void)[]; viewports: Viewport[] }[] = [{ draw: [], viewports: [] }];
   readonly model: CadSpace;
   readonly paper: CadSpace;
 
@@ -87,14 +87,24 @@ export class DwgOut implements Cad {
     this.drawing = new Drawing(seed);
     const model = this.drawing.model;
     this.model = new DwgSpace(this, () => model);
-    // Paper space calls are kept and made at the end, into the layout.
-    const later = new DwgSpace(this, () => this.sheet!);
-    this.paper = new Proxy(later, {
-      get: (target, key: keyof CadSpace) => (...args: unknown[]) => {
-        this.onPaper.push(() => (target[key] as (...a: unknown[]) => void)(...args));
+    this.paper = this.later(this.sheets[0].draw);
+    this.style('Standard', 'arial.ttf');
+  }
+
+  /** A sheet's paper space: its calls are kept and made at the end, into the layout. */
+  private later(draw: (() => void)[]): CadSpace {
+    const target = new DwgSpace(this, () => this.sheet!);
+    return new Proxy(target, {
+      get: (space, key: keyof CadSpace) => (...args: unknown[]) => {
+        draw.push(() => (space[key] as (...a: unknown[]) => void)(...args));
       },
     });
-    this.style('Standard', 'arial.ttf');
+  }
+
+  extraLayout(layout: SheetSetup): CadSheet {
+    const sheet = { layout, draw: [] as (() => void)[], viewports: [] as Viewport[] };
+    this.sheets.push(sheet);
+    return { paper: this.later(sheet.draw), viewport: (v) => void sheet.viewports.push(v) };
   }
 
   layer(name: string, options: LayerOptions = {}): string {
@@ -121,12 +131,19 @@ export class DwgOut implements Cad {
     return this.names.layer.has(tableName(name, '0').toUpperCase());
   }
 
-  linetype(name: string, description: string, pattern: number[]): string {
+  linetype(name: string, description: string, pattern: number[], inserts: LinetypeInsert[] = []): string {
     const clean = tableName(name, 'Dashed');
     const key = clean.toUpperCase();
     const had = this.names.linetype.get(key);
     if (had) return had;
-    this.drawing.linetype({ name: clean, description, elements: pattern });
+    // The writer takes a shape or text just before the length it belongs to.
+    const elements = pattern.flatMap((length, i) => {
+      const n = inserts.find((insert) => insert.after === i);
+      if (!n) return [length];
+      const place = { scale: n.scale, x: n.x, y: n.y };
+      return [n.shape ? { shape: n.shape.number, file: n.shape.file, ...place } : { text: n.text ?? '', style: this.styleName(n.style ?? 'Standard'), ...place }, length];
+    });
+    this.drawing.linetype({ name: clean, description, elements });
     this.names.linetype.set(key, clean);
     return clean;
   }
@@ -167,7 +184,7 @@ export class DwgOut implements Cad {
   }
 
   viewport(v: Viewport) {
-    this.viewports.push(v);
+    this.sheets[0].viewports.push(v);
   }
 
   /** The finished drawing as the bytes of a .dwg file. */
@@ -185,28 +202,34 @@ export class DwgOut implements Cad {
       PDSIZE: setup.pointSize ?? 0,
       LUNITS: 2,
       LUPREC: metric ? 3 : 2,
-      // Linetypes are made for the plot's scale in model space, so a viewport must not scale them again.
-      PSLTSCALE: 0,
+      LTSCALE: setup.ltscale ?? 1,
+      // Unless asked, a viewport does not scale the model's linetypes: LTSCALE is the plot's scale already.
+      PSLTSCALE: setup.psltscale ?? 0,
       // 21 is US survey feet, 2 international feet, 6 meters.
       INSUNITS: metric ? 6 : setup.unit === 'sft' ? 21 : 2,
     });
-    this.sheet = this.drawing.layout(layout.name, { paper: [layout.width, layout.height] });
-    for (const draw of this.onPaper) draw();
-    for (const v of this.viewports) {
-      this.sheet.viewport({
-        center: [v.x, v.y],
-        size: [v.width, v.height],
-        viewCenter: v.center,
-        scale: v.viewHeight / v.height,
-        twist: v.twist,
-        layer: this.layer(v.layer),
-      });
+    this.sheets[0].layout = layout;
+    for (const s of this.sheets) {
+      // Rounded, so a sheet of 36 by 24 inches worked out from millimeters is the plotter's own 36 by 24.
+      const inches = (v: number) => Math.round(v * 1e6) / 1e6;
+      const sheet = (this.sheet = this.drawing.layout(s.layout!.name, { paper: [inches(s.layout!.width), inches(s.layout!.height)] }));
+      for (const draw of s.draw) draw();
+      for (const v of s.viewports) {
+        sheet.viewport({
+          center: [v.x, v.y],
+          size: [v.width, v.height],
+          viewCenter: v.center,
+          scale: v.viewHeight / v.height,
+          twist: v.twist,
+          layer: this.layer(v.layer),
+        });
+      }
     }
-    return this.drawing.save();
+    return setup.template === undefined ? this.drawing.save() : this.drawing.save({ template: setup.template, measurement: metric ? 1 : 0 });
   }
 }
 
 /** Draw a plan as a DWG drawing (AutoCAD 2018 format), from the bytes of the blank drawing it starts from (src/dwg/seed/). */
-export function planDwg(plan: Plan, options: SheetOptions, seed: Uint8Array): DrawingResult {
-  return planCad(new DwgOut(seed), plan, options);
+export function planDwg(plan: Plan, options: SheetOptions, seed: Uint8Array, extras: CadExtras = {}): DrawingResult {
+  return planCad(new DwgOut(seed), plan, options, extras);
 }

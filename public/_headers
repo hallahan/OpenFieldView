@@ -13,3 +13,12 @@
 /libraries/*
   Content-Type: application/xml; charset=utf-8
   Cache-Control: public, max-age=3600
+
+# OpenFeatureLibrary's CAD template, written by scripts/cad-templates.ts.
+# The drawings and the shape file are downloads, not pages.
+/templates/*
+  Cache-Control: public, max-age=3600
+/templates/*.dwt
+  Content-Type: application/acad
+/templates/*.shx
+  Content-Type: application/octet-stream

@@ -183,6 +183,7 @@ const SECTIONS = [
   { id: 'work', icon: 'books', title: 'By kind of work' },
   { id: 'codes', icon: 'search', title: 'Every code' },
   { id: 'drawings', icon: 'points', title: 'Symbols and line styles' },
+  { id: 'cad', icon: 'plan', title: 'CAD template' },
   { id: 'others', icon: 'link', title: 'Other public libraries' },
   { id: 'yours', icon: 'file', title: 'Make it your own' },
 ];
@@ -509,6 +510,88 @@ export function FeatureLibrary() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section id="cad">
+          <h2>
+            <Icon name="plan" />
+            CAD template
+          </h2>
+          <p>
+            The same layers, line styles and symbols as a drawing template, so a drawing started in CAD looks like the plan OpenFieldView drafts. It is made from the
+            library itself, and free under the same license.
+          </p>
+          <p>
+            <a className="btn primary big" href="/templates/OpenFeatureLibrary.dwt" download>
+              <Icon name="plan" />
+              Download OpenFeatureLibrary.dwt
+            </a>
+          </p>
+          <ul className="ofl-facts">
+            <li>
+              <strong>{LIB.layers.length}</strong> layers in their colors
+            </li>
+            <li>
+              <strong>{LIB.lineStyles.length - 1}</strong> linetypes, named <kbd>OFL_</kbd> and the line style
+            </li>
+            <li>
+              <strong>{LIB.symbols.length}</strong> symbols as blocks, one unit across
+            </li>
+            <li>
+              <strong>6</strong> sheets, each a layout with its title block
+            </li>
+          </ul>
+          <ul>
+            <li>
+              <strong>The sheets:</strong> a California record of survey (18 × 26 in, an inch of blank margin, and the surveyor’s, county surveyor’s and recorder’s
+              statements in the words of Business and Professions Code section 8764.5), a corner record’s sketch, letter, 11 × 17, 22 × 34 and 24 × 36 in.{' '}
+              <strong>Draft a plan</strong> draws on the same six, as a PDF, a DXF or a DWG.
+            </li>
+            <li>
+              <strong>Corner record:</strong> California’s form may not be redrawn, so its layout is a letter page with the form’s sketch box on it (7.076 × 9.895 in),
+              outlined on a layer that does not plot. Plot that box at 1 = 1 and place it on page 2 of the Board’s form, as the Board’s instructions say. From Draft a
+              plan, the corner record sheet is a PDF of exactly that box.
+            </li>
+            <li>
+              <strong>AutoCAD and Civil 3D:</strong> start a drawing from the .dwt, or keep it in your template folder. Put{' '}
+              <a href="/templates/OpenFeatureLibrary.shx" download>
+                OpenFeatureLibrary.shx
+              </a>{' '}
+              on the support file search path, or beside the drawing: the linetypes take their marks from it (a fence’s crosses, a guardrail’s posts), and without it
+              the lines draw with their dashes and letters only.
+            </li>
+            <li>
+              <strong>Carlson, BricsCAD and others:</strong> open{' '}
+              <a href="/templates/OpenFeatureLibrary.dxf" download>
+                OpenFeatureLibrary.dxf
+              </a>
+              , the same drawing, and save it as your program’s template. The linetypes on their own are{' '}
+              <a href="/templates/OpenFeatureLibrary.lin" download>
+                OpenFeatureLibrary.lin
+              </a>
+              , and the shapes as source{' '}
+              <a href="/templates/OpenFeatureLibrary.shp" download>
+                OpenFeatureLibrary.shp
+              </a>
+              .
+            </li>
+            <li>
+              <strong>Description keys, figure prefixes, field to finish:</strong>{' '}
+              <a href="/templates/OpenFeatureLibrary-codes.csv" download>
+                OpenFeatureLibrary-codes.csv
+              </a>{' '}
+              lists every code with its layer, color, linetype or block, symbol size and surface, to build your program’s code table from. What each file is for is in{' '}
+              <a href="/templates/README.txt">README.txt</a>.
+            </li>
+            <li>
+              <strong>Plans drafted here:</strong> a DXF or DWG saved from Draft a plan has this template inside it: every layer, linetype and symbol, and all six
+              sheets with the plan on each. A job coded with the library is drawn with the template’s own linetypes and blocks.
+            </li>
+          </ul>
+          <p className="muted small">
+            Linetype lengths are inches on paper. The template keeps LTSCALE at 1 with PSLTSCALE on, so each viewport scales them; a drafted plan sets LTSCALE to its
+            plot scale. The template is in US survey feet.
+          </p>
         </section>
 
         <section id="others">

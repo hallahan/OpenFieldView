@@ -1,0 +1,214 @@
+;; OpenFeatureLibrary 1.0: linetypes
+;; https://openfieldview.org/docs/feature-library
+;; Apache License 2.0. Made by OpenFieldView from the library itself; change the library, not this file.
+;; Lengths are inches on paper: set LTSCALE to the plot scale (20 for 1 in = 20 ft), or leave it at 1 with PSLTSCALE and MSLTSCALE on.
+;; The marks come from OpenFeatureLibrary.shx, which has to be beside the drawing or on the support path.
+
+*OFL_DASH,Dash
+A,.0984,-.0591
+*OFL_SHORT_DASH,Short dash
+A,.0394,-.0394
+*OFL_LONG_DASH,Long dash
+A,.2362,-.0787
+*OFL_DOT,Dot
+A,.0079,-.0472
+*OFL_DASH_DOT,Dash dot
+A,.1417,-.0433,.0079,-.0433
+*OFL_DASH_TWO_DOT,Dash two dot
+A,.1417,-.0354,.0079,-.0472,.0079,-.0433
+*OFL_PROPERTY_LINE,Property line
+A,.2598,-.0394,.0472,-.0394,.0472,-.0394
+*OFL_LOT_LINE,Lot line
+A,.2913,-.063
+*OFL_TRACT_BOUNDARY,Tract boundary
+A,.2756,-.0433,.0079,-.0433,.0079,-.0433,.0079,-.0433
+*OFL_RIGHT_OF_WAY,Right of way
+A,.252,-.0433,.0591,-.0394
+*OFL_CENTERLINE,Centerline
+A,.315,-.0551,.0472,-.0551
+*OFL_EASEMENT,Easement
+A,.0709,-.0472
+*OFL_SETBACK,Setback
+A,.0512,-.0335,.0079,-.0335
+*OFL_SECTION_LINE,Section line
+A,.315,-.0591,.0079,-.0551,.0079,-.0591
+*OFL_GRANT_LINE,Grant line
+A,.2756,-.0433,.0079,-.0354,.0866,-.0433,.0079,-.0512
+*OFL_MEANDER_LINE,Meander line
+A,.1811,[MEANDER_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.1811],-.1339
+*OFL_JURISDICTION_LINE,Jurisdiction line
+A,.1969,-.0394,.0472,-.0394,.0079,-.0472,.0079,-.0472
+*OFL_TIE_LINE,Tie line
+A,.0079,-.0394
+*OFL_CLAIM_LINE,Claim line
+A,.2047,[CLAIM_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.2047],-.1496
+*OFL_OCCUPATION,Occupation
+A,.0866,[OCCUPATION,OpenFeatureLibrary.shx,S=.03937,X=-.0866],-.1102
+*OFL_FORMER_BANK,Former bank
+A,.1024,[FORMER_BANK,OpenFeatureLibrary.shx,S=.03937,X=-.1024],-.1496
+*OFL_ENCROACHMENT,Encroachment
+A,.0787,[ENCROACHMENT,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
+*OFL_LIMIT,Limit
+A,.2047,[LIMIT,OpenFeatureLibrary.shx,S=.03937,X=-.2047],-.1102
+*OFL_SENSITIVE_AREA,Sensitive area
+A,.1417,[SENSITIVE_AREA,OpenFeatureLibrary.shx,S=.03937,X=-.1417],-.1102
+*OFL_TOP_OF_SLOPE,Top of slope
+A,.0787,[TOP_OF_SLOPE,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
+*OFL_TOE_OF_SLOPE,Toe of slope
+A,.1102,[TOE_OF_SLOPE,OpenFeatureLibrary.shx,S=.03937,X=-.1102],-.0472
+*OFL_RIDGE,Ridge
+A,.1575,[RIDGE,OpenFeatureLibrary.shx,S=.03937,X=-.1575],-.0945
+*OFL_VALLEY,Valley
+A,.1575,[VALLEY,OpenFeatureLibrary.shx,S=.03937,X=-.1575],-.0945
+*OFL_CLIFF,Cliff
+A,.0276,[CLIFF,OpenFeatureLibrary.shx,S=.03937,X=-.0276],.0276
+*OFL_BERM,Berm
+A,.0591,[BERM,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_DEPRESSION,Depression
+A,.0394,[DEPRESSION,OpenFeatureLibrary.shx,S=.03937,X=-.0394],.0394
+*OFL_ROCK_EDGE,Rock edge
+A,.0001,[ROCK_EDGE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1259
+*OFL_GULLY,Gully
+A,.0866,[GULLY,OpenFeatureLibrary.shx,S=.03937,X=-.0866],-.0866
+*OFL_SURFACE_LIMIT,Surface limit
+A,.1654,[SURFACE_LIMIT,OpenFeatureLibrary.shx,S=.03937,X=-.1654],-.0866
+*OFL_CONCRETE_EDGE,Concrete edge
+A,.0787,[CONCRETE_EDGE,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
+*OFL_CONCRETE_BREAK,Concrete break
+A,.0945,[CONCRETE_BREAK,OpenFeatureLibrary.shx,S=.03937,X=-.0945],-.063
+*OFL_STRIPE,Stripe
+A,.1181,-.063
+*OFL_JOINT,Joint
+A,.0079,-.0315
+*OFL_RUMBLE_STRIP,Rumble strip
+A,.0001,[RUMBLE_STRIP,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0393
+*OFL_GUARDRAIL,Guardrail
+A,.0591,[GUARDRAIL,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_BARRIER,Barrier
+A,.0787,[BARRIER,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
+*OFL_HANDRAIL,Handrail
+A,.0787,[HANDRAIL,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
+*OFL_CRASH_CUSHION,Crash cushion
+A,.0001,[CRASH_CUSHION,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.059
+*OFL_CATTLE_GUARD,Cattle guard
+A,.0001,[CATTLE_GUARD,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0314
+*OFL_SIGN_LINE,Sign line
+A,.0984,[SIGN_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.0984],.0984
+*OFL_TRACK,Track
+A,.0394,[TRACK,OpenFeatureLibrary.shx,S=.03937,X=-.0394],.0394
+*OFL_RAIL,Rail
+A,.0315,[RAIL,OpenFeatureLibrary.shx,S=.03937,X=-.0315],.0315
+*OFL_TRAIL,Trail
+A,.0394,-.0276,.0079,-.0276
+*OFL_STEPS,Steps
+A,.0157,[STEPS,OpenFeatureLibrary.shx,S=.03937,X=-.0157],.0157
+*OFL_WALL,Wall
+A,.0315,[WALL,OpenFeatureLibrary.shx,S=.03937,X=-.0315],.0315
+*OFL_BUILDING,Building
+A,.0787,[BUILDING,OpenFeatureLibrary.shx,S=.03937,X=-.0787],.0787
+*OFL_SOLAR_ARRAY,Solar array
+A,.0591,[SOLAR_ARRAY,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_FENCE,Fence
+A,.0984,[FENCE,OpenFeatureLibrary.shx,S=.03937,X=-.0984],.0984
+*OFL_CHAIN_LINK_FENCE,Chain link fence
+A,.0984,[CHAIN_LINK_FENCE,OpenFeatureLibrary.shx,S=.03937,X=-.0984],.0984
+*OFL_WIRE_FENCE,Wire fence
+A,.0984,[WIRE_FENCE,OpenFeatureLibrary.shx,S=.03937,X=-.0984],.0984
+*OFL_WOOD_FENCE,Wood fence
+A,.0984,[WOOD_FENCE,OpenFeatureLibrary.shx,S=.03937,X=-.0984],.0984
+*OFL_GATE,Gate
+A,.0591,[GATE,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_LANDSCAPE_EDGE,Landscape edge
+A,.063,[LANDSCAPE_EDGE,OpenFeatureLibrary.shx,S=.03937,X=-.063],-.063
+*OFL_FLOWLINE,Flowline
+A,.1969,[FLOWLINE,OpenFeatureLibrary.shx,S=.03937,X=-.1969],-.0315,.0472,-.0394
+*OFL_CULVERT,Culvert
+A,.0001,[CULVERT,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1416
+*OFL_DOWNDRAIN,Downdrain
+A,.0591,[DOWNDRAIN,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_GRATE,Grate
+A,.0001,[GRATE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0275
+*OFL_WEIR,Weir
+A,.0394,[WEIR,OpenFeatureLibrary.shx,S=.03937,X=-.0394],.0394
+*OFL_RIPRAP,Riprap
+A,.0001,[RIPRAP,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1219
+*OFL_SILT_FENCE,Silt fence
+A,.0591,[SILT_FENCE,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_WATER_EDGE,Water edge
+A,.1969,-.0354,.0079,-.0315,.0079,-.0315,.0079,-.0354
+*OFL_THALWEG,Thalweg
+A,.2362,[THALWEG,OpenFeatureLibrary.shx,S=.03937,X=-.2362],-.1575
+*OFL_TOP_OF_BANK,Top of bank
+A,.0591,[TOP_OF_BANK,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_HIGH_WATER,High water
+A,.1181,[HIGH_WATER,OpenFeatureLibrary.shx,S=.03937,X=-.1181],-.1181
+*OFL_TIDE_LINE,Tide line
+A,.0079,[TIDE_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.0236],-.0315,.0079,-.0315,.0079,-.1732
+*OFL_WETLAND,Wetland
+A,.1417,[WETLAND,OpenFeatureLibrary.shx,S=.03937,X=-.1417],-.1339
+*OFL_LOG,Log
+A,.0001,[LOG,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.118
+*OFL_SCARP,Scarp
+A,.0591,[SCARP,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_REVETMENT,Revetment
+A,.0394,[REVETMENT,OpenFeatureLibrary.shx,S=.03937,X=-.0394],.0394
+*OFL_DRIPLINE,Dripline
+A,.0001,[DRIPLINE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.059
+*OFL_TREE_LINE,Tree line
+A,.0001,[TREE_LINE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1259
+*OFL_HEDGE,Hedge
+A,.0001,[HEDGE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0786
+*OFL_VEGETATION_EDGE,Vegetation edge
+A,.063,[VEGETATION_EDGE,OpenFeatureLibrary.shx,S=.03937,X=-.063],-.0945
+*OFL_ELECTRIC_LINE,Electric line
+A,.315,-.0472,["E",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_GAS_LINE,Gas line
+A,.315,-.0472,["G",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_COMMUNICATION_LINE,Communication line
+A,.315,-.0472,["C",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_FIBER_OPTIC_LINE,Fiber optic line
+A,.315,-.0472,["FO",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_WATER_LINE,Water line
+A,.315,-.0472,["W",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_SEWER_LINE,Sewer line
+A,.315,-.0472,["S",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_FORCE_MAIN,Force main
+A,.315,-.0472,["FM",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_RECLAIMED_WATER_LINE,Reclaimed water line
+A,.315,-.0472,["RW",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_IRRIGATION_LINE,Irrigation line
+A,.315,-.0472,["IR",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_HEATING_LINE,Heating line
+A,.315,-.0472,["H",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_FUEL_LINE,Fuel line
+A,.315,-.0472,["O",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_LIGHTING_LINE,Lighting line
+A,.315,-.0472,["SL",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_STORM_DRAIN_LINE,Storm drain line
+A,.315,-.0472,["D",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_UNKNOWN_UTILITY_LINE,Unknown utility line
+A,.315,-.0472,["?",STANDARD,S=.0787,U=0,Y=-.0394],-.1173
+*OFL_OVERHEAD_ELECTRIC,Overhead electric
+A,.126,-.063,.126,-.0472,["OE",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_OVERHEAD_COMMUNICATION,Overhead communication
+A,.126,-.063,.126,-.0472,["OC",STANDARD,S=.0787,U=0,Y=-.0394],-.1874
+*OFL_PIPE,Pipe
+A,.0001,[PIPE,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.1574
+*OFL_LEACH_LINE,Leach line
+A,.0472,-.0236,.0079,-.0236
+*OFL_CREST,Crest
+A,.0591,[CREST,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_STOCKPILE,Stockpile
+A,.0079,[STOCKPILE,OpenFeatureLibrary.shx,S=.03937,X=-.0236],-.0315,.0079,-.126
+*OFL_CONVEYOR,Conveyor
+A,.0001,[CONVEYOR,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.118
+*OFL_LINER,Liner
+A,.0591,[LINER,OpenFeatureLibrary.shx,S=.03937,X=-.0591],.0591
+*OFL_FAULT,Fault
+A,.1575,[FAULT,OpenFeatureLibrary.shx,S=.03937,X=-.1575],.1575
+*OFL_TRENCH,Trench
+A,.0001,[TRENCH,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0786
+*OFL_CRACK,Crack
+A,.0001,[CRACK,OpenFeatureLibrary.shx,S=.03937,X=-.0001],-.0786
+*OFL_DEBRIS,Debris
+A,.0079,[DEBRIS,OpenFeatureLibrary.shx,S=.03937,X=-.0197],-.0236,.0079,-.0866

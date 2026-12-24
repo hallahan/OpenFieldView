@@ -32,7 +32,12 @@ export class Drawing {
   vars: Record<string, unknown>;
   setVars(v: Record<string, unknown>): this;
   layer(o: { name: string; color?: Color; ltype?: string; lineweight?: number | 'default'; plot?: boolean; off?: boolean; description?: string }): number;
-  linetype(o: { name: string; description?: string; elements: number[] }): number;
+  /** A text or shape element belongs to the number after it, and is drawn from where that dash or gap ends. */
+  linetype(o: {
+    name: string;
+    description?: string;
+    elements: (number | { text: string; style?: string; scale?: number; rotation?: number; x?: number; y?: number } | { shape: number; file: string; scale?: number; rotation?: number; x?: number; y?: number })[];
+  }): number;
   textStyle(o: { name: string; font: string; family?: string; bold?: boolean; italic?: boolean }): number;
   block(name: string, opts?: { base?: XY; description?: string; units?: number }): AuthorSpace;
   /** A paper space layout, paper in inches. */

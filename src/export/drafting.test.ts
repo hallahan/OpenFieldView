@@ -84,7 +84,7 @@ describe('reading a drafting', () => {
     }
     expect(message).toContain('8 problems');
     expect(message).toContain('The drafting has no "margin"');
-    expect(message).toContain('sheet is one of: letter, 11x17, 18x26');
+    expect(message).toContain('sheet is one of: letter, 11x17, 22x34, 24x36, 18x26, corner');
     expect(message).toContain('styles[0].weight_mm should be from 0.05 to 5');
     expect(message).toContain('styles[0] has no "colour"');
     expect(message).toContain('styles[1] says what it applies to');

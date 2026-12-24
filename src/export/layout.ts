@@ -10,29 +10,77 @@ import type { Plan } from './plantypes';
 
 type Unit = Plan['unit'];
 
-export type SheetName = 'ros' | 'tabloid' | 'letter';
+export type SheetName = 'corner' | 'ros' | 'archd' | 'ansid' | 'tabloid' | 'letter';
+
+/**
+ * How a sheet is framed: a title strip along the bottom, a title block down
+ * the right side, a record of survey with its statements down the right
+ * side, or nothing but the sketch itself (a corner record's sketch area).
+ */
+export type SheetFrame = 'strip' | 'block' | 'ros' | 'sketch';
 
 export interface Sheet {
   name: SheetName;
   label: string;
-  /** Millimeters, landscape. */
+  /** Millimeters. Landscape, but for the corner record sketch. */
   width: number;
   height: number;
   /** Blank margin outside the border. */
   margin: number;
   /** Height of the title strip along the bottom. */
   strip: number;
+  /** Width of the title block down the right side, on a sheet that has one. */
+  side: number;
+  frame: SheetFrame;
+  /** What CAD layouts and file names call it. */
+  short: string;
+  /** The plotter's name for the paper. */
+  media: string;
+  /** In a CAD drawing, the paper the sheet is put on when that is larger than the sheet, and where on it the sheet's corner is. */
+  paper?: { width: number; height: number; x: number; y: number; media: string };
 }
 
 export const INCH = 25.4;
 
+/**
+ * The sketch area on page 2 of California's Corner Record form (BPELSG-2016),
+ * in inches, measured from the Board's form: its size, and where its lower
+ * left corner sits on the letter page. The Board does not allow the form to
+ * be redrawn; its instructions have the sketch plotted from CAD at 1 = 1 and
+ * placed in this box.
+ */
+export const CORNER_SKETCH = { width: 7.076, height: 9.895, left: 0.724, bottom: 0.678 };
+
+// Listed last to first, as the sheet picker shows them.
 export const SHEETS: Record<SheetName, Sheet> = {
-  // A California record of survey sheet: 18 by 26 inches with a one inch
-  // blank margin (Business and Professions Code section 8763).
-  ros: { name: 'ros', label: 'Record of survey, 18 × 26 in', width: 26 * INCH, height: 18 * INCH, margin: INCH, strip: 24 },
-  tabloid: { name: 'tabloid', label: '11 × 17 in', width: 17 * INCH, height: 11 * INCH, margin: INCH / 2, strip: 19 },
-  letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16 },
+  corner: { name: 'corner', label: 'Corner record sketch, 7.08 × 9.90 in', width: CORNER_SKETCH.width * INCH, height: CORNER_SKETCH.height * INCH, margin: 0, strip: 13, side: 0, frame: 'sketch', short: 'Corner record', media: 'Corner_record_sketch_(7.08_x_9.90_Inches)', paper: { width: 8.5 * INCH, height: 11 * INCH, x: CORNER_SKETCH.left * INCH, y: CORNER_SKETCH.bottom * INCH, media: 'ANSI_full_bleed_A_(8.50_x_11.00_Inches)' } },
+  // A California record of survey sheet: 18 by 26 inches with a marginal line
+  // one inch in and the margin left blank (Business and Professions Code
+  // section 8763), and the statements of section 8764.5 down the right side.
+  ros: { name: 'ros', label: 'Record of survey, 18 × 26 in', width: 26 * INCH, height: 18 * INCH, margin: INCH, strip: 0, side: 5 * INCH, frame: 'ros', short: 'Record of survey', media: 'Record_of_survey_(26.00_x_18.00_Inches)' },
+  archd: { name: 'archd', label: '24 × 36 in', width: 36 * INCH, height: 24 * INCH, margin: INCH / 2, strip: 0, side: 3.5 * INCH, frame: 'block', short: '24x36', media: 'ARCH_full_bleed_D_(36.00_x_24.00_Inches)' },
+  ansid: { name: 'ansid', label: '22 × 34 in', width: 34 * INCH, height: 22 * INCH, margin: INCH / 2, strip: 0, side: 3.5 * INCH, frame: 'block', short: '22x34', media: 'ANSI_full_bleed_D_(34.00_x_22.00_Inches)' },
+  tabloid: { name: 'tabloid', label: '11 × 17 in', width: 17 * INCH, height: 11 * INCH, margin: INCH / 2, strip: 19, side: 0, frame: 'strip', short: '11x17', media: 'ANSI_full_bleed_B_(17.00_x_11.00_Inches)' },
+  letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16, side: 0, frame: 'strip', short: 'Letter', media: 'ANSI_full_bleed_A_(11.00_x_8.50_Inches)' },
 };
+
+/** What a title block says beyond the title: who made the sheet and for whom. All of it may be left blank, to fill in by hand. */
+export interface TitleBlock {
+  /** Who prepared the sheet: the firm's name, then its address and phone, a line each. */
+  firm?: string[];
+  /** Who it was prepared for. On a record of survey, the person who asked for the survey. */
+  client?: string;
+  /** The job number. */
+  job?: string;
+  drawn?: string;
+  checked?: string;
+  /** This sheet among the set, such as "1 of 3". */
+  sheet?: string;
+  /** Record of survey: the surveyor's name and license, such as "L.S. 5432", and the county. */
+  surveyor?: string;
+  license?: string;
+  county?: string;
+}
 
 export function trim(v: number, decimals = 3): string {
   return Number(v.toFixed(decimals)).toString();
@@ -83,6 +131,8 @@ export interface SheetOptions {
   title: string;
   /** Lines under the title: the client, the address, the job number. */
   subtitle?: string[];
+  /** What the title block says about who made the sheet. Used by the sheets that have a title block or statements. */
+  block?: TitleBlock;
   /** How the plan is drafted (drafting.ts): its marks are drawn on the sheet, its styles are already on the plan. */
   drafting?: Drafting;
   /** The coordinate system, for the title strip. */
@@ -161,7 +211,7 @@ function turned(pts: XY[], degrees: number) {
 /** Work out the scale and the turn of a plan on a sheet. */
 export function layoutSheet(plan: Plan, options: SheetOptions): SheetLayout {
   const sheet = SHEETS[options.sheet];
-  const area = { x: sheet.margin, y: sheet.margin + sheet.strip, w: sheet.width - 2 * sheet.margin, h: sheet.height - 2 * sheet.margin - sheet.strip };
+  const area = { x: sheet.margin, y: sheet.margin + sheet.strip, w: sheet.width - 2 * sheet.margin - sheet.side, h: sheet.height - 2 * sheet.margin - sheet.strip };
   const framed: XY[] = [];
   for (const p of plan.points) if (!options.focus || options.focus.has(p.index)) framed.push([p.x, p.y]);
   // Lines belong to the frame only when it is the whole plan: a line can run

@@ -16,7 +16,7 @@ import { planDxf } from './drawing';
 import type { SketchFeature } from '../sketch';
 import { planToWorld, renderBackdrop, type Tie } from './backdrop';
 import { initDraftBox, type DraftHost } from './draftbox';
-import { draftedSheet, type Drafting } from './drafting';
+import { draftedSheet, DRAFT_SHEET_OF, SHEET_OF, type Drafting } from './drafting';
 import { plotScale, unitName } from './layout';
 import { buildPlan, sketchLines } from './plan';
 import type { Plan, PlanLine } from './plantypes';
@@ -222,9 +222,8 @@ export function initExport(host: ExportHost) {
    * never saved over, since nothing here fires a change.
    */
   function showDrafted(d: Drafting | undefined) {
-    const SHEET_VALUE = { letter: 'letter', '11x17': 'tabloid', '18x26': 'ros' } as const;
     const set: [HTMLInputElement | HTMLSelectElement, string | boolean | undefined][] = [
-      [sheet, d?.sheet && SHEET_VALUE[d.sheet]],
+      [sheet, d?.sheet && SHEET_OF[d.sheet]],
       [scale, d?.scale ? String(d.scale) : undefined],
       [turn, d?.turn && d.turn !== 'north'],
       [color, d?.color],
@@ -419,7 +418,7 @@ export function initExport(host: ExportHost) {
     try {
       const { plan, options, problems: asked, fitted: fittedCount } = makeSheet(job, box.current());
       const name = options.sheet;
-      const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.${kind}`;
+      const file = `${fileBase(job.name)} ${DRAFT_SHEET_OF[name]}.${kind}`;
       const fitted = fittedCount ? ` ${fittedCount} points had only a latitude and longitude and were placed on the grid from the others.` : '';
       const drafting = options.drafting ? ' Drawn with the drafting shown below.' : '';
       const problems = (more: string[]) => {
@@ -427,15 +426,17 @@ export function initExport(host: ExportHost) {
         return all.length ? ` ${all.length === 1 ? 'One thing in the drafting wasn’t drawn' : `${all.length} things in the drafting weren’t drawn`}: ${all.join(' ')}` : '';
       };
       if (kind === 'dxf' || kind === 'dwg') {
+        // The drawing carries the drawing template: OpenFeatureLibrary's layers, linetypes and blocks, and every sheet.
+        const extras = { standards: (await import('../cad/standards')).cadStandards() };
         // A DWG starts from a blank AutoCAD drawing, fetched the first time.
-        const { bytes, layout, sheet: tab, problems: more } = kind === 'dwg' ? (await import('./dwgout')).planDwg(plan, options, await seed()) : planDxf(plan, options);
+        const { bytes, layout, sheet: tab, problems: more } = kind === 'dwg' ? (await import('./dwgout')).planDwg(plan, options, await seed(), extras) : planDxf(plan, options, extras);
         download(new Blob([bytes as BlobPart], { type: kind === 'dwg' ? 'image/vnd.dwg' : 'image/vnd.dxf' }), file);
         const turned = Math.abs(layout.rotation) >= 0.05 ? `, its view turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'}` : '';
         const large = layout.fits ? '' : ' The job is larger than the sheet at this scale: the whole of it is in model space.';
         const noPicture = imagery.checked ? ` The imagery is left out: a ${kind.toUpperCase()} from here holds no pictures.` : '';
         // AutoCAD says when a file was saved by another program; that is expected.
         const made = kind === 'dwg' ? ' It is in the AutoCAD 2018 format, made by OpenFieldView, so AutoCAD may say it was saved by another program.' : '';
-        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
+        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}, and the drawing template comes with it: every OpenFeatureLibrary layer, linetype and symbol, and the other sheets.${large}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
         return;
       }
       // The imagery is laid under the sheet as it will be drawn, lined up by the job's own points.
