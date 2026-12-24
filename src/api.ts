@@ -160,6 +160,26 @@ export interface ProblemReport {
   fileSize: number | null;
 }
 
+/** A place a server of your own keeps files in: a folder on it, or a Cloudflare R2 bucket. Never with the bucket's secret. */
+export type StoragePlace = { kind: 'folder'; path: string } | { kind: 'r2'; account: string; bucket: string; accessKeyId: string };
+
+/** Where a server of your own keeps files (docs/own-server.md). */
+export interface AdminStorage {
+  /** Where new files go. */
+  place: StoragePlace;
+  /** Places used before: files uploaded then are still read from them. */
+  earlier: StoragePlace[];
+  /** The folder the server started out with. */
+  defaultFolder: string;
+  /** Room left on the folder's disk; null for a bucket, or when the disk doesn't say. */
+  freeBytes: number | null;
+  /** Why the folder can't be used just now. */
+  problem: string | null;
+}
+
+/** What the admin types to change the place. The secret can be left out to keep the one saved with the same key. */
+export type StorageChange = { kind: 'folder'; path: string } | { kind: 'r2'; account: string; bucket: string; accessKeyId: string; secretAccessKey?: string };
+
 export interface AdminOverview {
   users: AdminUser[];
   settings: { signupsPaused: boolean; defaultLimitBytes: number; siteCapBytes: number; reportsPaused: boolean };
@@ -172,6 +192,8 @@ export interface AdminOverview {
   reportsToGitHub: boolean;
   /** owner/name of the repository they are filed on. */
   reportsRepo: string;
+  /** Null on Cloudflare, where the files are in the bucket wrangler.jsonc names. */
+  storage?: AdminStorage | null;
 }
 
 /** An answer from the API that isn't a success, with what it said. */
@@ -253,6 +275,13 @@ export const api = {
   adminUser: (id: number, change: { disabled?: boolean; limitBytes?: number | null; password?: string; keepOriginals?: boolean }) =>
     call<{ ok: true }>('PATCH', `/admin/users/${id}`, change),
   adminDeleteUser: (id: number) => call<{ ok: true }>('DELETE', `/admin/users/${id}`),
+
+  /** On a server of your own: change where new files are kept. The place is tried out first. */
+  adminStorage: (change: StorageChange) => call<{ storage: AdminStorage }>('PUT', '/admin/storage', change),
+  /** The buckets an R2 token can see, to pick one from. */
+  adminBuckets: (account: { account: string; accessKeyId: string; secretAccessKey?: string }) => call<{ buckets: string[] }>('POST', '/admin/storage/buckets', account),
+  /** Stop reading from a place files were kept in before. */
+  adminForgetStorage: (index: number) => call<{ storage: AdminStorage }>('DELETE', `/admin/storage/earlier/${index}`),
 
   /** The feature libraries the admin shares with everyone. No account needed. */
   libraries: () => call<{ libraries: SharedLibrary[] }>('GET', '/libraries'),

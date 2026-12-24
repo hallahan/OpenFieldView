@@ -1,0 +1,12 @@
+# Text files are checked out as they were committed, with LF line endings,
+# on Windows too (where git's core.autocrlf would otherwise give CRLF): the
+# tests compare generated text with committed files byte for byte.
+* text=auto eol=lf
+
+# Sample data collector files keep the CRLF line endings their devices write.
+public/sample.csv -text
+public/sample.rw5 -text
+
+# Windows runs batch files with CRLF line endings.
+*.cmd text eol=crlf
+*.bat text eol=crlf

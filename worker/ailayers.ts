@@ -16,6 +16,7 @@ import { randomId, randomToken, sha256Hex } from './crypto';
 import { dayIn } from '../src/aigeo';
 import { draftingItems, nextDraftingFile, readDrafting, readDraftingFile, undoDraftingFile, type DraftingFile } from '../src/export/drafting';
 import type { McpBook } from './mcp';
+import type { Store } from './storage';
 
 /** What this file needs from worker/index.ts, handed over so the two don't import each other. */
 export interface AiHelpers<C extends Context = Context> {
@@ -33,6 +34,8 @@ export interface AiHelpers<C extends Context = Context> {
   allow(db: D1Database, key: string, limit: number, windowSeconds: number, by?: number): Promise<boolean>;
   over(db: D1Database, key: string, limit: number, windowSeconds: number): Promise<boolean>;
   clientIp(c: C): string;
+  /** Where the files are kept (worker/storage.ts). */
+  files(c: C): Store;
 }
 
 export interface AiBookRow {
@@ -144,7 +147,7 @@ export async function keyOpens(db: D1Database, bookId: string, key: string | und
 const MIME_OF_EXT: Record<string, string> = { json: 'application/json', geojson: 'application/geo+json', tsv: 'text/tab-separated-values; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
 /** Where AI layers are kept, for the connector. */
-export function aiStore<C extends Context>(c: C, h: AiHelpers<C>, env: { DB: D1Database; BUCKET: R2Bucket }, origin: string, waitUntil: (p: Promise<unknown>) => void): AiStore {
+export function aiStore<C extends Context>(c: C, h: AiHelpers<C>, env: { DB: D1Database; BUCKET: Store }, origin: string, waitUntil: (p: Promise<unknown>) => void): AiStore {
   const db = env.DB;
   const rowOf = async (book: McpBook) => (await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<AiBookRow>())!;
   return {
@@ -274,7 +277,7 @@ export function aiStore<C extends Context>(c: C, h: AiHelpers<C>, env: { DB: D1D
 }
 
 /** Delete AI layers of a book, their objects first. */
-async function removeLayers(env: { DB: D1Database; BUCKET: R2Bucket }, bookId: string, where: string, binds: unknown[]): Promise<number> {
+async function removeLayers(env: { DB: D1Database; BUCKET: Store }, bookId: string, where: string, binds: unknown[]): Promise<number> {
   const { results } = await env.DB.prepare(`SELECT id, r2_key FROM ai_layers WHERE book_id = ? AND ${where}`)
     .bind(bookId, ...binds)
     .all<{ id: string; r2_key: string | null }>();
@@ -299,7 +302,7 @@ type AnyApp = Hono<any>; // eslint-disable-line @typescript-eslint/no-explicit-a
 
 export function aiRoutes<C extends Context>(app: AnyApp, h: AiHelpers<C>) {
   const fail = (c: Context, status: 400 | 401 | 403 | 404 | 413 | 429 | 507, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
-  const env = (c: Context) => c.env as { DB: D1Database; BUCKET: R2Bucket };
+  const env = (c: Context) => ({ DB: (c.env as { DB: D1Database }).DB, BUCKET: h.files(c as C) });
 
   // The book's AI layers, and for its owner, its keys.
   app.get('/api/books/:book/ai', async (c) => {
