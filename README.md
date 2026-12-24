@@ -170,7 +170,7 @@ In a field book a drawing uploaded again under the same name is a new version of
 
 These are map layers like a drawing, listed under **Layers** with their own layers to switch, and with what the file says of each thing a tap away. One that says its unit and coordinate system is placed by them; the rest go where the job's grid is.
 
-- **MicroStation** (`.dgn`): the first model of a V8 design, with its levels, colors, cells and text. Bentley doesn't publish the format; [docs/dgn-format.md](docs/dgn-format.md) is what has been worked out. A V7 design says so and asks for a **Save As** in V8. Dimensions, multilines, shared cells and referenced files aren't drawn.
+- **MicroStation** (`.dgn`): the first model of a V8 design, with its levels, colors, cells, text and dimensions. Bentley doesn't publish the format; [docs/dgn-format.md](docs/dgn-format.md) is what has been worked out. A V7 design says so and asks for a **Save As** in V8. Angle dimensions, multilines, shared cells and referenced files aren't drawn.
 - **Alignments** (LandXML `.xml` and Trimble's `.rxl`): the centerline as straights, curves and spirals, with its stations marked, the points where curves begin and end, and any station equations. Tap one for its station, bearing or radius, and the elevation of its profile. A LandXML file's points are listed as points, and its parcels and plan features are drawn. Its surfaces aren't.
 - **Shapefiles** (`.shp`): each needs the files of the same name beside it, the `.dbf` for its attributes and the `.prj` for its coordinate system. Add them together, or a `.zip` of them. In a field book the shapefiles of one folder become one `.shp.zip`, so a topo exported as forty of them is one row, with a layer for each.
 

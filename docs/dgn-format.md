@@ -2,8 +2,9 @@
 
 Bentley doesn't publish this format. This was worked out from design files
 whose lines are also in the Trimble Business Center projects they were made
-from, so each number could be told by the coordinate it had to be, and from
-the published V7 format, which V8 grew out of. `src/dgn.ts` implements it and
+from, so each number could be told by the coordinate it had to be, from
+drawings beside their own plots, and from the published V7 format, which V8
+grew out of. `src/dgn.ts` implements it and
 `src/dgn.test.ts` writes a small file this way and reads it back.
 
 Everything is little-endian. Only what is needed to draw the first model is
@@ -68,7 +69,52 @@ letter.
 
 An attribute linkage is `u8` words after this one, `u8` flags, `u16` who it
 belongs to, then its data. `0x56d2` is a string: `u32` key, `u32` length, the
-string. Key 1 is a name: a cell's, or a level's.
+string. Key 1 is a name: a cell's, or a level's. Keys 19 and 20 are the labels
+after a dimension's units and subunits, such as `'` and `"`.
+
+## Dimensions
+
+A type 33 element is a dimension. It keeps the points it measures and how it is
+to look, not its lines or its text, so those have to be worked out. This is the
+element in a 2D model; in a 3D one it wasn't seen, and is left out.
+
+| Offset | Type | What |
+| --- | --- | --- |
+| 133 | `u8` | kind: 1 straight, 5 and 6 the size of an angle and of an arc, 7 and 8 places along an angle and along an arc, 53 the arrow of a note |
+| 135 | `u8` | how many points |
+| 138 | `u8` | `0x10`: an arc that goes clockwise |
+| 160 | `f64` | height of the text. This and the sizes below are in design units |
+| 185 | `u8` | decimals of the length, in the low four bits |
+| 192 | `f64` | room between the line and the text above it |
+| 200 | `f64` | room between a point and the line that comes from it |
+| 208 | `f64` | how far that line goes past the dimension's own |
+| 224 | `f64` | tail of an arrow that points in from outside |
+| 232, 240 | `f64` | length and width of an arrowhead |
+| 264 | `u32` | style. `0x8000`: arrows and text stay between the points. `1`: a line between them even when the arrows are outside |
+| 272 to 296 | 4 × `f64` | which way it faces, as a matrix by rows |
+| 304 | | the points, 48 bytes each: a place, then at 24 the offset, an `f64` |
+
+- **Straight.** The first column of the matrix is the way it measures, which
+  needn't be the way from one point to the other, and the length is only what
+  lies along it. The dimension's line is the first point's offset away, along
+  the second column, which may be on either side.
+- **Along an arc.** Its points are the center, the start, and any point on the
+  ray where it ends. The line's radius is the start's distance from the center
+  plus the second point's offset. The text is the length at the start's own
+  radius, not at the line's.
+- **A note.** A line through its points, with an arrowhead at the first. The
+  note's text is a text element. The dimension is there twice, once as part of
+  the note and once by itself.
+
+Text sits above the middle of the line. When it and the two arrows don't fit
+between the points, and the style lets them out, the arrows point in from
+outside, and the text goes above the first point's tail, which is made longer
+to go under it. MicroStation turns text to read from the bottom of the view;
+here that is a map with north at the top. How wide text is depends on the font,
+which isn't read: 0.85 of its height a letter is used.
+
+A dimension with too few points, one for a straight one and two for the
+others, was started and never finished. MicroStation doesn't show it.
 
 ## Tables
 
@@ -105,7 +151,7 @@ coordinate is `(stored − origin) / that`.
 
 ## Not read
 
-Dimensions, multilines, shared cells, B-spline surfaces and solids are counted
-and left out. Raster images and referenced files are files of their own. Which
-grid the coordinates are on isn't read: the drawing goes where the job's grid
-is, like a `.dwg`.
+Dimensions of angles, multilines, shared cells, B-spline surfaces and solids
+are counted and left out. Raster images and referenced files are files of their
+own. Which grid the coordinates are on isn't read: the drawing goes where the
+job's grid is, like a `.dwg`.

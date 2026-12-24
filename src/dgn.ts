@@ -197,6 +197,7 @@ function draw(all: Element[], scale: Scale, levels: Map<number, Level>, styles: 
   let cell: string | undefined;
   let poles: { x: number; y: number }[] | undefined;
   let knots: number[] = [];
+  const notes = new Set<string>();
 
   for (const e of all) {
     const v = e.view;
@@ -282,7 +283,20 @@ function draw(all: Element[], scale: Scale, levels: Map<number, Level>, styles: 
       const o = scale.flat ? 152 : 176;
       const where = at(o);
       const words = text(e.bytes.subarray(o + step + 2, Math.min(e.attributes, o + step + 2 + v.getUint16(110, true))));
-      if (words.trim() && size > 0) drawn = push({ ...base(), k: 'text', at: [where.x, where.y], height: size, rotation: turn, text: words, h: 'left', v: 'bottom' });
+      if (!words.trim()) continue;
+      if (size > 0) drawn = push({ ...base(), k: 'text', at: [where.x, where.y], height: size, rotation: turn, text: words, h: 'left', v: 'bottom' });
+    } else if (e.type === 33 && scale.flat && e.attributes >= 304) {
+      const d = dimension(e, at, scale.perUnit);
+      if (d === 'nothing') continue;
+      if (d) {
+        // A note's arrow is kept twice: in the note, and by itself.
+        const key = d.text ? undefined : d.lines[0].flatMap((p) => [p.x.toFixed(3), p.y.toFixed(3)]).join();
+        if (key && notes.has(key)) continue;
+        if (key) notes.add(key);
+        for (const l of d.lines) drawn = line(l, false, d.props);
+        for (const h of d.heads) push({ ...base(d.props), k: 'fill', d: [h.map((p) => [p.x, p.y])], pattern: false });
+        if (d.text) push({ ...base(d.props), k: 'text', at: [d.text.at.x, d.text.at.y], height: d.text.height, rotation: d.text.rotation, text: d.text.words, h: 'center', v: 'bottom' });
+      }
     }
     const count = drawn ? model.stats.drawn : model.stats.skipped;
     count[name] = (count[name] ?? 0) + 1;
@@ -292,6 +306,117 @@ function draw(all: Element[], scale: Scale, levels: Map<number, Level>, styles: 
     model.layers.push({ name: layerName(id), ...paint(l?.color ?? 0), off: false });
   }
   return model;
+}
+
+/** Kinds of dimension, and two bits of their style: arrows and text always between the points, and a line there when they aren't. */
+const [STRAIGHT, ALONG_ARC, NOTE] = [1, 8, 53];
+const [INSIDE, JOINED] = [0x8000, 1];
+
+interface XY { x: number; y: number }
+interface Dimension {
+  lines: XY[][];
+  heads: XY[][];
+  text?: { at: XY; height: number; rotation: number; words: string };
+  props?: Record<string, string>;
+}
+
+/**
+ * A dimension of a 2D model as MicroStation draws it. Its lines aren't in the
+ * file: they follow from the points it measures and its style. 'nothing' is one
+ * that was never finished, and undefined a kind that isn't known.
+ */
+function dimension(e: Element, at: (o: number) => XY, perUnit: number): Dimension | 'nothing' | undefined {
+  const v = e.view;
+  const f = (o: number) => v.getFloat64(o, true);
+  const kind = e.bytes[133];
+  const n = Math.min(e.bytes[135], Math.floor((e.attributes - 304) / 48));
+  const p = Array.from({ length: n }, (_, i) => at(304 + i * 48));
+  const [arrow, broad] = [f(232) / perUnit, f(240) / perUnit];
+  const go = (a: XY, d: XY, by: number): XY => ({ x: a.x + d.x * by, y: a.y + d.y * by });
+  /** An arrowhead at a, with its body the way of d. */
+  const head = (a: XY, d: XY): XY[] => {
+    const back = go(a, d, arrow);
+    const side = { x: -d.y, y: d.x };
+    return [a, go(back, side, broad / 2), go(a, d, 0.84 * arrow), go(back, side, -broad / 2)];
+  };
+  const way = (a: XY, b: XY): XY => {
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+  };
+  if (kind === NOTE) return n < 2 ? 'nothing' : { lines: [p], heads: [head(p[0], way(p[0], p[1]))] };
+  if (kind !== STRAIGHT && kind !== ALONG_ARC) return n < 3 && kind >= 5 && kind <= 7 ? 'nothing' : undefined;
+  if (n < (kind === STRAIGHT ? 2 : 3)) return 'nothing';
+
+  const height = f(160) / perUnit;
+  // Clear of a line under text, clear of a point, past the line, and the shortest tail of an arrow from outside.
+  const [clear, gap, over, tail] = [192, 200, 208, 224].map((o) => f(o) / perUnit);
+  const style = v.getUint32(264, true);
+  const say = (length: number) => length.toFixed(e.bytes[185] & 0xf) + (linkedText(e, 19) ?? '');
+  /** Text along d with its foot on the line, the way up that reads on a map with north at the top. */
+  const words = (on: XY, d: XY, text: string) => {
+    let rotation = Math.atan2(d.y, d.x);
+    if (rotation > Math.PI / 2 + 1e-9) rotation -= Math.PI;
+    else if (rotation <= -Math.PI / 2 + 1e-9) rotation += Math.PI;
+    return { at: go(on, { x: -Math.sin(rotation), y: Math.cos(rotation) }, clear), height, rotation, words: text };
+  };
+
+  if (kind === STRAIGHT) {
+    const [x, y] = [{ x: f(272), y: f(288) }, { x: f(280), y: f(296) }];
+    const length = (p[1].x - p[0].x) * x.x + (p[1].y - p[0].y) * x.y;
+    const a = go(p[0], y, f(328) / perUnit);
+    const b = go(a, x, length);
+    const text = say(Math.abs(length));
+    const wide = 0.85 * height * text.length;
+    const props = { Length: Math.abs(length).toFixed(3) };
+    const lines: XY[][] = [];
+    const out = Math.sign(length) || 1;
+    const back = { x: -x.x * out, y: -x.y * out };
+    const on = { x: x.x * out, y: x.y * out };
+    let heads: XY[][];
+    let label: Dimension['text'];
+    if (style & INSIDE || Math.abs(length) >= wide + 2 * arrow) {
+      lines.push([a, b]);
+      heads = [head(a, on), head(b, back)];
+      label = words({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, x, text);
+    } else {
+      // Too short for its text: that goes beyond the first point, and the arrows point in from outside.
+      const near = tail + clear;
+      lines.push([a, go(a, back, near + wide)], [b, go(b, on, tail)]);
+      if (style & JOINED) lines.push([a, b]);
+      heads = [head(a, back), head(b, on)];
+      label = words(go(a, back, near + wide / 2), x, text);
+    }
+    // From just off each point to just past the line.
+    for (const [from, to] of [[p[0], a], [p[1], b]]) {
+      const far = Math.hypot(to.x - from.x, to.y - from.y);
+      if (far > gap) lines.push([go(from, way(from, to), gap), go(to, way(from, to), over)]);
+    }
+    return { lines, heads, text: label, props };
+  }
+
+  const c = p[0];
+  const angle = (q: XY) => Math.atan2(q.y - c.y, q.x - c.x);
+  const from = angle(p[1]);
+  let sweep = angle(p[2]) - from;
+  const clockwise = !!(e.bytes[138] & 0x10);
+  if (clockwise && sweep > 0) sweep -= 2 * Math.PI;
+  else if (!clockwise && sweep < 0) sweep += 2 * Math.PI;
+  const measured = Math.hypot(p[1].x - c.x, p[1].y - c.y);
+  const r = measured + f(376) / perUnit;
+  if (!(r > 0) || !sweep) return 'nothing';
+  const on = (t: number, radius = r): XY => ({ x: c.x + radius * Math.cos(t), y: c.y + radius * Math.sin(t) });
+  const along = (t: number, s: number): XY => ({ x: -Math.sin(t) * s, y: Math.cos(t) * s });
+  const s = Math.sign(sweep);
+  const pts = arcPts(c.x, c.y, r, Math.min(from, from + sweep), Math.max(from, from + sweep));
+  const lines: XY[][] = [pts];
+  for (const [q, t] of [[p[1], from], [p[2], from + sweep]] as const) {
+    const own = Math.hypot(q.x - c.x, q.y - c.y);
+    const to = Math.sign(r - own);
+    if (Math.abs(r - own) > gap) lines.push([on(t, own + to * gap), on(t, r + to * over)]);
+  }
+  const middle = from + sweep / 2;
+  const length = measured * Math.abs(sweep);
+  return { lines, heads: [head(on(from), along(from, s)), head(on(from + sweep), along(from + sweep, -s))], text: words(on(middle), along(middle, 1), say(length)), props: { Length: length.toFixed(3) } };
 }
 
 /** The turn about the vertical in a quaternion (w, x, y, z). */

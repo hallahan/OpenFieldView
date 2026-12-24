@@ -56,6 +56,32 @@ const line = (a: [number, number], b: [number, number], look?: Look) => element(
 const string = (type: number, ps: [number, number][], look?: Look) => element(type, 112 + ps.length * 16, (v) => (v.setUint32(104, ps.length, true), xy(v, 112, ps)), look);
 const arc = (c: [number, number], r: number, start: number, sweep: number, look?: Look) =>
   element(16, 160, (v) => ([start, sweep, r * UOR, r * UOR, 0].forEach((n, i) => v.setFloat64(104 + i * 8, n, true)), xy(v, 144, [c])), look);
+/** A dimension of text 2 high, with everything else about it in proportion. */
+const dimension = (kind: number, ps: [number, number][], o: { offset?: number; turn?: number; flip?: boolean; style?: number; decimals?: number; clockwise?: boolean; label?: string } = {}, look?: Look) => {
+  const label = o.label === undefined ? 0 : 16 + o.label.length + (o.label.length % 2);
+  const size = 304 + ps.length * 48;
+  const b = element(33, size + label, (v, b) => {
+    v.setUint32(8, size / 2, true);
+    b[133] = kind;
+    b[135] = ps.length;
+    b[138] = o.clockwise ? 0x10 : 0;
+    b[185] = o.decimals ?? 0;
+    for (const [at, n] of [[160, 2], [192, 1], [200, 1], [208, 1], [224, 4], [232, 1.6], [240, 0.8]]) v.setFloat64(at, n * UOR, true);
+    v.setUint32(264, 0x2018 | (o.style ?? 0), true);
+    const [c, s, f] = [Math.cos(o.turn ?? 0), Math.sin(o.turn ?? 0), o.flip ? -1 : 1];
+    [c, -s * f, s, c * f].forEach((n, i) => v.setFloat64(272 + i * 8, n, true));
+    ps.forEach((p, i) => xy(v, 304 + i * 48, [p]));
+    // Along an arc the offset is kept with the second point.
+    v.setFloat64(304 + (kind === 8 ? 48 : 0) + 24, (o.offset ?? 0) * UOR, true);
+    if (!label) return;
+    b[size] = label / 2 - 1;
+    v.setUint16(size + 2, 0x56d2, true);
+    v.setUint32(size + 4, 19, true);
+    v.setUint32(size + 8, 4 + o.label!.length, true);
+    b.set([0xff, 0xfe, 1, 0, ...[...o.label!].map((c) => c.charCodeAt(0))], size + 12);
+  }, look);
+  return b;
+};
 const words = (at: [number, number], size: number, text: string, look?: Look) =>
   element(17, 170 + text.length + (text.length % 2), (v, b) => {
     v.setUint16(110, text.length, true);
@@ -136,9 +162,92 @@ describe('MicroStation design files', () => {
     expect(after.props).toBeUndefined();
   });
 
+  /** Prims by kind, with places from (E, N) to a thousandth. */
+  const shapes = async (graphics: Uint8Array[]) => {
+    const m = (await readDgn(await design(graphics))).model();
+    const near = ([x, y]: [number, number]) => [Math.round((x - E) * 1000) / 1000 + 0, Math.round((y - N) * 1000) / 1000 + 0];
+    return {
+      stats: m.stats,
+      lines: (m.prims.filter((p) => p.k === 'line') as Of<'line'>[]).map((p) => p.d[0].map(near)),
+      heads: (m.prims.filter((p) => p.k === 'fill') as Of<'fill'>[]).map((p) => p.d[0].map(near)),
+      texts: (m.prims.filter((p) => p.k === 'text') as Of<'text'>[]).map((p) => ({ ...p, at: near(p.at) })),
+    };
+  };
+
+  it('draws a dimension from the two points it measures', async () => {
+    const d = await shapes([dimension(1, [[E, N], [E + 60, N]], { offset: 10, label: "'" })]);
+    // The line, then one from each point, starting just clear of it and ending just past the line.
+    expect(d.lines).toEqual([[[0, 10], [60, 10]], [[0, 1], [0, 11]], [[60, 1], [60, 11]]]);
+    expect(d.heads).toEqual([[[0, 10], [1.6, 10.4], [1.344, 10], [1.6, 9.6]], [[60, 10], [58.4, 9.6], [58.656, 10], [58.4, 10.4]]]);
+    expect(d.texts).toHaveLength(1);
+    expect(d.texts[0]).toMatchObject({ text: "60'", at: [30, 11], rotation: 0, h: 'center', v: 'bottom', props: { Length: '60.000' } });
+    expect(d.texts[0].height).toBeCloseTo(2, 6);
+    expect(d.stats).toMatchObject({ drawn: { DIMENSION: 1 }, skipped: {} });
+  });
+
+  it('puts the line on the side the dimension says, and keeps its text the right way up', async () => {
+    const d = await shapes([dimension(1, [[E, N], [E + 60, N]], { offset: 10, flip: true }), dimension(1, [[E, N + 40], [E, N]], { offset: 5, turn: -Math.PI / 2, decimals: 2 })]);
+    expect(d.lines[0]).toEqual([[0, -10], [60, -10]]);
+    expect(d.lines[3]).toEqual([[5, 40], [5, 0]]);
+    // Down the page, but read up it.
+    expect(d.texts[1]).toMatchObject({ text: '40.00', at: [4, 20] });
+    expect(d.texts[1].rotation).toBeCloseTo(Math.PI / 2, 9);
+  });
+
+  it('measures along the way the dimension faces, not between its points', async () => {
+    const d = await shapes([dimension(1, [[E, N], [E + 60, N + 7]], { offset: 10 })]);
+    expect(d.lines[0]).toEqual([[0, 10], [60, 10]]);
+    expect(d.lines[2]).toEqual([[60, 8], [60, 11]]);
+    expect(d.texts[0].text).toBe('60');
+  });
+
+  it('points the arrows in from outside when there is no room, with the text beyond the first point', async () => {
+    const short = (style: number) => shapes([dimension(1, [[E, N], [E + 6, N]], { offset: 10, style, label: "'" })]);
+    const d = await short(0);
+    // A tail of 4 and 1 clear of the text, then the text's own width.
+    expect(d.lines.slice(0, 2)).toEqual([[[0, 10], [-8.4, 10]], [[6, 10], [10, 10]]]);
+    expect(d.heads.map((h) => h[1][0])).toEqual([-1.6, 7.6]);
+    expect(d.texts[0].at).toEqual([-6.7, 11]);
+    expect((await short(1)).lines[2]).toEqual([[0, 10], [6, 10]]);
+    // Unless its style keeps them between the points.
+    const inside = await short(0x8000);
+    expect(inside.lines[0]).toEqual([[0, 10], [6, 10]]);
+    expect(inside.texts[0].at).toEqual([3, 11]);
+  });
+
+  it('draws a dimension along an arc, saying the length at the radius it measures', async () => {
+    const quarter = (offset: number, clockwise: boolean) => shapes([dimension(8, [[E, N], [E + 50, N], [E, N + 48]], { offset, clockwise, decimals: 1 })]);
+    const d = await quarter(10, false);
+    const path = d.lines[0];
+    expect(path[0]).toEqual([60, 0]);
+    expect(path.at(-1)).toEqual([0, 60]);
+    expect(path.every(([x, y]) => Math.abs(Math.hypot(x, y) - 60) < 0.01 && x >= 0 && y >= 0)).toBe(true);
+    expect(d.lines.slice(1)).toEqual([[[51, 0], [61, 0]], [[0, 49], [0, 61]]]);
+    expect(d.texts[0].text).toBe('78.5');
+    expect(d.heads[0][1]).toEqual([60 - 0.4, 1.6]);
+    // Inside the arc, and the other way round.
+    const other = await quarter(-10, true);
+    expect(other.texts[0].text).toBe('235.6');
+    expect(other.lines[0].some(([x]) => x < -39.9)).toBe(true);
+  });
+
+  it('draws the arrow of a note once, though the file has it twice', async () => {
+    const at: [number, number][] = [[E, N], [E + 20, N], [E + 25, N]];
+    const d = await shapes([dimension(53, at), dimension(53, at, {}, { component: true })]);
+    expect(d.lines).toEqual([[[0, 0], [20, 0], [25, 0]]]);
+    expect(d.heads).toHaveLength(1);
+    expect(d.heads[0][0]).toEqual([0, 0]);
+    expect(d.texts).toEqual([]);
+  });
+
+  it('leaves out a dimension that was never finished, and blank text, without counting them', async () => {
+    const d = await shapes([dimension(8, [[E, N], [E + 50, N]]), dimension(1, [[E, N]]), words([E, N], 2, ' '), line([E, N], [E + 1, N])]);
+    expect(d.stats).toMatchObject({ drawn: { LINE: 1 }, skipped: {} });
+  });
+
   it('counts what it does not draw, and says how to save an old file', async () => {
-    const d = await readDgn(await design([element(33, 200, () => {})]));
-    expect(d.model().stats.skipped).toEqual({ DIMENSION: 1 });
+    const d = await readDgn(await design([element(36, 200, () => {}), dimension(7, [[E, N], [E + 5, N], [E, N + 5]])]));
+    expect(d.model().stats.skipped).toEqual({ MULTILINE: 1, DIMENSION: 1 });
     const old = Uint8Array.from([0x08, 0x09, 0xfe, 0x02, 0, 0, 0, 0]);
     expect(isOldDgn(old)).toBe(true);
     await expect(readDgn(old)).rejects.toThrow(/choose V8 DGN/);
