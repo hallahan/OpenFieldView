@@ -78,6 +78,8 @@ interface BookRow {
   has_thumb: number;
   /** When the owner's page last drew the book's link card (link-card.jpg beside its files); null before then. */
   link_card_at: string | null;
+  /** 1: whoever can open the book can add files to it. 0: only its owner. */
+  crew_uploads: number;
   created_at: string;
   updated_at: string;
 }
@@ -369,12 +371,13 @@ const owns = (c: Ctx, book: BookRow) => c.get('user')?.id === book.user_id;
 
 /**
  * The account the files added to a book count for, its owner's, when this
- * visitor may add some: whoever can open the book can, signed in or not. Its
- * link is what a crew is given, and its password keeps out everyone else.
+ * visitor may add some: whoever can open the book can, signed in or not,
+ * unless its owner turned that off. Its link is what a crew is given, and its
+ * password keeps out everyone else.
  */
 async function mayAdd(c: Ctx, book: BookRow): Promise<UserRow | undefined> {
   if (owns(c, book)) return c.get('user')!;
-  if (!(await canView(c, book))) return undefined;
+  if (!book.crew_uploads || !(await canView(c, book))) return undefined;
   const owner = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(book.user_id).first<UserRow>();
   return owner && !owner.disabled ? owner : undefined;
 }
@@ -392,6 +395,7 @@ function bookJson(b: BookRow) {
     crs: b.crs,
     summary,
     hasPassword: !!b.view_pass_hash,
+    crewUploads: !!b.crew_uploads,
     hasThumb: !!b.has_thumb,
     hasLinkCard: !!b.link_card_at,
     createdAt: b.created_at,
@@ -1218,6 +1222,10 @@ app.patch('/api/books/:book', async (c) => {
       .bind(password ? await hashPassword(password) : null, password || null, book.id)
       .run();
   }
+  if (b.crewUploads !== undefined) {
+    if (typeof b.crewUploads !== 'boolean') return fail(c, 400, 'Say whether others can add files: true or false.');
+    await db.prepare('UPDATE books SET crew_uploads = ? WHERE id = ?').bind(b.crewUploads ? 1 : 0, book.id).run();
+  }
   if (b.crs !== undefined) {
     const crs = b.crs === null ? null : str(b.crs, 2000);
     if (crs === undefined) return fail(c, 400, 'That coordinate system is too long.');
@@ -1301,7 +1309,7 @@ app.post('/api/books/:book/uploads', async (c) => {
   if (!book) return fail(c, 404, "That field book doesn't exist. It may have been deleted.");
   if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
   const user = await mayAdd(c, book);
-  if (!user) return fail(c, 403, "Files can't be added to this field book now.");
+  if (!user) return fail(c, 403, book.crew_uploads ? "Files can't be added to this field book now." : 'Only the owner can add files to this field book.');
   const owner = owns(c, book);
   const b = await body(c);
   const day = validDay(b.day);

@@ -49,6 +49,8 @@ export interface Book {
   crs: string | null;
   summary: BookSummary | null;
   hasPassword: boolean;
+  /** Whoever can open the book can add files to it. Off, only its owner can. */
+  crewUploads: boolean;
   /**
    * The view password, for Share to show the crew. Sent only with one book,
    * to someone who can already open it; null for a password set before
@@ -104,7 +106,7 @@ export interface BookView {
   files: BookFile[];
   /** What AI assistants added to the book: kept, and shown, apart from its files. */
   aiLayers?: AiLayer[];
-  /** Whoever can open a book can add files to it, signed in or not. False when its owner's account is closed. */
+  /** Whether files can be added from here: by the owner, and by whoever can open the book when `crewUploads` is on. */
   canAdd: boolean;
   /** The owner has photos kept as they were taken. */
   keepOriginals: boolean;
@@ -250,7 +252,7 @@ export const api = {
   createBook: (name: string) => call<{ book: Book }>('POST', '/books', { name }),
   book: (id: string) => call<BookView>('GET', `/books/${id}`),
   unlockBook: (id: string, password: string) => call<{ ok: true }>('POST', `/books/${id}/unlock`, { password }),
-  updateBook: (id: string, change: { name?: string; viewPassword?: string | null; crs?: string | null; summary?: BookSummary }) =>
+  updateBook: (id: string, change: { name?: string; viewPassword?: string | null; crewUploads?: boolean; crs?: string | null; summary?: BookSummary }) =>
     call<{ book: Book & { owner: boolean } }>('PATCH', `/books/${id}`, change),
   deleteBook: (id: string) => call<{ ok: true }>('DELETE', `/books/${id}`),
   /** Up to PLAN_SIZE files at a time. `stamp` puts a later call's files in the first call's folder. */

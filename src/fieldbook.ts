@@ -285,7 +285,7 @@ export function initFieldBook(host: FieldBookHost) {
   let popup: maplibregl.Popup | undefined;
 
   const owner = () => !!view?.book.owner;
-  /** Anyone who can open the book can add files to it. Only its owner can change or delete what is there. */
+  /** Anyone who can open the book can add files to it, unless its owner turned that off. Only the owner can change or delete what is there. */
   const canAdd = () => !!view?.canAdd;
   const latestDay = () => view?.files.reduce((d, f) => (f.day > d ? f.day : d), '') || undefined;
   /** The page shows the book as it stands now, not an earlier day. */
@@ -1290,6 +1290,8 @@ export function initFieldBook(host: FieldBookHost) {
   function renderAdd() {
     const el = $('#book-add');
     el.hidden = !canAdd();
+    $('#book-add-off').hidden = !view || canAdd();
+    if (view && !canAdd()) $<HTMLAnchorElement>('#book-add-off a').href = `/signin?next=${encodeURIComponent(bookPath(view.book))}`;
     if (!view || !canAdd()) return;
     if (view.usage) {
       const { usedBytes, limitBytes } = view.usage;
@@ -1340,8 +1342,8 @@ export function initFieldBook(host: FieldBookHost) {
     // Share shows the crew all they need to open the book: the link, its QR code and the password.
     const password = book.hasPassword ? (book.viewPassword ?? null) : null;
     $('#book-share-text').innerHTML = book.hasPassword
-      ? 'Anyone with this link <strong>and the password</strong> can view this field book and add files to it.'
-      : `Anyone with this link can view this field book and add files to it.${book.owner ? ' Set a password under <strong>Settings</strong> to keep it to the crew.' : ''}`;
+      ? `Anyone with this link <strong>and the password</strong> can view this field book${book.crewUploads ? ' and add files to it' : ''}.`
+      : `Anyone with this link can view this field book${book.crewUploads ? ' and add files to it' : ''}.${book.owner ? ' Set a password under <strong>Settings</strong> to keep it to the crew.' : ''}`;
     if (nearby) $('#book-share-text').innerHTML += ' It works for phones and data collectors on the same network as this computer.';
     // Where it wraps, it wraps before a slash of the path, never inside the site's name or the code.
     $('#book-link').innerHTML = esc(link).replace(/(?<!\/)\/(?!\/)/g, '<wbr>/');
@@ -1365,6 +1367,7 @@ export function initFieldBook(host: FieldBookHost) {
         ? `The password is “${password}”. Type a new one to change it.`
         : 'A password is set. Type a new one to change it.';
     $('#book-password-remove').hidden = !book.hasPassword;
+    $<HTMLInputElement>('#book-crew-uploads').checked = book.crewUploads;
   }
 
   // ---------------------------------------------------------------- the locked page
@@ -1911,7 +1914,18 @@ export function initFieldBook(host: FieldBookHost) {
       const password = $<HTMLInputElement>('#book-password').value;
       if (password) void change(() => api.updateBook(view!.book.id, { viewPassword: password }), 'Password set. Tell the crew: they need it to open this field book.');
     });
-    $('#book-password-remove').addEventListener('click', () => change(() => api.updateBook(view!.book.id, { viewPassword: null }), 'Password removed. Anyone with the link can view this field book and add files to it.'));
+    $('#book-password-remove').addEventListener('click', () => change(() => api.updateBook(view!.book.id, { viewPassword: null }), 'Password removed. The link is all anyone needs to open this field book.'));
+    $('#book-crew-uploads').addEventListener('change', async (e) => {
+      const box = e.target as HTMLInputElement;
+      box.disabled = true;
+      try {
+        view!.book = { ...view!.book, crewUploads: (await api.updateBook(view!.book.id, { crewUploads: box.checked })).book.crewUploads };
+      } catch (err) {
+        note((err as Error).message, true);
+      }
+      box.disabled = false;
+      renderSettings();
+    });
     $('#book-crs-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = $<HTMLInputElement>('#book-crs').value.trim();

@@ -277,6 +277,27 @@ describe('field books', () => {
     expect((await owner.del(`/books/${own}`)).status).toBe(200);
   });
 
+  it('takes files from its owner alone when the owner says so', async () => {
+    const own = (await owner.post('/books', { name: 'To look at' })).data.book;
+    expect(own.crewUploads).toBe(true);
+    const crew = client();
+    const [one, two] = [bytesOf('planned while it was on'), bytesOf('after it was turned off')];
+    const plan = (bytes: Uint8Array) => ({ day: '2026-12-19', files: [describeFile('Day 1.jxl', bytes)] });
+    const id = (await crew.post(`/books/${own.id}/uploads`, plan(one))).data.files[0].fileId;
+    expect((await crew.patch(`/books/${own.id}`, { crewUploads: false })).status).toBe(404);
+    expect((await owner.patch(`/books/${own.id}`, { crewUploads: 'no' })).status).toBe(400);
+    expect((await owner.patch(`/books/${own.id}`, { crewUploads: false })).data.book.crewUploads).toBe(false);
+    // Still open to look at.
+    expect((await crew.get(`/books/${own.id}`)).data).toMatchObject({ canAdd: false, book: { crewUploads: false } });
+    expect((await crew.post(`/books/${own.id}/uploads`, plan(two))).status).toBe(403);
+    expect((await crew.send(`/books/${own.id}/files/${id}`, one)).status).toBe(404);
+    expect((await owner.get(`/books/${own.id}`)).data.canAdd).toBe(true);
+    expect((await owner.post(`/books/${own.id}/uploads`, plan(two))).status).toBe(200);
+    await owner.patch(`/books/${own.id}`, { crewUploads: true });
+    expect((await crew.get(`/books/${own.id}`)).data.canAdd).toBe(true);
+    expect((await owner.del(`/books/${own.id}`)).status).toBe(200);
+  });
+
   it('keeps a book with a password to those who know it', async () => {
     expect((await owner.patch(`/books/${book}`, { viewPassword: 'crew' })).data.book.hasPassword).toBe(true);
     const visitor = client();
