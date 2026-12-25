@@ -756,16 +756,6 @@ function lineRefs(figs: LineFigure[]): LineRef[] {
   return refs;
 }
 
-/** Feature code without its string number: GR1 and GR2 are both GR. */
-const featureOf = (fig: LineFigure) => fig.def?.code ?? fig.code.replace(/\d+$/, '');
-
-/** Lines (or areas) of the same feature as `fig`, in every file shown: the ones a crew shot the same way. */
-function sameFeature(fig: LineFigure): LineFigure[] {
-  const area = isArea(fig);
-  const feature = featureOf(fig);
-  return (linework?.figures ?? []).filter((f) => !f.offset && isArea(f) === area && featureOf(f) === feature);
-}
-
 /** Which way a figure runs, in words: from its first point to its last, or round. */
 function runsHtml(fig: LineFigure): string {
   const first = fig.nodes[0];
@@ -781,17 +771,13 @@ function runsHtml(fig: LineFigure): string {
   return fig.shape === 'line' ? `${way}, from ${name(first)}` : way;
 }
 
-/** The Direction part of a line's or area's details: which way it runs, and the buttons that turn it round (HTML). */
+/** The Direction part of a line's or area's details: which way it runs, and the button that turns it round (HTML). */
 function directionHtml(fig: LineFigure): string {
   const base = fig.offset ? linework!.figures[fig.offset.of] : fig;
-  const same = sameFeature(base);
-  const noun = isArea(base) ? 'area' : 'line';
-  const word = featureOf(base) || base.code;
   const buttons = !directions.editable()
     ? `<p class="group-note">Lines can be turned round on the field book's latest day.</p>`
     : `<div class="dir-actions">
         <button type="button" data-dir="one" title="Draw it the other way. The job file is unchanged.">${REVERSE_ICON}<span>Reverse${fig.offset ? ` ${esc(base.code)}` : ''}</span></button>
-        ${same.length > 1 ? `<button type="button" data-dir="feature" class="link" title="Turn round every ${esc(word)} ${noun} shown, each the other way from how it runs now">Reverse all ${same.length} ${esc(word)} ${noun}s</button>` : ''}
       </div>`;
   return `<details class="group dir-group" open>
       <summary>Direction</summary>
@@ -822,13 +808,11 @@ function renderDirectionsKept() {
   document.querySelectorAll<HTMLElement>('.dir-kept').forEach((el) => (el.innerHTML = html));
 }
 
-/** Turn the lines given round, or put them back as measured, and say so. */
-function changeDirections(how: 'toggle' | 'putBack', figs: LineFigure[]) {
+/** Turn a line round (or back as measured), and say so. */
+function reverseLine(fig: LineFigure) {
   directionsProblem = '';
   directionsSaved = false;
-  const refs = lineRefs(figs);
-  if (how === 'toggle') directions.toggle(refs);
-  else directions.putBack(refs);
+  directions.toggle(lineRefs([fig]));
   renderDirectionsKept();
 }
 
@@ -840,15 +824,8 @@ document.addEventListener('click', (e) => {
   const base = picked && (picked.offset ? linework.figures[picked.offset.of] : picked);
   switch (b.dataset.dir) {
     case 'one':
-      if (base) changeDirections('toggle', [base]);
+      if (base) reverseLine(base);
       return;
-    case 'feature':
-      if (base) changeDirections('toggle', sameFeature(base));
-      return;
-    case 'listed':
-      return changeDirections('toggle', listedLines());
-    case 'put-back':
-      return changeDirections('putBack', listedLines().filter((f) => f.reversed));
     case 'save':
       void directions.save().then((problem) => {
         directionsProblem = problem ?? '';
@@ -2553,30 +2530,16 @@ function figureRows(figs: LineFigure[], last: (fig: LineFigure) => string): stri
     .join('');
 }
 
-/** The lines the Lines list shows, as filtered. */
-function listedLines(): LineFigure[] {
-  return splitFigures(linework?.figures ?? []).lines.filter((fig) => !fig.offset && lineMatches(linework!.lines.features[fig.fid].properties, filters.lines));
-}
-
-/** Over the Lines list: reverse every line listed, or put the reversed ones back. */
+/** Over the Lines list: how many lines listed are reversed, and Save when that waits to be saved. Lines are reversed one at a time, from each line's panel. */
 function renderLineTools(shownLines: LineFigure[]) {
   const tools = $('#lines-tools');
-  const own = shownLines.filter((f) => !f.offset);
-  tools.hidden = featureKind !== 'lines' || !own.length;
+  const turned = shownLines.filter((f) => !f.offset && f.reversed).length;
+  tools.hidden = featureKind !== 'lines' || (!turned && !directions.dirty());
   if (tools.hidden) return;
-  const turned = own.filter((f) => f.reversed).length;
-  const filtered = !!filters.lines.trim();
+  const count = turned ? `${REVERSE_ICON}${turned} reversed` : 'None reversed';
   tools.innerHTML = directions.editable()
-    ? `<div class="dir-actions">
-        <button type="button" data-dir="listed" title="Turn every line listed round, each the other way from how it runs now. The job files are unchanged.">${REVERSE_ICON}<span>${own.length === 1 ? (filtered ? 'Reverse this one' : 'Reverse the line') : filtered ? `Reverse these ${own.length}` : `Reverse all ${own.length} lines`}</span></button>
-        ${turned ? `<button type="button" data-dir="put-back" class="link">Put ${turned === own.length ? (turned === 1 ? 'it' : 'all') : turned} back as measured</button>` : ''}
-        ${turned ? `<span class="muted dir-count">${turned} reversed</span>` : ''}
-      </div>
-      <div class="dir-kept"></div>
-      <p class="muted dir-note">Posts, scallops and offset lines go by the way a line runs, on the map and on plans. The job files are unchanged.</p>`
-    : turned
-      ? `<p class="muted">${turned} reversed. Lines can be turned round on the field book's latest day.</p>`
-      : '';
+    ? `<p class="muted dir-count">${count}</p><div class="dir-kept"></div>`
+    : `<p class="muted dir-count">${count}. Lines can be turned round on the field book's latest day.</p>`;
   renderDirectionsKept();
 }
 
