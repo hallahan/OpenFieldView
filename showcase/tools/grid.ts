@@ -61,7 +61,8 @@ if (tileCache) {
     return tile ? [tile[o], tile[o + 1], tile[o + 2]] : [0, 0, 0];
   };
 } else {
-  const pic = await fetchPicture(boxAround(lat, lon, reach, reach), 0.12);
+  // SHOWCASE_GROUND=<meters a pixel> asks for a coarser picture where the service has nothing finer and fails.
+  const pic = await fetchPicture(boxAround(lat, lon, reach, reach), Number(process.env.SHOWCASE_GROUND ?? 0.12));
   sample = (e, n) => {
     const g = toWgs(e, n);
     return pic.rgb(g.lat, g.lon) ?? [0, 0, 0];
