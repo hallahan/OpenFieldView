@@ -8,7 +8,8 @@ import { parseJxl } from '../jxl';
 import { lineworkFor } from '../linework';
 import { METERS, US_SURVEY_FEET, type Unit } from '../properties';
 import { buildPlan, type Plan } from './plan';
-import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn, type SheetName } from './sheet';
+import type { StockSheet } from './layout';
+import { daySpan, drawSheet, fieldDays, ink, layoutSheet, plotScale, SHEETS, standardScales, surveyedOn } from './sheet';
 
 /** A plan of bare points, for laying out. */
 function planOf(pts: [number, number][], unit: Unit = US_SURVEY_FEET): Plan {
@@ -312,7 +313,7 @@ describe('drawing a sheet', () => {
     const linework = lineworkFor(doc, library, 1);
     const plan = buildPlan(doc, linework, library, { point: () => '#c2410c', line: (_code, color) => color ?? '#1d4ed8' });
     expect(plan.points.length).toBeGreaterThan(10);
-    for (const sheet of Object.keys(SHEETS) as SheetName[]) {
+    for (const sheet of Object.keys(SHEETS) as StockSheet[]) {
       const { pdf, layout } = drawSheet(plan, { sheet, title: 'Sample job', system: doc.crs.projection?.label, labels: { name: true, code: true }, library, now });
       const bytes = await pdf.bytes();
       save(`sample-${sheet}`, bytes);

@@ -392,7 +392,8 @@ export const TOOLS: ToolSpec[] = [
     inputSchema: obj(
       {
         format: str('pdf, dxf or dwg (AutoCAD 2018 format).', { enum: ['pdf', 'dxf', 'dwg'] }),
-        sheet: str('The sheet size.', { enum: [...SHEETS] }),
+        sheet: str('The sheet. ros-nv, ros-ak and ros-me are the Nevada, Alaska and Maine record sheets, 18x26 the California record of survey, and custom a sheet of the size in sheet_size.', { enum: [...SHEETS] }),
+        sheet_size: obj({ width_in: number('How wide the sheet is, in inches, from 5 to 120.'), height_in: number('How high, in inches.') }, ['width_in', 'height_in']),
         area: str('`job` for the whole job, `view` for what the map shows now.', { enum: ['job', 'view'] }),
         scale: number('Plot scale: feet to the inch, or N of 1:N for a metric job. One the page offers; the largest that fits unless given.'),
         elevations: flag('Label each point with its elevation.'),

@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { CORNER_SKETCH, INCH, layoutSheet, SHEETS, type SheetName, type SheetOptions } from './layout';
+import { CORNER_SKETCH, customSheet, INCH, layoutSheet, margins, paperName, SHEETS, type SheetOptions, type StockSheet } from './layout';
 import type { Plan } from './plantypes';
 import { drawSheet } from './sheet';
-import { recordOfSurveyStatements, wrap } from './titleblock';
+import { recordForm, recordOfSurveyStatements, wrap } from './titleblock';
 
 const OUT = process.env.PDF_OUT;
 function save(name: string, bytes: Uint8Array) {
@@ -43,12 +43,15 @@ async function content(bytes: Uint8Array): Promise<string> {
   return inflateSync(Buffer.from(raw.slice(at + 7, end), 'latin1')).toString('latin1');
 }
 
+/** Millimeters as inches, clear of the last bits of the arithmetic. */
+const inches = (mm: number) => Math.round((mm / INCH) * 1e6) / 1e6;
+
 describe('sheets with a title block', () => {
   it('leaves the drawing clear of the title block on every sheet', () => {
-    for (const name of Object.keys(SHEETS) as SheetName[]) {
+    for (const name of Object.keys(SHEETS) as StockSheet[]) {
       const sheet = SHEETS[name];
       const { area } = layoutSheet(lot(), { ...OPTIONS, sheet: name });
-      expect(area.x).toBeCloseTo(sheet.margin, 6);
+      expect(area.x).toBeCloseTo(sheet.left ?? sheet.margin, 6);
       expect(area.x + area.w).toBeCloseTo(sheet.width - sheet.margin - sheet.side, 6);
       expect(area.y + area.h).toBeCloseTo(sheet.height - sheet.margin, 6);
       expect(sheet.frame === 'strip' ? sheet.side : sheet.frame === 'sketch' ? sheet.margin : 0).toBe(0);
@@ -73,6 +76,85 @@ describe('sheets with a title block', () => {
     expect(recorder).toBe('Filed this _ day of _, 20_, at _ .m. in Book _ of _ at page _, at the request of _.');
     // The person who asked for the survey is named when the drafting gives one.
     expect(recordOfSurveyStatements({ client: 'Elm Court HOA' })[0].text).toContain('at the request of Elm Court HOA in');
+  });
+
+  it("keeps a Nevada record of survey to the size and the margins of NRS 625.350, with what the surveyor's certificate must say", async () => {
+    const nv = SHEETS.rosnv;
+    expect([inches(nv.height), inches(nv.width)]).toEqual([24, 32]);
+    // An inch at the top, bottom and right, and two at the left, along the 24-inch side.
+    expect(Object.values(margins(nv)).map(inches)).toEqual([2, 1, 1, 1]);
+    const { pdf, layout } = drawSheet(lot(), { ...OPTIONS, sheet: 'rosnv' });
+    expect(layout.area.x / INCH).toBeCloseTo(2, 6);
+    expect((layout.area.x + layout.area.w + nv.side) / INCH).toBeCloseTo(31, 6);
+    const bytes = await pdf.bytes();
+    save('titleblock-rosnv', bytes);
+    expect(Buffer.from(bytes).toString('latin1')).toContain('/MediaBox [0 0 2304 1728]');
+    const page = (await content(bytes)).replace(/\\([()\\])/g, '$1');
+    for (const words of ['RECORD OF SURVEY', 'COUNTY OF YOLO, STATE OF NEVADA', "SURVEYOR'S CERTIFICATE", 'Survey performed for: Elm Court HOA', 'General vicinity of the property:', 'Date the survey was completed:', 'Monuments found or set:', 'Other pertinent information:', 'Pat Example', 'Professional Land Surveyor No. 1234', 'COUNTY RECORDER', 'SHEET 1 OF 2']) expect(page).toContain(words);
+    expect(page).not.toContain('STATEMENT');
+    // The marginal line, in millimeters: 29 by 22 inches, from 2 inches in and 1 inch up.
+    expect(page).toContain('50.8 25.4 736.6 558.8 re');
+  });
+
+  it("draws an Alaska record of survey on a sheet the recorder takes, with the land's section and the recording district to fill in", async () => {
+    const ak = SHEETS.rosak;
+    expect(inches(ak.height)).toBeLessThanOrEqual(32);
+    expect(inches(ak.width)).toBeLessThanOrEqual(36);
+    const bytes = await drawSheet(lot(), { ...OPTIONS, sheet: 'rosak' }).pdf.bytes();
+    save('titleblock-rosak', bytes);
+    const page = (await content(bytes)).replace(/\\([()\\])/g, '$1');
+    for (const words of ['RECORD OF SURVEY', 'MERIDIAN, ALASKA', 'RECORDING DISTRICT', 'SURVEYOR', 'RECORDER', 'Professional Land Surveyor No. 1234']) expect(page).toContain(words);
+    expect(page.replace(/_+/g, '_')).toContain('SECTION _, TOWNSHIP _, RANGE _,');
+  });
+
+  it("gives a Maine plan its register's block and the title block Title 33, section 652 asks for", async () => {
+    const me = SHEETS.rosme;
+    // From 11 by 17 to 24 by 36 inches.
+    expect([inches(me.height), inches(me.width)]).toEqual([24, 36]);
+    const form = recordForm('ME', {}, { date: 'December 24, 2026' });
+    expect(inches(form.register!.size)).toBe(3);
+    expect(form.register!.lines.map((l) => l.replace(/[:_ ]+/g, ' ').trim())).toEqual(['County', 'Date', 'Time', 'Plan book Page', 'File number', 'Attest', 'Register']);
+    // Maine has no map called a record of survey: the plan goes by its own name.
+    expect(form.heading).toBeUndefined();
+    const bytes = await drawSheet(lot(), { ...OPTIONS, sheet: 'rosme' }).pdf.bytes();
+    save('titleblock-rosme', bytes);
+    const page = (await content(bytes)).replace(/\\([()\\])/g, '$1');
+    for (const words of ['12-345 Elm Court', 'Record owner:', "Owner's address:", 'Location (street and town):', 'Date of plan: December 24, 2026', 'PREPARED BY', 'Elm Court Surveying', '12 Main Street', '(Signature and seal)', 'Attest:', 'Plan book:']) expect(page).toContain(words);
+    // With no firm's address given, there is a line to write the preparer's on.
+    expect(recordForm('ME', {}, {}).parts[0].lines.join()).toContain('Address:');
+    expect(page).not.toContain('RECORD OF SURVEY');
+    // The register's block, in millimeters: three inches square, in the top right corner inside the border.
+    expect(page).toContain('825.5 520.7 76.2 76.2 re');
+  });
+
+  it('lays out a sheet of a size typed in: a title block on a large one, a title strip on a small one', async () => {
+    const large = customSheet(42, 30);
+    expect([inches(large.width), inches(large.height), large.frame, large.label, large.short]).toEqual([42, 30, 'block', 'Custom, 42 × 30 in', 'Custom 42x30']);
+    const small = customSheet(8.5, 14);
+    expect([inches(small.width), inches(small.height), small.frame, small.side]).toEqual([8.5, 14, 'strip', 0]);
+    // A size out of range is brought into it, and no size at all is a sheet all the same.
+    expect([inches(customSheet(2, 500).width), inches(customSheet(2, 500).height)]).toEqual([5, 120]);
+    expect(customSheet(NaN, NaN).width).toBeGreaterThan(0);
+    const { pdf, layout } = drawSheet(lot(), { ...OPTIONS, sheet: 'custom', size: { width: 42, height: 30 } });
+    expect(layout.sheet.name).toBe('custom');
+    expect(layout.fits).toBe(true);
+    const bytes = await pdf.bytes();
+    save('titleblock-custom', bytes);
+    expect(Buffer.from(bytes).toString('latin1')).toContain(`/MediaBox [0 0 ${42 * 72} ${30 * 72}]`);
+    const page = (await content(bytes)).replace(/\\([()\\])/g, '$1');
+    for (const words of ['Elm Court Surveying', 'SEAL AND SIGNATURE', '1 of 2']) expect(page).toContain(words);
+    const strip = await drawSheet(lot(), { ...OPTIONS, sheet: 'custom', size: { width: 8.5, height: 14 } }).pdf.bytes();
+    save('titleblock-custom-small', strip);
+    expect(Buffer.from(strip).toString('latin1')).toContain(`/MediaBox [0 0 ${8.5 * 72} ${14 * 72}]`);
+  });
+
+  it("names a sheet's paper as AutoCAD's PDF plotter does, and a size it does not list as a custom size there", () => {
+    expect(paperName(36, 24)).toBe('ARCH_full_bleed_D_(36.00_x_24.00_Inches)');
+    expect(paperName(8.5, 11)).toBe('ANSI_full_bleed_A_(8.50_x_11.00_Inches)');
+    expect(paperName(42, 30)).toBe('ARCH_full_bleed_E1_(42.00_x_30.00_Inches)');
+    // Seen in AutoCAD 2027: what a layout stores for a custom size added to DWG To PDF.pc3.
+    expect(SHEETS.ros.media).toBe('UserDefinedImperial (26.00 x 18.00Inches)');
+    expect(SHEETS.rosnv.media).toBe('UserDefinedImperial (32.00 x 24.00Inches)');
   });
 
   it('draws a title block down the right side of the large sheets, with what it was given and blanks for the rest', async () => {

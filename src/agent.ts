@@ -41,6 +41,7 @@ import { mapLinks } from './maplinks';
 import { photosOf } from './photolinks';
 import { formatProp, type PropGroup, type Unit } from './properties';
 import { draftingItems, readDrafting, SHEET_OF, type DraftSheet, type Drafting } from './export/drafting';
+import { CUSTOM_SIZE } from './export/layout';
 import { areaOf, isClosed, lengthOf, type SketchFeature } from './sketch';
 import { callConnector, connectorTools } from './connectorcall';
 
@@ -586,6 +587,24 @@ export function initAgent(host: AgentHost) {
       if (button.disabled) throw new ToolError('A plan is already being drawn. Ask again in a moment.');
       // The controls are set without telling the page they changed, so the person's own remembered choices stay as they were.
       if (args.sheet !== undefined) sheet.value = SHEET_OF[args.sheet as DraftSheet];
+      // A size given is a custom sheet, with or without the word. The word alone takes the size the card has.
+      const size = args.sheet_size as { width_in?: unknown; height_in?: unknown } | undefined;
+      if (size !== undefined) {
+        const [w, h] = [Number(size.width_in), Number(size.height_in)];
+        const ok = (v: number) => v >= CUSTOM_SIZE.least && v <= CUSTOM_SIZE.most;
+        if (!ok(w) || !ok(h)) throw new ToolError(`sheet_size should be {"width_in": 42, "height_in": 30}, each from ${CUSTOM_SIZE.least} to ${CUSTOM_SIZE.most} inches.`);
+        if (args.sheet !== undefined && args.sheet !== 'custom') throw new ToolError('sheet_size goes with the sheet "custom". Leave one of them out.');
+        const [wide, high] = [$<HTMLInputElement>('#export-sheet-wide'), $<HTMLInputElement>('#export-sheet-high')];
+        if (!wide || !high) throw new ToolError('This page has no sheet size to set.');
+        sheet.value = 'custom';
+        wide.value = String(w);
+        high.value = String(h);
+      }
+      // The size boxes show only beside the custom sheet.
+      for (const id of ['#export-size-label', '#export-size']) {
+        const el = $(id);
+        if (el) el.hidden = sheet.value !== 'custom';
+      }
       if (args.area !== undefined) area.value = args.area as string;
       if (args.scale !== undefined) {
         const offered = [...scale.options].filter((o) => o.value).map((o) => Number(o.value));

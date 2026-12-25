@@ -77,6 +77,13 @@
             <div class="export-fields">
               <label for="export-sheet">Sheet</label>
               <select id="export-sheet"></select>
+              <label id="export-size-label" for="export-sheet-wide" hidden>Size</label>
+              <div id="export-size" class="export-size" hidden>
+                <input id="export-sheet-wide" type="number" inputmode="decimal" min="5" max="120" step="any" value="42" aria-label="Sheet width in inches" />
+                <span>in wide by</span>
+                <input id="export-sheet-high" type="number" inputmode="decimal" min="5" max="120" step="any" value="30" aria-label="Sheet height in inches" />
+                <span>in high</span>
+              </div>
               <label for="export-area">Area</label>
               <select id="export-area">
                 <option value="job">The whole job</option>

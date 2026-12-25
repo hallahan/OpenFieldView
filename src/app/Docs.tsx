@@ -588,8 +588,9 @@ const SECTIONS: Section[] = [
         </p>
         <ul>
           <li>
-            <strong>Sheet</strong>: letter, 11 × 17, 22 × 34 or 24 × 36 with a title block, the 18 × 26 California record of survey sheet with its statements, or the
-            sketch for a corner record. A DXF or DWG also carries the <Link to="/docs/feature-library#cad">CAD template</Link>.
+            <strong>Sheet</strong>: letter, 11 × 17, 22 × 34 or 24 × 36 with a title block, the 18 × 26 California record of survey sheet with its statements, the
+            record sheets of Nevada (24 × 32), Alaska and Maine (24 × 36), the sketch for a corner record, or <strong>Custom size</strong>, where you type the
+            sheet’s width and height in inches. A DXF or DWG also carries the <Link to="/docs/feature-library#cad">CAD template</Link>.
           </li>
           <li>
             <strong>Area</strong>: the whole job, or what the map shows.

@@ -169,12 +169,12 @@ describe('a plan drafted with the template in it', () => {
     const blocks = new Set(file.section('BLOCKS').filter((r) => r.type === 'BLOCK').map((r) => r.get(2)));
     for (const b of standards.blocks) expect(blocks.has(b.name), b.name).toBe(true);
     const layouts = file.section('OBJECTS').filter((r) => r.type === 'LAYOUT').map((r) => r.all(1)[1]);
-    expect(layouts).toEqual(['Model', '11x17', 'Record of survey', 'Corner record', 'Letter', '22x34', '24x36']);
+    expect(layouts).toEqual(['Model', '11x17', 'Record of survey CA', 'Record of survey NV', 'Record of survey AK', 'Record of survey ME', 'Corner record', 'Letter', '22x34', '24x36']);
     expect(drawn.sheet).toBe('11x17');
     // Each sheet that is not the one shown keeps its border, title block and viewports in a block of its own.
     for (const name of ['*Paper_Space0', '*Paper_Space4']) expect(blocks.has(name)).toBe(true);
     const inBlocks = file.section('BLOCKS');
-    expect(inBlocks.filter((r) => r.type === 'VIEWPORT')).toHaveLength(10);
+    expect(inBlocks.filter((r) => r.type === 'VIEWPORT')).toHaveLength(16);
     expect(inBlocks.some((r) => r.type === 'TEXT' && r.get(1) === 'RECORD OF SURVEY')).toBe(true);
   });
 
@@ -226,13 +226,20 @@ describe('the template files', () => {
   it('are a drawing with nothing surveyed in it: the standards, and a layout for each sheet with words to write over', () => {
     const f = readDxf(templateDxf(standards));
     expect(f.section('ENTITIES').filter((r) => r.get(67) !== '1')).toHaveLength(0);
-    expect(f.section('OBJECTS').filter((r) => r.type === 'LAYOUT').map((r) => r.all(1)[1])).toEqual(['Model', 'Record of survey', 'Corner record', 'Letter', '11x17', '22x34', '24x36']);
+    expect(f.section('OBJECTS').filter((r) => r.type === 'LAYOUT').map((r) => r.all(1)[1])).toEqual(['Model', 'Record of survey CA', 'Record of survey NV', 'Record of survey AK', 'Record of survey ME', 'Corner record', 'Letter', '11x17', '22x34', '24x36']);
+    // A record sheet's paper goes by the name AutoCAD gives a custom size of the PDF plotter, or the plotter's own.
+    expect(f.section('OBJECTS').filter((r) => r.type === 'LAYOUT').map((r) => r.get(4)).slice(1, 5)).toEqual([
+      'UserDefinedImperial (26.00 x 18.00Inches)',
+      'UserDefinedImperial (32.00 x 24.00Inches)',
+      'ARCH_full_bleed_D_(36.00_x_24.00_Inches)',
+      'ARCH_full_bleed_D_(36.00_x_24.00_Inches)',
+    ]);
     // Linetypes are left to scale with each viewport.
     expect(f.header.get('$LTSCALE')).toEqual([[40, '1']]);
     expect(f.header.get('$PSLTSCALE')).toEqual([[70, '1']]);
     expect(f.section('OBJECTS').filter((r) => r.type === 'DICTIONARYVAR').map((r) => r.get(1))).toEqual(['1']);
     const texts = [...f.section('ENTITIES'), ...f.section('BLOCKS')].filter((r) => r.type === 'TEXT').map((r) => r.get(1));
-    for (const words of ['RECORD OF SURVEY', "SURVEYOR'S STATEMENT", 'FIRM NAME', 'PROJECT TITLE', 'JOB NO.']) expect(texts).toContain(words);
+    for (const words of ['RECORD OF SURVEY', "SURVEYOR'S STATEMENT", "SURVEYOR'S CERTIFICATE", 'COUNTY RECORDER', 'PREPARED BY', 'FIRM NAME', 'PROJECT TITLE', 'JOB NO.']) expect(texts).toContain(words);
     // The corner record's sketch box is on a letter page, where the Board's form has it, on a layer that does not plot.
     const box = f.section('BLOCKS').filter((r) => r.type === 'LWPOLYLINE' && r.get(8) === 'VIEWPORT');
     expect(box.some((r) => Math.abs(Number(r.all(10)[0]) - 0.724) < 1e-6 && Math.abs(Number(r.all(20)[0]) - 0.678) < 1e-6 && Math.abs(Number(r.all(10)[1]) - (0.724 + 7.076)) < 1e-6)).toBe(true);
@@ -250,7 +257,7 @@ describe('the template files', () => {
   it('opens as a drawing template with every sheet', () => {
     const dwg = openDwg(files[0].bytes);
     expect(dwg.notes).toEqual([]);
-    expect([...dwg.objects.values()].filter((o) => o.type === 'LAYOUT')).toHaveLength(7);
+    expect([...dwg.objects.values()].filter((o) => o.type === 'LAYOUT')).toHaveLength(1 + Object.keys(SHEETS).length);
     expect(new Drawing(files[0].bytes).variableValue('MSLTSCALE')).toBe('1');
   });
 });

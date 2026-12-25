@@ -27,7 +27,8 @@ export function draftingSchema(): JsonSchema {
   const linetype = str('A line type.', { enum: Object.keys(LINETYPES) });
   const color = str(`A color: #rrggbb, or one of ${Object.keys(COLOR_NAMES).filter((c) => c !== 'grey').join(', ')}.`);
   return obj({
-    sheet: str('The sheet. letter and 11x17 have a title strip along the bottom; 22x34 and 24x36 a title block down the right side; 18x26 is the California record of survey sheet, with the statements the law asks for; corner is the sketch area of page 2 of a California Corner Record, upright, to place in the Board\'s form.', { enum: [...DRAFT_SHEETS] }),
+    sheet: str('The sheet. letter and 11x17 have a title strip along the bottom; 22x34 and 24x36 a title block down the right side; 18x26 is the California record of survey sheet, with the statements the law asks for; ros-nv is the Nevada record of survey sheet (24 × 32 in, its margins as NRS 625.350 sets them); ros-ak an Alaska record of survey sheet (24 × 36 in); ros-me a Maine plan for recording (24 × 36 in, with the register\'s block); corner is the sketch area of page 2 of a California Corner Record, upright, to place in the Board\'s form; custom is a sheet of the size in sheet_size.', { enum: [...DRAFT_SHEETS] }),
+    sheet_size: obj({ width_in: num('How wide the sheet is, in inches, from 5 to 120.'), height_in: num('How high, in inches.') }, ['width_in', 'height_in']),
     scale: num('The plot scale: feet to an inch for a job in feet (20 is 1 in = 20 ft), or N of 1:N for meters. Without it, the largest standard scale that fits.'),
     turn: str('fit: turned to plot largest; north: north straight up; angle: turned by angle; align: turned so the line in align runs across the sheet.', { enum: ['fit', 'north', 'angle', 'align'] }),
     angle: num('For turn angle: degrees counterclockwise, north this far left of straight up.'),
@@ -44,11 +45,11 @@ export function draftingSchema(): JsonSchema {
       drawn: str('Who drew it: initials.'),
       checked: str('Who checked it: initials.'),
       sheet: str('This sheet among the set, such as 1 of 3. 1 of 1 without it.'),
-      surveyor: str("Record of survey: the surveyor's name, under the signature line."),
-      license: str("Record of survey: the surveyor's license number."),
-      county: str('Record of survey: the county the land is in.'),
+      surveyor: str("A record sheet: the surveyor's name, under the signature line."),
+      license: str("A record sheet: the surveyor's license number."),
+      county: str('A California or Nevada record of survey: the county the land is in.'),
       }),
-      description: 'Who made the sheet and for whom, for the sheets with a title block (22x34, 24x36) and the record of survey (18x26). What is left out stays blank, to fill in by hand.',
+      description: 'Who made the sheet and for whom, for the sheets with a title block (22x34, 24x36, a large custom sheet) and the record sheets (18x26, ros-nv, ros-ak, ros-me). What is left out stays blank, to fill in by hand.',
     },
     labels: obj({ ...(labels.properties as Record<string, JsonSchema>), text_mm: num('Height of the capitals of point labels.') }),
     styles: {

@@ -85,7 +85,7 @@ $PDSIZE
   9
 $HANDSEED
   5
-685
+731
   9
 $TILEMODE
  70
@@ -199,7 +199,7 @@ TABLE
   2
 VPORT
   5
-536
+5DC
 330
 0
 100
@@ -209,9 +209,9 @@ AcDbSymbolTable
   0
 VPORT
   5
-53F
+5E5
 330
-536
+5DC
 100
 AcDbSymbolTableRecord
 100
@@ -299,7 +299,7 @@ TABLE
   2
 LTYPE
   5
-537
+5DD
 330
 0
 100
@@ -309,9 +309,9 @@ AcDbSymbolTable
   0
 LTYPE
   5
-540
+5E6
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -331,9 +331,9 @@ ByBlock
   0
 LTYPE
   5
-541
+5E7
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -353,9 +353,9 @@ ByLayer
   0
 LTYPE
   5
-542
+5E8
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -377,7 +377,7 @@ LTYPE
   5
 3A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -407,7 +407,7 @@ LTYPE
   5
 3B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -437,7 +437,7 @@ LTYPE
   5
 3C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -467,7 +467,7 @@ LTYPE
   5
 3D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -497,7 +497,7 @@ LTYPE
   5
 3E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -535,7 +535,7 @@ LTYPE
   5
 3F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -581,7 +581,7 @@ LTYPE
   5
 40
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -627,7 +627,7 @@ LTYPE
   5
 41
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -657,7 +657,7 @@ LTYPE
   5
 42
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -711,7 +711,7 @@ LTYPE
   5
 43
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -749,7 +749,7 @@ LTYPE
   5
 44
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -787,7 +787,7 @@ LTYPE
   5
 45
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -817,7 +817,7 @@ LTYPE
   5
 46
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -855,7 +855,7 @@ LTYPE
   5
 47
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -901,7 +901,7 @@ LTYPE
   5
 48
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -955,7 +955,7 @@ LTYPE
   5
 4A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -997,7 +997,7 @@ LTYPE
   5
 4B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1051,7 +1051,7 @@ LTYPE
   5
 4C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1081,7 +1081,7 @@ LTYPE
   5
 4D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1123,7 +1123,7 @@ LTYPE
   5
 4E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1165,7 +1165,7 @@ LTYPE
   5
 4F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1207,7 +1207,7 @@ LTYPE
   5
 50
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1249,7 +1249,7 @@ LTYPE
   5
 51
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1291,7 +1291,7 @@ LTYPE
   5
 52
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1333,7 +1333,7 @@ LTYPE
   5
 53
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1375,7 +1375,7 @@ LTYPE
   5
 54
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1417,7 +1417,7 @@ LTYPE
   5
 55
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1459,7 +1459,7 @@ LTYPE
   5
 56
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1501,7 +1501,7 @@ LTYPE
   5
 57
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1543,7 +1543,7 @@ LTYPE
   5
 58
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1585,7 +1585,7 @@ LTYPE
   5
 59
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1627,7 +1627,7 @@ LTYPE
   5
 5A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1669,7 +1669,7 @@ LTYPE
   5
 5B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1711,7 +1711,7 @@ LTYPE
   5
 5C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1753,7 +1753,7 @@ LTYPE
   5
 5D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1795,7 +1795,7 @@ LTYPE
   5
 5E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1837,7 +1837,7 @@ LTYPE
   5
 5F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1867,7 +1867,7 @@ LTYPE
   5
 60
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1897,7 +1897,7 @@ LTYPE
   5
 61
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1939,7 +1939,7 @@ LTYPE
   5
 62
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -1981,7 +1981,7 @@ LTYPE
   5
 63
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2023,7 +2023,7 @@ LTYPE
   5
 64
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2065,7 +2065,7 @@ LTYPE
   5
 65
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2107,7 +2107,7 @@ LTYPE
   5
 66
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2149,7 +2149,7 @@ LTYPE
   5
 67
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2191,7 +2191,7 @@ LTYPE
   5
 68
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2233,7 +2233,7 @@ LTYPE
   5
 69
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2275,7 +2275,7 @@ LTYPE
   5
 6A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2313,7 +2313,7 @@ LTYPE
   5
 6B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2355,7 +2355,7 @@ LTYPE
   5
 6C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2397,7 +2397,7 @@ LTYPE
   5
 6D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2439,7 +2439,7 @@ LTYPE
   5
 6E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2481,7 +2481,7 @@ LTYPE
   5
 6F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2523,7 +2523,7 @@ LTYPE
   5
 70
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2565,7 +2565,7 @@ LTYPE
   5
 71
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2607,7 +2607,7 @@ LTYPE
   5
 72
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2649,7 +2649,7 @@ LTYPE
   5
 73
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2691,7 +2691,7 @@ LTYPE
   5
 74
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2733,7 +2733,7 @@ LTYPE
   5
 75
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2783,7 +2783,7 @@ LTYPE
   5
 76
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2825,7 +2825,7 @@ LTYPE
   5
 77
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2867,7 +2867,7 @@ LTYPE
   5
 78
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2909,7 +2909,7 @@ LTYPE
   5
 79
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2951,7 +2951,7 @@ LTYPE
   5
 7A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -2993,7 +2993,7 @@ LTYPE
   5
 7B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3035,7 +3035,7 @@ LTYPE
   5
 7C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3089,7 +3089,7 @@ LTYPE
   5
 7D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3131,7 +3131,7 @@ LTYPE
   5
 7E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3173,7 +3173,7 @@ LTYPE
   5
 7F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3215,7 +3215,7 @@ LTYPE
   5
 80
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3273,7 +3273,7 @@ LTYPE
   5
 81
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3315,7 +3315,7 @@ LTYPE
   5
 82
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3357,7 +3357,7 @@ LTYPE
   5
 83
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3399,7 +3399,7 @@ LTYPE
   5
 84
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3441,7 +3441,7 @@ LTYPE
   5
 85
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3483,7 +3483,7 @@ LTYPE
   5
 86
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3525,7 +3525,7 @@ LTYPE
   5
 87
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3567,7 +3567,7 @@ LTYPE
   5
 88
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3609,7 +3609,7 @@ LTYPE
   5
 89
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3657,7 +3657,7 @@ LTYPE
   5
 8A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3705,7 +3705,7 @@ LTYPE
   5
 8B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3753,7 +3753,7 @@ LTYPE
   5
 8C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3801,7 +3801,7 @@ LTYPE
   5
 8D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3849,7 +3849,7 @@ LTYPE
   5
 8E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3897,7 +3897,7 @@ LTYPE
   5
 8F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3945,7 +3945,7 @@ LTYPE
   5
 90
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -3993,7 +3993,7 @@ LTYPE
   5
 91
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4041,7 +4041,7 @@ LTYPE
   5
 92
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4089,7 +4089,7 @@ LTYPE
   5
 93
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4137,7 +4137,7 @@ LTYPE
   5
 94
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4185,7 +4185,7 @@ LTYPE
   5
 95
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4233,7 +4233,7 @@ LTYPE
   5
 96
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4281,7 +4281,7 @@ LTYPE
   5
 97
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4337,7 +4337,7 @@ LTYPE
   5
 98
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4393,7 +4393,7 @@ LTYPE
   5
 99
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4435,7 +4435,7 @@ LTYPE
   5
 9A
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4473,7 +4473,7 @@ LTYPE
   5
 9B
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4515,7 +4515,7 @@ LTYPE
   5
 9C
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4565,7 +4565,7 @@ LTYPE
   5
 9D
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4607,7 +4607,7 @@ LTYPE
   5
 9E
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4649,7 +4649,7 @@ LTYPE
   5
 9F
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4691,7 +4691,7 @@ LTYPE
   5
 A0
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4733,7 +4733,7 @@ LTYPE
   5
 A1
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4775,7 +4775,7 @@ LTYPE
   5
 A2
 330
-537
+5DD
 100
 AcDbSymbolTableRecord
 100
@@ -4827,7 +4827,7 @@ TABLE
   2
 LAYER
   5
-538
+5DE
 330
 0
 100
@@ -4839,7 +4839,7 @@ LAYER
   5
 3
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4855,13 +4855,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 7
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4879,13 +4879,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 8
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4903,13 +4903,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 9
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4927,13 +4927,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 A
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4951,13 +4951,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 B
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4975,13 +4975,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 C
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -4999,13 +4999,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 D
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5023,13 +5023,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 E
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5047,13 +5047,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 F
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5071,13 +5071,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 10
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5095,13 +5095,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 11
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5119,13 +5119,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 12
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5143,13 +5143,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 13
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5167,13 +5167,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 14
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5191,13 +5191,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 15
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5215,13 +5215,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 16
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5239,13 +5239,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 17
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5263,13 +5263,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 18
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5287,13 +5287,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 19
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5311,13 +5311,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 1A
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5335,13 +5335,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 1B
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5359,13 +5359,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 1C
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5383,13 +5383,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 1D
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5407,13 +5407,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 1E
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5431,13 +5431,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 1F
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5455,13 +5455,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 20
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5479,13 +5479,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 21
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5503,13 +5503,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 22
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5527,13 +5527,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 23
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5551,13 +5551,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 24
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5575,13 +5575,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 25
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5599,13 +5599,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 26
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5623,13 +5623,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 27
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5647,13 +5647,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 28
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5671,13 +5671,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 29
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5695,13 +5695,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 2A
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5719,13 +5719,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 2B
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5743,13 +5743,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 2C
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5767,13 +5767,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 2D
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5791,13 +5791,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 2E
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5815,13 +5815,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 2F
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5839,13 +5839,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 30
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5863,13 +5863,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 31
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5887,13 +5887,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 32
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5911,13 +5911,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 33
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5935,13 +5935,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 34
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5959,13 +5959,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 35
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -5983,13 +5983,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 36
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6007,13 +6007,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 37
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6031,13 +6031,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 38
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6055,13 +6055,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 39
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6079,13 +6079,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 406
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6101,13 +6101,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 407
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6123,13 +6123,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 408
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6145,13 +6145,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 409
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6167,13 +6167,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 40A
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6191,13 +6191,13 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 LAYER
   5
 40B
 330
-538
+5DE
 100
 AcDbSymbolTableRecord
 100
@@ -6217,7 +6217,7 @@ Continuous
 370
 -3
 390
-54B
+5F1
   0
 ENDTAB
   0
@@ -6225,7 +6225,7 @@ TABLE
   2
 STYLE
   5
-539
+5DF
 330
 0
 100
@@ -6237,7 +6237,7 @@ STYLE
   5
 4
 330
-539
+5DF
 100
 AcDbSymbolTableRecord
 100
@@ -6265,7 +6265,7 @@ STYLE
   5
 5
 330
-539
+5DF
 100
 AcDbSymbolTableRecord
 100
@@ -6293,7 +6293,7 @@ STYLE
   5
 6
 330
-539
+5DF
 100
 AcDbSymbolTableRecord
 100
@@ -6321,7 +6321,7 @@ STYLE
   5
 49
 330
-539
+5DF
 100
 AcDbSymbolTableRecord
 100
@@ -6351,7 +6351,7 @@ TABLE
   2
 VIEW
   5
-53A
+5E0
 330
 0
 100
@@ -6365,7 +6365,7 @@ TABLE
   2
 UCS
   5
-53B
+5E1
 330
 0
 100
@@ -6379,7 +6379,7 @@ TABLE
   2
 APPID
   5
-53C
+5E2
 330
 0
 100
@@ -6389,9 +6389,9 @@ AcDbSymbolTable
   0
 APPID
   5
-543
+5E9
 330
-53C
+5E2
 100
 AcDbSymbolTableRecord
 100
@@ -6407,7 +6407,7 @@ TABLE
   2
 DIMSTYLE
   5
-53D
+5E3
 330
 0
 100
@@ -6419,9 +6419,9 @@ AcDbDimStyleTable
   0
 DIMSTYLE
 105
-544
+5EA
 330
-53D
+5E3
 100
 AcDbSymbolTableRecord
 100
@@ -6437,19 +6437,19 @@ TABLE
   2
 BLOCK_RECORD
   5
-53E
+5E4
 330
 0
 100
 AcDbSymbolTable
  70
-154
+157
   0
 BLOCK_RECORD
   5
 1
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6457,13 +6457,13 @@ AcDbBlockTableRecord
   2
 *Model_Space
 340
-54D
+5F3
   0
 BLOCK_RECORD
   5
 2
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6471,13 +6471,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space
 340
-54E
+5F4
   0
 BLOCK_RECORD
   5
 449
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6485,13 +6485,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space0
 340
-529
+5C6
   0
 BLOCK_RECORD
   5
-461
+47D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6499,13 +6499,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space1
 340
-52C
+5C9
   0
 BLOCK_RECORD
   5
-480
+4AE
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6513,13 +6513,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space2
 340
-52F
+5CC
   0
 BLOCK_RECORD
   5
-49F
+4E6
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6527,13 +6527,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space3
 340
-532
+5CF
   0
 BLOCK_RECORD
   5
-4E2
+4FE
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6541,13 +6541,55 @@ AcDbBlockTableRecord
   2
 *Paper_Space4
 340
-535
+5D2
+  0
+BLOCK_RECORD
+  5
+51D
+330
+5E4
+100
+AcDbSymbolTableRecord
+100
+AcDbBlockTableRecord
+  2
+*Paper_Space5
+340
+5D5
+  0
+BLOCK_RECORD
+  5
+53C
+330
+5E4
+100
+AcDbSymbolTableRecord
+100
+AcDbBlockTableRecord
+  2
+*Paper_Space6
+340
+5D8
+  0
+BLOCK_RECORD
+  5
+57F
+330
+5E4
+100
+AcDbSymbolTableRecord
+100
+AcDbBlockTableRecord
+  2
+*Paper_Space7
+340
+5DB
   0
 BLOCK_RECORD
   5
 A3
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6561,7 +6603,7 @@ BLOCK_RECORD
   5
 A8
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6575,7 +6617,7 @@ BLOCK_RECORD
   5
 AF
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6589,7 +6631,7 @@ BLOCK_RECORD
   5
 B6
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6603,7 +6645,7 @@ BLOCK_RECORD
   5
 BD
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6617,7 +6659,7 @@ BLOCK_RECORD
   5
 C2
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6631,7 +6673,7 @@ BLOCK_RECORD
   5
 C8
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6645,7 +6687,7 @@ BLOCK_RECORD
   5
 CF
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6659,7 +6701,7 @@ BLOCK_RECORD
   5
 D4
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6673,7 +6715,7 @@ BLOCK_RECORD
   5
 D7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6687,7 +6729,7 @@ BLOCK_RECORD
   5
 DA
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6701,7 +6743,7 @@ BLOCK_RECORD
   5
 DE
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6715,7 +6757,7 @@ BLOCK_RECORD
   5
 E2
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6729,7 +6771,7 @@ BLOCK_RECORD
   5
 E9
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6743,7 +6785,7 @@ BLOCK_RECORD
   5
 F3
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6757,7 +6799,7 @@ BLOCK_RECORD
   5
 F8
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6771,7 +6813,7 @@ BLOCK_RECORD
   5
 FD
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6785,7 +6827,7 @@ BLOCK_RECORD
   5
 101
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6799,7 +6841,7 @@ BLOCK_RECORD
   5
 109
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6813,7 +6855,7 @@ BLOCK_RECORD
   5
 10F
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6827,7 +6869,7 @@ BLOCK_RECORD
   5
 113
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6841,7 +6883,7 @@ BLOCK_RECORD
   5
 119
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6855,7 +6897,7 @@ BLOCK_RECORD
   5
 11E
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6869,7 +6911,7 @@ BLOCK_RECORD
   5
 125
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6883,7 +6925,7 @@ BLOCK_RECORD
   5
 128
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6897,7 +6939,7 @@ BLOCK_RECORD
   5
 12E
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6911,7 +6953,7 @@ BLOCK_RECORD
   5
 133
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6925,7 +6967,7 @@ BLOCK_RECORD
   5
 138
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6939,7 +6981,7 @@ BLOCK_RECORD
   5
 140
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6953,7 +6995,7 @@ BLOCK_RECORD
   5
 146
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6967,7 +7009,7 @@ BLOCK_RECORD
   5
 14D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6981,7 +7023,7 @@ BLOCK_RECORD
   5
 157
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -6995,7 +7037,7 @@ BLOCK_RECORD
   5
 15D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7009,7 +7051,7 @@ BLOCK_RECORD
   5
 165
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7023,7 +7065,7 @@ BLOCK_RECORD
   5
 16D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7037,7 +7079,7 @@ BLOCK_RECORD
   5
 170
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7051,7 +7093,7 @@ BLOCK_RECORD
   5
 176
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7065,7 +7107,7 @@ BLOCK_RECORD
   5
 17B
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7079,7 +7121,7 @@ BLOCK_RECORD
   5
 180
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7093,7 +7135,7 @@ BLOCK_RECORD
   5
 189
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7107,7 +7149,7 @@ BLOCK_RECORD
   5
 18C
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7121,7 +7163,7 @@ BLOCK_RECORD
   5
 190
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7135,7 +7177,7 @@ BLOCK_RECORD
   5
 194
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7149,7 +7191,7 @@ BLOCK_RECORD
   5
 19D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7163,7 +7205,7 @@ BLOCK_RECORD
   5
 1A5
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7177,7 +7219,7 @@ BLOCK_RECORD
   5
 1AE
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7191,7 +7233,7 @@ BLOCK_RECORD
   5
 1B3
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7205,7 +7247,7 @@ BLOCK_RECORD
   5
 1B7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7219,7 +7261,7 @@ BLOCK_RECORD
   5
 1BB
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7233,7 +7275,7 @@ BLOCK_RECORD
   5
 1C1
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7247,7 +7289,7 @@ BLOCK_RECORD
   5
 1C9
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7261,7 +7303,7 @@ BLOCK_RECORD
   5
 1CF
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7275,7 +7317,7 @@ BLOCK_RECORD
   5
 1D4
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7289,7 +7331,7 @@ BLOCK_RECORD
   5
 1D7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7303,7 +7345,7 @@ BLOCK_RECORD
   5
 1DC
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7317,7 +7359,7 @@ BLOCK_RECORD
   5
 1E2
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7331,7 +7373,7 @@ BLOCK_RECORD
   5
 1E7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7345,7 +7387,7 @@ BLOCK_RECORD
   5
 1ED
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7359,7 +7401,7 @@ BLOCK_RECORD
   5
 1F4
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7373,7 +7415,7 @@ BLOCK_RECORD
   5
 1FB
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7387,7 +7429,7 @@ BLOCK_RECORD
   5
 200
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7401,7 +7443,7 @@ BLOCK_RECORD
   5
 208
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7415,7 +7457,7 @@ BLOCK_RECORD
   5
 210
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7429,7 +7471,7 @@ BLOCK_RECORD
   5
 215
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7443,7 +7485,7 @@ BLOCK_RECORD
   5
 21B
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7457,7 +7499,7 @@ BLOCK_RECORD
   5
 220
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7471,7 +7513,7 @@ BLOCK_RECORD
   5
 226
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7485,7 +7527,7 @@ BLOCK_RECORD
   5
 230
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7499,7 +7541,7 @@ BLOCK_RECORD
   5
 237
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7513,7 +7555,7 @@ BLOCK_RECORD
   5
 23C
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7527,7 +7569,7 @@ BLOCK_RECORD
   5
 240
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7541,7 +7583,7 @@ BLOCK_RECORD
   5
 247
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7555,7 +7597,7 @@ BLOCK_RECORD
   5
 24C
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7569,7 +7611,7 @@ BLOCK_RECORD
   5
 250
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7583,7 +7625,7 @@ BLOCK_RECORD
   5
 255
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7597,7 +7639,7 @@ BLOCK_RECORD
   5
 25B
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7611,7 +7653,7 @@ BLOCK_RECORD
   5
 261
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7625,7 +7667,7 @@ BLOCK_RECORD
   5
 269
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7639,7 +7681,7 @@ BLOCK_RECORD
   5
 26D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7653,7 +7695,7 @@ BLOCK_RECORD
   5
 271
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7667,7 +7709,7 @@ BLOCK_RECORD
   5
 279
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7681,7 +7723,7 @@ BLOCK_RECORD
   5
 27F
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7695,7 +7737,7 @@ BLOCK_RECORD
   5
 282
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7709,7 +7751,7 @@ BLOCK_RECORD
   5
 285
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7723,7 +7765,7 @@ BLOCK_RECORD
   5
 288
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7737,7 +7779,7 @@ BLOCK_RECORD
   5
 28B
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7751,7 +7793,7 @@ BLOCK_RECORD
   5
 28E
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7765,7 +7807,7 @@ BLOCK_RECORD
   5
 291
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7779,7 +7821,7 @@ BLOCK_RECORD
   5
 296
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7793,7 +7835,7 @@ BLOCK_RECORD
   5
 29C
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7807,7 +7849,7 @@ BLOCK_RECORD
   5
 2A5
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7821,7 +7863,7 @@ BLOCK_RECORD
   5
 2AB
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7835,7 +7877,7 @@ BLOCK_RECORD
   5
 2B1
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7849,7 +7891,7 @@ BLOCK_RECORD
   5
 2B7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7863,7 +7905,7 @@ BLOCK_RECORD
   5
 2BF
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7877,7 +7919,7 @@ BLOCK_RECORD
   5
 2C5
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7891,7 +7933,7 @@ BLOCK_RECORD
   5
 2CD
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7905,7 +7947,7 @@ BLOCK_RECORD
   5
 2D1
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7919,7 +7961,7 @@ BLOCK_RECORD
   5
 2D8
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7933,7 +7975,7 @@ BLOCK_RECORD
   5
 2DC
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7947,7 +7989,7 @@ BLOCK_RECORD
   5
 2E1
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7961,7 +8003,7 @@ BLOCK_RECORD
   5
 2E9
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7975,7 +8017,7 @@ BLOCK_RECORD
   5
 2F0
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -7989,7 +8031,7 @@ BLOCK_RECORD
   5
 2F7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8003,7 +8045,7 @@ BLOCK_RECORD
   5
 2FC
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8017,7 +8059,7 @@ BLOCK_RECORD
   5
 301
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8031,7 +8073,7 @@ BLOCK_RECORD
   5
 306
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8045,7 +8087,7 @@ BLOCK_RECORD
   5
 309
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8059,7 +8101,7 @@ BLOCK_RECORD
   5
 30C
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8073,7 +8115,7 @@ BLOCK_RECORD
   5
 313
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8087,7 +8129,7 @@ BLOCK_RECORD
   5
 31A
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8101,7 +8143,7 @@ BLOCK_RECORD
   5
 31E
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8115,7 +8157,7 @@ BLOCK_RECORD
   5
 324
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8129,7 +8171,7 @@ BLOCK_RECORD
   5
 327
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8143,7 +8185,7 @@ BLOCK_RECORD
   5
 32A
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8157,7 +8199,7 @@ BLOCK_RECORD
   5
 330
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8171,7 +8213,7 @@ BLOCK_RECORD
   5
 33B
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8185,7 +8227,7 @@ BLOCK_RECORD
   5
 345
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8199,7 +8241,7 @@ BLOCK_RECORD
   5
 352
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8213,7 +8255,7 @@ BLOCK_RECORD
   5
 359
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8227,7 +8269,7 @@ BLOCK_RECORD
   5
 35F
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8241,7 +8283,7 @@ BLOCK_RECORD
   5
 364
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8255,7 +8297,7 @@ BLOCK_RECORD
   5
 369
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8269,7 +8311,7 @@ BLOCK_RECORD
   5
 36E
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8283,7 +8325,7 @@ BLOCK_RECORD
   5
 371
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8297,7 +8339,7 @@ BLOCK_RECORD
   5
 377
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8311,7 +8353,7 @@ BLOCK_RECORD
   5
 37B
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8325,7 +8367,7 @@ BLOCK_RECORD
   5
 383
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8339,7 +8381,7 @@ BLOCK_RECORD
   5
 38D
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8353,7 +8395,7 @@ BLOCK_RECORD
   5
 392
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8367,7 +8409,7 @@ BLOCK_RECORD
   5
 397
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8381,7 +8423,7 @@ BLOCK_RECORD
   5
 39A
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8395,7 +8437,7 @@ BLOCK_RECORD
   5
 39E
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8409,7 +8451,7 @@ BLOCK_RECORD
   5
 3A7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8423,7 +8465,7 @@ BLOCK_RECORD
   5
 3AF
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8437,7 +8479,7 @@ BLOCK_RECORD
   5
 3B6
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8451,7 +8493,7 @@ BLOCK_RECORD
   5
 3BB
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8465,7 +8507,7 @@ BLOCK_RECORD
   5
 3C2
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8479,7 +8521,7 @@ BLOCK_RECORD
   5
 3CC
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8493,7 +8535,7 @@ BLOCK_RECORD
   5
 3D4
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8507,7 +8549,7 @@ BLOCK_RECORD
   5
 3D9
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8521,7 +8563,7 @@ BLOCK_RECORD
   5
 3E2
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8535,7 +8577,7 @@ BLOCK_RECORD
   5
 3E7
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8549,7 +8591,7 @@ BLOCK_RECORD
   5
 3ED
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8563,7 +8605,7 @@ BLOCK_RECORD
   5
 3F9
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8577,7 +8619,7 @@ BLOCK_RECORD
   5
 3FF
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8591,7 +8633,7 @@ BLOCK_RECORD
   5
 402
 330
-53E
+5E4
 100
 AcDbSymbolTableRecord
 100
@@ -8611,7 +8653,7 @@ BLOCKS
   0
 BLOCK
   5
-551
+5F7
 330
 1
 100
@@ -8637,7 +8679,7 @@ AcDbBlockBegin
   0
 ENDBLK
   5
-552
+5F8
 330
 1
 100
@@ -8649,7 +8691,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-553
+5F9
 330
 2
 100
@@ -8675,7 +8717,7 @@ AcDbBlockBegin
   0
 ENDBLK
   5
-554
+5FA
 330
 2
 100
@@ -8687,7 +8729,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-555
+5FB
 330
 449
 100
@@ -8713,7 +8755,7 @@ AcDbBlockBegin
   0
 VIEWPORT
   5
-527
+5C4
 330
 449
 100
@@ -8725,23 +8767,23 @@ AcDbEntity
 100
 AcDbViewport
  10
-4.25
+16
  20
-5.5
+12
  30
 0
  40
-9.35
+35.2
  41
-12.1
+26.4
  68
 1
  69
 1
  12
-4.25
+16
  22
-5.5
+12
  13
 0
  23
@@ -8773,7 +8815,7 @@ AcDbViewport
  44
 0
  45
-12.1
+26.4
  50
 0
  51
@@ -8815,7 +8857,7 @@ AcDbViewport
   0
 VIEWPORT
   5
-528
+5C5
 330
 449
 100
@@ -8827,15 +8869,15 @@ VIEWPORT
 100
 AcDbViewport
  10
-4.262
+14
  20
-5.881406
+12
  30
 0
  40
-7.076
+24
  41
-9.383189
+22
  68
 2
  69
@@ -8875,7 +8917,7 @@ AcDbViewport
  44
 0
  45
-187.66378
+440
  50
 0
  51
@@ -8915,7 +8957,7 @@ AcDbViewport
 146
 0
   0
-LINE
+LWPOLYLINE
   5
 44A
 330
@@ -8927,23 +8969,31 @@ AcDbEntity
   8
 SHEET
 370
-30
+60
 100
-AcDbLine
+AcDbPolyline
+ 90
+4
+ 70
+129
  10
-1.098016
+2
  20
-0.769339
- 30
-0
- 11
-1.098016
- 21
-1.054929
- 31
-0
+1
+ 10
+31
+ 20
+1
+ 10
+31
+ 20
+23
+ 10
+2
+ 20
+23
   0
-SOLID
+LINE
   5
 44B
 330
@@ -8954,34 +9004,24 @@ AcDbEntity
 1
   8
 SHEET
+370
+35
 100
-AcDbTrace
+AcDbLine
  10
-1.098016
+26
  20
-1.067827
+1
  30
 0
  11
-1.061165
+26
  21
-0.962803
+23
  31
 0
- 12
-1.098016
- 22
-0.990441
- 32
-0
- 13
-1.098016
- 23
-0.990441
- 33
-0
   0
-SOLID
+TEXT
   5
 44C
 330
@@ -8993,31 +9033,29 @@ AcDbEntity
   8
 SHEET
 100
-AcDbTrace
+AcDbText
  10
-1.098016
+26.966043
  20
-1.067827
+22.443898
  30
 0
+ 40
+0.211417
+  1
+RECORD OF SURVEY
+  7
+Bold
+ 72
+1
  11
-1.098016
+28.5
  21
-0.990441
+22.443898
  31
 0
- 12
-1.134866
- 22
-0.962803
- 32
-0
- 13
-1.134866
- 23
-0.962803
- 33
-0
+100
+AcDbText
   0
 TEXT
   5
@@ -9033,23 +9071,23 @@ SHEET
 100
 AcDbText
  10
-1.056776
+27.948732
  20
-1.086252
+22.173819
  30
 0
  40
-0.081793
+0.10148
   1
-N
+PROJECT TITLE
   7
 Bold
  72
 1
  11
-1.098016
+28.5
  21
-1.086252
+22.173819
  31
 0
 100
@@ -9069,21 +9107,29 @@ SHEET
 100
 AcDbText
  10
-1.472031
+27.807661
  20
-1.008709
+22.025
  30
 0
  40
-0.086822
+0.078929
   1
-Scale 1 in = 20 ft
+Legal description or address
   7
-Bold
+Standard
+ 72
+1
+ 11
+28.5
+ 21
+22.025
+ 31
+0
 100
 AcDbText
   0
-SOLID
+TEXT
   5
 44F
 330
@@ -9095,33 +9141,31 @@ AcDbEntity
   8
 SHEET
 100
-AcDbTrace
+AcDbText
  10
-1.558646
+26.821157
  20
-0.843354
+21.778543
  30
 0
+ 40
+0.078929
+  1
+COUNTY OF __________________________, STATE OF NEVADA
+  7
+Standard
+ 72
+1
  11
-1.808646
+28.5
  21
-0.843354
+21.778543
  31
 0
- 12
-1.808646
- 22
-0.895323
- 32
-0
- 13
-1.808646
- 23
-0.895323
- 33
-0
+100
+AcDbText
   0
-SOLID
+TEXT
   5
 450
 330
@@ -9133,33 +9177,31 @@ AcDbEntity
   8
 SHEET
 100
-AcDbTrace
+AcDbText
  10
-1.558646
+27.758717
  20
-0.843354
+21.629724
  30
 0
+ 40
+0.078929
+  1
+Date of survey: FIELD DATES
+  7
+Standard
+ 72
+1
  11
-1.808646
+28.5
  21
-0.895323
+21.629724
  31
 0
- 12
-1.558646
- 22
-0.895323
- 32
-0
- 13
-1.558646
- 23
-0.895323
- 33
-0
+100
+AcDbText
   0
-LWPOLYLINE
+TEXT
   5
 451
 330
@@ -9170,32 +9212,32 @@ AcDbEntity
 1
   8
 SHEET
-370
-18
 100
-AcDbPolyline
- 90
-4
- 70
-129
+AcDbText
  10
-1.558646
+28.143087
  20
-0.843354
- 10
-1.808646
- 20
-0.843354
- 10
-1.808646
- 20
-0.895323
- 10
-1.558646
- 20
-0.895323
+21.341535
+ 30
+0
+ 40
+0.090205
+  1
+FIRM NAME
+  7
+Bold
+ 72
+1
+ 11
+28.5
+ 21
+21.341535
+ 31
+0
+100
+AcDbText
   0
-LWPOLYLINE
+TEXT
   5
 452
 330
@@ -9206,32 +9248,32 @@ AcDbEntity
 1
   8
 SHEET
-370
-18
 100
-AcDbPolyline
- 90
-4
- 70
-129
+AcDbText
  10
-1.808646
+28.17997
  20
-0.843354
- 10
-2.058646
- 20
-0.843354
- 10
-2.058646
- 20
-0.895323
- 10
-1.808646
- 20
-0.895323
+21.208661
+ 30
+0
+ 40
+0.070472
+  1
+Street address
+  7
+Standard
+ 72
+1
+ 11
+28.5
+ 21
+21.208661
+ 31
+0
+100
+AcDbText
   0
-SOLID
+TEXT
   5
 453
 330
@@ -9243,33 +9285,31 @@ AcDbEntity
   8
 SHEET
 100
-AcDbTrace
+AcDbText
  10
-2.058646
+28.095177
  20
-0.843354
+21.075787
  30
 0
+ 40
+0.070472
+  1
+City, state and ZIP
+  7
+Standard
+ 72
+1
  11
-2.308646
+28.5
  21
-0.843354
+21.075787
  31
 0
- 12
-2.308646
- 22
-0.895323
- 32
-0
- 13
-2.308646
- 23
-0.895323
- 33
-0
+100
+AcDbText
   0
-SOLID
+TEXT
   5
 454
 330
@@ -9281,33 +9321,31 @@ AcDbEntity
   8
 SHEET
 100
-AcDbTrace
+AcDbText
  10
-2.058646
+28.357726
  20
-0.843354
+20.942913
  30
 0
+ 40
+0.070472
+  1
+Phone
+  7
+Standard
+ 72
+1
  11
-2.308646
+28.5
  21
-0.895323
+20.942913
  31
 0
- 12
-2.058646
- 22
-0.895323
- 32
-0
- 13
-2.058646
- 23
-0.895323
- 33
-0
+100
+AcDbText
   0
-LWPOLYLINE
+LINE
   5
 455
 330
@@ -9319,31 +9357,23 @@ AcDbEntity
   8
 SHEET
 370
-18
+25
 100
-AcDbPolyline
- 90
-4
- 70
-129
+AcDbLine
  10
-2.058646
+26
  20
-0.843354
- 10
-2.308646
- 20
-0.843354
- 10
-2.308646
- 20
-0.895323
- 10
-2.058646
- 20
-0.895323
+20.785433
+ 30
+0
+ 11
+31
+ 21
+20.785433
+ 31
+0
   0
-LWPOLYLINE
+TEXT
   5
 456
 330
@@ -9354,30 +9384,30 @@ AcDbEntity
 1
   8
 SHEET
-370
-18
 100
-AcDbPolyline
- 90
-4
- 70
-129
+AcDbText
  10
-2.308646
+27.681917
  20
-0.843354
- 10
-2.558646
- 20
-0.843354
- 10
-2.558646
- 20
-0.895323
- 10
-2.308646
- 20
-0.895323
+20.522244
+ 30
+0
+ 40
+0.087386
+  1
+SURVEYOR'S CERTIFICATE
+  7
+Bold
+ 72
+1
+ 11
+28.5
+ 21
+20.522244
+ 31
+0
+100
+AcDbText
   0
 TEXT
   5
@@ -9393,25 +9423,17 @@ SHEET
 100
 AcDbText
  10
-1.534567
+26.19685
  20
-0.743748
+20.246654
  30
 0
  40
-0.062016
+0.070472
   1
-0
+Survey performed for: __________________________________________________
   7
 Standard
- 72
-1
- 11
-1.558646
- 21
-0.743748
- 31
-0
 100
 AcDbText
   0
@@ -9429,25 +9451,17 @@ SHEET
 100
 AcDbText
  10
-1.784567
+26.19685
  20
-0.743748
+20.030118
  30
 0
  40
-0.062016
+0.070472
   1
-5
+General vicinity of the property: _______________________________________
   7
 Standard
- 72
-1
- 11
-1.808646
- 21
-0.743748
- 31
-0
 100
 AcDbText
   0
@@ -9465,25 +9479,17 @@ SHEET
 100
 AcDbText
  10
-2.010488
+26.19685
  20
-0.743748
+19.813583
  30
 0
  40
-0.062016
+0.070472
   1
-10
+Date the survey was completed: __________________________________________
   7
 Standard
- 72
-1
- 11
-2.058646
- 21
-0.743748
- 31
-0
 100
 AcDbText
   0
@@ -9501,25 +9507,17 @@ SHEET
 100
 AcDbText
  10
-2.260488
+26.19685
  20
-0.743748
+19.597047
  30
 0
  40
-0.062016
+0.070472
   1
-15
+Monuments found or set: _________________________________________________
   7
 Standard
- 72
-1
- 11
-2.308646
- 21
-0.743748
- 31
-0
 100
 AcDbText
   0
@@ -9537,25 +9535,17 @@ SHEET
 100
 AcDbText
  10
-2.510488
+26.19685
  20
-0.743748
+19.380512
  30
 0
  40
-0.062016
+0.070472
   1
-20
+Other pertinent information: _____________________________________________
   7
 Standard
- 72
-1
- 11
-2.558646
- 21
-0.743748
- 31
-0
 100
 AcDbText
   0
@@ -9573,15 +9563,15 @@ SHEET
 100
 AcDbText
  10
-2.641449
+26.19685
  20
-0.743748
+18.199409
  30
 0
  40
-0.062016
+0.070472
   1
-ft
+(Signature and stamp) _________________________________ (Date) _____________
   7
 Standard
 100
@@ -9601,29 +9591,21 @@ SHEET
 100
 AcDbText
  10
-6.784992
+26.19685
  20
-1.016583
+18.041929
  30
 0
  40
-0.078929
+0.070472
   1
-PROJECT TITLE
+Professional Land Surveyor No. ______________________
   7
-Bold
- 72
-2
- 11
-7.64252
- 21
-1.016583
- 31
-0
+Standard
 100
 AcDbText
   0
-TEXT
+LINE
   5
 45E
 330
@@ -9634,30 +9616,22 @@ AcDbEntity
 1
   8
 SHEET
+370
+25
 100
-AcDbText
+AcDbLine
  10
-6.583543
+26
  20
-0.882724
+17.884449
  30
 0
- 40
-0.056378
-  1
-Date of survey: FIELD DATES
-  7
-Standard
- 72
-2
  11
-7.64252
+31
  21
-0.882724
+17.884449
  31
 0
-100
-AcDbText
   0
 TEXT
   5
@@ -9673,29 +9647,29 @@ SHEET
 100
 AcDbText
  10
-5.078425
+27.876217
  20
-0.764614
+17.62126
  30
 0
  40
-0.056378
+0.087386
   1
-COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+COUNTY RECORDER
   7
-Standard
+Bold
  72
-2
+1
  11
-7.64252
+28.5
  21
-0.764614
+17.62126
  31
 0
 100
 AcDbText
   0
-LWPOLYLINE
+LINE
   5
 460
 330
@@ -9705,475 +9679,31 @@ AcDbEntity
  67
 1
   8
-VIEWPORT
+SHEET
+370
+25
 100
-AcDbPolyline
- 90
-4
- 70
-129
+AcDbLine
  10
-0.724
+26
  20
-0.678
- 10
-7.8
- 20
-0.678
- 10
-7.8
- 20
-10.573
- 10
-0.724
- 20
-10.573
+15.829921
+ 30
+0
+ 11
+31
+ 21
+15.829921
+ 31
+0
   0
-ENDBLK
+TEXT
   5
-556
+461
 330
 449
 100
 AcDbEntity
-  8
-0
-100
-AcDbBlockEnd
-  0
-BLOCK
-  5
-557
-330
-461
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockBegin
-  2
-*Paper_Space1
- 70
-0
- 10
-0
- 20
-0
- 30
-0
-  3
-*Paper_Space1
-  1
-
-  0
-VIEWPORT
-  5
-52A
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-0
-100
-AcDbViewport
- 10
-5.5
- 20
-4.25
- 30
-0
- 40
-12.1
- 41
-9.35
- 68
-1
- 69
-1
- 12
-5.5
- 22
-4.25
- 13
-0
- 23
-0
- 14
-10
- 24
-10
- 15
-10
- 25
-10
- 16
-0
- 26
-0
- 36
-1
- 17
-0
- 27
-0
- 37
-0
- 42
-50
- 43
-0
- 44
-0
- 45
-9.35
- 50
-0
- 51
-0
- 72
-100
- 90
-557088
-  1
-
-281
-0
- 71
-0
- 74
-0
-110
-0
-120
-0
-130
-0
-111
-1
-121
-0
-131
-0
-112
-0
-122
-1
-132
-0
- 79
-0
-146
-0
-  0
-VIEWPORT
-  5
-52B
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-VIEWPORT
-100
-AcDbViewport
- 10
-5.5
- 20
-4.564961
- 30
-0
- 40
-10
- 41
-6.870079
- 68
-2
- 69
-2
- 12
-0
- 22
-0
- 13
-0
- 23
-0
- 14
-10
- 24
-10
- 15
-10
- 25
-10
- 16
-0
- 26
-0
- 36
-1
- 17
-0
- 27
-0
- 37
-0
- 42
-50
- 43
-0
- 44
-0
- 45
-137.401575
- 50
-0
- 51
-0
- 72
-100
- 90
-49184
-  1
-
-281
-0
- 71
-0
- 74
-0
-110
-0
-120
-0
-130
-0
-111
-1
-121
-0
-131
-0
-112
-0
-122
-1
-132
-0
- 79
-0
-146
-0
-  0
-LWPOLYLINE
-  5
-462
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-50
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-0.5
- 20
-0.5
- 10
-10.5
- 20
-0.5
- 10
-10.5
- 20
-8
- 10
-0.5
- 20
-8
-  0
-LINE
-  5
-463
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-0.5
- 20
-1.129921
- 30
-0
- 11
-10.5
- 21
-1.129921
- 31
-0
-  0
-LINE
-  5
-464
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-9.870079
- 20
-0.5
- 30
-0
- 11
-9.870079
- 21
-1.129921
- 31
-0
-  0
-LINE
-  5
-465
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-30
-100
-AcDbLine
- 10
-10.185039
- 20
-0.588189
- 30
-0
- 11
-10.185039
- 21
-0.939685
- 31
-0
-  0
-SOLID
-  5
-466
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-10.185039
- 20
-0.955559
- 30
-0
- 11
-10.139685
- 21
-0.826299
- 31
-0
- 12
-10.185039
- 22
-0.860315
- 32
-0
- 13
-10.185039
- 23
-0.860315
- 33
-0
-  0
-SOLID
-  5
-467
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-10.185039
- 20
-0.955559
- 30
-0
- 11
-10.185039
- 21
-0.860315
- 31
-0
- 12
-10.230394
- 22
-0.826299
- 32
-0
- 13
-10.230394
- 23
-0.826299
- 33
-0
-  0
-TEXT
-  5
-468
-330
-461
-100
-AcDbEntity
  67
 1
   8
@@ -10181,1103 +9711,33 @@ SHEET
 100
 AcDbText
  10
-10.134283
+27.948626
  20
-0.978236
- 30
-0
- 40
-0.100668
-  1
-N
-  7
-Bold
- 72
-1
- 11
-10.185039
- 21
-0.978236
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-469
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-8.782496
- 20
-0.958268
- 30
-0
- 40
-0.062016
-  1
-Field data: FIELD DATES
-  7
-Standard
- 72
-2
- 11
-9.769291
- 21
-0.958268
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-46A
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-9.13389
- 20
-0.830446
- 30
-0
- 40
-0.062016
-  1
-Prepared: DATE
-  7
-Standard
- 72
-2
- 11
-9.769291
- 21
-0.830446
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-46B
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-9.092748
- 20
-0.702625
- 30
-0
- 40
-0.062016
-  1
-Letter, 8.5 × 11 in
-  7
-Standard
- 72
-2
- 11
-9.769291
- 21
-0.702625
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-46C
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-9.182047
- 20
-0.574803
- 30
-0
- 40
-0.062016
-  1
-OpenFieldView
-  7
-Standard
- 72
-2
- 11
-9.769291
- 21
-0.574803
- 31
-0
-100
-AcDbText
-  0
-LINE
-  5
-46D
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-30
-100
-AcDbLine
- 10
-5.980921
- 20
-0.5
- 30
-0
- 11
-5.980921
- 21
-1.129921
- 31
-0
-  0
-TEXT
-  5
-46E
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-6.081709
- 20
-0.934646
- 30
-0
- 40
-0.084567
-  1
-Scale 1 in = 20 ft
-  7
-Bold
-100
-AcDbText
-  0
-SOLID
-  5
-46F
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-6.160449
- 20
-0.718898
- 30
-0
- 11
-6.410449
- 21
-0.718898
- 31
-0
- 12
-6.410449
- 22
-0.766142
- 32
-0
- 13
-6.410449
- 23
-0.766142
- 33
-0
-  0
-SOLID
-  5
-470
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-6.160449
- 20
-0.718898
- 30
-0
- 11
-6.410449
- 21
-0.766142
- 31
-0
- 12
-6.160449
- 22
-0.766142
- 32
-0
- 13
-6.160449
- 23
-0.766142
- 33
-0
-  0
-LWPOLYLINE
-  5
-471
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-6.160449
- 20
-0.718898
- 10
-6.410449
- 20
-0.718898
- 10
-6.410449
- 20
-0.766142
- 10
-6.160449
- 20
-0.766142
-  0
-LWPOLYLINE
-  5
-472
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-6.410449
- 20
-0.718898
- 10
-6.660449
- 20
-0.718898
- 10
-6.660449
- 20
-0.766142
- 10
-6.410449
- 20
-0.766142
-  0
-SOLID
-  5
-473
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-6.660449
- 20
-0.718898
- 30
-0
- 11
-6.910449
- 21
-0.718898
- 31
-0
- 12
-6.910449
- 22
-0.766142
- 32
-0
- 13
-6.910449
- 23
-0.766142
- 33
-0
-  0
-SOLID
-  5
-474
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-6.660449
- 20
-0.718898
- 30
-0
- 11
-6.910449
- 21
-0.766142
- 31
-0
- 12
-6.660449
- 22
-0.766142
- 32
-0
- 13
-6.660449
- 23
-0.766142
- 33
-0
-  0
-LWPOLYLINE
-  5
-475
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-6.660449
- 20
-0.718898
- 10
-6.910449
- 20
-0.718898
- 10
-6.910449
- 20
-0.766142
- 10
-6.660449
- 20
-0.766142
-  0
-LWPOLYLINE
-  5
-476
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-6.910449
- 20
-0.718898
- 10
-7.160449
- 20
-0.718898
- 10
-7.160449
- 20
-0.766142
- 10
-6.910449
- 20
-0.766142
-  0
-TEXT
-  5
-477
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-6.138559
- 20
-0.628346
- 30
-0
- 40
-0.056378
-  1
-0
-  7
-Standard
- 72
-1
- 11
-6.160449
- 21
-0.628346
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-478
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-6.388559
- 20
-0.628346
- 30
-0
- 40
-0.056378
-  1
-5
-  7
-Standard
- 72
-1
- 11
-6.410449
- 21
-0.628346
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-479
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-6.616669
- 20
-0.628346
- 30
-0
- 40
-0.056378
-  1
-10
-  7
-Standard
- 72
-1
- 11
-6.660449
- 21
-0.628346
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-47A
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-6.866669
- 20
-0.628346
- 30
-0
- 40
-0.056378
-  1
-15
-  7
-Standard
- 72
-1
- 11
-6.910449
- 21
-0.628346
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-47B
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-7.116669
- 20
-0.628346
- 30
-0
- 40
-0.056378
-  1
-20
-  7
-Standard
- 72
-1
- 11
-7.160449
- 21
-0.628346
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-47C
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-7.235724
- 20
-0.628346
- 30
-0
- 40
-0.056378
-  1
-ft
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-47D
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-0.600787
- 20
-0.907087
+1.137795
  30
 0
  40
 0.118394
   1
-PROJECT TITLE
+SHEET 1 OF 1
   7
 Bold
-100
-AcDbText
-  0
-TEXT
-  5
-47E
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-0.600787
- 20
-0.777165
- 30
-0
- 40
-0.053559
-  1
-Legal description or address
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-47F
-330
-461
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-0.600787
- 20
-0.674803
- 30
-0
- 40
-0.053559
-  1
-COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
-  7
-Standard
-100
-AcDbText
-  0
-ENDBLK
-  5
-558
-330
-461
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockEnd
-  0
-BLOCK
-  5
-559
-330
-480
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockBegin
-  2
-*Paper_Space2
- 70
-0
- 10
-0
- 20
-0
- 30
-0
-  3
-*Paper_Space2
-  1
-
-  0
-VIEWPORT
-  5
-52D
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-0
-100
-AcDbViewport
- 10
-8.5
- 20
-5.5
- 30
-0
- 40
-18.7
- 41
-12.1
- 68
-1
- 69
-1
- 12
-8.5
- 22
-5.5
- 13
-0
- 23
-0
- 14
-10
- 24
-10
- 15
-10
- 25
-10
- 16
-0
- 26
-0
- 36
-1
- 17
-0
- 27
-0
- 37
-0
- 42
-50
- 43
-0
- 44
-0
- 45
-12.1
- 50
-0
- 51
-0
  72
+1
+ 11
+28.5
+ 21
+1.137795
+ 31
+0
 100
- 90
-557088
-  1
-
-281
-0
- 71
-0
- 74
-0
-110
-0
-120
-0
-130
-0
-111
-1
-121
-0
-131
-0
-112
-0
-122
-1
-132
-0
- 79
-0
-146
-0
-  0
-VIEWPORT
-  5
-52E
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-VIEWPORT
-100
-AcDbViewport
- 10
-8.5
- 20
-5.874016
- 30
-0
- 40
-16
- 41
-9.251969
- 68
-2
- 69
-2
- 12
-0
- 22
-0
- 13
-0
- 23
-0
- 14
-10
- 24
-10
- 15
-10
- 25
-10
- 16
-0
- 26
-0
- 36
-1
- 17
-0
- 27
-0
- 37
-0
- 42
-50
- 43
-0
- 44
-0
- 45
-185.03937
- 50
-0
- 51
-0
- 72
-100
- 90
-49184
-  1
-
-281
-0
- 71
-0
- 74
-0
-110
-0
-120
-0
-130
-0
-111
-1
-121
-0
-131
-0
-112
-0
-122
-1
-132
-0
- 79
-0
-146
-0
-  0
-LWPOLYLINE
-  5
-481
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-50
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-0.5
- 20
-0.5
- 10
-16.5
- 20
-0.5
- 10
-16.5
- 20
-10.5
- 10
-0.5
- 20
-10.5
+AcDbText
   0
 LINE
   5
-482
+462
 330
-480
+449
 100
 AcDbEntity
  67
@@ -11289,51 +9749,23 @@ SHEET
 100
 AcDbLine
  10
-0.5
+26
  20
-1.248031
+1.433071
  30
 0
  11
-16.5
+31
  21
-1.248031
+1.433071
  31
 0
   0
 LINE
   5
-483
+463
 330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-15.751969
- 20
-0.5
- 30
-0
- 11
-15.751969
- 21
-1.248031
- 31
-0
-  0
-LINE
-  5
-484
-330
-480
+449
 100
 AcDbEntity
  67
@@ -11345,23 +9777,23 @@ SHEET
 100
 AcDbLine
  10
-16.125984
+26.787402
  20
-0.604724
+1.648819
  30
 0
  11
-16.125984
+26.787402
  21
-1.022126
+2.351811
  31
 0
   0
 SOLID
   5
-485
+464
 330
-480
+449
 100
 AcDbEntity
  67
@@ -11371,35 +9803,35 @@ SHEET
 100
 AcDbTrace
  10
-16.125984
+26.787402
  20
-1.040976
+2.383559
  30
 0
  11
-16.072126
+26.696693
  21
-0.88748
+2.125039
  31
 0
  12
-16.125984
+26.787402
  22
-0.927874
+2.193071
  32
 0
  13
-16.125984
+26.787402
  23
-0.927874
+2.193071
  33
 0
   0
 SOLID
   5
-486
+465
 330
-480
+449
 100
 AcDbEntity
  67
@@ -11409,35 +9841,35 @@ SHEET
 100
 AcDbTrace
  10
-16.125984
+26.787402
  20
-1.040976
+2.383559
  30
 0
  11
-16.125984
+26.787402
  21
-0.927874
+2.193071
  31
 0
  12
-16.179843
+26.87811
  22
-0.88748
+2.125039
  32
 0
  13
-16.179843
+26.87811
  23
-0.88748
+2.125039
  33
 0
   0
 TEXT
   5
-487
+466
 330
-480
+449
 100
 AcDbEntity
  67
@@ -11447,13 +9879,13 @@ SHEET
 100
 AcDbText
  10
-16.065711
+26.68589
  20
-1.067906
+2.428913
  30
 0
  40
-0.119544
+0.201337
   1
 N
   7
@@ -11461,9 +9893,9 @@ Bold
  72
 1
  11
-16.125984
+26.787402
  21
-1.067906
+2.428913
  31
 0
 100
@@ -11471,9 +9903,9 @@ AcDbText
   0
 TEXT
   5
-488
+467
 330
-480
+449
 100
 AcDbEntity
  67
@@ -11483,2395 +9915,9 @@ SHEET
 100
 AcDbText
  10
-14.460464
+27.496063
  20
-1.044193
- 30
-0
- 40
-0.073644
-  1
-Field data: FIELD DATES
-  7
-Standard
- 72
-2
- 11
-15.632283
- 21
-1.044193
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-489
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-14.877744
- 20
-0.892405
- 30
-0
- 40
-0.073644
-  1
-Prepared: DATE
-  7
-Standard
- 72
-2
- 11
-15.632283
- 21
-0.892405
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-48A
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-15.177667
- 20
-0.740617
- 30
-0
- 40
-0.073644
-  1
-11 × 17 in
-  7
-Standard
- 72
-2
- 11
-15.632283
- 21
-0.740617
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-48B
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-14.934931
- 20
-0.588829
- 30
-0
- 40
-0.073644
-  1
-OpenFieldView
-  7
-Standard
- 72
-2
- 11
-15.632283
- 21
-0.588829
- 31
-0
-100
-AcDbText
-  0
-LINE
-  5
-48C
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-30
-100
-AcDbLine
- 10
-11.465188
- 20
-0.5
- 30
-0
- 11
-11.465188
- 21
-1.248031
- 31
-0
-  0
-TEXT
-  5
-48D
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-11.584874
- 20
-1.016142
- 30
-0
- 40
-0.100423
-  1
-Scale 1 in = 20 ft
-  7
-Bold
-100
-AcDbText
-  0
-SOLID
-  5
-48E
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-11.678377
- 20
-0.759941
- 30
-0
- 11
-11.928377
- 21
-0.759941
- 31
-0
- 12
-11.928377
- 22
-0.816043
- 32
-0
- 13
-11.928377
- 23
-0.816043
- 33
-0
-  0
-SOLID
-  5
-48F
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-11.678377
- 20
-0.759941
- 30
-0
- 11
-11.928377
- 21
-0.816043
- 31
-0
- 12
-11.678377
- 22
-0.816043
- 32
-0
- 13
-11.678377
- 23
-0.816043
- 33
-0
-  0
-LWPOLYLINE
-  5
-490
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-11.678377
- 20
-0.759941
- 10
-11.928377
- 20
-0.759941
- 10
-11.928377
- 20
-0.816043
- 10
-11.678377
- 20
-0.816043
-  0
-LWPOLYLINE
-  5
-491
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-11.928377
- 20
-0.759941
- 10
-12.178377
- 20
-0.759941
- 10
-12.178377
- 20
-0.816043
- 10
-11.928377
- 20
-0.816043
-  0
-SOLID
-  5
-492
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-12.178377
- 20
-0.759941
- 30
-0
- 11
-12.428377
- 21
-0.759941
- 31
-0
- 12
-12.428377
- 22
-0.816043
- 32
-0
- 13
-12.428377
- 23
-0.816043
- 33
-0
-  0
-SOLID
-  5
-493
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-12.178377
- 20
-0.759941
- 30
-0
- 11
-12.428377
- 21
-0.816043
- 31
-0
- 12
-12.178377
- 22
-0.816043
- 32
-0
- 13
-12.178377
- 23
-0.816043
- 33
-0
-  0
-LWPOLYLINE
-  5
-494
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-12.178377
- 20
-0.759941
- 10
-12.428377
- 20
-0.759941
- 10
-12.428377
- 20
-0.816043
- 10
-12.178377
- 20
-0.816043
-  0
-LWPOLYLINE
-  5
-495
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-18
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-12.428377
- 20
-0.759941
- 10
-12.678377
- 20
-0.759941
- 10
-12.678377
- 20
-0.816043
- 10
-12.428377
- 20
-0.816043
-  0
-TEXT
-  5
-496
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-11.652383
- 20
-0.652411
- 30
-0
- 40
-0.066949
-  1
-0
-  7
-Standard
- 72
-1
- 11
-11.678377
- 21
-0.652411
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-497
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-11.902383
- 20
-0.652411
- 30
-0
- 40
-0.066949
-  1
-5
-  7
-Standard
- 72
-1
- 11
-11.928377
- 21
-0.652411
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-498
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-12.126389
- 20
-0.652411
- 30
-0
- 40
-0.066949
-  1
-10
-  7
-Standard
- 72
-1
- 11
-12.178377
- 21
-0.652411
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-499
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-12.376389
- 20
-0.652411
- 30
-0
- 40
-0.066949
-  1
-15
-  7
-Standard
- 72
-1
- 11
-12.428377
- 21
-0.652411
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-49A
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-12.626389
- 20
-0.652411
- 30
-0
- 40
-0.066949
-  1
-20
-  7
-Standard
- 72
-1
- 11
-12.678377
- 21
-0.652411
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-49B
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-12.767767
- 20
-0.652411
- 30
-0
- 40
-0.066949
-  1
-ft
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-49C
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-0.619685
- 20
-0.983415
- 30
-0
- 40
-0.140593
-  1
-PROJECT TITLE
-  7
-Bold
-100
-AcDbText
-  0
-TEXT
-  5
-49D
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-0.619685
- 20
-0.829134
- 30
-0
- 40
-0.063601
-  1
-Legal description or address
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-49E
-330
-480
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-0.619685
- 20
-0.707579
- 30
-0
- 40
-0.063601
-  1
-COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
-  7
-Standard
-100
-AcDbText
-  0
-ENDBLK
-  5
-55A
-330
-480
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockEnd
-  0
-BLOCK
-  5
-55B
-330
-49F
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockBegin
-  2
-*Paper_Space3
- 70
-0
- 10
-0
- 20
-0
- 30
-0
-  3
-*Paper_Space3
-  1
-
-  0
-VIEWPORT
-  5
-530
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-0
-100
-AcDbViewport
- 10
-17
- 20
-11
- 30
-0
- 40
-37.4
- 41
-24.2
- 68
-1
- 69
-1
- 12
-17
- 22
-11
- 13
-0
- 23
-0
- 14
-10
- 24
-10
- 15
-10
- 25
-10
- 16
-0
- 26
-0
- 36
-1
- 17
-0
- 27
-0
- 37
-0
- 42
-50
- 43
-0
- 44
-0
- 45
-24.2
- 50
-0
- 51
-0
- 72
-100
- 90
-557088
-  1
-
-281
-0
- 71
-0
- 74
-0
-110
-0
-120
-0
-130
-0
-111
-1
-121
-0
-131
-0
-112
-0
-122
-1
-132
-0
- 79
-0
-146
-0
-  0
-VIEWPORT
-  5
-531
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-VIEWPORT
-100
-AcDbViewport
- 10
-15.25
- 20
-11
- 30
-0
- 40
-29.5
- 41
-21
- 68
-2
- 69
-2
- 12
-0
- 22
-0
- 13
-0
- 23
-0
- 14
-10
- 24
-10
- 15
-10
- 25
-10
- 16
-0
- 26
-0
- 36
-1
- 17
-0
- 27
-0
- 37
-0
- 42
-50
- 43
-0
- 44
-0
- 45
-420
- 50
-0
- 51
-0
- 72
-100
- 90
-49184
-  1
-
-281
-0
- 71
-0
- 74
-0
-110
-0
-120
-0
-130
-0
-111
-1
-121
-0
-131
-0
-112
-0
-122
-1
-132
-0
- 79
-0
-146
-0
-  0
-LWPOLYLINE
-  5
-4A0
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-60
-100
-AcDbPolyline
- 90
-4
- 70
-129
- 10
-0.5
- 20
-0.5
- 10
-33.5
- 20
-0.5
- 10
-33.5
- 20
-21.5
- 10
-0.5
- 20
-21.5
-  0
-LINE
-  5
-4A1
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-35
-100
-AcDbLine
- 10
-30
- 20
-0.5
- 30
-0
- 11
-30
- 21
-21.5
- 31
-0
-  0
-TEXT
-  5
-4A2
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.11811
- 20
-21.399606
- 30
-0
- 40
-0.047921
-  1
-PREPARED BY
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4A3
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-21.132283
- 30
-0
- 40
-0.124031
-  1
-FIRM NAME
-  7
-Bold
-100
-AcDbText
-  0
-TEXT
-  5
-4A4
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-20.994094
- 30
-0
- 40
-0.073291
-  1
-Street address
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4A5
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-20.855906
- 30
-0
- 40
-0.073291
-  1
-City, state and ZIP
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4A6
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-20.717717
- 30
-0
- 40
-0.073291
-  1
-Phone
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4A7
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-19.767717
- 30
-0
- 11
-33.5
- 21
-19.767717
- 31
-0
-  0
-TEXT
-  5
-4A8
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.11811
- 20
-19.667323
- 30
-0
- 40
-0.047921
-  1
-SEAL AND SIGNATURE
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4A9
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-17.326772
- 30
-0
- 11
-33.5
- 21
-17.326772
- 31
-0
-  0
-TEXT
-  5
-4AA
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.11811
- 20
-17.226378
- 30
-0
- 40
-0.047921
-  1
-PROJECT
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4AB
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-16.877165
- 30
-0
- 40
-0.146583
-  1
-PROJECT TITLE
-  7
-Bold
-100
-AcDbText
-  0
-TEXT
-  5
-4AC
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-16.658661
- 30
-0
- 40
-0.084567
-  1
-Legal description or address
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4AD
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.11811
- 20
-1.161417
- 30
-0
- 40
-0.047921
-  1
-SHEET
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4AE
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-31.287244
- 20
-0.716535
- 30
-0
- 40
-0.253701
-  1
-1 of 1
-  7
-Bold
- 72
-1
- 11
-31.75
- 21
-0.716535
- 31
-0
-100
-AcDbText
-  0
-LINE
-  5
-4AF
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-1.287402
- 30
-0
- 11
-33.5
- 21
-1.287402
- 31
-0
-  0
-TEXT
-  5
-4B0
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.059055
- 20
-1.602362
- 30
-0
- 40
-0.047921
-  1
-JOB NUMBER
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4B1
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.059055
- 20
-1.366142
- 30
-0
- 40
-0.084567
-  1
-JOB NO.
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4B2
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-31.75
- 20
-1.287402
- 30
-0
- 11
-31.75
- 21
-1.720472
- 31
-0
-  0
-TEXT
-  5
-4B3
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-31.809055
- 20
-1.602362
- 30
-0
- 40
-0.047921
-  1
-SCALE
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4B4
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-31.809055
- 20
-1.366142
- 30
-0
- 40
-0.084567
-  1
-1 in = 20 ft
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4B5
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-1.720472
- 30
-0
- 11
-33.5
- 21
-1.720472
- 31
-0
-  0
-TEXT
-  5
-4B6
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.059055
- 20
-2.035433
- 30
-0
- 40
-0.047921
-  1
-DRAWN
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4B7
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.059055
- 20
-1.799213
- 30
-0
- 40
-0.084567
-  1
-BY
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4B8
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30.972222
- 20
-1.720472
- 30
-0
- 11
-30.972222
- 21
-2.153543
- 31
-0
-  0
-TEXT
-  5
-4B9
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-31.031277
- 20
-2.035433
- 30
-0
- 40
-0.047921
-  1
-CHECKED
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4BA
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-31.031277
- 20
-1.799213
- 30
-0
- 40
-0.084567
-  1
-BY
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4BB
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-31.944444
- 20
-1.720472
- 30
-0
- 11
-31.944444
- 21
-2.153543
- 31
-0
-  0
-TEXT
-  5
-4BC
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-32.0035
- 20
-2.035433
- 30
-0
- 40
-0.047921
-  1
-DATE
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4BD
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-32.0035
- 20
-1.799213
- 30
-0
- 40
-0.084567
-  1
-DATE
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4BE
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-2.153543
- 30
-0
- 11
-33.5
- 21
-2.153543
- 31
-0
-  0
-LINE
-  5
-4BF
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-13
-100
-AcDbLine
- 10
-30
- 20
-2.389764
- 30
-0
- 11
-33.5
- 21
-2.389764
- 31
-0
-  0
-LINE
-  5
-4C0
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-13
-100
-AcDbLine
- 10
-30
- 20
-2.625984
- 30
-0
- 11
-33.5
- 21
-2.625984
- 31
-0
-  0
-LINE
-  5
-4C1
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-13
-100
-AcDbLine
- 10
-30
- 20
-2.862205
- 30
-0
- 11
-33.5
- 21
-2.862205
- 31
-0
-  0
-LINE
-  5
-4C2
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-13
-100
-AcDbLine
- 10
-30
- 20
-3.098425
- 30
-0
- 11
-33.5
- 21
-3.098425
- 31
-0
-  0
-LINE
-  5
-4C3
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-3.334646
- 30
-0
- 11
-33.5
- 21
-3.334646
- 31
-0
-  0
-LINE
-  5
-4C4
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-13
-100
-AcDbLine
- 10
-30.393701
- 20
-2.153543
- 30
-0
- 11
-30.393701
- 21
-3.334646
- 31
-0
-  0
-LINE
-  5
-4C5
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-13
-100
-AcDbLine
- 10
-31.259843
- 20
-2.153543
- 30
-0
- 11
-31.259843
- 21
-3.334646
- 31
-0
-  0
-TEXT
-  5
-4C6
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.059055
- 20
-3.177165
- 30
-0
- 40
-0.047921
-  1
-NO.
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4C7
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-30.452756
- 20
-3.177165
- 30
-0
- 40
-0.047921
-  1
-DATE
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4C8
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-31.318898
- 20
-3.177165
- 30
-0
- 40
-0.047921
-  1
-REVISION
-  7
-Standard
-100
-AcDbText
-  0
-LINE
-  5
-4C9
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-30
-100
-AcDbLine
- 10
-30.629921
- 20
-3.528346
- 30
-0
- 11
-30.629921
- 21
-4.143465
- 31
-0
-  0
-SOLID
-  5
-4CA
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-30.629921
- 20
-4.171244
- 30
-0
- 11
-30.550551
- 21
-3.945039
- 31
-0
- 12
-30.629921
- 22
-4.004567
- 32
-0
- 13
-30.629921
- 23
-4.004567
- 33
-0
-  0
-SOLID
-  5
-4CB
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbTrace
- 10
-30.629921
- 20
-4.171244
- 30
-0
- 11
-30.629921
- 21
-4.004567
- 31
-0
- 12
-30.709291
- 22
-3.945039
- 32
-0
- 13
-30.709291
- 23
-3.945039
- 33
-0
-  0
-TEXT
-  5
-4CC
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.541098
- 20
-4.210929
- 30
-0
- 40
-0.17617
-  1
-N
-  7
-Bold
- 72
-1
- 11
-30.629921
- 21
-4.210929
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-4CD
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-31.259843
- 20
-4.05748
+2.253543
  30
 0
  40
@@ -13885,9 +9931,9 @@ AcDbText
   0
 SOLID
   5
-4CE
+468
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -13897,35 +9943,35 @@ SHEET
 100
 AcDbTrace
  10
-31.377953
+27.614173
  20
-3.704724
+1.850394
  30
 0
  11
-31.627953
+28.114173
  21
-3.704724
+1.850394
  31
 0
  12
-31.627953
+28.114173
  22
-3.775591
+1.92126
  32
 0
  13
-31.627953
+28.114173
  23
-3.775591
+1.92126
  33
 0
   0
 SOLID
   5
-4CF
+469
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -13935,35 +9981,35 @@ SHEET
 100
 AcDbTrace
  10
-31.377953
+27.614173
  20
-3.704724
+1.850394
  30
 0
  11
-31.627953
+28.114173
  21
-3.775591
+1.92126
  31
 0
  12
-31.377953
+27.614173
  22
-3.775591
+1.92126
  32
 0
  13
-31.377953
+27.614173
  23
-3.775591
+1.92126
  33
 0
   0
 LWPOLYLINE
   5
-4D0
+46A
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -13979,27 +10025,27 @@ AcDbPolyline
  70
 129
  10
-31.377953
+27.614173
  20
-3.704724
+1.850394
  10
-31.627953
+28.114173
  20
-3.704724
+1.850394
  10
-31.627953
+28.114173
  20
-3.775591
+1.92126
  10
-31.377953
+27.614173
  20
-3.775591
+1.92126
   0
 LWPOLYLINE
   5
-4D1
+46B
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14015,27 +10061,27 @@ AcDbPolyline
  70
 129
  10
-31.627953
+28.114173
  20
-3.704724
+1.850394
  10
-31.877953
+28.614173
  20
-3.704724
+1.850394
  10
-31.877953
+28.614173
  20
-3.775591
+1.92126
  10
-31.627953
+28.114173
  20
-3.775591
+1.92126
   0
 SOLID
   5
-4D2
+46C
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14045,35 +10091,35 @@ SHEET
 100
 AcDbTrace
  10
-31.877953
+28.614173
  20
-3.704724
+1.850394
  30
 0
  11
-32.127953
+29.114173
  21
-3.704724
+1.850394
  31
 0
  12
-32.127953
+29.114173
  22
-3.775591
+1.92126
  32
 0
  13
-32.127953
+29.114173
  23
-3.775591
+1.92126
  33
 0
   0
 SOLID
   5
-4D3
+46D
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14083,35 +10129,35 @@ SHEET
 100
 AcDbTrace
  10
-31.877953
+28.614173
  20
-3.704724
+1.850394
  30
 0
  11
-32.127953
+29.114173
  21
-3.775591
+1.92126
  31
 0
  12
-31.877953
+28.614173
  22
-3.775591
+1.92126
  32
 0
  13
-31.877953
+28.614173
  23
-3.775591
+1.92126
  33
 0
   0
 LWPOLYLINE
   5
-4D4
+46E
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14127,27 +10173,27 @@ AcDbPolyline
  70
 129
  10
-31.877953
+28.614173
  20
-3.704724
+1.850394
  10
-32.127953
+29.114173
  20
-3.704724
+1.850394
  10
-32.127953
+29.114173
  20
-3.775591
+1.92126
  10
-31.877953
+28.614173
  20
-3.775591
+1.92126
   0
 LWPOLYLINE
   5
-4D5
+46F
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14163,27 +10209,139 @@ AcDbPolyline
  70
 129
  10
-32.127953
+29.114173
  20
-3.704724
+1.850394
  10
-32.377953
+29.614173
  20
-3.704724
+1.850394
  10
-32.377953
+29.614173
  20
-3.775591
+1.92126
  10
-32.127953
+29.114173
  20
-3.775591
+1.92126
+  0
+SOLID
+  5
+470
+330
+449
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+29.614173
+ 20
+1.850394
+ 30
+0
+ 11
+30.114173
+ 21
+1.850394
+ 31
+0
+ 12
+30.114173
+ 22
+1.92126
+ 32
+0
+ 13
+30.114173
+ 23
+1.92126
+ 33
+0
+  0
+SOLID
+  5
+471
+330
+449
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+29.614173
+ 20
+1.850394
+ 30
+0
+ 11
+30.114173
+ 21
+1.92126
+ 31
+0
+ 12
+29.614173
+ 22
+1.92126
+ 32
+0
+ 13
+29.614173
+ 23
+1.92126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+472
+330
+449
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+29.614173
+ 20
+1.850394
+ 10
+30.114173
+ 20
+1.850394
+ 10
+30.114173
+ 20
+1.92126
+ 10
+29.614173
+ 20
+1.92126
   0
 TEXT
   5
-4D6
+473
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14193,9 +10351,9 @@ SHEET
 100
 AcDbText
  10
-31.345118
+27.581339
  20
-3.568898
+1.714567
  30
 0
  40
@@ -14207,9 +10365,9 @@ Standard
  72
 1
  11
-31.377953
+27.614173
  21
-3.568898
+1.714567
  31
 0
 100
@@ -14217,9 +10375,9 @@ AcDbText
   0
 TEXT
   5
-4D7
+474
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14229,45 +10387,9 @@ SHEET
 100
 AcDbText
  10
-31.595118
+28.048504
  20
-3.568898
- 30
-0
- 40
-0.084567
-  1
-5
-  7
-Standard
- 72
-1
- 11
-31.627953
- 21
-3.568898
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-4D8
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-31.812283
- 20
-3.568898
+1.714567
  30
 0
  40
@@ -14279,9 +10401,9 @@ Standard
  72
 1
  11
-31.877953
+28.114173
  21
-3.568898
+1.714567
  31
 0
 100
@@ -14289,9 +10411,9 @@ AcDbText
   0
 TEXT
   5
-4D9
+475
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14301,45 +10423,9 @@ SHEET
 100
 AcDbText
  10
-32.062283
+28.548504
  20
-3.568898
- 30
-0
- 40
-0.084567
-  1
-15
-  7
-Standard
- 72
-1
- 11
-32.127953
- 21
-3.568898
- 31
-0
-100
-AcDbText
-  0
-TEXT
-  5
-4DA
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-32.312283
- 20
-3.568898
+1.714567
  30
 0
  40
@@ -14351,9 +10437,9 @@ Standard
  72
 1
  11
-32.377953
+28.614173
  21
-3.568898
+1.714567
  31
 0
 100
@@ -14361,9 +10447,9 @@ AcDbText
   0
 TEXT
   5
-4DB
+476
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14373,9 +10459,117 @@ SHEET
 100
 AcDbText
  10
-32.490866
+29.048504
  20
-3.568898
+1.714567
+ 30
+0
+ 40
+0.084567
+  1
+30
+  7
+Standard
+ 72
+1
+ 11
+29.114173
+ 21
+1.714567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+477
+330
+449
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+29.548504
+ 20
+1.714567
+ 30
+0
+ 40
+0.084567
+  1
+40
+  7
+Standard
+ 72
+1
+ 11
+29.614173
+ 21
+1.714567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+478
+330
+449
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.048504
+ 20
+1.714567
+ 30
+0
+ 40
+0.084567
+  1
+50
+  7
+Standard
+ 72
+1
+ 11
+30.114173
+ 21
+1.714567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+479
+330
+449
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.227087
+ 20
+1.714567
  30
 0
  40
@@ -14389,9 +10583,9 @@ AcDbText
   0
 LINE
   5
-4DC
+47A
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14399,87 +10593,63 @@ AcDbEntity
   8
 SHEET
 370
-25
+18
 100
 AcDbLine
  10
-30
+26
  20
-4.515748
+2.771654
  30
 0
  11
-33.5
+31
  21
-4.515748
- 31
-0
-  0
-LINE
-  5
-4DD
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-370
-25
-100
-AcDbLine
- 10
-30
- 20
-7.271654
- 30
-0
- 11
-33.5
- 21
-7.271654
+2.771654
  31
 0
   0
 TEXT
   5
-4DE
+47B
 330
-49F
+449
 100
 AcDbEntity
  67
 1
   8
 SHEET
- 62
-8
-420
-7566195
 100
 AcDbText
  10
-30.11811
+27.496406
  20
-7.17126
+15.625787
  30
 0
  40
-0.047921
+0.087386
   1
-NOTES
+BASIS OF BEARINGS AND NOTES
   7
-Standard
+Bold
+ 72
+1
+ 11
+28.5
+ 21
+15.625787
+ 31
+0
 100
 AcDbText
   0
 TEXT
   5
-4DF
+47C
 330
-49F
+449
 100
 AcDbEntity
  67
@@ -14489,37 +10659,9 @@ SHEET
 100
 AcDbText
  10
-30.11811
+26.19685
  20
-7.004921
- 30
-0
- 40
-0.070472
-  1
-Field data: FIELD DATES
-  7
-Standard
-100
-AcDbText
-  0
-TEXT
-  5
-4E0
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
-100
-AcDbText
- 10
-30.11811
- 20
-6.832677
+15.419094
  30
 0
  40
@@ -14531,51 +10673,11 @@ Standard
 100
 AcDbText
   0
-TEXT
-  5
-4E1
-330
-49F
-100
-AcDbEntity
- 67
-1
-  8
-SHEET
- 62
-8
-420
-7566195
-100
-AcDbText
- 10
-32.848031
- 20
-4.594488
- 30
-0
- 40
-0.056378
-  1
-OpenFieldView
-  7
-Standard
- 72
-2
- 11
-33.38189
- 21
-4.594488
- 31
-0
-100
-AcDbText
-  0
 ENDBLK
   5
-55C
+5FC
 330
-49F
+449
 100
 AcDbEntity
   8
@@ -14585,9 +10687,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-55D
+5FD
 330
-4E2
+47D
 100
 AcDbEntity
   8
@@ -14595,7 +10697,7 @@ AcDbEntity
 100
 AcDbBlockBegin
   2
-*Paper_Space4
+*Paper_Space1
  70
 0
  10
@@ -14605,15 +10707,15 @@ AcDbBlockBegin
  30
 0
   3
-*Paper_Space4
+*Paper_Space1
   1
 
   0
 VIEWPORT
   5
-533
+5C7
 330
-4E2
+47D
 100
 AcDbEntity
  67
@@ -14713,9 +10815,9843 @@ AcDbViewport
   0
 VIEWPORT
   5
+5C8
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbViewport
+ 10
+15.5
+ 20
+12
+ 30
+0
+ 40
+30
+ 41
+23
+ 68
+2
+ 69
+2
+ 12
+0
+ 22
+0
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+460
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+49184
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+LWPOLYLINE
+  5
+47E
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+60
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+0.5
+ 20
+0.5
+ 10
+35.5
+ 20
+0.5
+ 10
+35.5
+ 20
+23.5
+ 10
+0.5
+ 20
+23.5
+  0
+LINE
+  5
+47F
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+35
+100
+AcDbLine
+ 10
+30.5
+ 20
+0.5
+ 30
+0
+ 11
+30.5
+ 21
+23.5
+ 31
+0
+  0
+TEXT
+  5
+480
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.466043
+ 20
+22.943898
+ 30
+0
+ 40
+0.211417
+  1
+RECORD OF SURVEY
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+22.943898
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+481
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.448732
+ 20
+22.673819
+ 30
+0
+ 40
+0.10148
+  1
+PROJECT TITLE
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+22.673819
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+482
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.307661
+ 20
+22.525
+ 30
+0
+ 40
+0.078929
+  1
+Legal description or address
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+22.525
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+483
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.587764
+ 20
+22.278543
+ 30
+0
+ 40
+0.078929
+  1
+SECTION ______, TOWNSHIP ______, RANGE ______,
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+22.278543
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+484
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.887827
+ 20
+22.091142
+ 30
+0
+ 40
+0.078929
+  1
+___________________ MERIDIAN, ALASKA
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+22.091142
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+485
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.581591
+ 20
+21.90374
+ 30
+0
+ 40
+0.078929
+  1
+__________________________ RECORDING DISTRICT
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+21.90374
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+486
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.258717
+ 20
+21.754921
+ 30
+0
+ 40
+0.078929
+  1
+Date of survey: FIELD DATES
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+21.754921
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+487
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.643087
+ 20
+21.466732
+ 30
+0
+ 40
+0.090205
+  1
+FIRM NAME
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+21.466732
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+488
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.67997
+ 20
+21.333858
+ 30
+0
+ 40
+0.070472
+  1
+Street address
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+21.333858
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+489
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.595177
+ 20
+21.200984
+ 30
+0
+ 40
+0.070472
+  1
+City, state and ZIP
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+21.200984
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+48A
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.857726
+ 20
+21.06811
+ 30
+0
+ 40
+0.070472
+  1
+Phone
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+21.06811
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+48B
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+20.91063
+ 30
+0
+ 11
+35.5
+ 21
+20.91063
+ 31
+0
+  0
+TEXT
+  5
+48C
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.657535
+ 20
+20.647441
+ 30
+0
+ 40
+0.087386
+  1
+SURVEYOR
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+20.647441
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+48D
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+18.856102
+ 30
+0
+ 40
+0.070472
+  1
+(Signed and sealed) _________________________________ (Date) _____________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+48E
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+18.698622
+ 30
+0
+ 40
+0.070472
+  1
+Professional Land Surveyor No. ______________________
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+48F
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+18.541142
+ 30
+0
+ 11
+35.5
+ 21
+18.541142
+ 31
+0
+  0
+TEXT
+  5
+490
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.650823
+ 20
+18.277953
+ 30
+0
+ 40
+0.087386
+  1
+RECORDER
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+18.277953
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+491
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+16.486614
+ 30
+0
+ 11
+35.5
+ 21
+16.486614
+ 31
+0
+  0
+TEXT
+  5
+492
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.448626
+ 20
+0.637795
+ 30
+0
+ 40
+0.118394
+  1
+SHEET 1 OF 1
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+0.637795
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+493
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+0.933071
+ 30
+0
+ 11
+35.5
+ 21
+0.933071
+ 31
+0
+  0
+LINE
+  5
+494
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+31.287402
+ 20
+1.148819
+ 30
+0
+ 11
+31.287402
+ 21
+1.851811
+ 31
+0
+  0
+SOLID
+  5
+495
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.287402
+ 20
+1.883559
+ 30
+0
+ 11
+31.196693
+ 21
+1.625039
+ 31
+0
+ 12
+31.287402
+ 22
+1.693071
+ 32
+0
+ 13
+31.287402
+ 23
+1.693071
+ 33
+0
+  0
+SOLID
+  5
+496
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.287402
+ 20
+1.883559
+ 30
+0
+ 11
+31.287402
+ 21
+1.693071
+ 31
+0
+ 12
+31.37811
+ 22
+1.625039
+ 32
+0
+ 13
+31.37811
+ 23
+1.625039
+ 33
+0
+  0
+TEXT
+  5
+497
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.18589
+ 20
+1.928913
+ 30
+0
+ 40
+0.201337
+  1
+N
+  7
+Bold
+ 72
+1
+ 11
+31.287402
+ 21
+1.928913
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+498
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.996063
+ 20
+1.753543
+ 30
+0
+ 40
+0.12685
+  1
+Scale 1 in = 20 ft
+  7
+Bold
+100
+AcDbText
+  0
+SOLID
+  5
+499
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+32.114173
+ 20
+1.350394
+ 30
+0
+ 11
+32.614173
+ 21
+1.350394
+ 31
+0
+ 12
+32.614173
+ 22
+1.42126
+ 32
+0
+ 13
+32.614173
+ 23
+1.42126
+ 33
+0
+  0
+SOLID
+  5
+49A
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+32.114173
+ 20
+1.350394
+ 30
+0
+ 11
+32.614173
+ 21
+1.42126
+ 31
+0
+ 12
+32.114173
+ 22
+1.42126
+ 32
+0
+ 13
+32.114173
+ 23
+1.42126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+49B
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+32.114173
+ 20
+1.350394
+ 10
+32.614173
+ 20
+1.350394
+ 10
+32.614173
+ 20
+1.42126
+ 10
+32.114173
+ 20
+1.42126
+  0
+LWPOLYLINE
+  5
+49C
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+32.614173
+ 20
+1.350394
+ 10
+33.114173
+ 20
+1.350394
+ 10
+33.114173
+ 20
+1.42126
+ 10
+32.614173
+ 20
+1.42126
+  0
+SOLID
+  5
+49D
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+33.114173
+ 20
+1.350394
+ 30
+0
+ 11
+33.614173
+ 21
+1.350394
+ 31
+0
+ 12
+33.614173
+ 22
+1.42126
+ 32
+0
+ 13
+33.614173
+ 23
+1.42126
+ 33
+0
+  0
+SOLID
+  5
+49E
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+33.114173
+ 20
+1.350394
+ 30
+0
+ 11
+33.614173
+ 21
+1.42126
+ 31
+0
+ 12
+33.114173
+ 22
+1.42126
+ 32
+0
+ 13
+33.114173
+ 23
+1.42126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+49F
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+33.114173
+ 20
+1.350394
+ 10
+33.614173
+ 20
+1.350394
+ 10
+33.614173
+ 20
+1.42126
+ 10
+33.114173
+ 20
+1.42126
+  0
+LWPOLYLINE
+  5
+4A0
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+33.614173
+ 20
+1.350394
+ 10
+34.114173
+ 20
+1.350394
+ 10
+34.114173
+ 20
+1.42126
+ 10
+33.614173
+ 20
+1.42126
+  0
+SOLID
+  5
+4A1
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+34.114173
+ 20
+1.350394
+ 30
+0
+ 11
+34.614173
+ 21
+1.350394
+ 31
+0
+ 12
+34.614173
+ 22
+1.42126
+ 32
+0
+ 13
+34.614173
+ 23
+1.42126
+ 33
+0
+  0
+SOLID
+  5
+4A2
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+34.114173
+ 20
+1.350394
+ 30
+0
+ 11
+34.614173
+ 21
+1.42126
+ 31
+0
+ 12
+34.114173
+ 22
+1.42126
+ 32
+0
+ 13
+34.114173
+ 23
+1.42126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+4A3
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+34.114173
+ 20
+1.350394
+ 10
+34.614173
+ 20
+1.350394
+ 10
+34.614173
+ 20
+1.42126
+ 10
+34.114173
+ 20
+1.42126
+  0
+TEXT
+  5
+4A4
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.081339
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+0
+  7
+Standard
+ 72
+1
+ 11
+32.114173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4A5
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.548504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+10
+  7
+Standard
+ 72
+1
+ 11
+32.614173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4A6
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+33.048504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+20
+  7
+Standard
+ 72
+1
+ 11
+33.114173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4A7
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+33.548504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+30
+  7
+Standard
+ 72
+1
+ 11
+33.614173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4A8
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+34.048504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+40
+  7
+Standard
+ 72
+1
+ 11
+34.114173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4A9
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+34.548504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+50
+  7
+Standard
+ 72
+1
+ 11
+34.614173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4AA
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+34.727087
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+ft
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+4AB
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbLine
+ 10
+30.5
+ 20
+2.271654
+ 30
+0
+ 11
+35.5
+ 21
+2.271654
+ 31
+0
+  0
+TEXT
+  5
+4AC
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.996406
+ 20
+16.28248
+ 30
+0
+ 40
+0.087386
+  1
+BASIS OF BEARINGS AND NOTES
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+16.28248
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4AD
+330
+47D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+16.075787
+ 30
+0
+ 40
+0.070472
+  1
+COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+  7
+Standard
+100
+AcDbText
+  0
+ENDBLK
+  5
+5FE
+330
+47D
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+5FF
+330
+4AE
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space2
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+*Paper_Space2
+  1
+
+  0
+VIEWPORT
+  5
+5CA
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbViewport
+ 10
+18
+ 20
+12
+ 30
+0
+ 40
+39.6
+ 41
+26.4
+ 68
+1
+ 69
+1
+ 12
+18
+ 22
+12
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+26.4
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+557088
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+VIEWPORT
+  5
+5CB
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbViewport
+ 10
+15.5
+ 20
+12
+ 30
+0
+ 40
+30
+ 41
+23
+ 68
+2
+ 69
+2
+ 12
+0
+ 22
+0
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+460
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+49184
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+LWPOLYLINE
+  5
+4AF
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+60
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+0.5
+ 20
+0.5
+ 10
+35.5
+ 20
+0.5
+ 10
+35.5
+ 20
+23.5
+ 10
+0.5
+ 20
+23.5
+  0
+LINE
+  5
+4B0
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+35
+100
+AcDbLine
+ 10
+30.5
+ 20
+0.5
+ 30
+0
+ 11
+30.5
+ 21
+23.5
+ 31
+0
+  0
+LWPOLYLINE
+  5
+4B1
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+35
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+32.5
+ 20
+20.5
+ 10
+35.5
+ 20
+20.5
+ 10
+35.5
+ 20
+23.5
+ 10
+32.5
+ 20
+23.5
+  0
+TEXT
+  5
+4B2
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+22.925197
+ 30
+0
+ 40
+0.070472
+  1
+County: ____________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4B3
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+22.586614
+ 30
+0
+ 40
+0.070472
+  1
+Date: _______________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4B4
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+22.248031
+ 30
+0
+ 40
+0.070472
+  1
+Time: _______________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4B5
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+21.909449
+ 30
+0
+ 40
+0.070472
+  1
+Plan book: _____________ Page: ____________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4B6
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+21.570866
+ 30
+0
+ 40
+0.070472
+  1
+File number: ______________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4B7
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+21.232283
+ 30
+0
+ 40
+0.070472
+  1
+Attest: ____________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4B8
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.65748
+ 20
+20.893701
+ 30
+0
+ 40
+0.070472
+  1
+Register
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+4B9
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+20.5
+ 30
+0
+ 11
+35.5
+ 21
+20.5
+ 31
+0
+  0
+TEXT
+  5
+4BA
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.203724
+ 20
+20.066142
+ 30
+0
+ 40
+0.146583
+  1
+PROJECT TITLE
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+20.066142
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4BB
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.307661
+ 20
+19.917323
+ 30
+0
+ 40
+0.078929
+  1
+Legal description or address
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+19.917323
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4BC
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+19.670866
+ 30
+0
+ 40
+0.078929
+  1
+Record owner: ____________________________________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4BD
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+19.483465
+ 30
+0
+ 40
+0.078929
+  1
+Owner's address: __________________________________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4BE
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+19.296063
+ 30
+0
+ 40
+0.078929
+  1
+Location (street and town): ______________________________________________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4BF
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+19.108661
+ 30
+0
+ 40
+0.078929
+  1
+Date of plan: DATE
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4C0
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+18.92126
+ 30
+0
+ 40
+0.078929
+  1
+Date of survey: FIELD DATES
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4C1
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.643087
+ 20
+18.633071
+ 30
+0
+ 40
+0.090205
+  1
+FIRM NAME
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+18.633071
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4C2
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.67997
+ 20
+18.500197
+ 30
+0
+ 40
+0.070472
+  1
+Street address
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+18.500197
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4C3
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.595177
+ 20
+18.367323
+ 30
+0
+ 40
+0.070472
+  1
+City, state and ZIP
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+18.367323
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4C4
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.857726
+ 20
+18.234449
+ 30
+0
+ 40
+0.070472
+  1
+Phone
+  7
+Standard
+ 72
+1
+ 11
+33
+ 21
+18.234449
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+4C5
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+18.076969
+ 30
+0
+ 11
+35.5
+ 21
+18.076969
+ 31
+0
+  0
+TEXT
+  5
+4C6
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.559226
+ 20
+17.81378
+ 30
+0
+ 40
+0.087386
+  1
+PREPARED BY
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+17.81378
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4C7
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+16.022441
+ 30
+0
+ 40
+0.070472
+  1
+(Signature and seal) _________________________________ (Date) _____________
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4C8
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+15.864961
+ 30
+0
+ 40
+0.070472
+  1
+Professional Land Surveyor No. ______________________
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+4C9
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+15.70748
+ 30
+0
+ 11
+35.5
+ 21
+15.70748
+ 31
+0
+  0
+TEXT
+  5
+4CA
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.448626
+ 20
+0.637795
+ 30
+0
+ 40
+0.118394
+  1
+SHEET 1 OF 1
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+0.637795
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+4CB
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.5
+ 20
+0.933071
+ 30
+0
+ 11
+35.5
+ 21
+0.933071
+ 31
+0
+  0
+LINE
+  5
+4CC
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+31.287402
+ 20
+1.148819
+ 30
+0
+ 11
+31.287402
+ 21
+1.851811
+ 31
+0
+  0
+SOLID
+  5
+4CD
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.287402
+ 20
+1.883559
+ 30
+0
+ 11
+31.196693
+ 21
+1.625039
+ 31
+0
+ 12
+31.287402
+ 22
+1.693071
+ 32
+0
+ 13
+31.287402
+ 23
+1.693071
+ 33
+0
+  0
+SOLID
+  5
+4CE
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.287402
+ 20
+1.883559
+ 30
+0
+ 11
+31.287402
+ 21
+1.693071
+ 31
+0
+ 12
+31.37811
+ 22
+1.625039
+ 32
+0
+ 13
+31.37811
+ 23
+1.625039
+ 33
+0
+  0
+TEXT
+  5
+4CF
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.18589
+ 20
+1.928913
+ 30
+0
+ 40
+0.201337
+  1
+N
+  7
+Bold
+ 72
+1
+ 11
+31.287402
+ 21
+1.928913
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4D0
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.996063
+ 20
+1.753543
+ 30
+0
+ 40
+0.12685
+  1
+Scale 1 in = 20 ft
+  7
+Bold
+100
+AcDbText
+  0
+SOLID
+  5
+4D1
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+32.114173
+ 20
+1.350394
+ 30
+0
+ 11
+32.614173
+ 21
+1.350394
+ 31
+0
+ 12
+32.614173
+ 22
+1.42126
+ 32
+0
+ 13
+32.614173
+ 23
+1.42126
+ 33
+0
+  0
+SOLID
+  5
+4D2
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+32.114173
+ 20
+1.350394
+ 30
+0
+ 11
+32.614173
+ 21
+1.42126
+ 31
+0
+ 12
+32.114173
+ 22
+1.42126
+ 32
+0
+ 13
+32.114173
+ 23
+1.42126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+4D3
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+32.114173
+ 20
+1.350394
+ 10
+32.614173
+ 20
+1.350394
+ 10
+32.614173
+ 20
+1.42126
+ 10
+32.114173
+ 20
+1.42126
+  0
+LWPOLYLINE
+  5
+4D4
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+32.614173
+ 20
+1.350394
+ 10
+33.114173
+ 20
+1.350394
+ 10
+33.114173
+ 20
+1.42126
+ 10
+32.614173
+ 20
+1.42126
+  0
+SOLID
+  5
+4D5
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+33.114173
+ 20
+1.350394
+ 30
+0
+ 11
+33.614173
+ 21
+1.350394
+ 31
+0
+ 12
+33.614173
+ 22
+1.42126
+ 32
+0
+ 13
+33.614173
+ 23
+1.42126
+ 33
+0
+  0
+SOLID
+  5
+4D6
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+33.114173
+ 20
+1.350394
+ 30
+0
+ 11
+33.614173
+ 21
+1.42126
+ 31
+0
+ 12
+33.114173
+ 22
+1.42126
+ 32
+0
+ 13
+33.114173
+ 23
+1.42126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+4D7
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+33.114173
+ 20
+1.350394
+ 10
+33.614173
+ 20
+1.350394
+ 10
+33.614173
+ 20
+1.42126
+ 10
+33.114173
+ 20
+1.42126
+  0
+LWPOLYLINE
+  5
+4D8
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+33.614173
+ 20
+1.350394
+ 10
+34.114173
+ 20
+1.350394
+ 10
+34.114173
+ 20
+1.42126
+ 10
+33.614173
+ 20
+1.42126
+  0
+SOLID
+  5
+4D9
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+34.114173
+ 20
+1.350394
+ 30
+0
+ 11
+34.614173
+ 21
+1.350394
+ 31
+0
+ 12
+34.614173
+ 22
+1.42126
+ 32
+0
+ 13
+34.614173
+ 23
+1.42126
+ 33
+0
+  0
+SOLID
+  5
+4DA
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+34.114173
+ 20
+1.350394
+ 30
+0
+ 11
+34.614173
+ 21
+1.42126
+ 31
+0
+ 12
+34.114173
+ 22
+1.42126
+ 32
+0
+ 13
+34.114173
+ 23
+1.42126
+ 33
+0
+  0
+LWPOLYLINE
+  5
+4DB
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+34.114173
+ 20
+1.350394
+ 10
+34.614173
+ 20
+1.350394
+ 10
+34.614173
+ 20
+1.42126
+ 10
+34.114173
+ 20
+1.42126
+  0
+TEXT
+  5
+4DC
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.081339
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+0
+  7
+Standard
+ 72
+1
+ 11
+32.114173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4DD
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.548504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+10
+  7
+Standard
+ 72
+1
+ 11
+32.614173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4DE
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+33.048504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+20
+  7
+Standard
+ 72
+1
+ 11
+33.114173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4DF
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+33.548504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+30
+  7
+Standard
+ 72
+1
+ 11
+33.614173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4E0
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+34.048504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+40
+  7
+Standard
+ 72
+1
+ 11
+34.114173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4E1
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+34.548504
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+50
+  7
+Standard
+ 72
+1
+ 11
+34.614173
+ 21
+1.214567
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4E2
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+34.727087
+ 20
+1.214567
+ 30
+0
+ 40
+0.084567
+  1
+ft
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+4E3
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbLine
+ 10
+30.5
+ 20
+2.271654
+ 30
+0
+ 11
+35.5
+ 21
+2.271654
+ 31
+0
+  0
+TEXT
+  5
+4E4
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.996406
+ 20
+15.503346
+ 30
+0
+ 40
+0.087386
+  1
+BASIS OF BEARINGS AND NOTES
+  7
+Bold
+ 72
+1
+ 11
+33
+ 21
+15.503346
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4E5
+330
+4AE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.69685
+ 20
+15.296654
+ 30
+0
+ 40
+0.070472
+  1
+COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+  7
+Standard
+100
+AcDbText
+  0
+ENDBLK
+  5
+600
+330
+4AE
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+601
+330
+4E6
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space3
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+*Paper_Space3
+  1
+
+  0
+VIEWPORT
+  5
+5CD
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbViewport
+ 10
+4.25
+ 20
+5.5
+ 30
+0
+ 40
+9.35
+ 41
+12.1
+ 68
+1
+ 69
+1
+ 12
+4.25
+ 22
+5.5
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+12.1
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+557088
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+VIEWPORT
+  5
+5CE
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbViewport
+ 10
+4.262
+ 20
+5.881406
+ 30
+0
+ 40
+7.076
+ 41
+9.383189
+ 68
+2
+ 69
+2
+ 12
+0
+ 22
+0
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+187.66378
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+49184
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+LINE
+  5
+4E7
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+1.098016
+ 20
+0.769339
+ 30
+0
+ 11
+1.098016
+ 21
+1.054929
+ 31
+0
+  0
+SOLID
+  5
+4E8
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+1.098016
+ 20
+1.067827
+ 30
+0
+ 11
+1.061165
+ 21
+0.962803
+ 31
+0
+ 12
+1.098016
+ 22
+0.990441
+ 32
+0
+ 13
+1.098016
+ 23
+0.990441
+ 33
+0
+  0
+SOLID
+  5
+4E9
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+1.098016
+ 20
+1.067827
+ 30
+0
+ 11
+1.098016
+ 21
+0.990441
+ 31
+0
+ 12
+1.134866
+ 22
+0.962803
+ 32
+0
+ 13
+1.134866
+ 23
+0.962803
+ 33
+0
+  0
+TEXT
+  5
+4EA
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+1.056776
+ 20
+1.086252
+ 30
+0
+ 40
+0.081793
+  1
+N
+  7
+Bold
+ 72
+1
+ 11
+1.098016
+ 21
+1.086252
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4EB
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+1.472031
+ 20
+1.008709
+ 30
+0
+ 40
+0.086822
+  1
+Scale 1 in = 20 ft
+  7
+Bold
+100
+AcDbText
+  0
+SOLID
+  5
+4EC
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+1.558646
+ 20
+0.843354
+ 30
+0
+ 11
+1.808646
+ 21
+0.843354
+ 31
+0
+ 12
+1.808646
+ 22
+0.895323
+ 32
+0
+ 13
+1.808646
+ 23
+0.895323
+ 33
+0
+  0
+SOLID
+  5
+4ED
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+1.558646
+ 20
+0.843354
+ 30
+0
+ 11
+1.808646
+ 21
+0.895323
+ 31
+0
+ 12
+1.558646
+ 22
+0.895323
+ 32
+0
+ 13
+1.558646
+ 23
+0.895323
+ 33
+0
+  0
+LWPOLYLINE
+  5
+4EE
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+1.558646
+ 20
+0.843354
+ 10
+1.808646
+ 20
+0.843354
+ 10
+1.808646
+ 20
+0.895323
+ 10
+1.558646
+ 20
+0.895323
+  0
+LWPOLYLINE
+  5
+4EF
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+1.808646
+ 20
+0.843354
+ 10
+2.058646
+ 20
+0.843354
+ 10
+2.058646
+ 20
+0.895323
+ 10
+1.808646
+ 20
+0.895323
+  0
+SOLID
+  5
+4F0
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+2.058646
+ 20
+0.843354
+ 30
+0
+ 11
+2.308646
+ 21
+0.843354
+ 31
+0
+ 12
+2.308646
+ 22
+0.895323
+ 32
+0
+ 13
+2.308646
+ 23
+0.895323
+ 33
+0
+  0
+SOLID
+  5
+4F1
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+2.058646
+ 20
+0.843354
+ 30
+0
+ 11
+2.308646
+ 21
+0.895323
+ 31
+0
+ 12
+2.058646
+ 22
+0.895323
+ 32
+0
+ 13
+2.058646
+ 23
+0.895323
+ 33
+0
+  0
+LWPOLYLINE
+  5
+4F2
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+2.058646
+ 20
+0.843354
+ 10
+2.308646
+ 20
+0.843354
+ 10
+2.308646
+ 20
+0.895323
+ 10
+2.058646
+ 20
+0.895323
+  0
+LWPOLYLINE
+  5
+4F3
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+2.308646
+ 20
+0.843354
+ 10
+2.558646
+ 20
+0.843354
+ 10
+2.558646
+ 20
+0.895323
+ 10
+2.308646
+ 20
+0.895323
+  0
+TEXT
+  5
+4F4
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+1.534567
+ 20
+0.743748
+ 30
+0
+ 40
+0.062016
+  1
+0
+  7
+Standard
+ 72
+1
+ 11
+1.558646
+ 21
+0.743748
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4F5
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+1.784567
+ 20
+0.743748
+ 30
+0
+ 40
+0.062016
+  1
+5
+  7
+Standard
+ 72
+1
+ 11
+1.808646
+ 21
+0.743748
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4F6
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+2.010488
+ 20
+0.743748
+ 30
+0
+ 40
+0.062016
+  1
+10
+  7
+Standard
+ 72
+1
+ 11
+2.058646
+ 21
+0.743748
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4F7
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+2.260488
+ 20
+0.743748
+ 30
+0
+ 40
+0.062016
+  1
+15
+  7
+Standard
+ 72
+1
+ 11
+2.308646
+ 21
+0.743748
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4F8
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+2.510488
+ 20
+0.743748
+ 30
+0
+ 40
+0.062016
+  1
+20
+  7
+Standard
+ 72
+1
+ 11
+2.558646
+ 21
+0.743748
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4F9
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+2.641449
+ 20
+0.743748
+ 30
+0
+ 40
+0.062016
+  1
+ft
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+4FA
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.784992
+ 20
+1.016583
+ 30
+0
+ 40
+0.078929
+  1
+PROJECT TITLE
+  7
+Bold
+ 72
+2
+ 11
+7.64252
+ 21
+1.016583
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4FB
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.583543
+ 20
+0.882724
+ 30
+0
+ 40
+0.056378
+  1
+Date of survey: FIELD DATES
+  7
+Standard
+ 72
+2
+ 11
+7.64252
+ 21
+0.882724
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+4FC
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+5.078425
+ 20
+0.764614
+ 30
+0
+ 40
+0.056378
+  1
+COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+  7
+Standard
+ 72
+2
+ 11
+7.64252
+ 21
+0.764614
+ 31
+0
+100
+AcDbText
+  0
+LWPOLYLINE
+  5
+4FD
+330
+4E6
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+0.724
+ 20
+0.678
+ 10
+7.8
+ 20
+0.678
+ 10
+7.8
+ 20
+10.573
+ 10
+0.724
+ 20
+10.573
+  0
+ENDBLK
+  5
+602
+330
+4E6
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+603
+330
+4FE
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space4
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+*Paper_Space4
+  1
+
+  0
+VIEWPORT
+  5
+5D0
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbViewport
+ 10
+5.5
+ 20
+4.25
+ 30
+0
+ 40
+12.1
+ 41
+9.35
+ 68
+1
+ 69
+1
+ 12
+5.5
+ 22
+4.25
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+9.35
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+557088
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+VIEWPORT
+  5
+5D1
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbViewport
+ 10
+5.5
+ 20
+4.564961
+ 30
+0
+ 40
+10
+ 41
+6.870079
+ 68
+2
+ 69
+2
+ 12
+0
+ 22
+0
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+137.401575
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+49184
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+LWPOLYLINE
+  5
+4FF
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+50
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+0.5
+ 20
+0.5
+ 10
+10.5
+ 20
+0.5
+ 10
+10.5
+ 20
+8
+ 10
+0.5
+ 20
+8
+  0
+LINE
+  5
+500
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+0.5
+ 20
+1.129921
+ 30
+0
+ 11
+10.5
+ 21
+1.129921
+ 31
+0
+  0
+LINE
+  5
+501
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+9.870079
+ 20
+0.5
+ 30
+0
+ 11
+9.870079
+ 21
+1.129921
+ 31
+0
+  0
+LINE
+  5
+502
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+10.185039
+ 20
+0.588189
+ 30
+0
+ 11
+10.185039
+ 21
+0.939685
+ 31
+0
+  0
+SOLID
+  5
+503
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+10.185039
+ 20
+0.955559
+ 30
+0
+ 11
+10.139685
+ 21
+0.826299
+ 31
+0
+ 12
+10.185039
+ 22
+0.860315
+ 32
+0
+ 13
+10.185039
+ 23
+0.860315
+ 33
+0
+  0
+SOLID
+  5
+504
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+10.185039
+ 20
+0.955559
+ 30
+0
+ 11
+10.185039
+ 21
+0.860315
+ 31
+0
+ 12
+10.230394
+ 22
+0.826299
+ 32
+0
+ 13
+10.230394
+ 23
+0.826299
+ 33
+0
+  0
+TEXT
+  5
+505
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+10.134283
+ 20
+0.978236
+ 30
+0
+ 40
+0.100668
+  1
+N
+  7
+Bold
+ 72
+1
+ 11
+10.185039
+ 21
+0.978236
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+506
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+8.782496
+ 20
+0.958268
+ 30
+0
+ 40
+0.062016
+  1
+Field data: FIELD DATES
+  7
+Standard
+ 72
+2
+ 11
+9.769291
+ 21
+0.958268
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+507
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+9.13389
+ 20
+0.830446
+ 30
+0
+ 40
+0.062016
+  1
+Prepared: DATE
+  7
+Standard
+ 72
+2
+ 11
+9.769291
+ 21
+0.830446
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+508
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+9.092748
+ 20
+0.702625
+ 30
+0
+ 40
+0.062016
+  1
+Letter, 8.5 × 11 in
+  7
+Standard
+ 72
+2
+ 11
+9.769291
+ 21
+0.702625
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+509
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+9.182047
+ 20
+0.574803
+ 30
+0
+ 40
+0.062016
+  1
+OpenFieldView
+  7
+Standard
+ 72
+2
+ 11
+9.769291
+ 21
+0.574803
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+50A
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+5.980921
+ 20
+0.5
+ 30
+0
+ 11
+5.980921
+ 21
+1.129921
+ 31
+0
+  0
+TEXT
+  5
+50B
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.081709
+ 20
+0.934646
+ 30
+0
+ 40
+0.084567
+  1
+Scale 1 in = 20 ft
+  7
+Bold
+100
+AcDbText
+  0
+SOLID
+  5
+50C
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+6.160449
+ 20
+0.718898
+ 30
+0
+ 11
+6.410449
+ 21
+0.718898
+ 31
+0
+ 12
+6.410449
+ 22
+0.766142
+ 32
+0
+ 13
+6.410449
+ 23
+0.766142
+ 33
+0
+  0
+SOLID
+  5
+50D
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+6.160449
+ 20
+0.718898
+ 30
+0
+ 11
+6.410449
+ 21
+0.766142
+ 31
+0
+ 12
+6.160449
+ 22
+0.766142
+ 32
+0
+ 13
+6.160449
+ 23
+0.766142
+ 33
+0
+  0
+LWPOLYLINE
+  5
+50E
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+6.160449
+ 20
+0.718898
+ 10
+6.410449
+ 20
+0.718898
+ 10
+6.410449
+ 20
+0.766142
+ 10
+6.160449
+ 20
+0.766142
+  0
+LWPOLYLINE
+  5
+50F
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+6.410449
+ 20
+0.718898
+ 10
+6.660449
+ 20
+0.718898
+ 10
+6.660449
+ 20
+0.766142
+ 10
+6.410449
+ 20
+0.766142
+  0
+SOLID
+  5
+510
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+6.660449
+ 20
+0.718898
+ 30
+0
+ 11
+6.910449
+ 21
+0.718898
+ 31
+0
+ 12
+6.910449
+ 22
+0.766142
+ 32
+0
+ 13
+6.910449
+ 23
+0.766142
+ 33
+0
+  0
+SOLID
+  5
+511
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+6.660449
+ 20
+0.718898
+ 30
+0
+ 11
+6.910449
+ 21
+0.766142
+ 31
+0
+ 12
+6.660449
+ 22
+0.766142
+ 32
+0
+ 13
+6.660449
+ 23
+0.766142
+ 33
+0
+  0
+LWPOLYLINE
+  5
+512
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+6.660449
+ 20
+0.718898
+ 10
+6.910449
+ 20
+0.718898
+ 10
+6.910449
+ 20
+0.766142
+ 10
+6.660449
+ 20
+0.766142
+  0
+LWPOLYLINE
+  5
+513
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+6.910449
+ 20
+0.718898
+ 10
+7.160449
+ 20
+0.718898
+ 10
+7.160449
+ 20
+0.766142
+ 10
+6.910449
+ 20
+0.766142
+  0
+TEXT
+  5
+514
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.138559
+ 20
+0.628346
+ 30
+0
+ 40
+0.056378
+  1
+0
+  7
+Standard
+ 72
+1
+ 11
+6.160449
+ 21
+0.628346
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+515
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.388559
+ 20
+0.628346
+ 30
+0
+ 40
+0.056378
+  1
+5
+  7
+Standard
+ 72
+1
+ 11
+6.410449
+ 21
+0.628346
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+516
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.616669
+ 20
+0.628346
+ 30
+0
+ 40
+0.056378
+  1
+10
+  7
+Standard
+ 72
+1
+ 11
+6.660449
+ 21
+0.628346
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+517
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+6.866669
+ 20
+0.628346
+ 30
+0
+ 40
+0.056378
+  1
+15
+  7
+Standard
+ 72
+1
+ 11
+6.910449
+ 21
+0.628346
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+518
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+7.116669
+ 20
+0.628346
+ 30
+0
+ 40
+0.056378
+  1
+20
+  7
+Standard
+ 72
+1
+ 11
+7.160449
+ 21
+0.628346
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+519
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+7.235724
+ 20
+0.628346
+ 30
+0
+ 40
+0.056378
+  1
+ft
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+51A
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+0.600787
+ 20
+0.907087
+ 30
+0
+ 40
+0.118394
+  1
+PROJECT TITLE
+  7
+Bold
+100
+AcDbText
+  0
+TEXT
+  5
+51B
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+0.600787
+ 20
+0.777165
+ 30
+0
+ 40
+0.053559
+  1
+Legal description or address
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+51C
+330
+4FE
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+0.600787
+ 20
+0.674803
+ 30
+0
+ 40
+0.053559
+  1
+COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+  7
+Standard
+100
+AcDbText
+  0
+ENDBLK
+  5
+604
+330
+4FE
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+605
+330
+51D
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space5
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+*Paper_Space5
+  1
+
+  0
+VIEWPORT
+  5
+5D3
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbViewport
+ 10
+8.5
+ 20
+5.5
+ 30
+0
+ 40
+18.7
+ 41
+12.1
+ 68
+1
+ 69
+1
+ 12
+8.5
+ 22
+5.5
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+12.1
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+557088
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+VIEWPORT
+  5
+5D4
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbViewport
+ 10
+8.5
+ 20
+5.874016
+ 30
+0
+ 40
+16
+ 41
+9.251969
+ 68
+2
+ 69
+2
+ 12
+0
+ 22
+0
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+185.03937
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+49184
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+LWPOLYLINE
+  5
+51E
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+50
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+0.5
+ 20
+0.5
+ 10
+16.5
+ 20
+0.5
+ 10
+16.5
+ 20
+10.5
+ 10
+0.5
+ 20
+10.5
+  0
+LINE
+  5
+51F
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+0.5
+ 20
+1.248031
+ 30
+0
+ 11
+16.5
+ 21
+1.248031
+ 31
+0
+  0
+LINE
+  5
+520
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+15.751969
+ 20
+0.5
+ 30
+0
+ 11
+15.751969
+ 21
+1.248031
+ 31
+0
+  0
+LINE
+  5
+521
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+16.125984
+ 20
+0.604724
+ 30
+0
+ 11
+16.125984
+ 21
+1.022126
+ 31
+0
+  0
+SOLID
+  5
+522
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+16.125984
+ 20
+1.040976
+ 30
+0
+ 11
+16.072126
+ 21
+0.88748
+ 31
+0
+ 12
+16.125984
+ 22
+0.927874
+ 32
+0
+ 13
+16.125984
+ 23
+0.927874
+ 33
+0
+  0
+SOLID
+  5
+523
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+16.125984
+ 20
+1.040976
+ 30
+0
+ 11
+16.125984
+ 21
+0.927874
+ 31
+0
+ 12
+16.179843
+ 22
+0.88748
+ 32
+0
+ 13
+16.179843
+ 23
+0.88748
+ 33
+0
+  0
+TEXT
+  5
+524
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+16.065711
+ 20
+1.067906
+ 30
+0
+ 40
+0.119544
+  1
+N
+  7
+Bold
+ 72
+1
+ 11
+16.125984
+ 21
+1.067906
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+525
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+14.460464
+ 20
+1.044193
+ 30
+0
+ 40
+0.073644
+  1
+Field data: FIELD DATES
+  7
+Standard
+ 72
+2
+ 11
+15.632283
+ 21
+1.044193
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+526
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+14.877744
+ 20
+0.892405
+ 30
+0
+ 40
+0.073644
+  1
+Prepared: DATE
+  7
+Standard
+ 72
+2
+ 11
+15.632283
+ 21
+0.892405
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+527
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+15.177667
+ 20
+0.740617
+ 30
+0
+ 40
+0.073644
+  1
+11 × 17 in
+  7
+Standard
+ 72
+2
+ 11
+15.632283
+ 21
+0.740617
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+528
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+14.934931
+ 20
+0.588829
+ 30
+0
+ 40
+0.073644
+  1
+OpenFieldView
+  7
+Standard
+ 72
+2
+ 11
+15.632283
+ 21
+0.588829
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+529
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+11.465188
+ 20
+0.5
+ 30
+0
+ 11
+11.465188
+ 21
+1.248031
+ 31
+0
+  0
+TEXT
+  5
+52A
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+11.584874
+ 20
+1.016142
+ 30
+0
+ 40
+0.100423
+  1
+Scale 1 in = 20 ft
+  7
+Bold
+100
+AcDbText
+  0
+SOLID
+  5
+52B
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+11.678377
+ 20
+0.759941
+ 30
+0
+ 11
+11.928377
+ 21
+0.759941
+ 31
+0
+ 12
+11.928377
+ 22
+0.816043
+ 32
+0
+ 13
+11.928377
+ 23
+0.816043
+ 33
+0
+  0
+SOLID
+  5
+52C
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+11.678377
+ 20
+0.759941
+ 30
+0
+ 11
+11.928377
+ 21
+0.816043
+ 31
+0
+ 12
+11.678377
+ 22
+0.816043
+ 32
+0
+ 13
+11.678377
+ 23
+0.816043
+ 33
+0
+  0
+LWPOLYLINE
+  5
+52D
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+11.678377
+ 20
+0.759941
+ 10
+11.928377
+ 20
+0.759941
+ 10
+11.928377
+ 20
+0.816043
+ 10
+11.678377
+ 20
+0.816043
+  0
+LWPOLYLINE
+  5
+52E
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+11.928377
+ 20
+0.759941
+ 10
+12.178377
+ 20
+0.759941
+ 10
+12.178377
+ 20
+0.816043
+ 10
+11.928377
+ 20
+0.816043
+  0
+SOLID
+  5
+52F
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+12.178377
+ 20
+0.759941
+ 30
+0
+ 11
+12.428377
+ 21
+0.759941
+ 31
+0
+ 12
+12.428377
+ 22
+0.816043
+ 32
+0
+ 13
+12.428377
+ 23
+0.816043
+ 33
+0
+  0
+SOLID
+  5
+530
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+12.178377
+ 20
+0.759941
+ 30
+0
+ 11
+12.428377
+ 21
+0.816043
+ 31
+0
+ 12
+12.178377
+ 22
+0.816043
+ 32
+0
+ 13
+12.178377
+ 23
+0.816043
+ 33
+0
+  0
+LWPOLYLINE
+  5
+531
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+12.178377
+ 20
+0.759941
+ 10
+12.428377
+ 20
+0.759941
+ 10
+12.428377
+ 20
+0.816043
+ 10
+12.178377
+ 20
+0.816043
+  0
+LWPOLYLINE
+  5
+532
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+12.428377
+ 20
+0.759941
+ 10
+12.678377
+ 20
+0.759941
+ 10
+12.678377
+ 20
+0.816043
+ 10
+12.428377
+ 20
+0.816043
+  0
+TEXT
+  5
+533
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+11.652383
+ 20
+0.652411
+ 30
+0
+ 40
+0.066949
+  1
+0
+  7
+Standard
+ 72
+1
+ 11
+11.678377
+ 21
+0.652411
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
 534
 330
-4E2
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+11.902383
+ 20
+0.652411
+ 30
+0
+ 40
+0.066949
+  1
+5
+  7
+Standard
+ 72
+1
+ 11
+11.928377
+ 21
+0.652411
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+535
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+12.126389
+ 20
+0.652411
+ 30
+0
+ 40
+0.066949
+  1
+10
+  7
+Standard
+ 72
+1
+ 11
+12.178377
+ 21
+0.652411
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+536
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+12.376389
+ 20
+0.652411
+ 30
+0
+ 40
+0.066949
+  1
+15
+  7
+Standard
+ 72
+1
+ 11
+12.428377
+ 21
+0.652411
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+537
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+12.626389
+ 20
+0.652411
+ 30
+0
+ 40
+0.066949
+  1
+20
+  7
+Standard
+ 72
+1
+ 11
+12.678377
+ 21
+0.652411
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+538
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+12.767767
+ 20
+0.652411
+ 30
+0
+ 40
+0.066949
+  1
+ft
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+539
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+0.619685
+ 20
+0.983415
+ 30
+0
+ 40
+0.140593
+  1
+PROJECT TITLE
+  7
+Bold
+100
+AcDbText
+  0
+TEXT
+  5
+53A
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+0.619685
+ 20
+0.829134
+ 30
+0
+ 40
+0.063601
+  1
+Legal description or address
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+53B
+330
+51D
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+0.619685
+ 20
+0.707579
+ 30
+0
+ 40
+0.063601
+  1
+COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+  7
+Standard
+100
+AcDbText
+  0
+ENDBLK
+  5
+606
+330
+51D
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+607
+330
+53C
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space6
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+*Paper_Space6
+  1
+
+  0
+VIEWPORT
+  5
+5D6
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbViewport
+ 10
+17
+ 20
+11
+ 30
+0
+ 40
+37.4
+ 41
+24.2
+ 68
+1
+ 69
+1
+ 12
+17
+ 22
+11
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+24.2
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+557088
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+VIEWPORT
+  5
+5D7
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+VIEWPORT
+100
+AcDbViewport
+ 10
+15.25
+ 20
+11
+ 30
+0
+ 40
+29.5
+ 41
+21
+ 68
+2
+ 69
+2
+ 12
+0
+ 22
+0
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+420
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+49184
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+LWPOLYLINE
+  5
+53D
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+60
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+0.5
+ 20
+0.5
+ 10
+33.5
+ 20
+0.5
+ 10
+33.5
+ 20
+21.5
+ 10
+0.5
+ 20
+21.5
+  0
+LINE
+  5
+53E
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+35
+100
+AcDbLine
+ 10
+30
+ 20
+0.5
+ 30
+0
+ 11
+30
+ 21
+21.5
+ 31
+0
+  0
+TEXT
+  5
+53F
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.11811
+ 20
+21.399606
+ 30
+0
+ 40
+0.047921
+  1
+PREPARED BY
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+540
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+21.132283
+ 30
+0
+ 40
+0.124031
+  1
+FIRM NAME
+  7
+Bold
+100
+AcDbText
+  0
+TEXT
+  5
+541
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+20.994094
+ 30
+0
+ 40
+0.073291
+  1
+Street address
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+542
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+20.855906
+ 30
+0
+ 40
+0.073291
+  1
+City, state and ZIP
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+543
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+20.717717
+ 30
+0
+ 40
+0.073291
+  1
+Phone
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+544
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+19.767717
+ 30
+0
+ 11
+33.5
+ 21
+19.767717
+ 31
+0
+  0
+TEXT
+  5
+545
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.11811
+ 20
+19.667323
+ 30
+0
+ 40
+0.047921
+  1
+SEAL AND SIGNATURE
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+546
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+17.326772
+ 30
+0
+ 11
+33.5
+ 21
+17.326772
+ 31
+0
+  0
+TEXT
+  5
+547
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.11811
+ 20
+17.226378
+ 30
+0
+ 40
+0.047921
+  1
+PROJECT
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+548
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+16.877165
+ 30
+0
+ 40
+0.146583
+  1
+PROJECT TITLE
+  7
+Bold
+100
+AcDbText
+  0
+TEXT
+  5
+549
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+16.658661
+ 30
+0
+ 40
+0.084567
+  1
+Legal description or address
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+54A
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.11811
+ 20
+1.161417
+ 30
+0
+ 40
+0.047921
+  1
+SHEET
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+54B
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.287244
+ 20
+0.716535
+ 30
+0
+ 40
+0.253701
+  1
+1 of 1
+  7
+Bold
+ 72
+1
+ 11
+31.75
+ 21
+0.716535
+ 31
+0
+100
+AcDbText
+  0
+LINE
+  5
+54C
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+1.287402
+ 30
+0
+ 11
+33.5
+ 21
+1.287402
+ 31
+0
+  0
+TEXT
+  5
+54D
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.059055
+ 20
+1.602362
+ 30
+0
+ 40
+0.047921
+  1
+JOB NUMBER
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+54E
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.059055
+ 20
+1.366142
+ 30
+0
+ 40
+0.084567
+  1
+JOB NO.
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+54F
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+31.75
+ 20
+1.287402
+ 30
+0
+ 11
+31.75
+ 21
+1.720472
+ 31
+0
+  0
+TEXT
+  5
+550
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+31.809055
+ 20
+1.602362
+ 30
+0
+ 40
+0.047921
+  1
+SCALE
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+551
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.809055
+ 20
+1.366142
+ 30
+0
+ 40
+0.084567
+  1
+1 in = 20 ft
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+552
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+1.720472
+ 30
+0
+ 11
+33.5
+ 21
+1.720472
+ 31
+0
+  0
+TEXT
+  5
+553
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.059055
+ 20
+2.035433
+ 30
+0
+ 40
+0.047921
+  1
+DRAWN
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+554
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.059055
+ 20
+1.799213
+ 30
+0
+ 40
+0.084567
+  1
+BY
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+555
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30.972222
+ 20
+1.720472
+ 30
+0
+ 11
+30.972222
+ 21
+2.153543
+ 31
+0
+  0
+TEXT
+  5
+556
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+31.031277
+ 20
+2.035433
+ 30
+0
+ 40
+0.047921
+  1
+CHECKED
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+557
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.031277
+ 20
+1.799213
+ 30
+0
+ 40
+0.084567
+  1
+BY
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+558
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+31.944444
+ 20
+1.720472
+ 30
+0
+ 11
+31.944444
+ 21
+2.153543
+ 31
+0
+  0
+TEXT
+  5
+559
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+32.0035
+ 20
+2.035433
+ 30
+0
+ 40
+0.047921
+  1
+DATE
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+55A
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.0035
+ 20
+1.799213
+ 30
+0
+ 40
+0.084567
+  1
+DATE
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+55B
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+2.153543
+ 30
+0
+ 11
+33.5
+ 21
+2.153543
+ 31
+0
+  0
+LINE
+  5
+55C
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+13
+100
+AcDbLine
+ 10
+30
+ 20
+2.389764
+ 30
+0
+ 11
+33.5
+ 21
+2.389764
+ 31
+0
+  0
+LINE
+  5
+55D
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+13
+100
+AcDbLine
+ 10
+30
+ 20
+2.625984
+ 30
+0
+ 11
+33.5
+ 21
+2.625984
+ 31
+0
+  0
+LINE
+  5
+55E
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+13
+100
+AcDbLine
+ 10
+30
+ 20
+2.862205
+ 30
+0
+ 11
+33.5
+ 21
+2.862205
+ 31
+0
+  0
+LINE
+  5
+55F
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+13
+100
+AcDbLine
+ 10
+30
+ 20
+3.098425
+ 30
+0
+ 11
+33.5
+ 21
+3.098425
+ 31
+0
+  0
+LINE
+  5
+560
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+3.334646
+ 30
+0
+ 11
+33.5
+ 21
+3.334646
+ 31
+0
+  0
+LINE
+  5
+561
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+13
+100
+AcDbLine
+ 10
+30.393701
+ 20
+2.153543
+ 30
+0
+ 11
+30.393701
+ 21
+3.334646
+ 31
+0
+  0
+LINE
+  5
+562
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+13
+100
+AcDbLine
+ 10
+31.259843
+ 20
+2.153543
+ 30
+0
+ 11
+31.259843
+ 21
+3.334646
+ 31
+0
+  0
+TEXT
+  5
+563
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.059055
+ 20
+3.177165
+ 30
+0
+ 40
+0.047921
+  1
+NO.
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+564
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.452756
+ 20
+3.177165
+ 30
+0
+ 40
+0.047921
+  1
+DATE
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+565
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+31.318898
+ 20
+3.177165
+ 30
+0
+ 40
+0.047921
+  1
+REVISION
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+566
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+30
+100
+AcDbLine
+ 10
+30.629921
+ 20
+3.528346
+ 30
+0
+ 11
+30.629921
+ 21
+4.143465
+ 31
+0
+  0
+SOLID
+  5
+567
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+30.629921
+ 20
+4.171244
+ 30
+0
+ 11
+30.550551
+ 21
+3.945039
+ 31
+0
+ 12
+30.629921
+ 22
+4.004567
+ 32
+0
+ 13
+30.629921
+ 23
+4.004567
+ 33
+0
+  0
+SOLID
+  5
+568
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+30.629921
+ 20
+4.171244
+ 30
+0
+ 11
+30.629921
+ 21
+4.004567
+ 31
+0
+ 12
+30.709291
+ 22
+3.945039
+ 32
+0
+ 13
+30.709291
+ 23
+3.945039
+ 33
+0
+  0
+TEXT
+  5
+569
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.541098
+ 20
+4.210929
+ 30
+0
+ 40
+0.17617
+  1
+N
+  7
+Bold
+ 72
+1
+ 11
+30.629921
+ 21
+4.210929
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+56A
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.259843
+ 20
+4.05748
+ 30
+0
+ 40
+0.12685
+  1
+Scale 1 in = 20 ft
+  7
+Bold
+100
+AcDbText
+  0
+SOLID
+  5
+56B
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.377953
+ 20
+3.704724
+ 30
+0
+ 11
+31.627953
+ 21
+3.704724
+ 31
+0
+ 12
+31.627953
+ 22
+3.775591
+ 32
+0
+ 13
+31.627953
+ 23
+3.775591
+ 33
+0
+  0
+SOLID
+  5
+56C
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.377953
+ 20
+3.704724
+ 30
+0
+ 11
+31.627953
+ 21
+3.775591
+ 31
+0
+ 12
+31.377953
+ 22
+3.775591
+ 32
+0
+ 13
+31.377953
+ 23
+3.775591
+ 33
+0
+  0
+LWPOLYLINE
+  5
+56D
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+31.377953
+ 20
+3.704724
+ 10
+31.627953
+ 20
+3.704724
+ 10
+31.627953
+ 20
+3.775591
+ 10
+31.377953
+ 20
+3.775591
+  0
+LWPOLYLINE
+  5
+56E
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+31.627953
+ 20
+3.704724
+ 10
+31.877953
+ 20
+3.704724
+ 10
+31.877953
+ 20
+3.775591
+ 10
+31.627953
+ 20
+3.775591
+  0
+SOLID
+  5
+56F
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.877953
+ 20
+3.704724
+ 30
+0
+ 11
+32.127953
+ 21
+3.704724
+ 31
+0
+ 12
+32.127953
+ 22
+3.775591
+ 32
+0
+ 13
+32.127953
+ 23
+3.775591
+ 33
+0
+  0
+SOLID
+  5
+570
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbTrace
+ 10
+31.877953
+ 20
+3.704724
+ 30
+0
+ 11
+32.127953
+ 21
+3.775591
+ 31
+0
+ 12
+31.877953
+ 22
+3.775591
+ 32
+0
+ 13
+31.877953
+ 23
+3.775591
+ 33
+0
+  0
+LWPOLYLINE
+  5
+571
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+31.877953
+ 20
+3.704724
+ 10
+32.127953
+ 20
+3.704724
+ 10
+32.127953
+ 20
+3.775591
+ 10
+31.877953
+ 20
+3.775591
+  0
+LWPOLYLINE
+  5
+572
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+18
+100
+AcDbPolyline
+ 90
+4
+ 70
+129
+ 10
+32.127953
+ 20
+3.704724
+ 10
+32.377953
+ 20
+3.704724
+ 10
+32.377953
+ 20
+3.775591
+ 10
+32.127953
+ 20
+3.775591
+  0
+TEXT
+  5
+573
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.345118
+ 20
+3.568898
+ 30
+0
+ 40
+0.084567
+  1
+0
+  7
+Standard
+ 72
+1
+ 11
+31.377953
+ 21
+3.568898
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+574
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.595118
+ 20
+3.568898
+ 30
+0
+ 40
+0.084567
+  1
+5
+  7
+Standard
+ 72
+1
+ 11
+31.627953
+ 21
+3.568898
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+575
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+31.812283
+ 20
+3.568898
+ 30
+0
+ 40
+0.084567
+  1
+10
+  7
+Standard
+ 72
+1
+ 11
+31.877953
+ 21
+3.568898
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+576
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.062283
+ 20
+3.568898
+ 30
+0
+ 40
+0.084567
+  1
+15
+  7
+Standard
+ 72
+1
+ 11
+32.127953
+ 21
+3.568898
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+577
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.312283
+ 20
+3.568898
+ 30
+0
+ 40
+0.084567
+  1
+20
+  7
+Standard
+ 72
+1
+ 11
+32.377953
+ 21
+3.568898
+ 31
+0
+100
+AcDbText
+  0
+TEXT
+  5
+578
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+32.490866
+ 20
+3.568898
+ 30
+0
+ 40
+0.084567
+  1
+ft
+  7
+Standard
+100
+AcDbText
+  0
+LINE
+  5
+579
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+4.515748
+ 30
+0
+ 11
+33.5
+ 21
+4.515748
+ 31
+0
+  0
+LINE
+  5
+57A
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+370
+25
+100
+AcDbLine
+ 10
+30
+ 20
+7.271654
+ 30
+0
+ 11
+33.5
+ 21
+7.271654
+ 31
+0
+  0
+TEXT
+  5
+57B
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+30.11811
+ 20
+7.17126
+ 30
+0
+ 40
+0.047921
+  1
+NOTES
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+57C
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+7.004921
+ 30
+0
+ 40
+0.070472
+  1
+Field data: FIELD DATES
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+57D
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+100
+AcDbText
+ 10
+30.11811
+ 20
+6.832677
+ 30
+0
+ 40
+0.070472
+  1
+COORDINATE SYSTEM AND ZONE. Grid coordinates in US survey feet.
+  7
+Standard
+100
+AcDbText
+  0
+TEXT
+  5
+57E
+330
+53C
+100
+AcDbEntity
+ 67
+1
+  8
+SHEET
+ 62
+8
+420
+7566195
+100
+AcDbText
+ 10
+32.848031
+ 20
+4.594488
+ 30
+0
+ 40
+0.056378
+  1
+OpenFieldView
+  7
+Standard
+ 72
+2
+ 11
+33.38189
+ 21
+4.594488
+ 31
+0
+100
+AcDbText
+  0
+ENDBLK
+  5
+608
+330
+53C
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+609
+330
+57F
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space7
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+*Paper_Space7
+  1
+
+  0
+VIEWPORT
+  5
+5D9
+330
+57F
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbViewport
+ 10
+18
+ 20
+12
+ 30
+0
+ 40
+39.6
+ 41
+26.4
+ 68
+1
+ 69
+1
+ 12
+18
+ 22
+12
+ 13
+0
+ 23
+0
+ 14
+10
+ 24
+10
+ 15
+10
+ 25
+10
+ 16
+0
+ 26
+0
+ 36
+1
+ 17
+0
+ 27
+0
+ 37
+0
+ 42
+50
+ 43
+0
+ 44
+0
+ 45
+26.4
+ 50
+0
+ 51
+0
+ 72
+100
+ 90
+557088
+  1
+
+281
+0
+ 71
+0
+ 74
+0
+110
+0
+120
+0
+130
+0
+111
+1
+121
+0
+131
+0
+112
+0
+122
+1
+132
+0
+ 79
+0
+146
+0
+  0
+VIEWPORT
+  5
+5DA
+330
+57F
 100
 AcDbEntity
  67
@@ -14815,9 +20751,9 @@ AcDbViewport
   0
 LWPOLYLINE
   5
-4E3
+580
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -14851,9 +20787,9 @@ AcDbPolyline
   0
 LINE
   5
-4E4
+581
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -14879,9 +20815,9 @@ AcDbLine
   0
 TEXT
   5
-4E5
+582
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -14911,9 +20847,9 @@ AcDbText
   0
 TEXT
   5
-4E6
+583
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -14939,9 +20875,9 @@ AcDbText
   0
 TEXT
   5
-4E7
+584
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -14967,9 +20903,9 @@ AcDbText
   0
 TEXT
   5
-4E8
+585
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -14995,9 +20931,9 @@ AcDbText
   0
 TEXT
   5
-4E9
+586
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15023,9 +20959,9 @@ AcDbText
   0
 LINE
   5
-4EA
+587
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15051,9 +20987,9 @@ AcDbLine
   0
 TEXT
   5
-4EB
+588
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15083,9 +21019,9 @@ AcDbText
   0
 LINE
   5
-4EC
+589
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15111,9 +21047,9 @@ AcDbLine
   0
 TEXT
   5
-4ED
+58A
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15143,9 +21079,9 @@ AcDbText
   0
 TEXT
   5
-4EE
+58B
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15171,9 +21107,9 @@ AcDbText
   0
 TEXT
   5
-4EF
+58C
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15199,9 +21135,9 @@ AcDbText
   0
 TEXT
   5
-4F0
+58D
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15231,9 +21167,9 @@ AcDbText
   0
 TEXT
   5
-4F1
+58E
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15267,9 +21203,9 @@ AcDbText
   0
 LINE
   5
-4F2
+58F
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15295,9 +21231,9 @@ AcDbLine
   0
 TEXT
   5
-4F3
+590
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15327,9 +21263,9 @@ AcDbText
   0
 TEXT
   5
-4F4
+591
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15355,9 +21291,9 @@ AcDbText
   0
 LINE
   5
-4F5
+592
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15383,9 +21319,9 @@ AcDbLine
   0
 TEXT
   5
-4F6
+593
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15415,9 +21351,9 @@ AcDbText
   0
 TEXT
   5
-4F7
+594
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15443,9 +21379,9 @@ AcDbText
   0
 LINE
   5
-4F8
+595
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15471,9 +21407,9 @@ AcDbLine
   0
 TEXT
   5
-4F9
+596
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15503,9 +21439,9 @@ AcDbText
   0
 TEXT
   5
-4FA
+597
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15531,9 +21467,9 @@ AcDbText
   0
 LINE
   5
-4FB
+598
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15559,9 +21495,9 @@ AcDbLine
   0
 TEXT
   5
-4FC
+599
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15591,9 +21527,9 @@ AcDbText
   0
 TEXT
   5
-4FD
+59A
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15619,9 +21555,9 @@ AcDbText
   0
 LINE
   5
-4FE
+59B
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15647,9 +21583,9 @@ AcDbLine
   0
 TEXT
   5
-4FF
+59C
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15679,9 +21615,9 @@ AcDbText
   0
 TEXT
   5
-500
+59D
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15707,9 +21643,9 @@ AcDbText
   0
 LINE
   5
-501
+59E
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15735,9 +21671,9 @@ AcDbLine
   0
 LINE
   5
-502
+59F
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15763,9 +21699,9 @@ AcDbLine
   0
 LINE
   5
-503
+5A0
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15791,9 +21727,9 @@ AcDbLine
   0
 LINE
   5
-504
+5A1
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15819,9 +21755,9 @@ AcDbLine
   0
 LINE
   5
-505
+5A2
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15847,9 +21783,9 @@ AcDbLine
   0
 LINE
   5
-506
+5A3
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15875,9 +21811,9 @@ AcDbLine
   0
 LINE
   5
-507
+5A4
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15903,9 +21839,9 @@ AcDbLine
   0
 LINE
   5
-508
+5A5
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15931,9 +21867,9 @@ AcDbLine
   0
 TEXT
   5
-509
+5A6
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15963,9 +21899,9 @@ AcDbText
   0
 TEXT
   5
-50A
+5A7
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -15995,9 +21931,9 @@ AcDbText
   0
 TEXT
   5
-50B
+5A8
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16027,9 +21963,9 @@ AcDbText
   0
 LINE
   5
-50C
+5A9
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16055,9 +21991,9 @@ AcDbLine
   0
 SOLID
   5
-50D
+5AA
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16093,9 +22029,9 @@ AcDbTrace
   0
 SOLID
   5
-50E
+5AB
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16131,9 +22067,9 @@ AcDbTrace
   0
 TEXT
   5
-50F
+5AC
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16167,9 +22103,9 @@ AcDbText
   0
 TEXT
   5
-510
+5AD
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16195,9 +22131,9 @@ AcDbText
   0
 SOLID
   5
-511
+5AE
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16233,9 +22169,9 @@ AcDbTrace
   0
 SOLID
   5
-512
+5AF
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16271,9 +22207,9 @@ AcDbTrace
   0
 LWPOLYLINE
   5
-513
+5B0
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16307,9 +22243,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-514
+5B1
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16343,9 +22279,9 @@ AcDbPolyline
   0
 SOLID
   5
-515
+5B2
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16381,9 +22317,9 @@ AcDbTrace
   0
 SOLID
   5
-516
+5B3
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16419,9 +22355,9 @@ AcDbTrace
   0
 LWPOLYLINE
   5
-517
+5B4
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16455,9 +22391,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-518
+5B5
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16491,9 +22427,9 @@ AcDbPolyline
   0
 TEXT
   5
-519
+5B6
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16527,9 +22463,9 @@ AcDbText
   0
 TEXT
   5
-51A
+5B7
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16563,9 +22499,9 @@ AcDbText
   0
 TEXT
   5
-51B
+5B8
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16599,9 +22535,9 @@ AcDbText
   0
 TEXT
   5
-51C
+5B9
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16635,9 +22571,9 @@ AcDbText
   0
 TEXT
   5
-51D
+5BA
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16671,9 +22607,9 @@ AcDbText
   0
 TEXT
   5
-51E
+5BB
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16699,9 +22635,9 @@ AcDbText
   0
 LINE
   5
-51F
+5BC
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16727,9 +22663,9 @@ AcDbLine
   0
 LINE
   5
-520
+5BD
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16755,9 +22691,9 @@ AcDbLine
   0
 TEXT
   5
-521
+5BE
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16787,9 +22723,9 @@ AcDbText
   0
 TEXT
   5
-522
+5BF
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16815,9 +22751,9 @@ AcDbText
   0
 TEXT
   5
-523
+5C0
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16843,9 +22779,9 @@ AcDbText
   0
 TEXT
   5
-524
+5C1
 330
-4E2
+57F
 100
 AcDbEntity
  67
@@ -16883,9 +22819,9 @@ AcDbText
   0
 ENDBLK
   5
-55E
+60A
 330
-4E2
+57F
 100
 AcDbEntity
   8
@@ -16895,7 +22831,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-55F
+60B
 330
 A3
 100
@@ -17013,7 +22949,7 @@ AcDbCircle
   0
 ENDBLK
   5
-560
+60C
 330
 A3
 100
@@ -17025,7 +22961,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-561
+60D
 330
 A8
 100
@@ -17187,7 +23123,7 @@ AcDbCircle
   0
 ENDBLK
   5
-562
+60E
 330
 A8
 100
@@ -17199,7 +23135,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-563
+60F
 330
 AF
 100
@@ -17369,7 +23305,7 @@ AcDbLine
   0
 ENDBLK
   5
-564
+610
 330
 AF
 100
@@ -17381,7 +23317,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-565
+611
 330
 B6
 100
@@ -17551,7 +23487,7 @@ AcDbLine
   0
 ENDBLK
   5
-566
+612
 330
 B6
 100
@@ -17563,7 +23499,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-567
+613
 330
 BD
 100
@@ -17677,7 +23613,7 @@ AcDbCircle
   0
 ENDBLK
   5
-568
+614
 330
 BD
 100
@@ -17689,7 +23625,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-569
+615
 330
 C2
 100
@@ -17831,7 +23767,7 @@ AcDbCircle
   0
 ENDBLK
   5
-56A
+616
 330
 C2
 100
@@ -17843,7 +23779,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-56B
+617
 330
 C8
 100
@@ -18013,7 +23949,7 @@ AcDbLine
   0
 ENDBLK
   5
-56C
+618
 330
 C8
 100
@@ -18025,7 +23961,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-56D
+619
 330
 CF
 100
@@ -18143,7 +24079,7 @@ AcDbLine
   0
 ENDBLK
   5
-56E
+61A
 330
 CF
 100
@@ -18155,7 +24091,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-56F
+61B
 330
 D4
 100
@@ -18225,7 +24161,7 @@ AcDbLine
   0
 ENDBLK
   5
-570
+61C
 330
 D4
 100
@@ -18237,7 +24173,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-571
+61D
 330
 D7
 100
@@ -18303,7 +24239,7 @@ AcDbCircle
   0
 ENDBLK
   5
-572
+61E
 330
 D7
 100
@@ -18315,7 +24251,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-573
+61F
 330
 DA
 100
@@ -18401,7 +24337,7 @@ AcDbCircle
   0
 ENDBLK
   5
-574
+620
 330
 DA
 100
@@ -18413,7 +24349,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-575
+621
 330
 DE
 100
@@ -18507,7 +24443,7 @@ AcDbLine
   0
 ENDBLK
   5
-576
+622
 330
 DE
 100
@@ -18519,7 +24455,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-577
+623
 330
 E2
 100
@@ -18697,7 +24633,7 @@ AcDbLine
   0
 ENDBLK
   5
-578
+624
 330
 E2
 100
@@ -18709,7 +24645,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-579
+625
 330
 E9
 100
@@ -18963,7 +24899,7 @@ AcDbLine
   0
 ENDBLK
   5
-57A
+626
 330
 E9
 100
@@ -18975,7 +24911,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-57B
+627
 330
 F3
 100
@@ -19093,7 +25029,7 @@ AcDbCircle
   0
 ENDBLK
   5
-57C
+628
 330
 F3
 100
@@ -19105,7 +25041,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-57D
+629
 330
 F8
 100
@@ -19219,7 +25155,7 @@ AcDbLine
   0
 ENDBLK
   5
-57E
+62A
 330
 F8
 100
@@ -19231,7 +25167,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-57F
+62B
 330
 FD
 100
@@ -19325,7 +25261,7 @@ AcDbCircle
   0
 ENDBLK
   5
-580
+62C
 330
 FD
 100
@@ -19337,7 +25273,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-581
+62D
 330
 101
 100
@@ -19543,7 +25479,7 @@ AcDbLine
   0
 ENDBLK
   5
-582
+62E
 330
 101
 100
@@ -19555,7 +25491,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-583
+62F
 330
 109
 100
@@ -19701,7 +25637,7 @@ AcDbLine
   0
 ENDBLK
   5
-584
+630
 330
 109
 100
@@ -19713,7 +25649,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-585
+631
 330
 10F
 100
@@ -19807,7 +25743,7 @@ AcDbCircle
   0
 ENDBLK
   5
-586
+632
 330
 10F
 100
@@ -19819,7 +25755,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-587
+633
 330
 113
 100
@@ -19961,7 +25897,7 @@ AcDbCircle
   0
 ENDBLK
   5
-588
+634
 330
 113
 100
@@ -19973,7 +25909,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-589
+635
 330
 119
 100
@@ -20095,7 +26031,7 @@ AcDbLine
   0
 ENDBLK
   5
-58A
+636
 330
 119
 100
@@ -20107,7 +26043,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-58B
+637
 330
 11E
 100
@@ -20277,7 +26213,7 @@ AcDbLine
   0
 ENDBLK
   5
-58C
+638
 330
 11E
 100
@@ -20289,7 +26225,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-58D
+639
 330
 125
 100
@@ -20363,7 +26299,7 @@ AcDbLine
   0
 ENDBLK
   5
-58E
+63A
 330
 125
 100
@@ -20375,7 +26311,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-58F
+63B
 330
 128
 100
@@ -20521,7 +26457,7 @@ AcDbLine
   0
 ENDBLK
   5
-590
+63C
 330
 128
 100
@@ -20533,7 +26469,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-591
+63D
 330
 12E
 100
@@ -20655,7 +26591,7 @@ AcDbLine
   0
 ENDBLK
   5
-592
+63E
 330
 12E
 100
@@ -20667,7 +26603,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-593
+63F
 330
 133
 100
@@ -20789,7 +26725,7 @@ AcDbLine
   0
 ENDBLK
   5
-594
+640
 330
 133
 100
@@ -20801,7 +26737,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-595
+641
 330
 138
 100
@@ -20995,7 +26931,7 @@ AcDbLine
   0
 ENDBLK
   5
-596
+642
 330
 138
 100
@@ -21007,7 +26943,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-597
+643
 330
 140
 100
@@ -21153,7 +27089,7 @@ AcDbLine
   0
 ENDBLK
   5
-598
+644
 330
 140
 100
@@ -21165,7 +27101,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-599
+645
 330
 146
 100
@@ -21331,7 +27267,7 @@ AcDbLine
   0
 ENDBLK
   5
-59A
+646
 330
 146
 100
@@ -21343,7 +27279,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-59B
+647
 330
 14D
 100
@@ -21581,7 +27517,7 @@ AcDbLine
   0
 ENDBLK
   5
-59C
+648
 330
 14D
 100
@@ -21593,7 +27529,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-59D
+649
 330
 157
 100
@@ -21739,7 +27675,7 @@ AcDbLine
   0
 ENDBLK
   5
-59E
+64A
 330
 157
 100
@@ -21751,7 +27687,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-59F
+64B
 330
 15D
 100
@@ -21937,7 +27873,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5A0
+64C
 330
 15D
 100
@@ -21949,7 +27885,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5A1
+64D
 330
 165
 100
@@ -22143,7 +28079,7 @@ AcDbLine
   0
 ENDBLK
   5
-5A2
+64E
 330
 165
 100
@@ -22155,7 +28091,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5A3
+64F
 330
 16D
 100
@@ -22225,7 +28161,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5A4
+650
 330
 16D
 100
@@ -22237,7 +28173,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5A5
+651
 330
 170
 100
@@ -22383,7 +28319,7 @@ AcDbLine
   0
 ENDBLK
   5
-5A6
+652
 330
 170
 100
@@ -22395,7 +28331,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5A7
+653
 330
 176
 100
@@ -22517,7 +28453,7 @@ AcDbLine
   0
 ENDBLK
   5
-5A8
+654
 330
 176
 100
@@ -22529,7 +28465,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5A9
+655
 330
 17B
 100
@@ -22651,7 +28587,7 @@ AcDbLine
   0
 ENDBLK
   5
-5AA
+656
 330
 17B
 100
@@ -22663,7 +28599,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5AB
+657
 330
 180
 100
@@ -22881,7 +28817,7 @@ AcDbLine
   0
 ENDBLK
   5
-5AC
+658
 330
 180
 100
@@ -22893,7 +28829,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5AD
+659
 330
 189
 100
@@ -22963,7 +28899,7 @@ AcDbText
   0
 ENDBLK
   5
-5AE
+65A
 330
 189
 100
@@ -22975,7 +28911,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5AF
+65B
 330
 18C
 100
@@ -23069,7 +29005,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5B0
+65C
 330
 18C
 100
@@ -23081,7 +29017,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5B1
+65D
 330
 190
 100
@@ -23175,7 +29111,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5B2
+65E
 330
 190
 100
@@ -23187,7 +29123,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5B3
+65F
 330
 194
 100
@@ -23405,7 +29341,7 @@ AcDbLine
   0
 ENDBLK
   5
-5B4
+660
 330
 194
 100
@@ -23417,7 +29353,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5B5
+661
 330
 19D
 100
@@ -23607,7 +29543,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5B6
+662
 330
 19D
 100
@@ -23619,7 +29555,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5B7
+663
 330
 1A5
 100
@@ -23837,7 +29773,7 @@ AcDbLine
   0
 ENDBLK
   5
-5B8
+664
 330
 1A5
 100
@@ -23849,7 +29785,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5B9
+665
 330
 1AE
 100
@@ -23971,7 +29907,7 @@ AcDbLine
   0
 ENDBLK
   5
-5BA
+666
 330
 1AE
 100
@@ -23983,7 +29919,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5BB
+667
 330
 1B3
 100
@@ -24077,7 +30013,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5BC
+668
 330
 1B3
 100
@@ -24089,7 +30025,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5BD
+669
 330
 1B7
 100
@@ -24189,7 +30125,7 @@ AcDbLine
   0
 ENDBLK
   5
-5BE
+66A
 330
 1B7
 100
@@ -24201,7 +30137,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5BF
+66B
 330
 1BB
 100
@@ -24347,7 +30283,7 @@ AcDbLine
   0
 ENDBLK
   5
-5C0
+66C
 330
 1BB
 100
@@ -24359,7 +30295,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5C1
+66D
 330
 1C1
 100
@@ -24549,7 +30485,7 @@ AcDbLine
   0
 ENDBLK
   5
-5C2
+66E
 330
 1C1
 100
@@ -24561,7 +30497,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5C3
+66F
 330
 1C9
 100
@@ -24703,7 +30639,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5C4
+670
 330
 1C9
 100
@@ -24715,7 +30651,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5C5
+671
 330
 1CF
 100
@@ -24829,7 +30765,7 @@ AcDbLine
   0
 ENDBLK
   5
-5C6
+672
 330
 1CF
 100
@@ -24841,7 +30777,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5C7
+673
 330
 1D4
 100
@@ -24907,7 +30843,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5C8
+674
 330
 1D4
 100
@@ -24919,7 +30855,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5C9
+675
 330
 1D7
 100
@@ -25041,7 +30977,7 @@ AcDbLine
   0
 ENDBLK
   5
-5CA
+676
 330
 1D7
 100
@@ -25053,7 +30989,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5CB
+677
 330
 1DC
 100
@@ -25199,7 +31135,7 @@ AcDbLine
   0
 ENDBLK
   5
-5CC
+678
 330
 1DC
 100
@@ -25211,7 +31147,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5CD
+679
 330
 1E2
 100
@@ -25329,7 +31265,7 @@ AcDbLine
   0
 ENDBLK
   5
-5CE
+67A
 330
 1E2
 100
@@ -25341,7 +31277,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5CF
+67B
 330
 1E7
 100
@@ -25487,7 +31423,7 @@ AcDbLine
   0
 ENDBLK
   5
-5D0
+67C
 330
 1E7
 100
@@ -25499,7 +31435,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5D1
+67D
 330
 1ED
 100
@@ -25669,7 +31605,7 @@ AcDbLine
   0
 ENDBLK
   5
-5D2
+67E
 330
 1ED
 100
@@ -25681,7 +31617,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5D3
+67F
 330
 1F4
 100
@@ -25853,7 +31789,7 @@ AcDbLine
   0
 ENDBLK
   5
-5D4
+680
 330
 1F4
 100
@@ -25865,7 +31801,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5D5
+681
 330
 1FB
 100
@@ -25983,7 +31919,7 @@ AcDbLine
   0
 ENDBLK
   5
-5D6
+682
 330
 1FB
 100
@@ -25995,7 +31931,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5D7
+683
 330
 200
 100
@@ -26189,7 +32125,7 @@ AcDbLine
   0
 ENDBLK
   5
-5D8
+684
 330
 200
 100
@@ -26201,7 +32137,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5D9
+685
 330
 208
 100
@@ -26395,7 +32331,7 @@ AcDbLine
   0
 ENDBLK
   5
-5DA
+686
 330
 208
 100
@@ -26407,7 +32343,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5DB
+687
 330
 210
 100
@@ -26525,7 +32461,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5DC
+688
 330
 210
 100
@@ -26537,7 +32473,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5DD
+689
 330
 215
 100
@@ -26683,7 +32619,7 @@ AcDbLine
   0
 ENDBLK
   5
-5DE
+68A
 330
 215
 100
@@ -26695,7 +32631,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5DF
+68B
 330
 21B
 100
@@ -26813,7 +32749,7 @@ AcDbLine
   0
 ENDBLK
   5
-5E0
+68C
 330
 21B
 100
@@ -26825,7 +32761,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5E1
+68D
 330
 220
 100
@@ -26967,7 +32903,7 @@ AcDbLine
   0
 ENDBLK
   5
-5E2
+68E
 330
 220
 100
@@ -26979,7 +32915,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5E3
+68F
 330
 226
 100
@@ -27217,7 +33153,7 @@ AcDbCircle
   0
 ENDBLK
   5
-5E4
+690
 330
 226
 100
@@ -27229,7 +33165,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5E5
+691
 330
 230
 100
@@ -27399,7 +33335,7 @@ AcDbLine
   0
 ENDBLK
   5
-5E6
+692
 330
 230
 100
@@ -27411,7 +33347,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5E7
+693
 330
 237
 100
@@ -27529,7 +33465,7 @@ AcDbLine
   0
 ENDBLK
   5
-5E8
+694
 330
 237
 100
@@ -27541,7 +33477,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5E9
+695
 330
 23C
 100
@@ -27635,7 +33571,7 @@ AcDbLine
   0
 ENDBLK
   5
-5EA
+696
 330
 23C
 100
@@ -27647,7 +33583,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5EB
+697
 330
 240
 100
@@ -27817,7 +33753,7 @@ AcDbLine
   0
 ENDBLK
   5
-5EC
+698
 330
 240
 100
@@ -27829,7 +33765,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5ED
+699
 330
 247
 100
@@ -27951,7 +33887,7 @@ AcDbLine
   0
 ENDBLK
   5
-5EE
+69A
 330
 247
 100
@@ -27963,7 +33899,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5EF
+69B
 330
 24C
 100
@@ -28063,7 +33999,7 @@ AcDbLine
   0
 ENDBLK
   5
-5F0
+69C
 330
 24C
 100
@@ -28075,7 +34011,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5F1
+69D
 330
 250
 100
@@ -28193,7 +34129,7 @@ AcDbLine
   0
 ENDBLK
   5
-5F2
+69E
 330
 250
 100
@@ -28205,7 +34141,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5F3
+69F
 330
 255
 100
@@ -28351,7 +34287,7 @@ AcDbLine
   0
 ENDBLK
   5
-5F4
+6A0
 330
 255
 100
@@ -28363,7 +34299,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5F5
+6A1
 330
 25B
 100
@@ -28505,7 +34441,7 @@ AcDbLine
   0
 ENDBLK
   5
-5F6
+6A2
 330
 25B
 100
@@ -28517,7 +34453,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5F7
+6A3
 330
 261
 100
@@ -28711,7 +34647,7 @@ AcDbLine
   0
 ENDBLK
   5
-5F8
+6A4
 330
 261
 100
@@ -28723,7 +34659,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5F9
+6A5
 330
 269
 100
@@ -28817,7 +34753,7 @@ AcDbLine
   0
 ENDBLK
   5
-5FA
+6A6
 330
 269
 100
@@ -28829,7 +34765,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5FB
+6A7
 330
 26D
 100
@@ -28927,7 +34863,7 @@ AcDbLine
   0
 ENDBLK
   5
-5FC
+6A8
 330
 26D
 100
@@ -28939,7 +34875,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5FD
+6A9
 330
 271
 100
@@ -29129,7 +35065,7 @@ AcDbLine
   0
 ENDBLK
   5
-5FE
+6AA
 330
 271
 100
@@ -29141,7 +35077,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-5FF
+6AB
 330
 279
 100
@@ -29283,7 +35219,7 @@ AcDbCircle
   0
 ENDBLK
   5
-600
+6AC
 330
 279
 100
@@ -29295,7 +35231,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-601
+6AD
 330
 27F
 100
@@ -29361,7 +35297,7 @@ AcDbCircle
   0
 ENDBLK
   5
-602
+6AE
 330
 27F
 100
@@ -29373,7 +35309,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-603
+6AF
 330
 282
 100
@@ -29443,7 +35379,7 @@ AcDbText
   0
 ENDBLK
   5
-604
+6B0
 330
 282
 100
@@ -29455,7 +35391,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-605
+6B1
 330
 285
 100
@@ -29525,7 +35461,7 @@ AcDbText
   0
 ENDBLK
   5
-606
+6B2
 330
 285
 100
@@ -29537,7 +35473,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-607
+6B3
 330
 288
 100
@@ -29607,7 +35543,7 @@ AcDbText
   0
 ENDBLK
   5
-608
+6B4
 330
 288
 100
@@ -29619,7 +35555,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-609
+6B5
 330
 28B
 100
@@ -29689,7 +35625,7 @@ AcDbText
   0
 ENDBLK
   5
-60A
+6B6
 330
 28B
 100
@@ -29701,7 +35637,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-60B
+6B7
 330
 28E
 100
@@ -29767,7 +35703,7 @@ AcDbCircle
   0
 ENDBLK
   5
-60C
+6B8
 330
 28E
 100
@@ -29779,7 +35715,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-60D
+6B9
 330
 291
 100
@@ -29901,7 +35837,7 @@ AcDbLine
   0
 ENDBLK
   5
-60E
+6BA
 330
 291
 100
@@ -29913,7 +35849,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-60F
+6BB
 330
 296
 100
@@ -30055,7 +35991,7 @@ AcDbLine
   0
 ENDBLK
   5
-610
+6BC
 330
 296
 100
@@ -30067,7 +36003,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-611
+6BD
 330
 29C
 100
@@ -30285,7 +36221,7 @@ AcDbLine
   0
 ENDBLK
   5
-612
+6BE
 330
 29C
 100
@@ -30297,7 +36233,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-613
+6BF
 330
 2A5
 100
@@ -30443,7 +36379,7 @@ AcDbText
   0
 ENDBLK
   5
-614
+6C0
 330
 2A5
 100
@@ -30455,7 +36391,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-615
+6C1
 330
 2AB
 100
@@ -30601,7 +36537,7 @@ AcDbText
   0
 ENDBLK
   5
-616
+6C2
 330
 2AB
 100
@@ -30613,7 +36549,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-617
+6C3
 330
 2B1
 100
@@ -30759,7 +36695,7 @@ AcDbText
   0
 ENDBLK
   5
-618
+6C4
 330
 2B1
 100
@@ -30771,7 +36707,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-619
+6C5
 330
 2B7
 100
@@ -30961,7 +36897,7 @@ AcDbLine
   0
 ENDBLK
   5
-61A
+6C6
 330
 2B7
 100
@@ -30973,7 +36909,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-61B
+6C7
 330
 2BF
 100
@@ -31111,7 +37047,7 @@ AcDbCircle
   0
 ENDBLK
   5
-61C
+6C8
 330
 2BF
 100
@@ -31123,7 +37059,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-61D
+6C9
 330
 2C5
 100
@@ -31317,7 +37253,7 @@ AcDbLine
   0
 ENDBLK
   5
-61E
+6CA
 330
 2C5
 100
@@ -31329,7 +37265,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-61F
+6CB
 330
 2CD
 100
@@ -31423,7 +37359,7 @@ AcDbLine
   0
 ENDBLK
   5
-620
+6CC
 330
 2CD
 100
@@ -31435,7 +37371,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-621
+6CD
 330
 2D1
 100
@@ -31597,7 +37533,7 @@ AcDbLine
   0
 ENDBLK
   5
-622
+6CE
 330
 2D1
 100
@@ -31609,7 +37545,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-623
+6CF
 330
 2D8
 100
@@ -31703,7 +37639,7 @@ AcDbLine
   0
 ENDBLK
   5
-624
+6D0
 330
 2D8
 100
@@ -31715,7 +37651,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-625
+6D1
 330
 2DC
 100
@@ -31837,7 +37773,7 @@ AcDbLine
   0
 ENDBLK
   5
-626
+6D2
 330
 2DC
 100
@@ -31849,7 +37785,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-627
+6D3
 330
 2E1
 100
@@ -32043,7 +37979,7 @@ AcDbLine
   0
 ENDBLK
   5
-628
+6D4
 330
 2E1
 100
@@ -32055,7 +37991,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-629
+6D5
 330
 2E9
 100
@@ -32225,7 +38161,7 @@ AcDbLine
   0
 ENDBLK
   5
-62A
+6D6
 330
 2E9
 100
@@ -32237,7 +38173,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-62B
+6D7
 330
 2F0
 100
@@ -32407,7 +38343,7 @@ AcDbLine
   0
 ENDBLK
   5
-62C
+6D8
 330
 2F0
 100
@@ -32419,7 +38355,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-62D
+6D9
 330
 2F7
 100
@@ -32537,7 +38473,7 @@ AcDbCircle
   0
 ENDBLK
   5
-62E
+6DA
 330
 2F7
 100
@@ -32549,7 +38485,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-62F
+6DB
 330
 2FC
 100
@@ -32663,7 +38599,7 @@ AcDbLine
   0
 ENDBLK
   5
-630
+6DC
 330
 2FC
 100
@@ -32675,7 +38611,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-631
+6DD
 330
 301
 100
@@ -32797,7 +38733,7 @@ AcDbLine
   0
 ENDBLK
   5
-632
+6DE
 330
 301
 100
@@ -32809,7 +38745,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-633
+6DF
 330
 306
 100
@@ -32879,7 +38815,7 @@ AcDbText
   0
 ENDBLK
   5
-634
+6E0
 330
 306
 100
@@ -32891,7 +38827,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-635
+6E1
 330
 309
 100
@@ -32961,7 +38897,7 @@ AcDbText
   0
 ENDBLK
   5
-636
+6E2
 330
 309
 100
@@ -32973,7 +38909,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-637
+6E3
 330
 30C
 100
@@ -33135,7 +39071,7 @@ AcDbCircle
   0
 ENDBLK
   5
-638
+6E4
 330
 30C
 100
@@ -33147,7 +39083,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-639
+6E5
 330
 313
 100
@@ -33317,7 +39253,7 @@ AcDbLine
   0
 ENDBLK
   5
-63A
+6E6
 330
 313
 100
@@ -33329,7 +39265,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-63B
+6E7
 330
 31A
 100
@@ -33427,7 +39363,7 @@ AcDbArc
   0
 ENDBLK
   5
-63C
+6E8
 330
 31A
 100
@@ -33439,7 +39375,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-63D
+6E9
 330
 31E
 100
@@ -33585,7 +39521,7 @@ AcDbText
   0
 ENDBLK
   5
-63E
+6EA
 330
 31E
 100
@@ -33597,7 +39533,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-63F
+6EB
 330
 324
 100
@@ -33667,7 +39603,7 @@ AcDbText
   0
 ENDBLK
   5
-640
+6EC
 330
 324
 100
@@ -33679,7 +39615,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-641
+6ED
 330
 327
 100
@@ -33749,7 +39685,7 @@ AcDbText
   0
 ENDBLK
   5
-642
+6EE
 330
 327
 100
@@ -33761,7 +39697,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-643
+6EF
 330
 32A
 100
@@ -33907,7 +39843,7 @@ AcDbLine
   0
 ENDBLK
   5
-644
+6F0
 330
 32A
 100
@@ -33919,7 +39855,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-645
+6F1
 330
 330
 100
@@ -34201,7 +40137,7 @@ AcDbLine
   0
 ENDBLK
   5
-646
+6F2
 330
 330
 100
@@ -34213,7 +40149,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-647
+6F3
 330
 33B
 100
@@ -34451,7 +40387,7 @@ AcDbCircle
   0
 ENDBLK
   5
-648
+6F4
 330
 33B
 100
@@ -34463,7 +40399,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-649
+6F5
 330
 345
 100
@@ -34789,7 +40725,7 @@ AcDbArc
   0
 ENDBLK
   5
-64A
+6F6
 330
 345
 100
@@ -34801,7 +40737,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-64B
+6F7
 330
 352
 100
@@ -34963,7 +40899,7 @@ AcDbLine
   0
 ENDBLK
   5
-64C
+6F8
 330
 352
 100
@@ -34975,7 +40911,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-64D
+6F9
 330
 359
 100
@@ -35131,7 +41067,7 @@ AcDbArc
   0
 ENDBLK
   5
-64E
+6FA
 330
 359
 100
@@ -35143,7 +41079,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-64F
+6FB
 330
 35F
 100
@@ -35265,7 +41201,7 @@ AcDbLine
   0
 ENDBLK
   5
-650
+6FC
 330
 35F
 100
@@ -35277,7 +41213,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-651
+6FD
 330
 364
 100
@@ -35395,7 +41331,7 @@ AcDbLine
   0
 ENDBLK
   5
-652
+6FE
 330
 364
 100
@@ -35407,7 +41343,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-653
+6FF
 330
 369
 100
@@ -35521,7 +41457,7 @@ AcDbCircle
   0
 ENDBLK
   5
-654
+700
 330
 369
 100
@@ -35533,7 +41469,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-655
+701
 330
 36E
 100
@@ -35599,7 +41535,7 @@ AcDbCircle
   0
 ENDBLK
   5
-656
+702
 330
 36E
 100
@@ -35611,7 +41547,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-657
+703
 330
 371
 100
@@ -35757,7 +41693,7 @@ AcDbLine
   0
 ENDBLK
   5
-658
+704
 330
 371
 100
@@ -35769,7 +41705,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-659
+705
 330
 377
 100
@@ -35867,7 +41803,7 @@ AcDbLine
   0
 ENDBLK
   5
-65A
+706
 330
 377
 100
@@ -35879,7 +41815,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-65B
+707
 330
 37B
 100
@@ -36073,7 +42009,7 @@ AcDbLine
   0
 ENDBLK
   5
-65C
+708
 330
 37B
 100
@@ -36085,7 +42021,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-65D
+709
 330
 383
 100
@@ -36327,7 +42263,7 @@ AcDbLine
   0
 ENDBLK
   5
-65E
+70A
 330
 383
 100
@@ -36339,7 +42275,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-65F
+70B
 330
 38D
 100
@@ -36457,7 +42393,7 @@ AcDbLine
   0
 ENDBLK
   5
-660
+70C
 330
 38D
 100
@@ -36469,7 +42405,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-661
+70D
 330
 392
 100
@@ -36591,7 +42527,7 @@ AcDbLine
   0
 ENDBLK
   5
-662
+70E
 330
 392
 100
@@ -36603,7 +42539,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-663
+70F
 330
 397
 100
@@ -36677,7 +42613,7 @@ AcDbLine
   0
 ENDBLK
   5
-664
+710
 330
 397
 100
@@ -36689,7 +42625,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-665
+711
 330
 39A
 100
@@ -36783,7 +42719,7 @@ AcDbCircle
   0
 ENDBLK
   5
-666
+712
 330
 39A
 100
@@ -36795,7 +42731,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-667
+713
 330
 39E
 100
@@ -37013,7 +42949,7 @@ AcDbLine
   0
 ENDBLK
   5
-668
+714
 330
 39E
 100
@@ -37025,7 +42961,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-669
+715
 330
 3A7
 100
@@ -37215,7 +43151,7 @@ AcDbLine
   0
 ENDBLK
   5
-66A
+716
 330
 3A7
 100
@@ -37227,7 +43163,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-66B
+717
 330
 3AF
 100
@@ -37389,7 +43325,7 @@ AcDbCircle
   0
 ENDBLK
   5
-66C
+718
 330
 3AF
 100
@@ -37401,7 +43337,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-66D
+719
 330
 3B6
 100
@@ -37523,7 +43459,7 @@ AcDbLine
   0
 ENDBLK
   5
-66E
+71A
 330
 3B6
 100
@@ -37535,7 +43471,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-66F
+71B
 330
 3BB
 100
@@ -37705,7 +43641,7 @@ AcDbLine
   0
 ENDBLK
   5
-670
+71C
 330
 3BB
 100
@@ -37717,7 +43653,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-671
+71D
 330
 3C2
 100
@@ -37955,7 +43891,7 @@ AcDbLine
   0
 ENDBLK
   5
-672
+71E
 330
 3C2
 100
@@ -37967,7 +43903,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-673
+71F
 330
 3CC
 100
@@ -38161,7 +44097,7 @@ AcDbLine
   0
 ENDBLK
   5
-674
+720
 330
 3CC
 100
@@ -38173,7 +44109,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-675
+721
 330
 3D4
 100
@@ -38295,7 +44231,7 @@ AcDbLine
   0
 ENDBLK
   5
-676
+722
 330
 3D4
 100
@@ -38307,7 +44243,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-677
+723
 330
 3D9
 100
@@ -38525,7 +44461,7 @@ AcDbLine
   0
 ENDBLK
   5
-678
+724
 330
 3D9
 100
@@ -38537,7 +44473,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-679
+725
 330
 3E2
 100
@@ -38643,7 +44579,7 @@ AcDbCircle
   0
 ENDBLK
   5
-67A
+726
 330
 3E2
 100
@@ -38655,7 +44591,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-67B
+727
 330
 3E7
 100
@@ -38797,7 +44733,7 @@ AcDbCircle
   0
 ENDBLK
   5
-67C
+728
 330
 3E7
 100
@@ -38809,7 +44745,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-67D
+729
 330
 3ED
 100
@@ -39099,7 +45035,7 @@ AcDbLine
   0
 ENDBLK
   5
-67E
+72A
 330
 3ED
 100
@@ -39111,7 +45047,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-67F
+72B
 330
 3F9
 100
@@ -39257,7 +45193,7 @@ AcDbLine
   0
 ENDBLK
   5
-680
+72C
 330
 3F9
 100
@@ -39269,7 +45205,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-681
+72D
 330
 3FF
 100
@@ -39339,7 +45275,7 @@ AcDbText
   0
 ENDBLK
   5
-682
+72E
 330
 3FF
 100
@@ -39351,7 +45287,7 @@ AcDbBlockEnd
   0
 BLOCK
   5
-683
+72F
 330
 402
 100
@@ -39449,7 +45385,7 @@ AcDbLine
   0
 ENDBLK
   5
-684
+730
 330
 402
 100
@@ -39467,7 +45403,7 @@ ENTITIES
   0
 VIEWPORT
   5
-525
+5C2
 330
 2
 100
@@ -39569,7 +45505,7 @@ AcDbViewport
   0
 VIEWPORT
   5
-526
+5C3
 330
 2
 100
@@ -41681,7 +47617,7 @@ OBJECTS
   0
 DICTIONARY
   5
-545
+5EB
 330
 0
 100
@@ -41691,33 +47627,33 @@ AcDbDictionary
   3
 ACAD_GROUP
 350
-546
+5EC
   3
 ACAD_LAYOUT
 350
-547
+5ED
   3
 ACAD_MLINESTYLE
 350
-548
+5EE
   3
 ACAD_PLOTSETTINGS
 350
-549
+5EF
   3
 ACAD_PLOTSTYLENAME
 350
-54A
+5F0
   3
 AcDbVariableDictionary
 350
-54F
+5F5
   0
 DICTIONARY
   5
-546
+5EC
 330
-545
+5EB
 100
 AcDbDictionary
 281
@@ -41725,9 +47661,9 @@ AcDbDictionary
   0
 DICTIONARY
   5
-547
+5ED
 330
-545
+5EB
 100
 AcDbDictionary
 281
@@ -41735,37 +47671,49 @@ AcDbDictionary
   3
 Model
 350
-54D
+5F3
   3
-Record of survey
+Record of survey CA
 350
-54E
+5F4
+  3
+Record of survey NV
+350
+5C6
+  3
+Record of survey AK
+350
+5C9
+  3
+Record of survey ME
+350
+5CC
   3
 Corner record
 350
-529
+5CF
   3
 Letter
 350
-52C
+5D2
   3
 11x17
 350
-52F
+5D5
   3
 22x34
 350
-532
+5D8
   3
 24x36
 350
-535
+5DB
   0
 DICTIONARY
   5
-548
+5EE
 330
-545
+5EB
 100
 AcDbDictionary
 281
@@ -41773,13 +47721,13 @@ AcDbDictionary
   3
 Standard
 350
-54C
+5F2
   0
 DICTIONARY
   5
-549
+5EF
 330
-545
+5EB
 100
 AcDbDictionary
 281
@@ -41787,9 +47735,9 @@ AcDbDictionary
   0
 ACDBDICTIONARYWDFLT
   5
-54A
+5F0
 330
-545
+5EB
 100
 AcDbDictionary
 281
@@ -41797,29 +47745,29 @@ AcDbDictionary
   3
 Normal
 350
-54B
+5F1
 100
 AcDbDictionaryWithDefault
 340
-54B
+5F1
   0
 ACDBPLACEHOLDER
   5
-54B
+5F1
 330
-54A
+5F0
   0
 MLINESTYLE
   5
-54C
+5F2
 102
 {ACAD_REACTORS
 330
-548
+5EE
 102
 }
 330
-548
+5EE
 100
 AcDbMlineStyle
   2
@@ -41851,9 +47799,9 @@ BYLAYER
   0
 DICTIONARY
   5
-54F
+5F5
 330
-545
+5EB
 100
 AcDbDictionary
 281
@@ -41861,19 +47809,19 @@ AcDbDictionary
   3
 MSLTSCALE
 350
-550
+5F6
   0
 DICTIONARYVAR
   5
-550
+5F6
 102
 {ACAD_REACTORS
 330
-54F
+5F5
 102
 }
 330
-54F
+5F5
 100
 DictionaryVariables
 280
@@ -41883,9 +47831,9 @@ DictionaryVariables
   0
 LAYOUT
   5
-54D
+5F3
 330
-547
+5ED
 100
 AcDbPlotSettings
   1
@@ -42009,9 +47957,9 @@ Model
   0
 LAYOUT
   5
-54E
+5F4
 330
-547
+5ED
 100
 AcDbPlotSettings
   1
@@ -42019,7 +47967,7 @@ AcDbPlotSettings
   2
 DWG To PDF.pc3
   4
-Record_of_survey_(26.00_x_18.00_Inches)
+UserDefinedImperial (26.00 x 18.00Inches)
   6
 
  40
@@ -42077,7 +48025,7 @@ Record_of_survey_(26.00_x_18.00_Inches)
 100
 AcDbLayout
   1
-Record of survey
+Record of survey CA
  70
 1
  71
@@ -42133,13 +48081,397 @@ Record of survey
 330
 2
 331
-525
+5C2
   0
 LAYOUT
   5
-529
+5C6
 330
-547
+5ED
+100
+AcDbPlotSettings
+  1
+
+  2
+DWG To PDF.pc3
+  4
+UserDefinedImperial (32.00 x 24.00Inches)
+  6
+
+ 40
+0
+ 41
+0
+ 42
+0
+ 43
+0
+ 44
+812.8
+ 45
+609.6
+ 46
+0
+ 47
+0
+ 48
+0
+ 49
+0
+140
+0
+141
+0
+142
+1
+143
+1
+ 70
+672
+ 72
+0
+ 73
+0
+ 74
+5
+  7
+
+ 75
+16
+ 76
+0
+ 77
+2
+ 78
+300
+147
+0.03937
+148
+0
+149
+0
+100
+AcDbLayout
+  1
+Record of survey NV
+ 70
+1
+ 71
+2
+ 10
+0
+ 20
+0
+ 11
+32
+ 21
+24
+ 12
+0
+ 22
+0
+ 32
+0
+ 14
+0
+ 24
+0
+ 34
+0
+ 15
+32
+ 25
+24
+ 35
+0
+146
+0
+ 13
+0
+ 23
+0
+ 33
+0
+ 16
+1
+ 26
+0
+ 36
+0
+ 17
+0
+ 27
+1
+ 37
+0
+ 76
+1
+330
+449
+331
+5C4
+  0
+LAYOUT
+  5
+5C9
+330
+5ED
+100
+AcDbPlotSettings
+  1
+
+  2
+DWG To PDF.pc3
+  4
+ARCH_full_bleed_D_(36.00_x_24.00_Inches)
+  6
+
+ 40
+0
+ 41
+0
+ 42
+0
+ 43
+0
+ 44
+914.4
+ 45
+609.6
+ 46
+0
+ 47
+0
+ 48
+0
+ 49
+0
+140
+0
+141
+0
+142
+1
+143
+1
+ 70
+672
+ 72
+0
+ 73
+0
+ 74
+5
+  7
+
+ 75
+16
+ 76
+0
+ 77
+2
+ 78
+300
+147
+0.03937
+148
+0
+149
+0
+100
+AcDbLayout
+  1
+Record of survey AK
+ 70
+1
+ 71
+3
+ 10
+0
+ 20
+0
+ 11
+36
+ 21
+24
+ 12
+0
+ 22
+0
+ 32
+0
+ 14
+0
+ 24
+0
+ 34
+0
+ 15
+36
+ 25
+24
+ 35
+0
+146
+0
+ 13
+0
+ 23
+0
+ 33
+0
+ 16
+1
+ 26
+0
+ 36
+0
+ 17
+0
+ 27
+1
+ 37
+0
+ 76
+1
+330
+47D
+331
+5C7
+  0
+LAYOUT
+  5
+5CC
+330
+5ED
+100
+AcDbPlotSettings
+  1
+
+  2
+DWG To PDF.pc3
+  4
+ARCH_full_bleed_D_(36.00_x_24.00_Inches)
+  6
+
+ 40
+0
+ 41
+0
+ 42
+0
+ 43
+0
+ 44
+914.4
+ 45
+609.6
+ 46
+0
+ 47
+0
+ 48
+0
+ 49
+0
+140
+0
+141
+0
+142
+1
+143
+1
+ 70
+672
+ 72
+0
+ 73
+0
+ 74
+5
+  7
+
+ 75
+16
+ 76
+0
+ 77
+2
+ 78
+300
+147
+0.03937
+148
+0
+149
+0
+100
+AcDbLayout
+  1
+Record of survey ME
+ 70
+1
+ 71
+4
+ 10
+0
+ 20
+0
+ 11
+36
+ 21
+24
+ 12
+0
+ 22
+0
+ 32
+0
+ 14
+0
+ 24
+0
+ 34
+0
+ 15
+36
+ 25
+24
+ 35
+0
+146
+0
+ 13
+0
+ 23
+0
+ 33
+0
+ 16
+1
+ 26
+0
+ 36
+0
+ 17
+0
+ 27
+1
+ 37
+0
+ 76
+1
+330
+4AE
+331
+5CA
+  0
+LAYOUT
+  5
+5CF
+330
+5ED
 100
 AcDbPlotSettings
   1
@@ -42209,7 +48541,7 @@ Corner record
  70
 1
  71
-2
+5
  10
 0
  20
@@ -42259,15 +48591,15 @@ Corner record
  76
 1
 330
-449
+4E6
 331
-527
+5CD
   0
 LAYOUT
   5
-52C
+5D2
 330
-547
+5ED
 100
 AcDbPlotSettings
   1
@@ -42337,7 +48669,7 @@ Letter
  70
 1
  71
-3
+6
  10
 0
  20
@@ -42387,15 +48719,15 @@ Letter
  76
 1
 330
-461
+4FE
 331
-52A
+5D0
   0
 LAYOUT
   5
-52F
+5D5
 330
-547
+5ED
 100
 AcDbPlotSettings
   1
@@ -42465,7 +48797,7 @@ AcDbLayout
  70
 1
  71
-4
+7
  10
 0
  20
@@ -42515,15 +48847,15 @@ AcDbLayout
  76
 1
 330
-480
+51D
 331
-52D
+5D3
   0
 LAYOUT
   5
-532
+5D8
 330
-547
+5ED
 100
 AcDbPlotSettings
   1
@@ -42593,7 +48925,7 @@ AcDbLayout
  70
 1
  71
-5
+8
  10
 0
  20
@@ -42643,15 +48975,15 @@ AcDbLayout
  76
 1
 330
-49F
+53C
 331
-530
+5D6
   0
 LAYOUT
   5
-535
+5DB
 330
-547
+5ED
 100
 AcDbPlotSettings
   1
@@ -42721,7 +49053,7 @@ AcDbLayout
  70
 1
  71
-6
+9
  10
 0
  20
@@ -42771,9 +49103,9 @@ AcDbLayout
  76
 1
 330
-4E2
+57F
 331
-533
+5D9
   0
 ENDSEC
   0

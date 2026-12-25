@@ -21,6 +21,7 @@ import { plotScale, unitName } from './layout';
 import { buildPlan, sketchLines } from './plan';
 import type { Plan, PlanLine } from './plantypes';
 import { CanvasPage } from './preview';
+import { CUSTOM_SIZE, sheetOf, type StockSheet } from './layout';
 import { drawSheet, drawSheetOn, layoutSheet, SHEETS, standardScales, surveyedOn, type SheetName, type SheetOptions } from './sheet';
 
 export interface ExportJob {
@@ -71,6 +72,8 @@ const MOST_PIXELS = 12_000_000;
 export function initExport(host: ExportHost) {
   const row = $('#export-row');
   const sheet = $<HTMLSelectElement>('#export-sheet');
+  const wide = $<HTMLInputElement>('#export-sheet-wide');
+  const high = $<HTMLInputElement>('#export-sheet-high');
   const area = $<HTMLSelectElement>('#export-area');
   const scale = $<HTMLSelectElement>('#export-scale');
   const turn = $<HTMLInputElement>('#export-turn');
@@ -88,10 +91,11 @@ export function initExport(host: ExportHost) {
   const bigScroll = document.querySelector<HTMLElement>('#plan-big-scroll');
   const drafted = document.querySelector<HTMLElement>('#export-drafted');
 
-  sheet.innerHTML = (Object.keys(SHEETS) as SheetName[])
-    .reverse()
-    .map((name) => `<option value="${name}">${SHEETS[name].label}</option>`)
-    .join('');
+  sheet.innerHTML =
+    (Object.keys(SHEETS) as StockSheet[])
+      .reverse()
+      .map((name) => `<option value="${name}">${SHEETS[name].label}</option>`)
+      .join('') + '<option value="custom">Custom size…</option>';
 
   // Choices are remembered on the device. The scale isn't: it belongs to a job.
   const selects: [HTMLSelectElement, string][] = [
@@ -103,6 +107,22 @@ export function initExport(host: ExportHost) {
     if (saved && [...el.options].some((o) => o.value === saved)) el.value = saved;
     el.addEventListener('change', () => host.writePref(key, el.value));
   }
+  // A sheet of the person's own size: its width and height in inches show only when it is chosen.
+  const inRange = (v: string) => Number(v) >= CUSTOM_SIZE.least && Number(v) <= CUSTOM_SIZE.most;
+  for (const [el, key] of [[wide, 'exportSheetWide'], [high, 'exportSheetHigh']] as const) {
+    const saved = host.readPref(key);
+    if (saved && inRange(saved)) el.value = saved;
+    el.addEventListener('change', () => {
+      // A size out of range is brought into it, as the sheet will be.
+      el.value = String(Math.min(CUSTOM_SIZE.most, Math.max(CUSTOM_SIZE.least, Number(el.value) || (el === wide ? CUSTOM_SIZE.width : CUSTOM_SIZE.height))));
+      host.writePref(key, el.value);
+    });
+  }
+  const showSize = () => {
+    for (const id of ['#export-size-label', '#export-size']) $(id).hidden = sheet.value !== 'custom';
+  };
+  sheet.addEventListener('change', showSize);
+  showSize();
   const checks: [HTMLInputElement, string][] = [
     [turn, 'exportTurn'],
     [color, 'exportColor'],
@@ -128,7 +148,7 @@ export function initExport(host: ExportHost) {
   strength.addEventListener('change', () => host.writePref('exportStrength', strength.value));
   showStrength();
   // Any choice redraws the preview.
-  for (const el of [sheet, area, scale, turn, color, ...Object.values(boxes)]) el.addEventListener('change', () => schedule());
+  for (const el of [sheet, wide, high, area, scale, turn, color, ...Object.values(boxes)]) el.addEventListener('change', () => schedule());
 
   // ---------------------------------------------------------------- Draft with AI
 
@@ -200,6 +220,7 @@ export function initExport(host: ExportHost) {
     }
     const base: SheetOptions = {
       sheet: sheet.value as SheetName,
+      size: sheet.value === 'custom' ? { width: Number(wide.value), height: Number(high.value) } : undefined,
       scale: scale.value ? Number(scale.value) : undefined,
       rotation: turn.checked ? 'fit' : 'north',
       labels: { name: boxes.name.checked, elevation: boxes.elevation.checked, code: boxes.code.checked },
@@ -224,6 +245,8 @@ export function initExport(host: ExportHost) {
   function showDrafted(d: Drafting | undefined) {
     const set: [HTMLInputElement | HTMLSelectElement, string | boolean | undefined][] = [
       [sheet, d?.sheet && SHEET_OF[d.sheet]],
+      [wide, d?.sheet_size && String(d.sheet_size.width_in)],
+      [high, d?.sheet_size && String(d.sheet_size.height_in)],
       [scale, d?.scale ? String(d.scale) : undefined],
       [turn, d?.turn && d.turn !== 'north'],
       [color, d?.color],
@@ -236,8 +259,9 @@ export function initExport(host: ExportHost) {
       const by = value !== undefined && value !== '';
       const own = el.dataset.own;
       if (by) {
-        if (own === undefined) el.dataset.own = el instanceof HTMLInputElement ? String(el.checked) : el.value;
-        if (el instanceof HTMLInputElement) el.checked = value === true;
+        const box = el instanceof HTMLInputElement && el.type === 'checkbox';
+        if (own === undefined) el.dataset.own = box ? String(el.checked) : el.value;
+        if (box) el.checked = value === true;
         else {
           // A scale the card doesn't list is shown as the drafting has it.
           if (el === scale && ![...scale.options].some((o) => o.value === value)) {
@@ -247,7 +271,7 @@ export function initExport(host: ExportHost) {
           el.value = String(value);
         }
       } else if (own !== undefined) {
-        if (el instanceof HTMLInputElement) el.checked = own === 'true';
+        if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = own === 'true';
         else el.value = own;
         delete el.dataset.own;
       }
@@ -256,6 +280,7 @@ export function initExport(host: ExportHost) {
       el.title = by ? 'Set by the drafting. Switch it off below to choose here.' : '';
     }
     if (drafted) drafted.hidden = !set.some(([, v]) => v !== undefined && v !== '');
+    showSize();
   }
 
   // ---------------------------------------------------------------- the preview
@@ -418,7 +443,8 @@ export function initExport(host: ExportHost) {
     try {
       const { plan, options, problems: asked, fitted: fittedCount } = makeSheet(job, box.current());
       const name = options.sheet;
-      const file = `${fileBase(job.name)} ${DRAFT_SHEET_OF[name]}.${kind}`;
+      // A sheet of the person's own size is named by it: "42x30".
+      const file = `${fileBase(job.name)} ${name === 'custom' ? sheetOf(options).short.replace('Custom ', '') : DRAFT_SHEET_OF[name]}.${kind}`;
       const fitted = fittedCount ? ` ${fittedCount} points had only a latitude and longitude and were placed on the grid from the others.` : '';
       const drafting = options.drafting ? ' Drawn with the drafting shown below.' : '';
       const problems = (more: string[]) => {

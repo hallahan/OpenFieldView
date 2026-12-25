@@ -10,28 +10,35 @@ import type { Plan } from './plantypes';
 
 type Unit = Plan['unit'];
 
-export type SheetName = 'corner' | 'ros' | 'archd' | 'ansid' | 'tabloid' | 'letter';
+export type SheetName = 'corner' | 'rosme' | 'rosak' | 'rosnv' | 'ros' | 'archd' | 'ansid' | 'tabloid' | 'letter' | 'custom';
+/** A sheet of a set size. `custom` is the one whose size a person types. */
+export type StockSheet = Exclude<SheetName, 'custom'>;
 
 /**
  * How a sheet is framed: a title strip along the bottom, a title block down
- * the right side, a record of survey with its statements down the right
- * side, or nothing but the sketch itself (a corner record's sketch area).
+ * the right side, a California record of survey with its statements down the
+ * right side, another state's record sheet with what that state asks for
+ * there, or nothing but the sketch itself (a corner record's sketch area).
  */
-export type SheetFrame = 'strip' | 'block' | 'ros' | 'sketch';
+export type SheetFrame = 'strip' | 'block' | 'ros' | 'record' | 'sketch';
 
 export interface Sheet {
   name: SheetName;
   label: string;
-  /** Millimeters. Landscape, but for the corner record sketch. */
+  /** Millimeters. Landscape, but for the corner record sketch and a sheet typed in taller than it is wide. */
   width: number;
   height: number;
   /** Blank margin outside the border. */
   margin: number;
+  /** The blank margin on the left, where it is wider than the others for binding. */
+  left?: number;
   /** Height of the title strip along the bottom. */
   strip: number;
   /** Width of the title block down the right side, on a sheet that has one. */
   side: number;
   frame: SheetFrame;
+  /** A record sheet of a state other than California: whose rules it follows. */
+  state?: 'NV' | 'AK' | 'ME';
   /** What CAD layouts and file names call it. */
   short: string;
   /** The plotter's name for the paper. */
@@ -51,18 +58,93 @@ export const INCH = 25.4;
  */
 export const CORNER_SKETCH = { width: 7.076, height: 9.895, left: 0.724, bottom: 0.678 };
 
+/** The papers AutoCAD's PDF plotter lists, short side then long side in inches, by its name for each. */
+const STOCK_PAPER: [number, number, string][] = [
+  [8.5, 11, 'ANSI_full_bleed_A'],
+  [11, 17, 'ANSI_full_bleed_B'],
+  [17, 22, 'ANSI_full_bleed_C'],
+  [22, 34, 'ANSI_full_bleed_D'],
+  [34, 44, 'ANSI_full_bleed_E'],
+  [18, 24, 'ARCH_full_bleed_C'],
+  [24, 36, 'ARCH_full_bleed_D'],
+  [30, 42, 'ARCH_full_bleed_E1'],
+  [36, 48, 'ARCH_full_bleed_E'],
+];
+
+/**
+ * What AutoCAD's PDF plotter (DWG To PDF.pc3) calls a paper this wide and
+ * high, in inches. A size it does not list gets the name AutoCAD gives one
+ * added to the plotter as a custom paper size, and plots once that is done.
+ */
+export function paperName(width: number, height: number): string {
+  const [short, long] = [Math.min(width, height), Math.max(width, height)];
+  const stock = STOCK_PAPER.find(([a, b]) => Math.abs(a - short) < 0.005 && Math.abs(b - long) < 0.005);
+  return stock ? `${stock[2]}_(${width.toFixed(2)}_x_${height.toFixed(2)}_Inches)` : `UserDefinedImperial (${width.toFixed(2)} x ${height.toFixed(2)}Inches)`;
+}
+
 // Listed last to first, as the sheet picker shows them.
-export const SHEETS: Record<SheetName, Sheet> = {
-  corner: { name: 'corner', label: 'Corner record sketch, 7.08 × 9.90 in', width: CORNER_SKETCH.width * INCH, height: CORNER_SKETCH.height * INCH, margin: 0, strip: 13, side: 0, frame: 'sketch', short: 'Corner record', media: 'Corner_record_sketch_(7.08_x_9.90_Inches)', paper: { width: 8.5 * INCH, height: 11 * INCH, x: CORNER_SKETCH.left * INCH, y: CORNER_SKETCH.bottom * INCH, media: 'ANSI_full_bleed_A_(8.50_x_11.00_Inches)' } },
+export const SHEETS: Record<StockSheet, Sheet> = {
+  corner: { name: 'corner', label: 'Corner record sketch, 7.08 × 9.90 in', width: CORNER_SKETCH.width * INCH, height: CORNER_SKETCH.height * INCH, margin: 0, strip: 13, side: 0, frame: 'sketch', short: 'Corner record', media: 'Corner_record_sketch_(7.08_x_9.90_Inches)', paper: { width: 8.5 * INCH, height: 11 * INCH, x: CORNER_SKETCH.left * INCH, y: CORNER_SKETCH.bottom * INCH, media: paperName(8.5, 11) } },
+  // Maine has no record of survey by that name: a survey plan is recorded at
+  // the registry of deeds, on a sheet from 11 by 17 to 24 by 36 inches with a
+  // register's block at least 3 inches square and a title block naming the
+  // plan, the record owner, the location and the date (Title 33, section 652).
+  // The section sets no margin.
+  rosme: { name: 'rosme', label: 'Record of survey, Maine, 24 × 36 in', width: 36 * INCH, height: 24 * INCH, margin: INCH / 2, strip: 0, side: 5 * INCH, frame: 'record', state: 'ME', short: 'Record of survey ME', media: paperName(36, 24) },
+  // Alaska's recorder takes a plat of 32 by 36 inches or smaller (AS
+  // 40.17.030, 11 AAC 06.040) and sets no one size or margin. 24 by 36 is
+  // one of the two sizes the state takes for subdivision plats in the
+  // unorganized borough (11 AAC 53.690), and a paper every plotter has.
+  rosak: { name: 'rosak', label: 'Record of survey, Alaska, 24 × 36 in', width: 36 * INCH, height: 24 * INCH, margin: INCH / 2, strip: 0, side: 5 * INCH, frame: 'record', state: 'AK', short: 'Record of survey AK', media: paperName(36, 24) },
+  // A Nevada record of survey sheet: 24 by 32 inches, with a marginal line
+  // that leaves a blank margin of 1 inch at the top, bottom and right and of
+  // 2 inches at the left, along the 24-inch side (NRS 625.350).
+  rosnv: { name: 'rosnv', label: 'Record of survey, Nevada, 24 × 32 in', width: 32 * INCH, height: 24 * INCH, margin: INCH, left: 2 * INCH, strip: 0, side: 5 * INCH, frame: 'record', state: 'NV', short: 'Record of survey NV', media: paperName(32, 24) },
   // A California record of survey sheet: 18 by 26 inches with a marginal line
   // one inch in and the margin left blank (Business and Professions Code
   // section 8763), and the statements of section 8764.5 down the right side.
-  ros: { name: 'ros', label: 'Record of survey, 18 × 26 in', width: 26 * INCH, height: 18 * INCH, margin: INCH, strip: 0, side: 5 * INCH, frame: 'ros', short: 'Record of survey', media: 'Record_of_survey_(26.00_x_18.00_Inches)' },
-  archd: { name: 'archd', label: '24 × 36 in', width: 36 * INCH, height: 24 * INCH, margin: INCH / 2, strip: 0, side: 3.5 * INCH, frame: 'block', short: '24x36', media: 'ARCH_full_bleed_D_(36.00_x_24.00_Inches)' },
-  ansid: { name: 'ansid', label: '22 × 34 in', width: 34 * INCH, height: 22 * INCH, margin: INCH / 2, strip: 0, side: 3.5 * INCH, frame: 'block', short: '22x34', media: 'ANSI_full_bleed_D_(34.00_x_22.00_Inches)' },
-  tabloid: { name: 'tabloid', label: '11 × 17 in', width: 17 * INCH, height: 11 * INCH, margin: INCH / 2, strip: 19, side: 0, frame: 'strip', short: '11x17', media: 'ANSI_full_bleed_B_(17.00_x_11.00_Inches)' },
-  letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16, side: 0, frame: 'strip', short: 'Letter', media: 'ANSI_full_bleed_A_(11.00_x_8.50_Inches)' },
+  ros: { name: 'ros', label: 'Record of survey, California, 18 × 26 in', width: 26 * INCH, height: 18 * INCH, margin: INCH, strip: 0, side: 5 * INCH, frame: 'ros', short: 'Record of survey CA', media: paperName(26, 18) },
+  archd: { name: 'archd', label: '24 × 36 in', width: 36 * INCH, height: 24 * INCH, margin: INCH / 2, strip: 0, side: 3.5 * INCH, frame: 'block', short: '24x36', media: paperName(36, 24) },
+  ansid: { name: 'ansid', label: '22 × 34 in', width: 34 * INCH, height: 22 * INCH, margin: INCH / 2, strip: 0, side: 3.5 * INCH, frame: 'block', short: '22x34', media: paperName(34, 22) },
+  tabloid: { name: 'tabloid', label: '11 × 17 in', width: 17 * INCH, height: 11 * INCH, margin: INCH / 2, strip: 19, side: 0, frame: 'strip', short: '11x17', media: paperName(17, 11) },
+  letter: { name: 'letter', label: 'Letter, 8.5 × 11 in', width: 11 * INCH, height: 8.5 * INCH, margin: INCH / 2, strip: 16, side: 0, frame: 'strip', short: 'Letter', media: paperName(11, 8.5) },
 };
+
+/** The smallest and largest side of a sheet a person may type, in inches. */
+export const CUSTOM_SIZE = { least: 5, most: 120, width: 42, height: 30 };
+
+/**
+ * A sheet of a size a person typed, in inches: how wide, then how high. A
+ * large one has the title block down its right side, a small one the title
+ * strip along its bottom. A size out of range is brought into it.
+ */
+export function customSheet(width: number, height: number): Sheet {
+  const inches = (v: number, standard: number) => (Number.isFinite(v) && v > 0 ? Math.round(Math.min(CUSTOM_SIZE.most, Math.max(CUSTOM_SIZE.least, v)) * 1000) / 1000 : standard);
+  const [w, h] = [inches(width, CUSTOM_SIZE.width), inches(height, CUSTOM_SIZE.height)];
+  const large = w >= 22 && h >= 17;
+  return {
+    name: 'custom',
+    label: `Custom, ${trim(w)} × ${trim(h)} in`,
+    width: w * INCH,
+    height: h * INCH,
+    margin: INCH / 2,
+    strip: large ? 0 : h >= 11 ? 19 : 16,
+    side: large ? 3.5 * INCH : 0,
+    frame: large ? 'block' : 'strip',
+    short: `Custom ${trim(w)}x${trim(h)}`,
+    media: paperName(w, h),
+  };
+}
+
+/** The sheet the options ask for. */
+export function sheetOf(options: Pick<SheetOptions, 'sheet' | 'size'>): Sheet {
+  return options.sheet === 'custom' ? customSheet(options.size?.width ?? NaN, options.size?.height ?? NaN) : SHEETS[options.sheet];
+}
+
+/** The blank margins of a sheet, in millimeters. */
+export function margins(sheet: Sheet): { left: number; right: number; top: number; bottom: number } {
+  return { left: sheet.left ?? sheet.margin, right: sheet.margin, top: sheet.margin, bottom: sheet.margin };
+}
 
 /** What a title block says beyond the title: who made the sheet and for whom. All of it may be left blank, to fill in by hand. */
 export interface TitleBlock {
@@ -76,7 +158,7 @@ export interface TitleBlock {
   checked?: string;
   /** This sheet among the set, such as "1 of 3". */
   sheet?: string;
-  /** Record of survey: the surveyor's name and license, such as "L.S. 5432", and the county. */
+  /** A record of survey or a state's record sheet: the surveyor's name and license, such as "L.S. 5432", and the county. */
   surveyor?: string;
   license?: string;
   county?: string;
@@ -115,6 +197,8 @@ export function standardScales(unit: Unit): PlotScale[] {
 
 export interface SheetOptions {
   sheet: SheetName;
+  /** The size of a `custom` sheet, in inches. */
+  size?: { width: number; height: number };
   /** Feet to an inch, or the N of 1:N. Left out: the largest standard scale that fits. */
   scale?: number;
   /** `fit` turns the plan when that lets it plot at a larger scale. */
@@ -210,8 +294,9 @@ function turned(pts: XY[], degrees: number) {
 
 /** Work out the scale and the turn of a plan on a sheet. */
 export function layoutSheet(plan: Plan, options: SheetOptions): SheetLayout {
-  const sheet = SHEETS[options.sheet];
-  const area = { x: sheet.margin, y: sheet.margin + sheet.strip, w: sheet.width - 2 * sheet.margin - sheet.side, h: sheet.height - 2 * sheet.margin - sheet.strip };
+  const sheet = sheetOf(options);
+  const edge = margins(sheet);
+  const area = { x: edge.left, y: edge.bottom + sheet.strip, w: sheet.width - edge.left - edge.right - sheet.side, h: sheet.height - edge.top - edge.bottom - sheet.strip };
   const framed: XY[] = [];
   for (const p of plan.points) if (!options.focus || options.focus.has(p.index)) framed.push([p.x, p.y]);
   // Lines belong to the frame only when it is the whole plan: a line can run

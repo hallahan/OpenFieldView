@@ -814,7 +814,9 @@ export function ownAppInfo(src) {
 export function mediaFor(pw, ph) {
   const stock = [[24, 36, 'ARCH_full_bleed_D_(24.00_x_36.00_Inches)'], [8.5, 11, 'ANSI_full_bleed_A_(8.50_x_11.00_Inches)'],
     [11, 17, 'ANSI_full_bleed_B_(11.00_x_17.00_Inches)'], [18, 24, 'ARCH_full_bleed_C_(18.00_x_24.00_Inches)'],
-    [17, 22, 'ANSI_full_bleed_C_(17.00_x_22.00_Inches)'], [22, 34, 'ANSI_full_bleed_D_(22.00_x_34.00_Inches)']];
+    [17, 22, 'ANSI_full_bleed_C_(17.00_x_22.00_Inches)'], [22, 34, 'ANSI_full_bleed_D_(22.00_x_34.00_Inches)'],
+    [34, 44, 'ANSI_full_bleed_E_(34.00_x_44.00_Inches)'], [30, 42, 'ARCH_full_bleed_E1_(30.00_x_42.00_Inches)'],
+    [36, 48, 'ARCH_full_bleed_E_(36.00_x_48.00_Inches)']];
   for (const [w, h, name] of stock) {
     if (pw === w && ph === h) return { name, w, h, rot: 0 };
     if (pw === h && ph === w) return { name, w, h, rot: 1 };

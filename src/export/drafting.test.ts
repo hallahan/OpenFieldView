@@ -84,7 +84,7 @@ describe('reading a drafting', () => {
     }
     expect(message).toContain('8 problems');
     expect(message).toContain('The drafting has no "margin"');
-    expect(message).toContain('sheet is one of: letter, 11x17, 22x34, 24x36, 18x26, corner');
+    expect(message).toContain('sheet is one of: letter, 11x17, 22x34, 24x36, 18x26, ros-nv, ros-ak, ros-me, corner, custom');
     expect(message).toContain('styles[0].weight_mm should be from 0.05 to 5');
     expect(message).toContain('styles[0] has no "colour"');
     expect(message).toContain('styles[1] says what it applies to');
@@ -116,6 +116,32 @@ describe('reading a drafting', () => {
     expect(less.styles!.map((s) => s.codes![0])).toEqual(['PCC', 'CP', 'TREE']);
     expect(withoutItem(sample, 'turn')).not.toHaveProperty('align');
     expect(sample.styles).toHaveLength(4);
+  });
+
+  it('takes a sheet of a typed-in size, and one of the state record sheets', () => {
+    // A size alone is a custom sheet.
+    expect(readDrafting({ sheet_size: { width_in: 42, height_in: 30 } })).toEqual({ sheet: 'custom', sheet_size: { width_in: 42, height_in: 30 } });
+    expect(readDrafting({ sheet: 'ros-nv' })).toEqual({ sheet: 'ros-nv' });
+    const said = (input: unknown) => {
+      try {
+        readDrafting(input);
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return '';
+    };
+    expect(said({ sheet: 'custom' })).toContain('sheet "custom" needs sheet_size');
+    expect(said({ sheet: '24x36', sheet_size: { width_in: 42, height_in: 30 } })).toContain('sheet_size goes with sheet "custom", not "24x36"');
+    expect(said({ sheet_size: { width_in: 2, height_in: 30 } })).toContain('sheet_size.width_in should be from 5 to 120');
+    expect(said({ sheet_size: { width_in: 42 } })).toContain('sheet_size needs both width_in and height_in');
+    const d = readDrafting({ sheet: 'custom', sheet_size: { width_in: 30, height_in: 42 } });
+    expect(draftingItems(d)[0]).toEqual({ id: 'sheet', text: 'Sheet 30 × 42 in, wide by high' });
+    // Taking the sheet off takes its size with it.
+    expect(withoutItem(d, 'sheet')).toEqual({});
+    const { options } = draftedSheet(plan(), { sheet: 'letter', title: 'Job' }, d);
+    expect([options.sheet, options.size]).toEqual(['custom', { width: 30, height: 42 }]);
+    const layout = layoutSheet(plan(), options);
+    expect([Math.round(layout.sheet.width / 25.4), Math.round(layout.sheet.height / 25.4), layout.sheet.frame]).toEqual([30, 42, 'block']);
   });
 
   it('keeps earlier draftings so the last change can be undone', () => {

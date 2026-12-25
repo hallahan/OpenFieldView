@@ -5,6 +5,7 @@
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { SHEETS } from '../export/layout';
 import { attributesOf, FILE_NAME, FILE_URL, OPEN_FEATURE_LIBRARY as LIB, SURFACES, type AttrSrc, type FeatureSrc } from '../ofl';
 import { GUIDES, OTHER_LIBRARIES } from '../ofl/guides';
 import { drawLineStyle, drawSymbol, type Drawing } from '../ofl/preview';
@@ -538,16 +539,21 @@ export function FeatureLibrary() {
               <strong>{LIB.symbols.length}</strong> symbols as blocks, one unit across
             </li>
             <li>
-              <strong>6</strong> sheets, each a layout with its title block
+              <strong>{Object.keys(SHEETS).length}</strong> sheets, each a layout with its title block
             </li>
           </ul>
           <ul>
             <li>
-              <strong>The sheets:</strong> a California record of survey (18 × 26 in, an inch of blank margin, and the surveyor’s, county surveyor’s and recorder’s
-              statements in the words of Business and Professions Code section 8764.5), a corner record’s sketch, letter, 11 × 17, 22 × 34 and 24 × 36 in.{' '}
-              <strong>Draft a plan</strong> draws on the same six, as a PDF, a DXF or a DWG. AutoCAD’s PDF plotter does not list 18 × 26 in, so the record of
-              survey layout says “No Matching Media” until that size is added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom Paper Sizes, Add, and
-              make one 26 wide and 18 high in inches with no margins.
+              <strong>The sheets:</strong> record of survey sheets for four states, a corner record’s sketch, letter, 11 × 17, 22 × 34 and 24 × 36 in.{' '}
+              <strong>California:</strong> 18 × 26 in with an inch of blank margin, and the surveyor’s, county surveyor’s and recorder’s statements in the words
+              of Business and Professions Code section 8764.5. <strong>Nevada:</strong> 24 × 32 in with a blank margin of 1 in and of 2 in at the left, and what
+              the surveyor’s certificate must say (NRS 625.350). <strong>Alaska:</strong> 24 × 36 in, with the section, township, range and meridian and the
+              recording district to fill in; Alaska’s recorder takes any sheet up to 32 × 36 in. <strong>Maine:</strong> a plan for the registry of deeds, 24 ×
+              36 in, with the 3 in register’s block and the title block of Title 33, section 652. Nevada, Alaska and Maine set no words for a certificate, so
+              those sheets leave room for the surveyor’s own. <strong>Draft a plan</strong> draws on the same sheets, or on one of any size you type in, as a
+              PDF, a DXF or a DWG. AutoCAD’s PDF plotter does not list 18 × 26 or 24 × 32 in, so the California and Nevada layouts say “No Matching Media”
+              until those sizes are added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom Paper Sizes, Add, and make one 26 wide and 18 high in
+              inches with no margins, and one 32 wide and 24 high.
             </li>
             <li>
               <strong>Corner record:</strong> California’s form may not be redrawn, so its layout is a letter page with the form’s sketch box on it (7.076 × 9.895 in),
@@ -586,7 +592,7 @@ export function FeatureLibrary() {
               <a href="/templates/README.txt">README.txt</a>.
             </li>
             <li>
-              <strong>Plans drafted here:</strong> a DXF or DWG saved from Draft a plan has this template inside it: every layer, linetype and symbol, and all six
+              <strong>Plans drafted here:</strong> a DXF or DWG saved from Draft a plan has this template inside it: every layer, linetype and symbol, and all nine
               sheets with the plan on each. A job coded with the library is drawn with the template’s own linetypes and blocks.
             </li>
           </ul>

@@ -570,7 +570,7 @@ function labelPoint(pdf: Page, at: XY, reach: number, lines: { text: string; fon
 export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }) {
   const { sheet, area, scale, rotation } = layout;
   if (sheet.frame !== 'strip') return drawTitleBlock(pdf, plan, layout, options, labels, { north: drawNorth, bar: drawScaleBar });
-  const [x0, y0, w] = [sheet.margin, sheet.margin, area.w];
+  const [x0, y0, w] = [area.x, sheet.margin, area.w];
   const strip = sheet.strip;
   pdf.stroke(BLACK, 0.5);
   pdf.rect(x0, y0, w, strip + area.h).paint('stroke');

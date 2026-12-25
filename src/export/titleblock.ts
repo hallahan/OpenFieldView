@@ -5,7 +5,7 @@
 // drawing (sheet.ts `Canvas`), so the plan, the DXF, the DWG and the drawing
 // templates (src/cad) all carry one layout.
 
-import { unitName, unitShort, type PlotScale, type SheetLayout, type SheetOptions, type TitleBlock } from './layout';
+import { INCH, margins, unitName, unitShort, type PlotScale, type Sheet, type SheetLayout, type SheetOptions, type TitleBlock } from './layout';
 import { textWidth, type Font, type Rgb } from './pdf';
 import type { Plan } from './plantypes';
 import type { Canvas } from './sheet';
@@ -108,6 +108,7 @@ class Column {
 
 export function drawTitleBlock(pdf: Canvas, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }, tools: FrameTools) {
   if (layout.sheet.frame === 'ros') drawRecordOfSurvey(pdf, plan, layout, options, labels, tools);
+  else if (layout.sheet.frame === 'record') drawStateRecord(pdf, plan, layout, options, labels, tools);
   else if (layout.sheet.frame === 'sketch') drawSketch(pdf, plan, layout, options, tools);
   else drawSideBlock(pdf, plan, layout, options, labels, tools);
 }
@@ -126,8 +127,9 @@ function sheetNotes(plan: Plan, layout: SheetLayout, options: SheetOptions, labe
 /** The border and the line that sets the right-hand column apart. Returns the column's left edge, bottom, top and width. */
 function sideColumn(pdf: Canvas, layout: SheetLayout) {
   const { sheet, area } = layout;
-  const [x0, y0] = [sheet.margin, sheet.margin];
-  const [w, h] = [sheet.width - 2 * sheet.margin, sheet.height - 2 * sheet.margin];
+  const edge = margins(sheet);
+  const [x0, y0] = [edge.left, edge.bottom];
+  const [w, h] = [sheet.width - edge.left - edge.right, sheet.height - edge.top - edge.bottom];
   pdf.stroke(BLACK, 0.6);
   pdf.rect(x0, y0, w, h).paint('stroke');
   const x = area.x + area.w;
@@ -325,10 +327,28 @@ function drawRecordOfSurvey(pdf: Canvas, plan: Plan, layout: SheetLayout, option
     col.rule(4);
   }
 
-  // The sheet number, then north and the scale, at the foot of the column.
+  recordFoot(pdf, plan, layout, options, labels, tools, side, col, size);
+}
+
+/**
+ * The foot of a record sheet's column: the sheet number, then north and the
+ * scale above it, and between those and what the column already holds, what
+ * the bearings and coordinates stand on and the notes.
+ */
+function recordFoot(
+  pdf: Canvas,
+  plan: Plan,
+  layout: SheetLayout,
+  options: SheetOptions,
+  labels: { shown: number; wanted: number },
+  tools: FrameTools,
+  side: { x: number; bottom: number; w: number },
+  col: Column,
+  size: number,
+) {
   let y = side.bottom;
   const sheetH = 11;
-  pdf.text(side.x + side.w / 2, y + 3.5, `SHEET ${(block.sheet ?? '1 of 1').toUpperCase()}`, { size: 4.2, font: 'Helvetica-Bold', align: 'center' });
+  pdf.text(side.x + side.w / 2, y + 3.5, `SHEET ${(options.block?.sheet ?? '1 of 1').toUpperCase()}`, { size: 4.2, font: 'Helvetica-Bold', align: 'center' });
   y += sheetH;
   pdf.stroke(BLACK, 0.25);
   pdf.line([
@@ -343,7 +363,6 @@ function drawRecordOfSurvey(pdf: Canvas, plan: Plan, layout: SheetLayout, option
     [side.x + side.w, y],
   ]);
 
-  // Between the statements and the north arrow: what the bearings and coordinates stand on, and the notes.
   col.gap(1);
   col.text('BASIS OF BEARINGS AND NOTES', 3.1, { font: 'Helvetica-Bold', align: 'center' });
   col.gap(1.5);
@@ -352,6 +371,134 @@ function drawRecordOfSurvey(pdf: Canvas, plan: Plan, layout: SheetLayout, option
     col.text(line, size, { most: 5, lead: 1.5 });
     col.gap(1.2);
   }
+}
+
+// ---------------------------------------------------------------- a record sheet of another state
+
+/** What a state's record sheet carries down its right side, besides the plan's own title. */
+export interface RecordForm {
+  /** What the state calls the map, over the title. Maine's plans go by their own name alone. */
+  heading?: string;
+  /** Lines under the title that say where the survey is. */
+  place: string[];
+  /** Down the column: a heading, lines to fill in, room to stamp or seal, and lines to sign on. */
+  parts: { heading: string; lines: string[]; room: number; signed: string[] }[];
+  /** The lines of a box of this many millimeters square at the head of the column, for the office that records the sheet. */
+  register?: { size: number; lines: string[] };
+}
+
+/**
+ * What each state's law asks a record sheet to carry, as lines to fill in.
+ * None of these states sets the words of a certificate, so none is written
+ * here: the surveyor's own goes in the room left for it.
+ *
+ * Nevada, NRS 625.350: a certificate by the surveyor saying who the survey
+ * was for, the general vicinity, the date it was completed, whether monuments
+ * were found or set, and anything else pertinent; the signature and stamp.
+ * Alaska, 11 AAC 06.080 and the recorder's plat criteria: the title "Record
+ * of Survey", the section, township, range and meridian, the recording
+ * district, and the surveyor's signature.
+ * Maine, Title 33, section 652: a title block with the plan's name, the
+ * record owner's name and address, the location by street and town and the
+ * date; the seal, signature and address of who prepared it; and a register's
+ * block at least 3 inches square for the county, date, time, plan book and
+ * page or file number, and the register's attest.
+ */
+export function recordForm(state: NonNullable<Sheet['state']>, block: TitleBlock, options: Pick<SheetOptions, 'date'>, size = 2.5): RecordForm {
+  const b = (mm: number) => blank(mm, size);
+  const license = block.license?.replace(/^\D+/, '') || b(30);
+  const signed = (seal: string) => [`(${seal}) ${b(46)} (Date) ${b(18)}`, ...(block.surveyor ? [block.surveyor] : []), `Professional Land Surveyor No. ${license}`];
+  if (state === 'NV') {
+    return {
+      heading: 'RECORD OF SURVEY',
+      place: [`COUNTY OF ${(block.county ?? '').toUpperCase() || blank(40, 2.8)}, STATE OF NEVADA`],
+      parts: [
+        {
+          heading: "SURVEYOR'S CERTIFICATE",
+          lines: [
+            `Survey performed for: ${block.client || b(70)}`,
+            `General vicinity of the property: ${b(54)}`,
+            `Date the survey was completed: ${b(58)}`,
+            `Monuments found or set: ${b(68)}`,
+            `Other pertinent information: ${b(62)}`,
+          ],
+          room: 26,
+          signed: signed('Signature and stamp'),
+        },
+        { heading: 'COUNTY RECORDER', lines: [], room: 40, signed: [] },
+      ],
+    };
+  }
+  if (state === 'AK') {
+    return {
+      heading: 'RECORD OF SURVEY',
+      place: [`SECTION ${blank(10, 2.8)}, TOWNSHIP ${blank(10, 2.8)}, RANGE ${blank(10, 2.8)},`, `${blank(30, 2.8)} MERIDIAN, ALASKA`, `${blank(40, 2.8)} RECORDING DISTRICT`],
+      parts: [
+        { heading: 'SURVEYOR', lines: [], room: 40, signed: signed('Signed and sealed') },
+        { heading: 'RECORDER', lines: [], room: 40, signed: [] },
+      ],
+    };
+  }
+  return {
+    place: [`Record owner: ${b(84)}`, `Owner's address: ${b(80)}`, `Location (street and town): ${b(64)}`, `Date of plan: ${options.date || b(86)}`],
+    // The address of who prepared the plan: the firm's lines above have it, or there is a line to write it on.
+    parts: [{ heading: 'PREPARED BY', lines: (block.firm?.length ?? 0) > 1 ? [] : [`Address: ${b(92)}`], room: 40, signed: signed('Signature and seal') }],
+    register: {
+      size: 3 * INCH,
+      lines: [`County: ${b(50)}`, `Date: ${b(54)}`, `Time: ${b(54)}`, `Plan book: ${b(18)} Page: ${b(16)}`, `File number: ${b(42)}`, `Attest: ${b(50)}`, 'Register'],
+    },
+  };
+}
+
+function drawStateRecord(pdf: Canvas, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }, tools: FrameTools) {
+  const side = sideColumn(pdf, layout);
+  const block: TitleBlock = options.block ?? {};
+  const size = 2.5;
+  const form = recordForm(layout.sheet.state ?? 'NV', block, options, size);
+  const col = new Column(pdf, side.x, side.top, side.w, 5);
+
+  if (form.register) {
+    // The register's block, in the corner of the sheet where a registry stamps.
+    const box = form.register.size;
+    const [bx, by] = [side.x + side.w - box, side.top - box];
+    pdf.stroke(BLACK, 0.35);
+    pdf.rect(bx, by, box, box).paint('stroke');
+    let y = side.top - 6;
+    for (const line of form.register.lines) {
+      y -= 8.6;
+      pdf.text(bx + 4, y, fit(line, 'Helvetica', size, box - 8), { size });
+    }
+    col.y = by;
+    col.rule();
+  }
+
+  col.gap(4);
+  if (form.heading) {
+    col.text(form.heading, 7.5, { font: 'Helvetica-Bold', align: 'center' });
+    col.gap(2);
+  }
+  col.text(options.title, form.heading ? 3.6 : 5.2, { font: 'Helvetica-Bold', align: 'center', most: 3 });
+  for (const line of (options.subtitle ?? []).slice(0, 6)) col.text(line, 2.8, { align: 'center', most: 2 });
+  col.gap(1.5);
+  // A place set in capitals is centered under the title; lines to fill in read from the left, and the date of the survey with them.
+  const centered = form.place.every((line) => line === line.toUpperCase());
+  for (const line of form.place) col.text(line, 2.8, { align: centered ? 'center' : 'left', lead: 1.7 });
+  if (surveyDate(options)) col.text(surveyDate(options), 2.8, { align: centered ? 'center' : 'left', lead: centered ? 1.35 : 1.7 });
+  col.gap(3);
+  for (const [i, line] of (block.firm ?? []).slice(0, 5).entries()) col.text(line, i ? 2.5 : 3.2, { font: i ? 'Helvetica' : 'Helvetica-Bold', align: 'center', most: 1 });
+  col.rule(4);
+
+  for (const part of form.parts) {
+    col.gap(2.5);
+    col.text(part.heading, 3.1, { font: 'Helvetica-Bold', align: 'center' });
+    col.gap(1.5);
+    for (const line of part.lines) col.text(line, size, { lead: 2.2, most: 1 });
+    col.gap(part.room);
+    for (const line of part.signed) col.text(line, size, { lead: 1.6, most: 1 });
+    col.rule(4);
+  }
+
+  recordFoot(pdf, plan, layout, options, labels, tools, side, col, size);
 }
 
 // ---------------------------------------------------------------- a corner record's sketch

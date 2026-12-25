@@ -14,7 +14,7 @@ import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Strok
 import { draftMarks, isShape, LINETYPES, shapeParts, type LineLook, type Mark, type PointLook } from './drafting';
 import type { CadStandards } from '../cad/standards';
 import { Dxf, isPlain, type Cad, type CadSheet, type CadSpace, type Look, type Rgb255, type SheetSetup } from './dxf';
-import type { SheetName } from './layout';
+import type { StockSheet } from './layout';
 import type { Font, Rgb, TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plan';
 import { drawFrame, drawTicks, ink, layoutSheet, type Canvas, type SheetLayout, type SheetOptions } from './sheet';
@@ -67,7 +67,7 @@ export function cadColor(css: string | undefined): Rgb255 {
 const same = (a: Rgb255, b: Rgb255) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** The template's sheets, in the order of their tabs. The sheet a plan is drafted on comes before them. */
-const SHEET_ORDER: SheetName[] = ['ros', 'corner', 'letter', 'tabloid', 'ansid', 'archd'];
+const SHEET_ORDER: StockSheet[] = ['ros', 'rosnv', 'rosak', 'rosme', 'corner', 'letter', 'tabloid', 'ansid', 'archd'];
 
 /** What a drawing holds beyond the plan. */
 export interface CadExtras {

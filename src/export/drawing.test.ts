@@ -9,7 +9,8 @@ import { lineworkFor } from '../linework';
 import { METERS } from '../properties';
 import { LAYERS, planDxf } from './drawing';
 import { buildPlan, type Plan } from './plan';
-import { SHEETS, type SheetName, type SheetOptions } from './sheet';
+import type { StockSheet } from './layout';
+import { SHEETS, type SheetOptions } from './sheet';
 
 const library = parseFxl(readFileSync('src/fixtures/library.fxl', 'utf8'), 'library.fxl');
 const colors = { point: () => '#c2410c', line: (_code: string, color?: string) => color ?? '#1d4ed8' };
@@ -331,7 +332,7 @@ describe('a plan as a DXF drawing', () => {
       p.coords.mapLon ??= p.coords.lon;
     }
     const sample = buildPlan(doc, lineworkFor(doc, library, 1), library, colors);
-    for (const sheet of Object.keys(SHEETS) as SheetName[]) {
+    for (const sheet of Object.keys(SHEETS) as StockSheet[]) {
       const out = planDxf(sample, { sheet, title: 'Sample job', system: doc.crs.projection?.label, labels: { name: true, code: true }, library, rotation: 'fit' });
       save(`sample-${sheet}`, out.bytes);
       const f = readDxf(out.bytes);
