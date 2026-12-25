@@ -108,6 +108,15 @@ export interface StoredPoint extends Grid3 {
   time: string;
 }
 
+/** A place on a road design that a stake marks: the road, the station and the offset (right positive), meters. */
+export interface RoadStake {
+  name: string;
+  station: number;
+  offset: number;
+  /** The station and offset of any place, to say how far the stake is from its design. */
+  locate: (p: Grid) => { station: number; offset: number };
+}
+
 export interface RtkOptions {
   name: string;
   code: string;
@@ -123,7 +132,7 @@ export interface RtkOptions {
   note?: string;
   classification?: string;
   /** The design point this shot stakes or checks. */
-  design?: { name: string; code: string; pos: Grid3; method?: 'ToThePoint'; /** The design has a position only: a corner staked from a list with no elevations. */ noElevation?: boolean };
+  design?: { name: string; code: string; pos: Grid3; method?: 'ToThePoint'; /** The design has a position only: a corner staked from a list with no elevations. */ noElevation?: boolean; /** Staked by station and offset from a road's centerline, not to a point. */ road?: RoadStake };
   /** Stored without elevation worth using. */
   deleted?: boolean;
 }
@@ -1269,6 +1278,45 @@ function wgsXml(tag: string, g: Geo & { h: number }): string[] {
 }
 
 function stakeoutXml(design: NonNullable<RtkOptions['design']>, measured: Grid3): string[] {
+  if (design.road) {
+    const road = design.road;
+    const at = road.locate(measured);
+    return [
+      '<Stakeout>',
+      '    <RoadDesign>',
+      `        <Name>${esc(road.name)}</Name>`,
+      design.code ? `        <Code>${esc(design.code)}</Code>` : '        <Code/>',
+      '        <StakeoutMethod>StationAndOffset</StakeoutMethod>',
+      `        <Station>${num(road.station)}</Station>`,
+      '        <StationClass>CrossSection</StationClass>',
+      `        <Offset>${num(road.offset)}</Offset>`,
+      design.noElevation ? '        <Elevation/>' : `        <Elevation>${num(design.pos.z)}</Elevation>`,
+      '        <OriginalDesignElevation/>',
+      '        <HorizontalConstructionOffsetApplied>Horizontal</HorizontalConstructionOffsetApplied>',
+      '        <VerticalConstructionOffsetApplied>Vertically</VerticalConstructionOffsetApplied>',
+      '        <HorizontalConstructionOffsetCalculated>false</HorizontalConstructionOffsetCalculated>',
+      '        <HorizontalConstructionOffset>0</HorizontalConstructionOffset>',
+      '        <VerticalConstructionOffset>0</VerticalConstructionOffset>',
+      '        <StationConstructionOffset>0</StationConstructionOffset>',
+      '    </RoadDesign>',
+      '    <LinearDeltas>',
+      `        <DeltaStation>${num(road.station - at.station)}</DeltaStation>`,
+      `        <DeltaOffset>${num(road.offset - at.offset)}</DeltaOffset>`,
+      design.noElevation ? '        <DeltaElevation/>' : `        <DeltaElevation>${num(design.pos.z - measured.z)}</DeltaElevation>`,
+      '        <DeltaPerpendicularElevation/>',
+      '        <DeltaAlongLine/>',
+      '        <DeltaFromLine/>',
+      '        <GradeToLine/>',
+      '    </LinearDeltas>',
+      '',
+      '    <GridDeltas>',
+      `        <DeltaNorth>${num(design.pos.n - measured.n)}</DeltaNorth>`,
+      `        <DeltaEast>${num(design.pos.e - measured.e)}</DeltaEast>`,
+      design.noElevation ? '        <DeltaElevation/>' : `        <DeltaElevation>${num(design.pos.z - measured.z)}</DeltaElevation>`,
+      '    </GridDeltas>',
+      '</Stakeout>',
+    ];
+  }
   return [
     '<Stakeout>',
     '    <PointDesign>',
