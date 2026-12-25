@@ -427,6 +427,48 @@ describe('admin', () => {
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(200);
   });
 
+  it('puts a book in the showcase for anyone to see, when the admin says so', async () => {
+    const details = {
+      kind: 'Topographic survey',
+      state: 'California',
+      place: 'Santa Cruz County',
+      blurb: 'A made-up road job.',
+      about: 'Simulated field data.  Nobody made\nthis survey.\n\n\n The ground is real. ',
+      sources: ['USGS 3D Elevation Program'],
+      tour: ['Open a point'],
+      order: 2,
+    };
+    // An account's own book is not theirs to show off, and nothing else in the change is made either.
+    expect((await user.patch(`/books/${book}`, { name: 'Shown off', showcase: details })).status).toBe(403);
+    expect((await user.get(`/books/${book}`)).data.book).toMatchObject({ name: 'Rodman', showcase: null });
+    expect((await client().get('/showcase')).data.books).toEqual([]);
+    const shown = (await admin.post('/books', { name: 'Simulated road job' })).data.book.id;
+    expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, about: ' \n\n ' } })).status).toBe(400);
+    expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, tour: 'Open a point' } })).status).toBe(400);
+    const set = await admin.patch(`/books/${shown}`, { showcase: details, crewUploads: false });
+    expect(set.data.book.showcase).toMatchObject({ kind: 'Topographic survey', about: 'Simulated field data. Nobody made this survey.\n\nThe ground is real.' });
+    const list = (await client().get('/showcase')).data.books;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: shown, name: 'Simulated road job', crewUploads: false, files: 0, days: 0, showcase: { state: 'California', tour: ['Open a point'] } });
+    // The book's own page learns that its data is simulated, and so does whoever reads the page or a link to it.
+    expect((await client().get(`/books/${shown}`)).data.book.showcase.blurb).toBe('A made-up road job.');
+    const page = await (await worker.fetch(`${ORIGIN}/b/${shown}`)).text();
+    expect(page).toContain('<meta name="description" content="Simulated survey data');
+    expect(page).toContain('The field data in this book is simulated.');
+    // Behind a password nobody could open it from the showcase.
+    await admin.patch(`/books/${shown}`, { viewPassword: 'chainage' });
+    expect((await client().get('/showcase')).data.books).toEqual([]);
+    await admin.patch(`/books/${shown}`, { viewPassword: null, showcase: null });
+    expect((await client().get('/showcase')).data.books).toEqual([]);
+    expect((await admin.del(`/books/${shown}`)).status).toBe(200);
+    // Someone else's book can be shown too, and that is all the admin can change in it.
+    expect((await admin.patch(`/books/${book}`, { showcase: details, name: 'Taken over' })).status).toBe(404);
+    expect((await admin.patch(`/books/${book}`, { showcase: details })).data.book).toMatchObject({ name: 'Rodman', owner: false });
+    expect((await client().get('/showcase')).data.books.map((b: { id: string }) => b.id)).toEqual([book]);
+    expect((await admin.patch(`/books/${book}`, { showcase: null })).status).toBe(200);
+    expect((await client().get('/showcase')).data.books).toEqual([]);
+  });
+
   it('pauses signups', async () => {
     await admin.put('/admin/settings', { signupsPaused: true });
     expect((await client().get('/session')).data.signupsPaused).toBe(true);

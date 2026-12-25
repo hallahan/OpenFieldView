@@ -67,6 +67,7 @@ const PATHS: Record<string, ReactNode> = {
   ),
   sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  showcase: <path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />,
   folder: <path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z" />,
   upload: <path d="M4 14.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4.5M12 15V4M7.5 8.5 12 4l4.5 4.5" />,
   // A data collector: screen over a keypad.

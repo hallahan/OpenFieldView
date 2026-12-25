@@ -1045,9 +1045,39 @@ export function initFieldBook(host: FieldBookHost) {
     );
   }
 
+  /**
+   * A showcase field book says that its data is made up: a marked button in
+   * the bar, and a card with what the job is, what to try in it and the
+   * public data it was built on. The card opens by itself the first time a
+   * visitor opens the book, so nobody takes the survey for a real one.
+   */
+  function showSimulated() {
+    if (!view) return;
+    const { book } = view;
+    const showcase = book.showcase;
+    $('#simulated-open').hidden = !showcase;
+    if (!showcase) return;
+    const items = (list: string[]) => list.map((text) => `<li>${esc(text)}</li>`).join('');
+    $('#simulated-about').innerHTML = showcase.about
+      .split('\n\n')
+      .map((p) => `<p>${esc(p)}</p>`)
+      .join('');
+    // On a phone the bar has no room for the site's name beside the button.
+    document.body.classList.add('simulated-book');
+    $('#simulated-tour').innerHTML = items(showcase.tour);
+    $('#simulated-tour-head').hidden = $('#simulated-tour').hidden = !showcase.tour.length;
+    $('#simulated-sources').innerHTML = items(showcase.sources);
+    $('#simulated-sources-head').hidden = $('#simulated-sources').hidden = !showcase.sources.length;
+    const seen = `simulated-seen.${book.id}`;
+    if (book.owner || pref(seen) || !$('#simulated-pop').hidden) return;
+    setPref(seen, '1');
+    $('#simulated-open').click();
+  }
+
   function render() {
     if (!view) return;
     showName();
+    showSimulated();
     renderDays();
     // Offered at once; what changed is filled in when the files have been read.
     renderChanges();

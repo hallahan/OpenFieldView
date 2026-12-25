@@ -82,6 +82,19 @@ body.book-owner #book-name { cursor: text; }
 .top-btn[hidden] { display: none; }
 .top-btn:hover, .top-btn[aria-expanded='true'] { background: rgba(255, 251, 240, .55); }
 .top-btn.icon-only { width: 38px; padding: 0; }
+/* A showcase field book's data is made up: the one button in the bar that keeps its word at every width, in a color of its own. */
+#top-actions > #simulated-open { width: auto; padding: 0 10px; background: #fde68a; border-color: #b45309; color: #4a2c05; }
+#top-actions > #simulated-open:hover, #top-actions > #simulated-open[aria-expanded='true'] { background: #fcd34d; }
+#simulated-open b { font-weight: 700; }
+#simulated-open i { font-style: normal; }
+#simulated-pop { width: min(440px, calc(100vw - 20px)); }
+#simulated-pop h3 { margin: 4px 0 0; font: 700 13px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+#simulated-pop ol, #simulated-pop ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+#simulated-pop ul { font: 14px/1.4 var(--font-sans); }
+.sim-warn { padding: 9px 11px; border-radius: 8px; background: #fef3c7; border: 1px solid #f0c36d; color: #5b3a06; font: 14.5px/1.4 var(--font-sans); }
+#simulated-about { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 1099px) { #simulated-open i { display: none; } }
+@media (max-width: 760px) { body.simulated-book #brand .brand-name { display: none; } }
 /* Cards the top bar's buttons open, under it at the right. */
 .pop {
   position: absolute; top: calc(100% + 6px); right: 10px; z-index: 8; width: min(380px, calc(100vw - 20px));

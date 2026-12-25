@@ -170,6 +170,13 @@ export const MIGRATIONS: string[][] = [
     // signed in or not; 0, only its owner.
     `ALTER TABLE books ADD COLUMN crew_uploads INTEGER NOT NULL DEFAULT 1`,
   ],
+  [
+    // What the showcase page says about a book, as JSON (worker/index.ts,
+    // showcaseOf): only an administrator can set it. Null for every other
+    // book. A book that has it is listed on the showcase page for anyone, and
+    // its own page says that its data is simulated.
+    `ALTER TABLE books ADD COLUMN showcase TEXT`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

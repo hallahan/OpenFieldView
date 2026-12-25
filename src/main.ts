@@ -2469,6 +2469,7 @@ const POPS: [string, string][] = [
   ['#plan-open', '#plan-pop'],
   ['#book-share', '#book-share-panel'],
   ['#book-settings-btn', '#book-settings'],
+  ['#simulated-open', '#simulated-pop'],
   ['#help-open', '#help-pop'],
   ['#you-open', '#you-pop'],
   ['#basemap-open', '#basemap-panel'],
