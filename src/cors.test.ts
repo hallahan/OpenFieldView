@@ -124,6 +124,29 @@ describe('a log placed from CORS stations', () => {
     const facts = doc.points[0].features[0].attributes;
     expect(facts.Position).toBe('Measured from station TSTA, at its coordinates in control.vce');
     expect(facts['Coordinates are for']).toBe('the epoch of control.vce');
+    // Also for a station whose file came from NOAA.
+    const [one] = await solveLogs([rover], undefined, undefined, source);
+    const far = parseJxl(await logJob([one], { jobName: 'x', others: [{ name: 'control.vce', doc: control }] }), {});
+    expect(far.points[0].features[0].attributes.Position).toBe('Measured from CORS station TSTA, at its coordinates in control.vce');
+    expect(Math.hypot((far.points[0].coords.lat! - doc.points[0].coords.lat!) * 111_000, (far.points[0].coords.lon! - doc.points[0].coords.lon!) * 87_000)).toBeLessThan(0.02);
+    expect(Math.abs(far.points[0].coords.height! - doc.points[0].coords.height!)).toBeLessThan(0.08);
+  });
+
+  it("is moved to the field book's coordinates by a station that has both", async () => {
+    // The book has a station's file of another day, and coordinates 0.3 m from NOAA's for it.
+    const { source } = await pretend({ TSTA: NEAR });
+    const [one, base] = await solveLogs([rover, file('tstc1240.26o', text(toRinex(day(NEXT, 'TSTC', 8), 3, antenna(NEXT, 0))))], undefined, undefined, source);
+    one.ties = one.ties.filter((x) => x.cors);
+    expect(base.cors).toBeUndefined();
+    const control = parseJxl(logsToJxl([base], { jobName: 'x' }), {});
+    const at = wgs84ToNad83(NEXT.lat + 0.3 / 111_000, NEXT.lon, NEXT.height, 2026.34);
+    Object.assign(control.points[0].coords, { lat: at.lat, lon: at.lon, height: at.height });
+    const doc = parseJxl(await logJob([one, base], { jobName: 'x', others: [{ name: 'control.vce', doc: control }] }), {});
+    expect(doc.points[0].features[0].attributes.Position).toMatch(/^Measured from CORS station TSTA, and moved [\d.]+ ft \(0\.3 m\) to agree with station TSTC in control\.vce$/);
+    const want = wgs84ToNad83(MARK.lat + 0.3 / 111_000, MARK.lon, MARK.height, 2026.34);
+    const c = doc.points[0].coords;
+    expect(Math.hypot((c.lat! - want.lat) * 111_000, (c.lon! - want.lon) * 87_000)).toBeLessThan(0.04);
+    expect(Math.abs(c.height! - want.height)).toBeLessThan(0.15);
   });
 
   it('is placed without them where NOAA can\'t be reached, and asked about again later', async () => {

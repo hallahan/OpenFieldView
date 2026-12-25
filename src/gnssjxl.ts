@@ -81,14 +81,18 @@ const above = (s: SolvedLog) => (s.facts!.antennaHeight ?? 0) + (s.facts!.phaseC
 /** A station's antenna by the field book's coordinates for its mark, if they are for this station: its own data says so too. */
 function knownAntenna(s: SolvedLog, known: KnownMarks): { at: Ecef; mark: KnownMark; name: string; file: string } | undefined {
   if (!s.alone || s.facts!.antennaHeight === undefined) return undefined;
-  const own = toGeodetic(...s.alone.at);
-  for (const [{ file, marks }, name] of known.flatMap((f) => stationNames(s).map((n) => [f, n] as const))) {
+  return antennaBy(known, stationNames(s), s.alone.at, above(s), epochOf(s));
+}
+
+/** The antenna at `near`, `up` above its mark, by the coordinates of a mark of one of these names. */
+function antennaBy(known: KnownMarks, names: string[], near: Ecef, up: number, epoch: number): { at: Ecef; mark: KnownMark; name: string; file: string } | undefined {
+  const own = toGeodetic(...near);
+  for (const [{ file, marks }, name] of known.flatMap((f) => names.map((n) => [f, n] as const))) {
     const mark = marks.get(name);
     if (!mark) continue;
-    const g = mark.nad83 ? nad83ToWgs84(mark.lat, mark.lon, mark.height ?? 0, epochOf(s)) : { lat: mark.lat, lon: mark.lon, height: mark.height ?? 0 };
-    const height = mark.height === undefined ? own.height : g.height + above(s);
-    const at = toEcef(g.lat, g.lon, height);
-    if (Math.hypot(...minus(at, s.alone.at)) < 1.5) return { at, mark, name, file };
+    const g = mark.nad83 ? nad83ToWgs84(mark.lat, mark.lon, mark.height ?? 0, epoch) : { lat: mark.lat, lon: mark.lon, height: mark.height ?? 0 };
+    const at = toEcef(g.lat, g.lon, mark.height === undefined ? own.height : g.height + up);
+    if (Math.hypot(...minus(at, near)) < 1.5) return { at, mark, name, file };
   }
   return undefined;
 }
@@ -102,6 +106,26 @@ const NOAA: Expected = { across: 0.02, height: 0.08 };
  */
 const HOME = 0.1;
 
+/** The antenna by NOAA's coordinates for it, or for the station it was measured from. */
+const byNoaa = (s: SolvedLog): Ecef | undefined => (s.cors ? raised(s.cors.at, above(s)) : s.ties.find((t) => t.cors && t.position.fixed)?.position.at);
+
+/**
+ * From NOAA's coordinates to the field book's, by the nearest station that
+ * has both. They are for different dates, and between those the ground moved:
+ * by about as much for a log nearby as for the station.
+ */
+function toHome(from: Ecef, all: SolvedLog[], known: KnownMarks): { by: Ecef; name: string; file: string } | undefined {
+  const both = all.flatMap((b) => {
+    const noaa = isStation(b) ? byNoaa(b) : undefined;
+    const mark = noaa && knownAntenna(b, known);
+    if (!mark) return [];
+    const g = toGeodetic(...noaa);
+    const flat = mark.mark.height === undefined ? toEcef(g.lat, g.lon, toGeodetic(...mark.at).height) : noaa;
+    return [{ by: minus(mark.at, flat), name: mark.name, file: mark.file, m: Math.hypot(...minus(noaa, from)) }];
+  });
+  return both.filter((b) => b.m < 80_000).sort((a, b) => a.m - b.m)[0];
+}
+
 /** Where the log's antenna was, by the surest way there is. */
 export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = []): Placed | undefined {
   const own = isStation(s) && knownAntenna(s, known);
@@ -111,6 +135,10 @@ export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = [])
   const far = (t: TieTo) => `${t.km.toFixed(t.km < 10 ? 1 : 0)} km away`;
   for (const t of s.ties) {
     if (t.cors) {
+      const listed = antennaBy(known, [t.cors.id], t.cors.at, CHOKE_RING, epochOf(s));
+      if (listed) ways.push({ at: [listed.at[0] + t.vector[0], listed.at[1] + t.vector[1], listed.at[2] + t.vector[2]], expected: both(tieError(t), { across: 0, height: listed.mark.height === undefined ? 0.3 : 0.08 }), how: `measured from CORS station ${t.cors.id}, at its coordinates in ${listed.file}`, station: `${t.cors.id}, ${far(t)} (${t.base}, from NOAA)`, by: listed.file, home: true });
+      const home = !listed && known.length ? toHome(t.position.at, all, known) : undefined;
+      if (home) ways.push({ at: [t.position.at[0] + home.by[0], t.position.at[1] + home.by[1], t.position.at[2] + home.by[2]], expected: both(tieError(t), { across: 0.03, height: 0.08 }), how: `measured from CORS station ${t.cors.id}, and moved ${length(Math.hypot(...home.by))} to agree with station ${home.name} in ${home.file}`, station: `${t.cors.id}, ${far(t)} (${t.base}, from NOAA)`, by: home.file, home: true });
       ways.push({ at: t.position.at, expected: both(tieError(t), NOAA), how: `measured from CORS station ${t.cors.id}, at NOAA's coordinates`, station: `${t.cors.id}, ${far(t)} (${t.base}, from NOAA)` });
       continue;
     }
@@ -339,7 +367,8 @@ const GEOID = 'g18us';
 
 /** The logs as one job, with elevations by the geoid model and the stations' coordinates from the files beside them. */
 export async function logJob(logs: SolvedLog[], { geoid: find, others = [], ...o }: LogJobOptions): Promise<string> {
-  const names = new Set((o.all ?? logs).filter(isStation).flatMap(stationNames));
+  const all = o.all ?? logs;
+  const names = new Set([...all.filter(isStation).flatMap(stationNames), ...all.flatMap((s) => s.ties.flatMap((t) => (t.cors ? [t.cors.id] : [])))]);
   const geoid = await find?.(GEOID).catch(() => undefined);
   return withTiles(geoid, (g) => logsToJxl(logs, { ...o, geoid: g, known: names.size ? knownMarks(names, others, g) : undefined }));
 }

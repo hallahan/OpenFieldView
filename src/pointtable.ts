@@ -42,7 +42,7 @@ export interface PointTable {
  */
 export const READER = 2;
 /** The same for GNSS logs, whose positions get better on their own. */
-export const LOG_READER = 3;
+export const LOG_READER = 4;
 
 /** What went wrong, in words an assistant can act on. */
 export class ToolError extends Error {}

@@ -164,6 +164,9 @@ so. Published lists are for another date: 2010.00 or, for much of California's
 control, 2017.50. Near the coast of California the difference grows by about
 0.03 m a year. That is why the coordinates in the field
 book's own files come first: a log measured from those agrees with the job.
+Where one of its stations has a daily file among the logs and coordinates in
+another file, a log measured from the CORS Network is moved by the difference
+between those and NOAA's, and agrees with the job too.
 
 **Slips.** Receivers flag many more slips than there are. Breaking the phase
 at each one made a two-receiver solution no better than one log alone, so a
@@ -194,6 +197,9 @@ epochs (and a plane for the geoid in height):
 | --- | --- | --- | --- | --- | --- |
 | counts settled | 20 | 0.004 m | 0.012 m | 0.01 m | 0.04 m |
 | counts left free | 6 | 0.02 m | 0.16 m | 0.02 m | 0.07 m |
+
+With coordinates for the station from the control's own list, no shift is left
+to take out: 28 logs were 0.006 m off across as a rule, and 0.05 m at worst.
 
 The compact reader was checked against NOAA's plain files of the same day:
 2,880 epochs from each of three stations, all readings the same.
