@@ -243,6 +243,8 @@ const csv = (cells: (string | number)[]) => cells.map((c) => (/[",\r\n]/.test(St
 export function codeTable(lib: LibrarySrc = OPEN_FEATURE_LIBRARY, s: CadStandards = cadStandards(lib)): string {
   const layers = new Map(lib.layers.map((l) => [l.name, l]));
   const linetypes = new Map(s.linetypes.map((l) => [l.style, l]));
+  // The color the template's layer has, which is the library's unless that is too light for paper.
+  const colors = new Map(s.layers.map((l) => [l.name, l.rgb.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()]));
   const rows = [csv(['Code', 'Name', 'Kind', 'Category', 'Layer', 'Color', 'Linetype', 'Linetype scale', 'Block', 'Symbol size (in)', 'Surface'])];
   for (const f of lib.features) {
     const layer = layers.get(f.layer);
@@ -254,7 +256,7 @@ export function codeTable(lib: LibrarySrc = OPEN_FEATURE_LIBRARY, s: CadStandard
         f.kind,
         layer?.category ?? '',
         f.layer,
-        layer?.color ?? '',
+        colors.get(f.layer) ?? '',
         f.kind === 'point' ? '' : (lt?.name ?? 'Continuous'),
         f.kind === 'point' ? '' : round(lt ? f.scale / lt.scale : 1),
         f.kind === 'point' ? blockName(f.style) : '',

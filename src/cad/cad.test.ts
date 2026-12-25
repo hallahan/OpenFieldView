@@ -101,8 +101,9 @@ describe("the library's CAD standards", () => {
     const rows = codeTable().trim().split('\r\n');
     expect(rows).toHaveLength(LIB.features.length + 1);
     expect(rows[0]).toBe('Code,Name,Kind,Category,Layer,Color,Linetype,Linetype scale,Block,Symbol size (in),Surface');
-    expect(rows).toContain('AC,Asphalt edge,line,Roadway,Asphalt,B0BEC5,Continuous,1,,,Ground');
-    expect(rows).toContain('FNC,Fence,line,Site,Fences and Gates,C0A16B,OFL_FENCE,1,,,None');
+    // The color is the template layer's: the library's B0BEC5 and C0A16B, darkened to read on white paper.
+    expect(rows).toContain('AC,Asphalt edge,line,Roadway,Asphalt,909BA1,Continuous,1,,,Ground');
+    expect(rows).toContain('FNC,Fence,line,Site,Fences and Gates,B39664,OFL_FENCE,1,,,None');
     // Every row names a linetype or a block the template has.
     const known = new Set(['Continuous', ...standards.linetypes.map((l) => l.name), ...standards.blocks.map((b) => b.name)]);
     for (const f of LIB.features) expect(known.has(f.kind === 'point' ? blockName(f.style) : LIB.lineStyles.find((s) => s.name === f.style)!.name === 'Solid' ? 'Continuous' : linetypeName(f.style)), f.code).toBe(true);
