@@ -174,6 +174,8 @@ body:not(.loaded) :is(#fxl-row, #labels-row) { display: none; }
 #status { padding: 8px 10px; background: var(--panel); border-radius: 6px; }
 #status.error { background: #ffe3e3; color: #b42318; }
 .check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+#book-crew .check { align-items: center; }
+#book-crew .check input { margin: 0; }
 .check input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
 #projection { background: var(--panel); padding: 10px; border-radius: 6px; }
 #projection p { margin: 0 0 8px; }

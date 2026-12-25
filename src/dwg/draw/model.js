@@ -53,7 +53,7 @@ const chords = (sweep, r, least) => {
   return Math.min(MAX_CHORDS, Math.max(least, Math.ceil(Math.abs(sweep) / step)));
 };
 
-function arcPts(cx, cy, r, sa, ea, ccw = true) {
+export function arcPts(cx, cy, r, sa, ea, ccw = true) {
   if (!ccw) [sa, ea] = [ea, sa];
   while (ea <= sa) ea += 2 * Math.PI;
   if (ea - sa > 2 * Math.PI + 1e-9) ea = sa + 2 * Math.PI;
@@ -76,7 +76,7 @@ function bulgePts(a, b, bulge) {
   out[out.length - 1] = b;
   return out;
 }
-function ellPts(c, maj, ratio, sa, ea) {
+export function ellPts(c, maj, ratio, sa, ea) {
   const ang = Math.atan2(maj.y, maj.x), a = Math.hypot(maj.x, maj.y), b = a * ratio;
   while (ea <= sa) ea += 2 * Math.PI;
   const n = chords(ea - sa, a, 8);
@@ -87,7 +87,7 @@ function ellPts(c, maj, ratio, sa, ea) {
   }
   return out;
 }
-function deBoor(deg, knots, ctrl, weights, n = 64) {
+export function deBoor(deg, knots, ctrl, weights, n = 64) {
   const out = [];
   const lo = knots[deg], hi = knots[knots.length - deg - 1];
   const segs = Math.max(n, ctrl.length * 8);
@@ -190,7 +190,8 @@ export function plainText(s) {
  *              | { k: 'text', at: [x, y], height, rotation, text, h, v }
  *              | { k: 'point', at: [x, y] }],
  *     stats:  { drawn: { TYPE: n }, skipped: { TYPE: n }, hiddenLayer: n } }
- * Every prim also has color ('#rrggbb'), fg (true for color 7), layer (a name) and src (the entity type).
+ * Every prim also has color ('#rrggbb'), fg (true for color 7), layer (a name) and src (the entity type),
+ * and props, what a .dxf says about the entity beyond its shape: { label: value }.
  * lw is in hundredths of a millimeter. A text's h and v say where its `at` sits on it: 'left', 'center'
  * or 'right', and 'bottom', 'middle' or 'top'; rotation is in radians, counterclockwise from east.
  * `drawing` is the bytes of a file, an opened drawing, or what loadDrawing() returned.
@@ -198,6 +199,8 @@ export function plainText(s) {
 export function modelSpace(drawing, opts = {}) {
   const Dw = drawing && drawing.layerOrder ? drawing : loadDrawing(drawing);
   const { dwg, ver, layers, ltypes, blocks, byName, layerOrder, ltypeOrder } = Dw;
+  // A .dxf comes with its entities already in the shapes decode.js gives (src/dxf.ts).
+  const decode = Dw.decode ?? ((o) => D.decodeEntity(o, ver));
   const stats = { drawn: {}, skipped: {}, hiddenLayer: 0 };
   const bump = (k, t) => { stats[k][t] = (stats[k][t] || 0) + 1; };
 
@@ -228,7 +231,7 @@ export function modelSpace(drawing, opts = {}) {
     return { layer: effLy, color, lw, lt };
   }
   const dashed = (lt) => { const t = lt && ltypes.get(lt); return !!t && t.dashes.some((d) => d.len < 0); };
-  const common = (P) => ({ ...paint(P.color), layer: P.layer.name, src: cur?.type });
+  const common = (P) => ({ ...paint(P.color), layer: P.layer.name, src: cur?.type, ...(cur?.props ? { props: cur.props } : {}) });
 
   function emitPath(subpaths, closed, P, ctx, fill = false, pattern = false) {
     const d = subpaths.map((pts) => pts.map((p) => ap(ctx.m, p))).filter((s) => s.length >= (fill ? 3 : 2));
@@ -250,7 +253,7 @@ export function modelSpace(drawing, opts = {}) {
     const P = resolve(o, ctx);
     if (!P) { stats.hiddenLayer++; return; }
     let e = null;
-    try { e = D.decodeEntity(o, ver); } catch { bump('skipped', o.type + ':decode'); return; }
+    try { e = decode(o); } catch { bump('skipped', o.type + ':decode'); return; }
     if (!e) {
       let prims = null;
       try { prims = proxyPrims(o); } catch { /* an unreadable display cache: skipped below */ }
@@ -273,7 +276,7 @@ export function modelSpace(drawing, opts = {}) {
         break;
       }
       case 'poly2d': case 'poly3d': {
-        const vs = e.verts.map((h) => { try { return D.decodeEntity(dwg.objects.get(h), ver); } catch { return null; } }).filter(Boolean);
+        const vs = e.verts.map((h) => { try { return decode(dwg.objects.get(h)); } catch { return null; } }).filter(Boolean);
         if (!vs.length) break;
         const pts = [vs[0].p];
         for (let i = 0; i < vs.length - (e.closed ? 0 : 1); i++) pts.push(...bulgePts(vs[i].p, vs[(i + 1) % vs.length].p, vs[i].bulge));

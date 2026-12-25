@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FxlParseError, jobLibraryName, lookupControl, lookupFeature, parseColor, parseFxl } from './fxl';
+import { FxlParseError, jobLibraryName, lookupControl, lookupFeature, parseColor, parseFxl, type Stroke } from './fxl';
 import { dashArray, patternUnit } from './linestyle';
 
 const text = readFileSync(resolve(__dirname, 'fixtures/library.fxl'), 'utf8');
@@ -95,6 +95,26 @@ describe('line styles', () => {
     const fence = lib.lineStyles.get('Fence')!;
     expect(fence.base).toBe('solid');
     expect(fence.decorations.map((d) => d.kind)).toEqual(['line', 'text']);
+  });
+
+  it('reads the arcs of a line style as azimuths, and those of a symbol from the x axis', () => {
+    // A row of scallops, like a vegetation line: half a circle up from the line, then half a circle down.
+    const arc = (x: number, start: number, delta: number) =>
+      `<Arc Color="Empty"><Location X="${x}" Y="0" /><Radius>1</Radius><StartAngle>${start}</StartAngle><DeltaAngle>${delta}</DeltaAngle></Arc>`;
+    const arcs = arc(1, 270, 180) + arc(3, 270, -180);
+    const pattern = `<LineStyleDefinition Name="Scallops"><Pattern TotalLength="4" EndLength="0">${arcs}</Pattern></LineStyleDefinition>`;
+    const symbol = `<SymbolDefinition Name="Cup"><Component Number="1">${arc(0, 180, 180)}</Component></SymbolDefinition>`;
+    const styled = parseFxl(text.replace('<LineStyleDefinition ', `${pattern}<LineStyleDefinition `).replace('<SymbolDefinition ', `${symbol}<SymbolDefinition `));
+    const at = (s: Stroke, part: number) => {
+      if (s.kind !== 'arc') throw new Error('not an arc');
+      const a = ((s.start + s.delta * part) * Math.PI) / 180;
+      return [s.x + s.radius * Math.cos(a), s.y + s.radius * Math.sin(a)].map((v) => Math.round(v * 1e6) / 1e6 + 0);
+    };
+    const [up, down] = styled.lineStyles.get('Scallops')!.decorations;
+    expect([at(up, 0), at(up, 0.5), at(up, 1)]).toEqual([[0, 0], [1, 1], [2, 0]]);
+    expect([at(down, 0), at(down, 0.5), at(down, 1)]).toEqual([[2, 0], [3, -1], [4, 0]]);
+    const [cup] = styled.symbols.get('Cup')!.strokes;
+    expect([at(cup, 0), at(cup, 0.5), at(cup, 1)]).toEqual([[-1, 0], [0, -1], [1, 0]]);
   });
 
   it('scales patterns to a whole number of pixels per repeat', () => {

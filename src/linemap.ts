@@ -90,7 +90,7 @@ export function initLineMap(map: maplibregl.Map) {
         id: 'lines-deco',
         type: 'line',
         source: 'lines',
-        layout: { visibility, 'line-join': 'round' },
+        layout: { visibility, 'line-join': 'bevel' },
         filter: ['has', 'deco'],
         paint: { 'line-pattern': ['get', 'deco'], 'line-width': ['get', 'decoH'] },
       },
@@ -116,6 +116,7 @@ export function initLineMap(map: maplibregl.Map) {
         type: 'symbol',
         source: 'lines',
         minzoom: 19,
+        filter: ['!', ['has', 'twin']],
         layout: {
           visibility,
           'symbol-placement': 'line',
@@ -125,7 +126,7 @@ export function initLineMap(map: maplibregl.Map) {
           'text-offset': [0, -0.9],
           'symbol-spacing': 220,
         },
-        paint: { 'text-color': ['get', 'color'], 'text-halo-color': halo(), 'text-halo-width': 1.5 },
+        paint: { 'text-color': ['get', 'color'], 'text-halo-color': ['get', 'halo'], 'text-halo-width': 1.5 },
       },
     ];
     for (const layer of layers) map.addLayer(layer, before && map.getLayer(before) ? before : undefined);
@@ -138,7 +139,7 @@ export function initLineMap(map: maplibregl.Map) {
   }
 
   function arrowFilter(): maplibregl.FilterSpecification {
-    return allArrows ? ['has', 'fid'] : ['==', ['get', 'fid'], selected];
+    return allArrows ? ['all', ['has', 'fid'], ['!', ['has', 'twin']]] : ['==', ['get', 'fid'], selected];
   }
 
   /** A per-style dash array, chosen by each line's dashKey. */
@@ -160,6 +161,12 @@ export function initLineMap(map: maplibregl.Map) {
         const p: LineProps & Record<string, unknown> = { ...f.properties };
         const color = visibleColor(p.color ?? colorOf(p.code), basemap);
         p.color = color;
+        p.halo = labelHalo(color, basemap);
+        // Another file's copy of this line is the one drawn. This one is here to be picked from the list.
+        if (p.twin !== undefined) {
+          delete p.fill;
+          return { ...f, properties: p };
+        }
         if (p.fill) p.fill = visibleColor(p.fill, basemap);
         const style = p.lineStyle ? lib?.lineStyles.get(p.lineStyle) : undefined;
         const dash = dashArray(style, p.scale);
@@ -210,7 +217,7 @@ export function initLineMap(map: maplibregl.Map) {
   }
 
   function halo() {
-    return basemap === 'satellite' ? 'rgba(0,0,0,0.65)' : 'rgba(255,255,255,0.9)';
+    return basemap === 'satellite' ? DARK_HALO : LIGHT_HALO;
   }
 
   return {
@@ -225,6 +232,22 @@ export function initLineMap(map: maplibregl.Map) {
   };
 }
 
+const DARK_HALO = 'rgba(0,0,0,0.65)';
+const LIGHT_HALO = 'rgba(255,255,255,0.9)';
+
+/** How light a color looks, 0 to 1; undefined for one that isn't #rrggbb. */
+function luminanceOf(css: string): number | undefined {
+  const m = css.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return undefined;
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16));
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/** What outlines a line's label: dark on imagery, but light around a dark color such as the green of vegetation, which a dark outline swallows. */
+export function labelHalo(color: string, basemap: Basemap): string {
+  return basemap === 'satellite' && (luminanceOf(color) ?? 1) >= 0.35 ? DARK_HALO : LIGHT_HALO;
+}
+
 /**
  * Library colors come from CAD, where linework is drawn on black: white,
  * lime and aqua are common. On the light street map, white becomes near
@@ -236,7 +259,6 @@ export function visibleColor(css: string, basemap: Basemap): string {
   if (!m) return css;
   const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16));
   if (Math.min(r, g, b) > 200) return '#2b2b2b';
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  if (luminance < 0.5) return css;
+  if (luminanceOf(css)! < 0.5) return css;
   return `#${[r, g, b].map((v) => Math.round(v * 0.62).toString(16).padStart(2, '0')).join('')}`;
 }

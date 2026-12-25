@@ -8,11 +8,28 @@ const KINDS: Record<string, Kind> = {
   job: 'survey',
   rw5: 'survey',
   vce: 'survey',
+  'vce~': 'survey',
+  vcl: 'survey',
+  asc: 'survey',
+  ds: 'survey',
   csv: 'survey',
+  txt: 'survey',
+  xls: 'survey',
+  xlsx: 'survey',
+  t04: 'survey',
+  rnx: 'survey',
+  obs: 'survey',
   kml: 'overlay',
   kmz: 'overlay',
+  geojson: 'overlay',
   dwg: 'drawing',
   dxf: 'drawing',
+  dgn: 'drawing',
+  shp: 'drawing',
+  rxl: 'drawing',
+  // Which of these are drawings is only known from the inside. One that isn't is kept all the same.
+  xml: 'drawing',
+  zip: 'drawing',
   fxl: 'library',
   ggf: 'geoid',
   jpg: 'photo',
@@ -24,6 +41,10 @@ const KINDS: Record<string, Kind> = {
 };
 
 export function kindOf(name: string): Kind {
+  // A RINEX log is named for its year (.26o); one of orbits (..._MN.rnx) goes with a log and isn't one.
+  // Archives pack them (.26o.gz) or hand out the compact form (.26d, .crx).
+  if (/_[a-z]n\.rnx(\.gz)?$/i.test(name)) return 'other';
+  if (/\.(\d\d[od]|crx|(\d\d[od]|crx|rnx|obs)\.gz)$/i.test(name)) return 'survey';
   return KINDS[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'other';
 }
 
@@ -33,7 +54,7 @@ export interface Existing {
   name: string;
   kind: Kind;
   sha256: string;
-  /** Hashes of the file's points, as made by the app (src/signature.ts). */
+  /** Hashes of the points the file measured, as made by the app (signatureOf in src/open.ts). */
   signature?: number[];
 }
 
@@ -63,11 +84,14 @@ export const SAME_JOB = 0.6;
 const MIN_POINTS = 3;
 
 /**
- * A list of points (.csv) is matched by name alone. It can hold the very
- * points of a job in the book, or the control that a longer list starts with,
- * and still be a file of its own.
+ * A list of points (.csv, .xlsx) and an office project (.vce) are matched by name
+ * alone. A list can hold the very points of a job in the book, or the control
+ * that a longer list starts with, and still be a file of its own. A project
+ * holds the points of every job imported into it, and two projects can import
+ * the same job. Taken for the job saved again, it would hide the crew's file.
+ * A GNSS log is one point.
  */
-const pointsList = (name: string) => /\.csv$/i.test(name);
+export const byNameOnly = (name: string) => /\.(csv|txt|xlsx?|ds|asc|vcl|vce~?|t04|(rnx|obs|crx|\d\d[od])(\.gz)?)$/i.test(name);
 
 export function decide(existing: Existing[], file: Incoming): Decision {
   const same = existing.find((e) => e.sha256 === file.sha256);
@@ -75,11 +99,11 @@ export function decide(existing: Existing[], file: Incoming): Decision {
   const named = existing.find((e) => e.name.toLowerCase() === file.name.toLowerCase());
   if (named) return { action: 'version', logicalId: named.logicalId, reason: 'name', of: named.name };
   const sig = file.signature;
-  if (kindOf(file.name) === 'survey' && !pointsList(file.name) && sig && sig.length >= MIN_POINTS) {
+  if (kindOf(file.name) === 'survey' && !byNameOnly(file.name) && sig && sig.length >= MIN_POINTS) {
     let best: Existing | undefined;
     let bestShare = 0;
     for (const e of existing) {
-      if (e.kind !== 'survey' || pointsList(e.name) || !e.signature || e.signature.length < MIN_POINTS) continue;
+      if (e.kind !== 'survey' || byNameOnly(e.name) || !e.signature || e.signature.length < MIN_POINTS) continue;
       const share = overlap(e.signature, sig);
       if (share > bestShare) [best, bestShare] = [e, share];
     }

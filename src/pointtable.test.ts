@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeCounts, decodePoints, diffRows, encodePoints, findRow, gridLegs, hasCodeWord, queryRows, ToolError, type PointRow, type PointTable } from './pointtable';
+import { codeCounts, decodePoints, diffRows, encodePoints, findRow, gridLegs, hasCodeWord, queryRows, READER, ToolError, type PointRow, type PointTable } from './pointtable';
 
 const rows = (): PointRow[] => [
   { name: 'CP1', code: 'CP', north: 5000, east: 5000, elevation: 100, lat: 38, lon: -121, type: 'Keyed in' },
@@ -23,6 +23,12 @@ describe('a table of points as a file', () => {
   it('keeps a name or code with a tab or a line break in it to one cell', () => {
     const back = decodePoints(encodePoints({ unit: 'm', rows: [{ name: 'A\tB', code: 'fence\nold', type: 'GNSS' }] }));
     expect(back.rows).toEqual([{ name: 'A B', code: 'fence old', type: 'GNSS' }]);
+  });
+
+  it('says which reader made it, in its first line, and nothing where an older app did', () => {
+    const text = encodePoints({ ...table(), reader: READER });
+    expect(decodePoints(text.split('\n')[0])).toMatchObject({ unit: 'sft', reader: READER, rows: [] });
+    expect(decodePoints(encodePoints(table())).reader).toBeUndefined();
   });
 
   it('refuses text that is something else', () => {

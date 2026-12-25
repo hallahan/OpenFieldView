@@ -151,11 +151,15 @@
             <div class="row"><input id="book-rename" maxlength="120" required /><button>Rename</button></div>
           </form>
           <form id="book-password-form">
-            <label for="book-password">Password to view</label>
+            <label for="book-password">Password to open</label>
             <p id="book-password-state" class="muted"></p>
             <div class="row"><input id="book-password" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Something simple to tell the crew" /><button>Set</button></div>
             <button type="button" id="book-password-remove" class="link" hidden>Remove the password</button>
           </form>
+          <div id="book-crew">
+            <label class="check"><input id="book-crew-uploads" type="checkbox" /><span>Others can add files</span></label>
+            <p class="muted">On, anyone who can open this field book can upload to it, without signing in. Off, only you can. Deleting files and changing the book stay yours either way.</p>
+          </div>
           <form id="book-crs-form">
             <label for="book-crs">Coordinate system</label>
             <p class="muted">For files that don't say their own, such as Carlson RW5 and points CSVs. Job files that carry a coordinate system keep using theirs.</p>
@@ -232,6 +236,7 @@
               <summary>Photos</summary>
               <div id="book-photo-grid"></div>
             </details>
+            <p id="book-add-off" class="muted" hidden>Only the owner can add files to this field book. If it's yours, <a>sign in</a>.</p>
             <div id="book-add" hidden>
               <div class="book-add-buttons">
                 <button id="book-add-again" class="primary" hidden></button>
@@ -252,7 +257,7 @@
               <!-- No accept filter: Android pickers gray out unknown extensions like .job, .jxl and .rw5. -->
               <input id="file-input" type="file" multiple hidden />
               <strong>Open files</strong>
-              <span class="drop-hint">A job (.job, .jxl, .vce, .rw5), points (.csv), a drawing (.dwg) or a map layer (.kml, .kmz), or drop them anywhere on the page</span>
+              <span class="drop-hint">A job (.job, .jxl, .vce, .rw5), points (.csv, .xlsx), a drawing (.dwg, .dxf, .dgn), an alignment (.xml, .rxl) or a map layer (.shp, .kml, .geojson), or drop them anywhere on the page</span>
             </label>
             <div class="samples">
               <button id="sample-btn" class="link">Look around with a sample job</button>
@@ -493,7 +498,7 @@
             <a href="/">OpenFieldView</a>
           </form>
         </div>
-        <div id="drop-overlay" hidden>Drop a .job, .jxl, .vce or .rw5 job, a .csv of points, a .dwg drawing, a .kml or .kmz map layer, an .fxl feature library or a .ggf geoid model</div>
+        <div id="drop-overlay" hidden>Drop a job (.job, .jxl, .vce, .rw5), points (.csv, .xlsx), a drawing (.dwg, .dxf, .dgn), an alignment (.xml, .rxl), a map layer (.shp, .kml, .geojson), an .fxl feature library or a .ggf geoid model</div>
       </main>
 
       <!-- The open job's points and lines, and the detail of the one picked. -->

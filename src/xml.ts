@@ -14,7 +14,8 @@ export function flatten(el: Element): Attrs {
 }
 
 function walk(el: Element, prefix: string, out: Attrs) {
-  const kids = Array.from(el.children);
+  const kids: Element[] = [];
+  for (let k = el.firstElementChild; k; k = k.nextElementSibling) kids.push(k);
   const totals = new Map<string, number>();
   for (const k of kids) totals.set(k.tagName, (totals.get(k.tagName) ?? 0) + 1);
   const seen = new Map<string, number>();
@@ -23,25 +24,30 @@ function walk(el: Element, prefix: string, out: Attrs) {
     seen.set(k.tagName, n + 1);
     const key = prefix + k.tagName + (totals.get(k.tagName)! > 1 ? `[${n + 1}]` : '');
     for (const [a, v] of attrEntries(k)) out[`${key}@${a}`] = v;
-    if (k.children.length) walk(k, key + '.', out);
+    if (k.firstElementChild) walk(k, key + '.', out);
     else {
       const t = k.textContent?.trim() ?? '';
-      if (t || !k.attributes.length) out[key] = t;
+      if (t || !k.hasAttributes()) out[key] = t;
     }
   }
 }
 
 export function attrEntries(el: Element): [string, string][] {
+  if (!el.hasAttributes()) return [];
   return Array.from(el.attributes).map((a) => [a.name, a.value]);
 }
 
+// From one element to the next, not through el.children: a job has millions of
+// these lookups, and a list made for each took most of the time to open one.
 export function child(el: Element, tag: string): Element | undefined {
-  for (const c of Array.from(el.children)) if (c.tagName === tag) return c;
+  for (let c = el.firstElementChild; c; c = c.nextElementSibling) if (c.tagName === tag) return c;
   return undefined;
 }
 
 export function children(el: Element, tag: string): Element[] {
-  return Array.from(el.children).filter((c) => c.tagName === tag);
+  const found: Element[] = [];
+  for (let c = el.firstElementChild; c; c = c.nextElementSibling) if (c.tagName === tag) found.push(c);
+  return found;
 }
 
 export function text_(el: Element, tag: string): string {

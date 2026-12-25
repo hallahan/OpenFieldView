@@ -165,6 +165,11 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS ai_keys_book ON ai_keys (book_id)`,
   ],
+  [
+    // Whether others can add files to a book: 1, whoever can open it can,
+    // signed in or not; 0, only its owner.
+    `ALTER TABLE books ADD COLUMN crew_uploads INTEGER NOT NULL DEFAULT 1`,
+  ],
 ];
 
 const ready = new WeakMap<D1Database, Promise<void>>();

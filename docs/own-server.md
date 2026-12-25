@@ -74,6 +74,17 @@ On Cloudflare the accounts, field books and list of files are in a D1 database. 
 
 The server's database is its own. It doesn't share accounts or field books with a copy of the site on Cloudflare.
 
+## Uploading from a data collector
+
+A data collector on the same Wi-Fi as the server uploads straight to it. Nothing goes over the internet, and it works where there is none: only the basemap is missing then.
+
+1. On the server's computer, open the field book and press **Share**. Its link and QR code have the computer's address on the network, such as `http://192.168.1.28:3210/b/k7m2xq`, also when you opened the book at `localhost`.
+2. On the data collector, point the camera at the code, or type the address in Chrome or Edge.
+3. If the book has a password, type it. Nobody has to sign in, as long as **Others can add files** is on under the book's **Settings**, as it is to begin with.
+4. Tap **Add a folder** and pick the job's folder, or **Add files** for some of it. On Trimble Access the jobs are in `Trimble Data/Projects`. Add the same folder again each day: only what's new is sent.
+
+Save the page as a bookmark on the collector. The computer's address can change when it joins another network or the router starts again; a reserved address in the router's settings keeps it the same. If the page doesn't open, see that both are on the same Wi-Fi, that Windows lets the server accept connections (it asks at the first start), and that the Wi-Fi doesn't keep its devices apart, as guest networks do.
+
 ## Other computers, and https
 
 Anyone on the same network opens the site at the **On your network** address from the window. To keep it to the server itself, set `"host": "127.0.0.1"` in `server.json`.

@@ -11,8 +11,23 @@ import { parseJxl, type JxlDocument } from './jxl';
 import { gridFitsProjection, projectGrid } from './projection';
 import { isRw5, parseRw5, type Rw5Units } from './rw5';
 import { isPointCsv, parseCsv, type CsvOrder } from './csv';
-import { drawingToDocument, isDwg, readDrawing } from './c3d';
+import { ascToJxl, isAsc } from './asc';
+import { drawingToDocument } from './c3d';
+import { datasheetToJxl, isDatasheet } from './datasheet';
+import { drawingInside, isDrawing, NAMED_DRAWING, readAnyDrawing, textOf } from './drawings';
+import { isGeoJson } from './geojson';
+import { logJob } from './gnssjxl';
+import { isGnssFile, logTitle } from './gnsslogs';
+import { isGzip, peek } from './gzip';
+import { solveTogether } from './gnsspool';
+import { isLevelRun } from './level';
+import { rinexKind } from './rinex';
+import { isT04 } from './t04';
 import { isVce, readVce, vceToJxl } from './vce';
+import { isXls } from './xls';
+import { isXlsx, pointsSheet } from './xlsx';
+import { isZip, readZip } from './zip';
+import { kindOf } from '../worker/versions';
 
 export interface ReadOptions {
   /**
@@ -43,18 +58,19 @@ export interface FileProjection {
   order?: CsvOrder;
 }
 
-/** Extensions of the survey files the map can draw. */
-export const SURVEY_FILE = /\.(jxl|job|rw5|vce|csv|dwg)$/i;
+/** Names of the files the map can draw points from: jobs, projects, lists, GNSS logs, and the drawings that can hold points. */
+export const SURVEY_FILE = /^(?!.*_[a-z]n\.rnx(\.gz)?$).*\.(jxl|job|rw5|vce~?|vcl|asc|ds|csv|txt|xlsx?|dwg|xml|t04|(rnx|obs|crx|\d\d[od])(\.gz)?)$/i;
 
 /**
  * True for a file that is only a list of points, as against a job: a points
- * .csv, or a drawing with its COGO points. A job says more, so it is opened
- * ahead of one, and a list of points is never taken for a new version of a job.
+ * .csv or workbook, published control, or a drawing with its COGO points. A
+ * job says more, so it is opened ahead of one, and a list of points is never
+ * taken for a new version of a job.
  */
-export const isPointsList = (name: string) => /\.(csv|dwg)$/i.test(name);
+export const isPointsList = (name: string) => /\.(csv|txt|xlsx?|ds|asc|dwg|xml)$/i.test(name);
 
-/** True for a file that is read as a list of points: any .csv, and a text file that looks like one. */
-export const isPointsFile = (name: string, text: string) => /\.csv$/i.test(name) || isPointCsv(name, text);
+/** True for a file that is read as a list of points: any .csv or workbook, and a text file that looks like one. */
+export const isPointsFile = (name: string, text: string) => /\.(csv|xlsx?)$/i.test(name) || isPointCsv(name, text);
 
 /**
  * True for a text file that is none of the kinds the app reads: not a raw
@@ -69,14 +85,78 @@ export const isUnknownText = (name: string, text: string) => !/\.(jxl|xml)$/i.te
  */
 export function unknownFile(name: string): string {
   const ext = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase();
+  if (ext === 'txt') return "This text file isn't a list of points: a name, a northing and an easting on each line, with a comma, tab or space between.";
   return (
     `OpenFieldView doesn't read ${ext ? `.${ext} files` : 'this kind of file'} yet. ` +
-    'It reads Trimble Access jobs (.job, .jxl), Trimble Business Center projects (.vce), Carlson raw files (.rw5), points files (.csv, .txt), ' +
-    'AutoCAD and Civil 3D drawings (.dwg), and KML or KMZ layers. Report it, with the file if you can, so it can be added.'
+    'It reads Trimble Access jobs (.job, .jxl), Trimble Business Center projects and exports (.vce, .vcl, .asc), Carlson raw files (.rw5), ' +
+    'GNSS logs (.t04 and RINEX), ' +
+    'points files (.csv, .txt, .xlsx), NGS datasheets (.ds), level runs (.dat), drawings (.dwg, .dxf, .dgn), LandXML and Trimble road files (.xml, .rxl), ' +
+    'and shapefile, KML, KMZ and GeoJSON layers. Report it, with the file if you can, so it can be added.'
   );
 }
 
-/** Read a .job, .jxl, .vce, .rw5, points .csv or drawing's COGO points and work out where its points go on the map. */
+/** Control characters no text has: a file with these is some program's own format. */
+const BINARY = /[\u0000-\u0008\u000e-\u001a]/;
+
+/**
+ * A survey file's text, for the kinds that are text or can be put into it: a
+ * workbook's list of points as comma separated text, and Business Center's
+ * .asc and the National Geodetic Survey's datasheets as JobXML.
+ */
+export async function surveyText(bytes: Uint8Array, name: string): Promise<string> {
+  if (isZip(bytes) || isXls(bytes)) {
+    if (isXls(bytes) || isXlsx(readZip(bytes).map((e) => e.name))) return pointsSheet(bytes);
+    throw new Error(/\.zip$/i.test(name) ? 'This zip has no shapefile in it. Unzip it and open the files inside.' : unknownFile(name));
+  }
+  const text = textOf(bytes);
+  if (BINARY.test(text.slice(0, 4096))) throw new Error(unknownFile(name));
+  const jobName = name.replace(/\.[^.]*$/, '');
+  if (isAsc(text)) return ascToJxl(text, jobName);
+  if (isDatasheet(text)) return datasheetToJxl(text, jobName);
+  return text;
+}
+
+/**
+ * Whether a file found in a folder is one a field book keeps. Most are known
+ * by their names. An extension anything can have (.xml, .zip, .txt, .xlsx) is
+ * looked into, so a folder's reports and settings stay out of the book.
+ */
+export async function worthKeeping(file: File): Promise<boolean> {
+  const ext = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase();
+  const head = async () => textOf(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));
+  try {
+    switch (ext) {
+      case 'xml':
+      case 'zip':
+        return await drawingInside(file);
+      case 'json':
+        return isGeoJson(await head());
+      case 'dat':
+        return isLevelRun(await head());
+      case 'asc':
+        return isAsc(await head());
+      case 'txt':
+        return file.size < 20e6 && (await readSurvey(new Uint8Array(await file.arrayBuffer()), file.name)).points.length > 0;
+      case 'xls':
+      case 'xlsx':
+        return file.size < 50e6 && !!(await pointsSheet(new Uint8Array(await file.arrayBuffer())));
+    }
+  } catch {
+    return false;
+  }
+  if (isGnssFile(file.name)) return isGnss(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));
+  return kindOf(file.name) !== 'other';
+}
+/** By name alone, whether a folder's file is worth that look. */
+export const mayKeep = (name: string): boolean => kindOf(name) !== 'other' || isGnssFile(name) || /\.(shx|dbf|prj|cpg|json|dat)$/i.test(name);
+
+/** A GNSS receiver's log, or the satellites' orbits that go with one: by what is in it, not its name. Archives pack theirs with gzip. */
+export async function isGnss(bytes: Uint8Array): Promise<boolean> {
+  if (isGzip(bytes)) bytes = await peek(bytes.subarray(0, 65536));
+  return isT04(bytes) || rinexKind(textOf(bytes.subarray(0, 400))) !== undefined;
+}
+
+/** Read any survey file, or the points of a drawing, and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
   let doc: JxlDocument;
   if (isJob(bytes)) {
@@ -85,14 +165,18 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
     doc = await withTiles(geoid, (g) => parseJxl(jobToJxl(bytes, { geoid: g }), { geoid: g }));
     if (wanted && (!geoid || (geoid instanceof ServedGeoid && geoid.failed.size))) o.missing?.(wanted);
   }
-  else if (isDwg(bytes)) {
+  else if (isDrawing(bytes) || NAMED_DRAWING.test(name)) {
     const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
     const preset = PRESETS.find((p) => p.id === chosen.input);
-    doc = drawingToDocument(readDrawing(bytes), { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: o.projection?.units });
+    doc = drawingToDocument(await readAnyDrawing(bytes, name), { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: o.projection?.units });
   }
-  else if (isVce(bytes)) doc = parseJxl(vceToJxl(await readVce(bytes), { jobName: name.replace(/\.vce$/i, '') }), {});
-  else {
-    const text = new TextDecoder().decode(bytes);
+  else if (isVce(bytes)) doc = parseJxl(vceToJxl(await readVce(bytes), { jobName: name.replace(/\.(vce~?|vcl)$/i, '') }), {});
+  else if (await isGnss(bytes)) {
+    const logs = await solveTogether([{ id: name, name, bytes: async () => bytes.slice() }]);
+    doc = parseJxl(await logJob(logs, { jobName: logTitle(name), projection: o.projection, geoid: o.geoid }), {});
+  } else {
+    const text = await surveyText(bytes, name);
+    if (isLevelRun(text)) throw new Error('This is a level run: elevations with no positions, so there is nothing of it to put on the map.');
     if (isRw5(text)) {
       const chosen = o.projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 };
       const preset = PRESETS.find((p) => p.id === chosen.input);
@@ -104,6 +188,7 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
         projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id },
         units: o.projection?.units,
         usual: o.projection?.order,
+        name,
       });
     } else {
       if (isUnknownText(name, text)) throw new Error(unknownFile(name));
@@ -112,6 +197,11 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
       if (!doc.crs.projection && doc.gridOnlyCount && o.projection) doc = parseJxl(text, { proj4: o.projection.proj4 });
     }
   }
+  return onMap(doc, o);
+}
+
+/** Work out where a survey's points go on the map. */
+export function onMap(doc: JxlDocument, o: Pick<ReadOptions, 'projection' | 'align' | 'epoch'>): JxlDocument {
   const projection = doc.crs.projection?.proj4 ?? o.projection?.proj4;
   if (doc.gridOnlyCount && projection && gridFitsProjection(doc.points, projection)) {
     try {
@@ -150,14 +240,16 @@ function hash(text: string): number {
 export const SIGNATURE_SIZE = 4000;
 
 /**
- * A fingerprint of a survey file's points: one hash per point of its name and
- * position. Two files that share most of them are the same job saved at
+ * A fingerprint of the points a survey file measured: one hash per point of its
+ * name and position. Two files that share most of them are the same job saved at
  * different times, whatever they're called and whichever format they're in.
+ * Keyed-in points don't count: every job on a project starts from the same
+ * control and design points, and they say nothing about which job it is.
  */
 export function signatureOf(doc: JxlDocument): number[] {
   const hashes = new Set<number>();
   for (const p of doc.points) {
-    if (p.deleted) continue;
+    if (p.deleted || p.type === 'Keyed in') continue;
     const c = p.coords;
     // Grid values to the centimeter; a job without them, lat/long to about a centimeter.
     const where =

@@ -168,10 +168,12 @@ export function calibrationFromJob(root: Element, options: CalibrationOptions = 
     const east = deltas && num(deltas, 'DeltaEast');
     if (north === undefined || east === undefined) return [];
     const design = child(stakeout!, 'PointDesign');
+    // How far a stake is from where a road's design wants it says nothing about the control.
+    if (!design) return [];
     return [
       {
         name: text_(r, 'Name'),
-        design: design ? text_(design, 'Name') : '',
+        design: text_(design, 'Name'),
         north,
         east,
         elevation: num(deltas!, 'DeltaElevation'),

@@ -39,14 +39,28 @@ export function isDwg(bytes: Uint8Array): boolean {
   return bytes.length > 6 && /^AC(10\d\d|1\.\d\d|2\.\d\d)$/.test(versionOf(bytes));
 }
 
+/** Colors for the layers in turn of a file that has none of its own. Told apart on imagery and on a plain map. */
+export const LAYER_COLORS = ['#e4572e', '#17becf', '#f2b705', '#8e6bd8', '#2ca25f', '#e377c2', '#3b82f6', '#a16207', '#84cc16', '#ef4444', '#0d9488', '#d97706'];
+
+/** A COGO point. A drawing knows one by its number; other files may give it a name. */
+export type DrawingPoint = CogoPoint & { name?: string };
+
 export interface Drawing {
+  /** What to call it: `Civil 3D drawing`, `DXF drawing`, `Shapefile`. */
+  what: string;
+  /** The unit its coordinates are in, where the file says. `loose` when "feet" may be either foot. */
+  unit?: { meters: number; loose?: boolean };
+  /** Its own coordinate system, where the file says. */
+  system?: { proj4: string; label: string };
+  /** What the person should know about how it was read. */
+  note?: string;
   /** The file's version string, such as `AC1032`. */
   version: string;
   /** The same in words: `AutoCAD 2018`. */
   format: string;
   /** It has Civil 3D's own objects in it. */
   civil3d: boolean;
-  points: CogoPoint[];
+  points: DrawingPoint[];
   /** Everything in model space, flattened. Worked out the first time it's asked for. */
   model(): Model;
 }
@@ -60,17 +74,19 @@ export function drawingFrom(dwg: Dwg): Drawing {
     // A point database laid out some way not seen before: the drawing's linework can still be drawn.
   }
   let model: Model | undefined;
+  const civil3d = dwg.classes.some((c) => c.dxfName.startsWith('AECC_'));
   return {
+    what: civil3d ? 'Civil 3D drawing' : 'AutoCAD drawing',
     version: dwg.version,
     format: FORMATS[dwg.version] ?? dwg.version,
-    civil3d: dwg.classes.some((c) => c.dxfName.startsWith('AECC_')),
+    civil3d,
     points,
     model: () => (model ??= modelSpace(dwg)),
   };
 }
 
 /** A quick fingerprint of a file's bytes: its length and a hash of its 32-bit words. */
-function fingerprint(bytes: Uint8Array): string {
+export function fingerprint(bytes: Uint8Array): string {
   const whole = bytes.byteOffset % 4 === 0 ? new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2) : new Uint32Array(bytes.slice(0, bytes.byteLength & ~3).buffer);
   let h = 0x811c9dc5;
   for (let i = 0; i < whole.length; i++) h = Math.imul(h ^ whole[i], 0x01000193);
@@ -148,11 +164,11 @@ function attributes(p: CogoPoint, meters: number): Prop[] {
   return props;
 }
 
-function toPoints(points: CogoPoint[], meters: number): JxlPoint[] {
+function toPoints(points: DrawingPoint[], meters: number): JxlPoint[] {
   return points.map((p, index) => ({
     index,
     id: String(p.number),
-    name: String(p.number),
+    name: p.name ?? String(p.number),
     // The raw description is what the crew coded in the field; the full one is made from it for labels.
     code: lines(p.rawDescription).replace(/\s*\n\s*/g, ' '),
     coords: {
@@ -209,9 +225,13 @@ function metadata(d: Drawing, crs: JxlDocument['crs']): MetadataSection[] {
 /** A drawing's COGO points as a job's points. Throws when it has none. */
 export function drawingToDocument(d: Drawing, options: DrawingOptions = {}): JxlDocument {
   if (!d.points.length) throw new Error('This drawing has no COGO points. Its linework can still be shown as a map layer.');
-  const units = options.units ?? 'usft';
-  const projection = options.projection ?? { label: PRESETS[0].label, proj4: PRESETS[0].proj4, id: PRESETS[0].id };
+  // What the file says for itself comes first. Feet that could be either foot are settled by what was chosen.
+  const stated = d.unit && (Object.keys(METERS) as Rw5Units[]).find((u) => Math.abs(METERS[u] / d.unit!.meters - 1) < (d.unit!.loose ? 1e-3 : 1e-8));
+  const units = stated && !(d.unit!.loose && options.units && options.units !== 'm') ? stated : (options.units ?? 'usft');
+  const projection = d.system ?? options.projection ?? { label: PRESETS[0].label, proj4: PRESETS[0].proj4, id: PRESETS[0].id };
   const points = toPoints(d.points, METERS[units]);
   const crs = chosenCrs(projection, units, "it isn't read from the drawing");
+  if (d.system) crs.entries[0] = ['Coordinate system', `${d.system.label}, as the file says`];
+  if (stated && !d.unit!.loose) crs.entries[1] = ['Distance units', `${crs.distanceUnits}, as the file says`];
   return { points, metadata: metadata(d, crs), gridOnlyCount: points.length, crs, job: {}, format: 'dwg' };
 }

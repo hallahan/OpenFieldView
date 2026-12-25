@@ -18,11 +18,17 @@ export function Home() {
 /** What it reads, by the name a crew knows each file by. */
 const FORMATS: [string, string][] = [
   ['Trimble Access jobs', '.job .jxl'],
-  ['Trimble Business Center', '.vce'],
+  ['Trimble Business Center', '.vce .vcl .asc'],
   ['Carlson SurvCE / SurvPC', '.rw5'],
-  ['Points files', '.csv PNEZD / PENZD'],
-  ['AutoCAD and Civil 3D', '.dwg'],
-  ['Google Earth', '.kml .kmz'],
+  ['Points files', '.csv .txt .xlsx'],
+  ['AutoCAD and Civil 3D', '.dwg .dxf'],
+  ['MicroStation', '.dgn'],
+  ['Road alignments', 'LandXML .rxl'],
+  ['Esri shapefiles', '.shp'],
+  ['Google Earth, GeoJSON', '.kml .kmz .geojson'],
+  ['GNSS logs', 'RINEX .t04'],
+  ['Digital levels', '.dat'],
+  ['NGS datasheets', '.ds'],
   ['Feature libraries', '.fxl'],
   ['Photos', '.jpg .png'],
 ];

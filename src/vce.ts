@@ -13,6 +13,10 @@
 // reduction is needed: each point gets the grid coordinate TBC holds as its
 // answer, the same one TBC writes when it exports JobXML.
 //
+// A .vcl, which TBC writes when objects are copied out of a project, is the
+// same database without the zip around it. A .vce~ is the project as it was
+// before it was last saved.
+//
 // Read-only: nothing here writes VCE files.
 
 import proj4 from 'proj4';
@@ -21,6 +25,8 @@ import { removePlaneAdjustment } from './datum';
 import { combinedScaleFactor, Cursor, hexId, Xml } from './job';
 import { parseJxl, type JxlDocument, type ParseOptions } from './jxl';
 import { isZip, readZip } from './zip';
+
+const UTF8 = new TextDecoder();
 
 export class VceParseError extends Error {}
 
@@ -37,8 +43,13 @@ export interface VceFile {
   bySerial: Map<number, VceObject>;
 }
 
-/** Whether these bytes are a TBC project: a zip with the VCE object database parts in it. */
+/** A .vcl's first bytes: a string of 12 characters. */
+const VCL = [...'\x0cTrimble VCL\n'].map((c) => c.charCodeAt(0));
+const isVcl = (bytes: Uint8Array) => bytes.length > 26 && VCL.every((c, i) => bytes[i] === c);
+
+/** Whether these bytes are a TBC project, or objects copied out of one: a zip with the VCE object database parts in it, or a .vcl. */
 export function isVce(bytes: Uint8Array): boolean {
+  if (isVcl(bytes)) return true;
   if (!isZip(bytes)) return false;
   try {
     const names = new Set(readZip(bytes).map((e) => e.name));
@@ -50,6 +61,12 @@ export function isVce(bytes: Uint8Array): boolean {
 
 /** Unzip and decode a VCE's object database. */
 export async function readVce(bytes: Uint8Array): Promise<VceFile> {
+  if (isVcl(bytes)) {
+    // Its version and a flag, then where its field names and its classes start. The objects are between.
+    const at = new DataView(bytes.buffer, bytes.byteOffset + VCL.length + 5, 8);
+    const [names, classes] = [at.getUint32(0, true), at.getUint32(4, true)];
+    return readObjectData(bytes.subarray(VCL.length + 13, names), readFieldNames(bytes.subarray(names)), readComponentGuids(bytes.subarray(classes)));
+  }
   const parts = new Map(readZip(bytes).map((e) => [e.name, e]));
   const read = async (name: string) => {
     const e = parts.get(name);
@@ -85,6 +102,11 @@ class Reader {
     this.o += 4;
     return v;
   }
+  i16() {
+    const v = this.view.getInt16(this.o, true);
+    this.o += 2;
+    return v;
+  }
   i32() {
     const v = this.view.getInt32(this.o, true);
     this.o += 4;
@@ -107,7 +129,7 @@ class Reader {
       n |= (c & 0x7f) << shift;
       if (c < 0x80) break;
     }
-    const s = new TextDecoder().decode(this.b.subarray(this.o, this.o + n));
+    const s = UTF8.decode(this.b.subarray(this.o, this.o + n));
     this.o += n;
     return s;
   }
@@ -161,7 +183,8 @@ const enum F {
   SerialArray = 12,
   Struct = 14,
   StructArray = 16,
-  EmptyArray = 17,
+  ByteArray = 17,
+  Int16Array = 18,
   Int32ArrayB = 19,
   Int64 = 20,
 }
@@ -215,6 +238,8 @@ function readObjectData(b: Uint8Array, names: Map<number, string>, classes: Map<
       case F.Int32Array:
       case F.Int32ArrayB:
         return array(() => r.i32());
+      case F.Int16Array:
+        return array(() => r.i16());
       case F.StringArray:
         return array(() => r.str());
       case F.BoolArray:
@@ -223,10 +248,8 @@ function readObjectData(b: Uint8Array, names: Map<number, string>, classes: Map<
         return struct();
       case F.StructArray:
         return array(struct);
-      case F.EmptyArray:
-        return array(() => {
-          throw new VceParseError(`Unknown array item at byte ${r.o}.`);
-        });
+      case F.ByteArray:
+        return array(() => r.u8());
       case F.Int64:
         return r.i64();
       default:
@@ -332,12 +355,17 @@ export function readCsib(bytes: Uint8Array): Csib {
   const falseNorthing = c.f64();
   const falseEasting = c.f64();
   const scale = c.f64();
-  c.o += 8 * 3 + 2 + 16; // a second scale, two zeros, a flag, two empty values
-  out.projectHeight = c.f64();
-  c.o += 8 + 3;
-  const parallel1 = c.f64();
-  const parallel2 = c.f64();
-  out.projection = { type: 'Lambert2Parallel', zone, centralLatitude, centralLongitude, falseNorthing, falseEasting, scale, parallel1, parallel2 };
+  c.o += 8 * 3; // a second scale, two zeros
+  // A project location, when one is set: a zero, two empty values, its height.
+  if (c.u8() === 1) {
+    c.o += 1 + 16;
+    out.projectHeight = c.f64();
+  }
+  c.o += 8 + 2;
+  const place = { zone, centralLatitude, centralLongitude, falseNorthing, falseEasting, scale };
+  // Two standard parallels, or none: the central latitude is the one, with a scale on it.
+  if (c.u8() === 2) out.projection = { type: 'Lambert2Parallel', ...place, parallel1: c.f64(), parallel2: c.f64() };
+  else out.projection = { type: 'Lambert1Parallel', ...place };
   if (c.u8() === 1) {
     c.str(); // "Geoid Grid"
     c.o += 1;
@@ -460,6 +488,26 @@ function stakedResult(point: VceObject): Result | undefined {
   return undefined;
 }
 
+/**
+ * The coordinate a point was given: imported from a file, typed in at the
+ * office, or x east, y north, z elevation for one made from a drawing. TBC
+ * has it as the result of a computation only once the project is computed. Of
+ * several, the one of the best quality counts, and the last of those.
+ */
+function givenResult(point: VceObject): Result | undefined {
+  let best: { grid: Coordinate; quality: number } | undefined;
+  for (const c of (point.fields.Coordinates as VceFields[]) ?? []) {
+    const f = c.Coordinate as VceFields | undefined;
+    if (!f) continue;
+    const [east, north, elevation] = [f['m_Point.x'], f['m_Point.y'], f['m_Point.z']].map(finite);
+    const grid = gridOf(f) ?? (north !== undefined && east !== undefined ? { north, east, elevation } : undefined);
+    if (!grid) continue;
+    const quality = Math.max(0, ...((f.Components as VceFields[]) ?? []).map((k) => finite((k.Component as VceFields)?.m_Quality) ?? 0));
+    if (!best || quality >= best.quality) best = { grid, quality };
+  }
+  return best && { grid: best.grid, how: 'Keyed in' };
+}
+
 /** Raw observation classes, and what a point measured by one of them is. */
 const TS_OBSERVATIONS = new Set(['RDTSObservation', 'RDEccObservation']);
 
@@ -496,7 +544,7 @@ export function vceToJxl(v: VceFile, opts: VceOptions = {}): string {
     x.close('EllipsoidRecord');
   }
   const p = csib.projection;
-  if (p?.type === 'Lambert2Parallel') {
+  if (p?.type === 'Lambert2Parallel' || p?.type === 'Lambert1Parallel') {
     x.open('ProjectionRecord', { ID: '00000003' });
     x.open('Projection');
     x.el('Type', p.type);
@@ -577,11 +625,12 @@ export function vceToJxl(v: VceFile, opts: VceOptions = {}): string {
   }
   const written: Written[] = [];
   for (const point of v.objects) {
-    if (!POINT_TYPES.has(point.type)) continue;
+    // A point drawn in CAD has a class of the same name, and no point ID.
+    if (!POINT_TYPES.has(point.type) || point.fields.m_PointID === undefined) continue;
     const pointName = String(point.fields.m_PointID ?? '');
     const own = raw.get(point.serial) ?? [];
-    const result = computed.get(point.serial) ?? stakedResult(point);
     const live = own.filter((o) => o.fields.m_Status !== 1);
+    const result = computed.get(point.serial) ?? stakedResult(point) ?? (own.length && !live.length ? undefined : givenResult(point));
     // Status 1 is a record deleted on the controller. With nothing else
     // behind it TBC has no coordinate for the point.
     const deleted = !result && own.length > 0 && !live.length;

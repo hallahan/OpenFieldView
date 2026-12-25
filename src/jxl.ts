@@ -193,6 +193,9 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
       reducedId.set(text_(p, 'Name'), text_(p, 'ID'));
     }
   }
+  // From the start: a resection stores its setup's position after the shots
+  // it was worked out from.
+  for (const [name, grid] of reducedGrid) ts.gridByName.set(name, grid);
   const recordCoords = new Map<Element, Coordinates>();
   /** Names whose own record has been reached, so later records of the name don't move them. */
   const settled = new Set<string>();
@@ -201,9 +204,8 @@ export function parseJxl(text: string, options: ParseOptions = {}): JxlDocument 
     if (c.north === undefined && c.lat === undefined) c = { ...c, ...reduceTotalStation(r, ts) };
     recordCoords.set(r, c);
     if (isDeleted(r)) continue;
-    const held = reducedGrid.get(text_(r, 'Name'));
-    if (held) {
-      ts.gridByName.set(text_(r, 'Name'), held);
+    if (reducedGrid.has(text_(r, 'Name'))) {
+      continue;
     } else if (settled.has(text_(r, 'Name'))) {
       continue;
     } else if (c.north !== undefined && c.east !== undefined) {

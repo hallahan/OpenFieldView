@@ -89,6 +89,8 @@ describe('a drawing as map features', () => {
     expect(polygons[0]).toHaveLength(2);
     expect((s.geometry as MultiPolygon).coordinates).toHaveLength(2);
     expect(h.properties?.opacity).toBeLessThan(s.properties?.opacity);
+    // An arrowhead is solid.
+    expect(drawingFeatures(model([{ ...solid, src: 'DIMENSION' } as Prim]), placing, 'streets').fill.features[0].properties?.opacity).toBe(1);
   });
 
   it('gives text a size that is true on the ground, and the zoom it becomes readable at', () => {
@@ -226,6 +228,15 @@ describe('the part of a drawing worth framing', () => {
     expect(drawingExtent(model(prims))).toEqual([6_001_000, 2_109_000, 6_001_395, 2_109_197]);
   });
 
+  it('counts a stray once, however many corners it has, and never a line that runs through the rest', () => {
+    const prims: Prim[] = Array.from({ length: 60 }, (_, i) => line([[6_001_000 + i, 2_109_000], [6_001_001 + i, 2_109_050]]));
+    // A hatch drawn in meters among feet.
+    const ring = Array.from({ length: 500 }, (_, i): [number, number] => [1_829_000 + Math.cos(i), 642_000 + Math.sin(i)]);
+    expect(drawingExtent(model([...prims, line(ring)]))).toEqual([6_001_000, 2_109_000, 6_001_060, 2_109_050]);
+    const road = Array.from({ length: 50 }, (_, i): [number, number] => [6_001_030, 2_109_025 + i * 1000]);
+    expect(drawingExtent(model([...prims, line(road)]))![3]).toBe(2_158_025);
+  });
+
   it('has none for a drawing with nothing in it', () => {
     expect(drawingExtent(model([]))).toBeUndefined();
   });
@@ -259,7 +270,11 @@ describe("a drawing's map layers", () => {
 
   it('doubles the text size with each zoom level, so it stays one size on the ground', () => {
     const symbol = drawingStyleLayers('d', 'streets', true).find((l) => l.type === 'symbol')!;
-    expect(JSON.stringify(symbol.layout?.['text-size'])).toBe(JSON.stringify(['interpolate', ['exponential', 2], ['zoom'], 0, ['get', 'size'], 24, ['*', ['get', 'size'], 2 ** 24]]));
+    const [how, base, by, ...stops] = symbol.layout?.['text-size'] as unknown[];
+    expect([how, base, by]).toEqual(['interpolate', ['exponential', 2], ['zoom']]);
+    // A stop at each level: MapLibre cuts a stop's size off at 255 pixels, which would shrink the text at every level below it.
+    expect(stops.filter((_, i) => i % 2 === 0)).toEqual(Array.from({ length: 25 }, (_, z) => z));
+    expect(stops[2 * 19 + 1]).toEqual(['*', ['get', 'size'], 2 ** 19]);
   });
 });
 
@@ -269,6 +284,8 @@ describe('what an object in a drawing is called', () => {
     expect(entityName('INSERT')).toBe('Block');
     expect(entityName('MTEXT')).toBe('Text');
     expect(entityName('AECC_TIN_SURFACE')).toBe('Civil 3D tin surface');
+    expect(entityName('TANGENT')).toBe('Straight');
+    expect(entityName('PLAN_FEATURE')).toBe('Line');
     expect(entityName('')).toBe('Object');
     expect(entityName(undefined)).toBe('Object');
   });

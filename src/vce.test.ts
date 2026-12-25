@@ -56,6 +56,8 @@ type Value =
   | { bool: boolean }
   | { f64s: number[] }
   | { serials: number[] }
+  | { u8s: number[] }
+  | { i16s: number[] }
   | { struct: Fields }
   | { structs: Fields[] };
 type Fields = Record<string, Value>;
@@ -69,7 +71,7 @@ const fieldId = (name: string) => {
 function writeFields(o: Out, fields: Fields) {
   for (const [name, v] of Object.entries(fields)) {
     o.tag('MF');
-    const type = 'f64' in v ? 1 : 'i32' in v ? 2 : 'u32' in v ? 3 : 'str' in v ? 4 : 'bool' in v ? 6 : 'f64s' in v ? 7 : 'serials' in v ? 12 : 'struct' in v ? 14 : 16;
+    const type = 'f64' in v ? 1 : 'i32' in v ? 2 : 'u32' in v ? 3 : 'str' in v ? 4 : 'bool' in v ? 6 : 'f64s' in v ? 7 : 'serials' in v ? 12 : 'u8s' in v ? 17 : 'i16s' in v ? 18 : 'struct' in v ? 14 : 16;
     o.u16(type);
     o.u32(fieldId(name));
     if ('f64' in v) o.f64(v.f64);
@@ -85,6 +87,14 @@ function writeFields(o: Out, fields: Fields) {
       o.u32(1);
       o.u32(v.serials.length);
       v.serials.forEach((x) => o.u32(x));
+    } else if ('u8s' in v) {
+      o.u32(1);
+      o.u32(v.u8s.length);
+      v.u8s.forEach((x) => o.u8(x));
+    } else if ('i16s' in v) {
+      o.u32(1);
+      o.u32(v.i16s.length);
+      v.i16s.forEach((x) => o.u16(x & 0xffff));
     } else if ('struct' in v) writeStruct(o, v.struct);
     else {
       o.u32(1);
@@ -103,7 +113,7 @@ function writeStruct(o: Out, fields: Fields) {
 
 const CLASSES = ['Project', 'CSDContainer', 'FeatureCode', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint', 'LineFeatureDefinition', 'LineFeature', 'Linestring'];
 
-function project(objects: { serial: number; cls: string; fields: Fields }[]): Uint8Array {
+function parts(objects: { serial: number; cls: string; fields: Fields }[]) {
   const data = new Out();
   data.tag('SG');
   for (const obj of objects) {
@@ -130,13 +140,31 @@ function project(objects: { serial: number; cls: string; fields: Fields }[]): Ui
     guids.u32(i + 1);
     guids.str(`Trimble.Vce.Test.${c}, Trimble.Vce.Test, Version=1.0.0.0`);
   });
+  return { data: data.bytes, names: fieldNames.bytes, classes: guids.bytes };
+}
+
+function project(objects: Parameters<typeof parts>[0]): Uint8Array {
+  const { data, names, classes } = parts(objects);
   return zip({
     '[Content_Types].xml': '<Types/>',
-    ObjectData: new Uint8Array(data.bytes),
-    FieldNames: new Uint8Array(fieldNames.bytes),
-    ComponentGuids: new Uint8Array(guids.bytes),
+    ObjectData: new Uint8Array(data),
+    FieldNames: new Uint8Array(names),
+    ComponentGuids: new Uint8Array(classes),
     FileStatus: new Uint8Array([6, 0, 0, 0, 1]),
   });
+}
+
+/** The same objects as TBC writes them when they're copied out of a project: a .vcl. */
+function copied(objects: Parameters<typeof parts>[0]): Uint8Array {
+  const { data, names, classes } = parts(objects);
+  const o = new Out();
+  o.str('Trimble VCL\n');
+  o.u32(1);
+  o.u8(1);
+  const start = o.bytes.length + 8;
+  o.u32(start + data.length);
+  o.u32(start + data.length + names.length);
+  return Uint8Array.from([...o.bytes, ...data, ...names, ...classes]);
 }
 
 // ---------------------------------------------------------------- the project
@@ -145,7 +173,8 @@ const RAD = Math.PI / 180;
 const NULL = 1e308;
 
 /** California zone 3 with a small site calibration, as TBC stores it. */
-function csib(): Uint8Array {
+/** `location`: the project has a location, with a height. `parallels`: standard parallels, 2 or 1. */
+function csib({ location = true, parallels = 2 } = {}): Uint8Array {
   const o = new Out();
   for (const c of 'TNL CSIB') o.u8(c.charCodeAt(0));
   o.f64(11.1);
@@ -171,17 +200,22 @@ function csib(): Uint8Array {
   o.u8(4);
   o.cstr('CSRN25 California zone 3');
   o.u8(0);
-  [36.5 * RAD, -120.5 * RAD, 500000, 2000000, 1, 1, 0, 0].forEach((v) => o.f64(v));
-  o.u16(1);
-  o.f64(NULL);
-  o.f64(NULL);
-  o.f64(3.96);
+  [36.5 * RAD, -120.5 * RAD, 500000, 2000000, parallels === 2 ? 1 : 0.9999, 1, 0, 0].forEach((v) => o.f64(v));
+  o.u8(location ? 1 : 0);
+  if (location) {
+    o.u8(0);
+    o.f64(NULL);
+    o.f64(NULL);
+    o.f64(3.96);
+  }
   o.f64(0);
   o.u8(0);
   o.u8(0);
-  o.u8(2);
-  o.f64((38 + 26 / 60) * RAD);
-  o.f64((37 + 4 / 60) * RAD);
+  o.u8(parallels);
+  if (parallels === 2) {
+    o.f64((38 + 26 / 60) * RAD);
+    o.f64((37 + 4 / 60) * RAD);
+  }
   o.u8(1);
   o.cstr('Geoid Grid');
   o.u8(0);
@@ -229,7 +263,7 @@ const gridResult = (serial: number, n: number, e: number, z: number, type: strin
 
 const attr = (type: string, name: string, value: string): Fields => ({ Type: { str: type }, m_Name: { str: name }, m_Value: { str: value } });
 
-const bytes = project([
+const base: Parameters<typeof project>[0] = [
   { serial: 1, cls: 'Project', fields: { ProjectProperties: { struct: { m_strCreated: { str: '12/01/2026 07:23:45' }, m_strVerticalDatum: { str: 'NAVD88' } } } } },
   {
     serial: 2,
@@ -246,11 +280,15 @@ const bytes = project([
       },
     },
   },
+];
+
+const bytes = project([
+  ...base,
   { serial: 10, cls: 'FeatureCode', fields: { m_Code: { str: 'CTRLP' }, m_AttributeCollection: { struct: { m_List: { structs: [attr('String', 'Desc_1', 'IRON PIPE'), attr('List', 'Accuracy', 'Project control')] } } } } },
   { serial: 11, cls: 'FeatureCode', fields: { m_Code: { str: 'TOC BL' }, m_AttributeCollection: { struct: { m_List: { structs: [attr('List', 'Material', 'Concrete')] } } } } },
   { serial: 20, cls: 'Point', fields: { m_PointID: { str: 'CP1' }, m_FeatureCodeHosts: { serials: [10] }, m_FeatureSerialNumber: { u32: 0 }, m_Description1: { str: '' } } },
   { serial: 21, cls: 'Point', fields: { m_PointID: { str: '1001' }, m_FeatureCodeHosts: { serials: [] }, m_FeatureSerialNumber: { u32: 0 } } },
-  { serial: 22, cls: 'Point', fields: { m_PointID: { str: '1002' }, m_FeatureCodeHosts: { serials: [] }, m_FeatureSerialNumber: { u32: 0 } } },
+  { serial: 22, cls: 'Point', fields: { m_PointID: { str: '1002' }, cstm_corner0: { u8s: [1, 255] }, m_iMaterial: { i16s: [-1, 7] }, m_FeatureCodeHosts: { serials: [] }, m_FeatureSerialNumber: { u32: 0 } } },
   {
     serial: 30,
     cls: 'RDTSObservation',
@@ -329,6 +367,41 @@ describe('VCE', () => {
     expect(v.objects.map((o) => o.type)).toEqual(['Project', 'CSDContainer', 'FeatureCode', 'FeatureCode', 'Point', 'Point', 'Point', 'RDTSObservation', 'RDCoordinate', 'CompResultBlock', 'StakedPoint', 'LineFeatureDefinition', 'LineFeature', 'Linestring']);
     expect(v.bySerial.get(20)?.fields.m_PointID).toBe('CP1');
     expect(v.bySerial.get(30)?.fields.m_EDMDistance).toBe(12.345);
+    // Arrays of bytes and of 16-bit integers, as a surface has.
+    expect(v.bySerial.get(22)?.fields).toMatchObject({ cstm_corner0: [1, 255], m_iMaterial: [-1, 7] });
+  });
+
+  it('reads the same objects copied out to a .vcl', async () => {
+    const point = { serial: 20, cls: 'Point', fields: { m_PointID: { str: 'CP1' } } };
+    const file = copied([point]);
+    expect(isVce(file)).toBe(true);
+    expect((await readVce(file)).objects).toEqual((await readVce(project([point]))).objects);
+  });
+
+  it('places points TBC never computed by the coordinates they were given', async () => {
+    const component = (guid: string, quality: number, at: number[]): Fields => ({ 'Component.GUID': { str: guid }, Component: { struct: { m_Quality: { i32: quality }, m_Position: { f64s: at } } } });
+    const imported = (n: number, e: number, z: number, quality: number): Fields => ({
+      'Coordinate.GUID': { str: 'a66281ba-ffa3-4a8b-b219-a99f6d34a3dc' },
+      Coordinate: { struct: { m_CoordSystem: { i32: 2 }, Components: { structs: [component(H, quality, [n, e]), component(EL, quality, [z])] } } },
+    });
+    const drawn: Fields = {
+      'Coordinate.GUID': { str: '9a4758fd-ce6b-464c-86d2-c41e79436a9f' },
+      Coordinate: { struct: { 'm_Point.x': { f64: 1863020 }, 'm_Point.y': { f64: 626020 }, 'm_Point.z': { f64: NaN } } },
+    };
+    const doc = await parseVce(
+      project([
+        ...base,
+        // Of two coordinates, the better one, though it came first.
+        { serial: 20, cls: 'Point', fields: { m_PointID: { str: 'IMPORTED' }, Coordinates: { structs: [imported(626010, 1863010, 5, 3000), imported(626011, 1863011, 6, 1000)] } } },
+        { serial: 21, cls: 'Point', fields: { m_PointID: { str: 'DRAWN' }, Coordinates: { structs: [drawn] } } },
+        // A point drawn in CAD isn't a survey point.
+        { serial: 22, cls: 'Point', fields: { m_Point0: { struct: { x: { f64: 1863000 }, y: { f64: 626000 } } } } },
+      ]),
+    );
+    expect(doc.points.map((p) => [p.name, p.type, p.coords.north, p.coords.east, p.coords.elevation])).toEqual([
+      ['IMPORTED', 'Keyed in', 626010, 1863010, 5],
+      ['DRAWN', 'Keyed in', 626020, 1863020, undefined],
+    ]);
   });
 
   it('reads the coordinate system blob', () => {
@@ -339,6 +412,18 @@ describe('VCE', () => {
     expect(c.geoid).toEqual({ name: 'GEOID18 (Conus)', file: 'g18us.ggf' });
     expect(c.horizontal).toMatchObject({ translationNorth: 0.1, translationEast: -0.05, scale: 1 });
     expect(c.vertical).toMatchObject({ constant: -0.04 });
+  });
+
+  it('reads the coordinate system of a project with no location, and one with a single parallel', () => {
+    const c = readCsib(csib({ location: false }));
+    expect(c.projection?.parallel1).toBeCloseTo((38 + 26 / 60) * RAD, 12);
+    expect(c.projection?.parallel2).toBeCloseTo((37 + 4 / 60) * RAD, 12);
+    expect(c.projectHeight).toBeUndefined();
+    expect(c.horizontal).toMatchObject({ translationNorth: 0.1 });
+
+    const one = readCsib(csib({ location: false, parallels: 1 }));
+    expect(one.projection).toMatchObject({ type: 'Lambert1Parallel', scale: 0.9999, falseEasting: 2000000 });
+    expect(one.geoid?.file).toBe('g18us.ggf');
   });
 
   it("gives each point TBC's coordinate, codes and attributes", async () => {

@@ -112,8 +112,8 @@ const SECTIONS: Section[] = [
         <h3>Sharing</h3>
         <p>
           A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
-          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code, <strong>Open in Claude</strong> hands the book to an AI assistant (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
-          <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
+          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code, <strong>Open in Claude</strong> hands the book to an AI assistant (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>password</strong> under{' '}
+          <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Anyone who can open the book can add files to it, from a data collector too, without signing in. Those files count toward your storage. To keep a book for looking only, switch off <strong>Others can add files</strong> under <strong>Settings</strong>. Only you, the owner, can delete files, save a sketch or change the settings, and a file sent again becomes a new version, so nothing is overwritten.
         </p>
         <p>
           Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was, with or without a password.
@@ -125,7 +125,10 @@ const SECTIONS: Section[] = [
             <strong>Name</strong>: rename the book at any time; the link stays the same. You can also tap the book's name, or the pencil beside it, at the top of the map page and type a new one there.
           </li>
           <li>
-            <strong>Password to view</strong>: set, change or remove it.
+            <strong>Password to open</strong>: set, change or remove it.
+          </li>
+          <li>
+            <strong>Others can add files</strong>: on, anyone who can open the book can upload to it. Off, only you can.
           </li>
           <li>
             <strong>Coordinate system</strong>: for files that don't say their own, such as Carlson RW5 and points files. Job files that carry a coordinate system
@@ -177,9 +180,12 @@ const SECTIONS: Section[] = [
             </tr>
             <tr>
               <td>
-                Trimble Business Center <code>.vce</code>
+                Trimble Business Center <code>.vce</code> <code>.vcl</code> <code>.asc</code>
               </td>
-              <td>The project's points with TBC's own coordinates, and its hand-edited linework.</td>
+              <td>
+                The project's points with TBC's own coordinates, and its hand-edited linework. Objects copied out of a project (.vcl) and the data exchange file (.asc)
+                open the same way.
+              </td>
             </tr>
             <tr>
               <td>
@@ -189,24 +195,78 @@ const SECTIONS: Section[] = [
             </tr>
             <tr>
               <td>
-                Points file <code>.csv</code>
+                Points file <code>.csv</code> <code>.txt</code> <code>.xlsx</code> <code>.xls</code>
               </td>
               <td>
-                One point to a line: point, northing, easting, elevation, description (PNEZD) or easting first (PENZD). Pick its coordinate system, units and
-                column order under Files.
+                One point to a line: point, northing, easting, elevation, description (PNEZD), easting first (PENZD), or latitudes and longitudes. Pick its
+                coordinate system, units and column order under Files.
               </td>
             </tr>
             <tr>
               <td>
-                AutoCAD and Civil 3D <code>.dwg</code>
+                AutoCAD and Civil 3D <code>.dwg</code> <code>.dxf</code>
               </td>
-              <td>COGO points as a list of points, and the drawing's lines, text and blocks as a map layer with its CAD layers. Drawings saved as 2004 to 2018 and later.</td>
+              <td>
+                The drawing's lines, text and blocks as a map layer with its CAD layers, and the COGO points of a .dwg as a list of points. A .dwg has to be saved as 2004
+                to 2018 and later.
+              </td>
             </tr>
             <tr>
               <td>
-                Google Earth <code>.kml</code> <code>.kmz</code>
+                MicroStation <code>.dgn</code>
+              </td>
+              <td>
+                A V8 design as a map layer, with its levels.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                LandXML and Trimble roads <code>.xml</code> <code>.rxl</code>
+              </td>
+              <td>
+                Alignments drawn with their stations, curves and profile elevations. A LandXML file's points, parcels and plan features come too.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Shapefile <code>.shp</code>
+              </td>
+              <td>
+                Lines, areas and points with what the table says of each. Add its .dbf and .prj with it, or a .zip of them all: together they become one layer.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Google Earth <code>.kml</code> <code>.kmz</code>, GeoJSON <code>.geojson</code>
               </td>
               <td>Survey areas, control, limits of work: drawn under the job in their own styles, with their folders.</td>
+            </tr>
+            <tr>
+              <td>
+                GNSS logs: Trimble <code>.t04</code>, RINEX <code>.26o</code> <code>.obs</code> <code>.rnx</code>, compact <code>.26d</code> <code>.crx</code>, also packed as{' '}
+                <code>.gz</code>
+              </td>
+              <td>
+                A point where the receiver stood. It shows at once where the log itself puts it, and a few seconds later as measured from the nearest NOAA CORS stations: usually within 0.1 ft for an hour or two in the open. Without a station it is
+                worked out from the log itself, usually within 1 to 2 ft. The point's details say how it was placed, how far off it may be and what date the coordinates are
+                for. The log stays on your device; only the station and the day are asked of NOAA's public storage, which is at Amazon.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Digital level <code>.dat</code>
+              </td>
+              <td>
+                A Trimble DiNi's level lines, with how each closed and how its elevations sit beside those of the book's points of the same names.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                NGS datasheet <code>.ds</code>
+              </td>
+              <td>
+                Control marks at their published positions, with their elevation, setting and description.
+              </td>
             </tr>
             <tr>
               <td>
@@ -750,7 +810,7 @@ const SECTIONS: Section[] = [
         <h3>The AI mark</h3>
         <p>
           Everything an assistant made carries the violet AI mark, a four-point sparkle: the tab, each layer in the list, the shapes and labels it drew, and
-          a small badge on every point an AI copy changed. Nothing measured in the field is ever drawn in that color. Tap anything with the mark and the
+          a small badge on every point an AI copy changed or a note is about. Nothing measured in the field is ever drawn in that color. Tap anything with the mark and the
           card that opens starts with <strong>AI layer</strong>, the layer's name and who made it, so nobody takes it for a shot. Tap the survey point
           under a badge and you still get the point as it was measured.
         </p>
@@ -973,7 +1033,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Share</strong> fills the screen with the book's whole link, to copy into a text or an email, and a big QR code of it that a phone's camera opens. In a text the link shows
-        a picture of the book's map with its name. Anyone with the link can open the book on a controller, a phone or a desktop. Set a
+        a picture of the book's map with its name. Anyone with the link can open the book on a controller, a phone or a desktop, and add files to it. Set a
         password under <strong>Settings</strong> if the job calls for one, and Share shows it too.
       </p>
     ),

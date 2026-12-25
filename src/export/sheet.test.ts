@@ -238,6 +238,15 @@ describe('drawing a sheet', () => {
     expect(content(bytes)).toContain(`(${labels.shown} of 102 point labels shown: the rest had no room at this scale.)`);
   });
 
+  it('labels the points of two copies of a job once', () => {
+    const corners: [number, number][] = [[0, 0], [300, 0], [300, 200]];
+    const plan = planOf([...corners, ...corners.map(([x, y]): [number, number] => [x + 0.01, y])]);
+    // The second three are the first three from another controller; the last was shot at another height.
+    plan.points.forEach((p, i) => Object.assign(p, { name: String(i % 3), z: i === 5 ? 51.2 : 50 }));
+    expect(drawSheet(plan, { sheet: 'letter', title: 'Twice', labels: { name: true }, now }).labels).toEqual({ shown: 3, wanted: 3 });
+    expect(drawSheet(plan, { sheet: 'letter', title: 'Twice', labels: { name: true, elevation: true }, now }).labels.wanted).toBe(4);
+  });
+
   it('draws in black alone when asked', async () => {
     const { pdf } = drawSheet(planOf([[0, 0], [300, 200]]), { sheet: 'letter', title: 'Black', color: false, now });
     const page = content(await pdf.bytes());
