@@ -10,8 +10,9 @@ import type { Plan } from '../export/plantypes';
 import { readDxf } from '../fixtures/read-dxf';
 import { parseFxl } from '../fxl';
 import { OPEN_FEATURE_LIBRARY as LIB } from '../ofl/index.ts';
+import { civil3dLisp, civilStyleName, figurePrefixes, figurePrefixList, LINE_POINT_STYLE } from './civil3d';
 import { compileShx, readShx, shapeBytes, traceShape } from './shx';
-import { blockName, cadStandards, codeTable, INCH, linFile, linetypeName, shapeFiles, SHAPE_FILE } from './standards';
+import { blockName, cadStandards, codeRows, codeTable, INCH, linFile, linetypeName, shapeFiles, SHAPE_FILE } from './standards';
 import { templateDxf, templateFiles } from './template';
 
 const standards = cadStandards();
@@ -246,7 +247,17 @@ describe('the template files', () => {
   });
 
   it('are the files the site serves: run `npm run cad-templates` after changing the library or how a drawing is made', () => {
-    expect(files.map((f) => f.name)).toEqual(['OpenFeatureLibrary.dwt', 'OpenFeatureLibrary.dxf', SHAPE_FILE, 'OpenFeatureLibrary.shp', 'OpenFeatureLibrary.lin', 'OpenFeatureLibrary-codes.csv', 'README.txt']);
+    expect(files.map((f) => f.name)).toEqual([
+      'OpenFeatureLibrary.dwt',
+      'OpenFeatureLibrary.dxf',
+      SHAPE_FILE,
+      'OpenFeatureLibrary.shp',
+      'OpenFeatureLibrary.lin',
+      'OpenFeatureLibrary-Civil3D.lsp',
+      'OpenFeatureLibrary.fdb_xdef',
+      'OpenFeatureLibrary-codes.csv',
+      'README.txt',
+    ]);
     for (const file of files) {
       const path = `public/templates/${file.name}`;
       expect(existsSync(path), path).toBe(true);
@@ -259,5 +270,108 @@ describe('the template files', () => {
     expect(dwg.notes).toEqual([]);
     expect([...dwg.objects.values()].filter((o) => o.type === 'LAYOUT')).toHaveLength(1 + Object.keys(SHEETS).length);
     expect(new Drawing(files[0].bytes).variableValue('MSLTSCALE')).toBe('1');
+  });
+
+  it('does not name whoever last saved the blank drawing it began from', () => {
+    const words = (bytes: Uint8Array) => new TextDecoder('utf-16le').decode(bytes);
+    const name = 'Usuario';
+    expect(words(openDwg(seed).container.sections['AcDb:SummaryInfo'])).toContain(name);
+    const summary = openDwg(files[0].bytes).container.sections['AcDb:SummaryInfo'];
+    expect(words(summary)).not.toContain(name);
+    expect(words(summary.slice(1))).not.toContain(name);
+    // The name alone is gone: 7 letters and their null, for an empty string's null.
+    expect(summary.length).toBe(openDwg(seed).container.sections['AcDb:SummaryInfo'].length - 2 * name.length);
+  });
+});
+
+/** AutoLISP with its comments and the insides of its strings taken out, to count what is left. */
+function lispCode(source: string): string {
+  let out = '';
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === ';') {
+      while (i < source.length && source[i] !== '\n') i++;
+      out += '\n';
+    } else if (ch === '"') {
+      out += '"';
+      for (i++; source[i] !== '"'; i++) if (source[i] === '\\') i++;
+      out += '"';
+    } else out += ch;
+  }
+  return out;
+}
+
+describe('the library for Civil 3D', () => {
+  const rows = codeRows();
+  const lisp = civil3dLisp();
+  const prefixes = figurePrefixList();
+
+  it('names a style as OFLSETUP does: OFL, then the block or linetype in plain words', () => {
+    expect(civilStyleName('OFL_CHAIN_LINK_FENCE')).toBe('OFL Chain link fence');
+    expect(civilStyleName('Continuous')).toBe('OFL Continuous');
+    // One style for each block and for each linetype, and none shares the name of the style a shot on a line gets.
+    const styles = [...new Set(rows.map((r) => civilStyleName(r.kind === 'point' ? r.block : r.linetype)))];
+    expect(styles).toHaveLength(new Set(rows.map((r) => r.block || r.linetype)).size);
+    expect(styles).not.toContain(LINE_POINT_STYLE);
+    expect(lisp).toContain(`(setq ofl:line-style-name "${LINE_POINT_STYLE}")`);
+  });
+
+  it('writes every code into the AutoLISP file as OFLSETUP reads it', () => {
+    expect(lisp).toMatch(/^[\x20-\x7e\r\n]+$/);
+    expect(lisp.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+    const code = lispCode(lisp);
+    expect(code.split('(').length).toBe(code.split(')').length);
+    const list = lisp.slice(lisp.indexOf("(setq ofl:codes '("), lisp.indexOf(';; -----'));
+    const entries = [...list.matchAll(/^ \((.+)\)\r$/gm)].map((m) => m[1]);
+    expect(entries).toHaveLength(LIB.features.length);
+    entries.forEach((entry, i) => {
+      const r = rows[i];
+      // Sizes and scales are reals, which is what a style's size has to be given as.
+      const real = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n));
+      expect(entry).toBe(`"${r.code}" "${r.name}" "${r.kind}" "${r.layer}" "${r.block}" ${real(r.size)} "${r.linetype}" ${real(r.linetypeScale)} "${r.surface}"`);
+    });
+    for (const name of ['c:OFLSETUP', 'ofl:point-styles', 'ofl:keys', 'ofl:figure-styles']) expect(lisp).toContain(`(defun ${name} `);
+  });
+
+  it('gives a description key no chance to take another code: no code is another one and a number', () => {
+    // A line or an area has the keys CODE and CODE#*, where # is a digit.
+    const codes = new Set(rows.map((r) => r.code));
+    for (const r of rows) expect(r.code, r.code).toMatch(/^[A-Z]+$/);
+    expect(codes.size).toBe(rows.length);
+  });
+
+  it('has a figure prefix for each line and area code, on its layer, in the figure style of its linetype', () => {
+    const lines = rows.filter((r) => r.kind !== 'point');
+    expect(prefixes.map((p) => p.name)).toEqual(lines.map((r) => r.code));
+    const layers = new Set(standards.layers.map((l) => l.name));
+    const linetypes = new Set(['Continuous', ...standards.linetypes.map((l) => l.name)]);
+    lines.forEach((r, i) => {
+      expect(layers.has(prefixes[i].layer), r.code).toBe(true);
+      expect(linetypes.has(r.linetype), r.code).toBe(true);
+      expect(prefixes[i].style).toBe(civilStyleName(r.linetype));
+      // Only a line shot on the ground is a breakline of the surface.
+      expect(prefixes[i].breakline).toBe(r.surface === 'Ground');
+    });
+    expect(prefixes.some((p) => p.breakline)).toBe(true);
+    expect(prefixes.some((p) => !p.breakline)).toBe(true);
+  });
+
+  it('writes the figure prefix database as Civil 3D reads one', () => {
+    const file = figurePrefixes();
+    expect(file).toMatch(/^[\x20-\x7e\r\n]+$/);
+    expect(file.startsWith('<?xml version="1.0" encoding="utf-8"?>\r\n<tableRoot className="AeccSvFigurePrefixMemDb" ')).toBe(true);
+    expect(file.endsWith('    </Table>\r\n</tableRoot>\r\n')).toBe(true);
+    const doc = new DOMParser().parseFromString(file, 'application/xml');
+    expect(doc.querySelector('parsererror')).toBeNull();
+    const columns = [...doc.querySelectorAll('RecordDesc > ColumnDesc')].map((c) => c.getAttribute('name'));
+    expect(columns).toEqual(['kId', 'kRevision', 'kName', 'kBreakline', 'kLotLine', 'kLayer', 'kStyle', 'kSite']);
+    const records = [...doc.querySelectorAll('Table > Record')];
+    expect(records).toHaveLength(prefixes.length);
+    records.forEach((record, i) => {
+      // Each record has every column, in the columns' order.
+      expect([...record.children].map((c) => c.tagName)).toEqual(columns);
+      const value = (name: string) => record.querySelector(name)!.textContent;
+      expect([value('kId'), value('kName'), value('kBreakline'), value('kLotLine'), value('kLayer'), value('kStyle')]).toEqual([String(i + 1), prefixes[i].name, prefixes[i].breakline ? '1' : '0', '0', prefixes[i].layer, prefixes[i].style]);
+    });
   });
 });

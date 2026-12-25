@@ -29,6 +29,9 @@ OpenFeatureLibrary.dwt
   are added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom
   Paper Sizes, Add, and make one 26 wide and 18 high in inches with no
   margins, and one 32 wide and 24 high.
+  AutoCAD says "Foreign DWG File" when it opens this file or a drawing
+  begun from it, because OpenFieldView wrote it and not an Autodesk
+  program. That is all the message means: AUDIT finds nothing wrong.
 
 OpenFeatureLibrary.dxf
   The same drawing as a DXF, for Carlson, BricsCAD and any other program:
@@ -49,10 +52,41 @@ OpenFeatureLibrary.lin
   scale (20 for 1 in = 20 ft), or keep LTSCALE at 1 with PSLTSCALE and
   MSLTSCALE on, which is how the template is set.
 
+OpenFeatureLibrary-Civil3D.lsp
+  For Civil 3D: the command OFLSETUP, which makes what only Civil 3D can
+  write. Start a drawing from OpenFeatureLibrary.dwt, load this file with
+  APPLOAD, type OFLSETUP, and save the drawing as your Civil 3D template.
+  It makes:
+  - a point style for each symbol, named "OFL " and the symbol, which plots
+    the symbol at its size on paper at any drawing scale
+  - the description key set "OpenFeatureLibrary", 574 keys: a point
+    code puts a point on its layer with its symbol, and writes the code's
+    name and the words that followed the code as the full description
+    ("CP FOUND BRASS" reads "Control point FOUND BRASS"). A shot on a line
+    or an area, numbered or not (FNC, FNC1, FNC12), goes on that code's
+    layer with a small cross
+  - a survey figure style for each linetype, named "OFL " and the linetype
+  Running it again changes nothing that is already right, so run it again
+  after a new version of the library. It needs the library's blocks, layers
+  and linetypes in the drawing, which the template has. It reaches Civil 3D
+  through its COM interface and needs nothing installed. Tested in Civil 3D
+  2027.
+
+OpenFeatureLibrary.fdb_xdef
+  For Civil 3D's survey database: a figure prefix for each of the 206
+  line and area codes, which puts a figure on its code's layer in the
+  figure style OFLSETUP made for its linetype. Copy the file into the
+  folder Civil 3D keeps its figure prefix databases in, which Survey User
+  Settings names (C:\ProgramData\Autodesk\C3D 2027\enu\Survey for
+  Civil 3D 2027 in English), and make "OpenFeatureLibrary" the current
+  figure prefix database. A figure is a breakline where its code's shots
+  are on the ground, and none makes a lot line. Civil 3D takes the longest
+  prefix a figure's name begins with, so GRT1 is GRT's and GR1 is GR's.
+
 OpenFeatureLibrary-codes.csv
   Every code with its layer, color, linetype or block, symbol size and
-  surface. Build Civil 3D description keys and figure prefixes, or Carlson
-  field to finish codes, from this table.
+  surface. Build Carlson's field to finish codes, or another program's,
+  from this table.
 
 Corner record
   California's Corner Record form may not be redrawn. Its layout here is a

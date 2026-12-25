@@ -26,3 +26,7 @@
   Content-Type: text/plain; charset=utf-8
 /templates/*.shp
   Content-Type: text/plain; charset=utf-8
+/templates/*.lsp
+  Content-Type: text/plain; charset=utf-8
+/templates/*.fdb_xdef
+  Content-Type: application/xml; charset=utf-8

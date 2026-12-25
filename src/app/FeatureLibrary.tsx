@@ -584,7 +584,28 @@ export function FeatureLibrary() {
               .
             </li>
             <li>
-              <strong>Description keys, figure prefixes, field to finish:</strong>{' '}
+              <strong>Civil 3D point styles, description keys and figure styles:</strong> only Civil 3D can write these, so they come as a command. Start a
+              drawing from the .dwt, load{' '}
+              <a href="/templates/OpenFeatureLibrary-Civil3D.lsp" download>
+                OpenFeatureLibrary-Civil3D.lsp
+              </a>{' '}
+              with APPLOAD, type <kbd>OFLSETUP</kbd>, and save the drawing as your Civil 3D template. It makes a point style for each of the {LIB.symbols.length}{' '}
+              symbols, which plots at the symbol’s size on paper at any drawing scale; the description key set <kbd>OpenFeatureLibrary</kbd>, which puts an
+              imported point on its code’s layer with its symbol and writes the code’s name and the words after it as the full description; and a survey figure
+              style for each linetype. A shot on a line, numbered or not (FNC, FNC1, FNC12), goes on the line’s layer with a small cross. Running it again
+              changes nothing that is already right. Tested in Civil 3D 2027, where it needs nothing installed.
+            </li>
+            <li>
+              <strong>Civil 3D figure prefixes:</strong>{' '}
+              <a href="/templates/OpenFeatureLibrary.fdb_xdef" download>
+                OpenFeatureLibrary.fdb_xdef
+              </a>{' '}
+              is a figure prefix database with a prefix for each of the {LIB.features.filter((f) => f.kind !== 'point').length} line and area codes, which puts a
+              survey figure on its code’s layer in the figure style OFLSETUP made. Copy it into the folder Survey User Settings names for figure prefix
+              databases and make it the current one. A figure is a breakline where its code’s shots are on the ground, and none makes a lot line.
+            </li>
+            <li>
+              <strong>Field to finish in other programs:</strong>{' '}
               <a href="/templates/OpenFeatureLibrary-codes.csv" download>
                 OpenFeatureLibrary-codes.csv
               </a>{' '}

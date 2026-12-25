@@ -235,35 +235,59 @@ export function shapeFiles(s: CadStandards): { shp: string; shx: Uint8Array } {
 
 const csv = (cells: (string | number)[]) => cells.map((c) => (/[",\r\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c))).join(',');
 
-/**
- * Every code with what draws it in CAD: its layer and color, its linetype or
- * its block. A table to build description keys, figure prefixes or a field
- * to finish code table from, in any program.
- */
-export function codeTable(lib: LibrarySrc = OPEN_FEATURE_LIBRARY, s: CadStandards = cadStandards(lib)): string {
+/** A code with what draws it in CAD. */
+export interface CodeRow {
+  code: string;
+  name: string;
+  kind: 'point' | 'line' | 'area';
+  category: string;
+  layer: string;
+  /** The template's layer color, as RRGGBB. */
+  color: string;
+  /** A line's or an area's linetype, `Continuous` for a solid line; empty for a point. */
+  linetype: string;
+  /** How much larger than the linetype is drawn this code draws it. */
+  linetypeScale: number;
+  /** A point's symbol block; empty for a line or an area. */
+  block: string;
+  /** A point symbol's size on paper, in inches; 0 for a line or an area. */
+  size: number;
+  surface: string;
+}
+
+/** Every code with what draws it in CAD: its layer and color, its linetype or its block. */
+export function codeRows(lib: LibrarySrc = OPEN_FEATURE_LIBRARY, s: CadStandards = cadStandards(lib)): CodeRow[] {
   const layers = new Map(lib.layers.map((l) => [l.name, l]));
   const linetypes = new Map(s.linetypes.map((l) => [l.style, l]));
   // The color the template's layer has, which is the library's unless that is too light for paper.
   const colors = new Map(s.layers.map((l) => [l.name, l.rgb.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()]));
-  const rows = [csv(['Code', 'Name', 'Kind', 'Category', 'Layer', 'Color', 'Linetype', 'Linetype scale', 'Block', 'Symbol size (in)', 'Surface'])];
-  for (const f of lib.features) {
-    const layer = layers.get(f.layer);
+  return lib.features.map((f) => {
     const lt = f.kind === 'point' ? undefined : linetypes.get(f.style);
-    rows.push(
-      csv([
-        f.code,
-        f.name,
-        f.kind,
-        layer?.category ?? '',
-        f.layer,
-        colors.get(f.layer) ?? '',
-        f.kind === 'point' ? '' : (lt?.name ?? 'Continuous'),
-        f.kind === 'point' ? '' : round(lt ? f.scale / lt.scale : 1),
-        f.kind === 'point' ? blockName(f.style) : '',
-        f.kind === 'point' ? f.size : '',
-        f.surface,
-      ]),
-    );
+    return {
+      code: f.code,
+      name: f.name,
+      kind: f.kind,
+      category: layers.get(f.layer)?.category ?? '',
+      layer: f.layer,
+      color: colors.get(f.layer) ?? '',
+      linetype: f.kind === 'point' ? '' : (lt?.name ?? 'Continuous'),
+      linetypeScale: f.kind === 'point' ? 1 : round(lt ? f.scale / lt.scale : 1),
+      block: f.kind === 'point' ? blockName(f.style) : '',
+      size: f.kind === 'point' ? f.size : 0,
+      surface: f.surface,
+    };
+  });
+}
+
+/**
+ * The codes as a table, to build description keys, figure prefixes or a
+ * field to finish code table from, in any program.
+ */
+export function codeTable(lib: LibrarySrc = OPEN_FEATURE_LIBRARY, s: CadStandards = cadStandards(lib)): string {
+  const rows = [csv(['Code', 'Name', 'Kind', 'Category', 'Layer', 'Color', 'Linetype', 'Linetype scale', 'Block', 'Symbol size (in)', 'Surface'])];
+  for (const r of codeRows(lib, s)) {
+    const point = r.kind === 'point';
+    rows.push(csv([r.code, r.name, r.kind, r.category, r.layer, r.color, r.linetype, point ? '' : r.linetypeScale, r.block, point ? r.size : '', r.surface]));
   }
   return `${rows.join('\r\n')}\r\n`;
 }

@@ -8,7 +8,8 @@ import { planCad, planDxf, type CadExtras } from '../export/drawing';
 import { DwgOut } from '../export/dwgout';
 import type { SheetOptions } from '../export/layout';
 import type { Plan } from '../export/plantypes';
-import { cadStandards, codeTable, linFile, shapeFiles, SHAPE_FILE, type CadStandards } from './standards';
+import { civil3dLisp, figurePrefixes, figurePrefixList, CIVIL3D_LISP, FIGURE_PREFIX_FILE, KEY_SET } from './civil3d';
+import { cadStandards, codeRows, codeTable, linFile, shapeFiles, SHAPE_FILE, type CadStandards } from './standards';
 
 /** What the template's files are called, before their extensions. */
 export const TEMPLATE_NAME = 'OpenFeatureLibrary';
@@ -41,6 +42,9 @@ export function templateDwt(seed: Uint8Array, standards = cadStandards()): Uint8
   return planCad(new DwgOut(seed), EMPTY, PLACEHOLDERS, extras(standards)).bytes;
 }
 
+/** How many description keys OFLSETUP makes: one for a point code, two for a line or an area (the code, and the code with a number). */
+const keys = (s: CadStandards) => codeRows(undefined, s).reduce((n, r) => n + (r.kind === 'point' ? 1 : 2), 0);
+
 const README = (s: CadStandards) => `${s.library} ${s.version}: CAD template
 https://openfieldview.org/docs/feature-library
 
@@ -72,6 +76,9 @@ ${TEMPLATE_NAME}.dwt
   are added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom
   Paper Sizes, Add, and make one 26 wide and 18 high in inches with no
   margins, and one 32 wide and 24 high.
+  AutoCAD says "Foreign DWG File" when it opens this file or a drawing
+  begun from it, because OpenFieldView wrote it and not an Autodesk
+  program. That is all the message means: AUDIT finds nothing wrong.
 
 ${TEMPLATE_NAME}.dxf
   The same drawing as a DXF, for Carlson, BricsCAD and any other program:
@@ -92,10 +99,41 @@ ${TEMPLATE_NAME}.lin
   scale (20 for 1 in = 20 ft), or keep LTSCALE at 1 with PSLTSCALE and
   MSLTSCALE on, which is how the template is set.
 
+${CIVIL3D_LISP}
+  For Civil 3D: the command OFLSETUP, which makes what only Civil 3D can
+  write. Start a drawing from ${TEMPLATE_NAME}.dwt, load this file with
+  APPLOAD, type OFLSETUP, and save the drawing as your Civil 3D template.
+  It makes:
+  - a point style for each symbol, named "OFL " and the symbol, which plots
+    the symbol at its size on paper at any drawing scale
+  - the description key set "${KEY_SET}", ${keys(s)} keys: a point
+    code puts a point on its layer with its symbol, and writes the code's
+    name and the words that followed the code as the full description
+    ("CP FOUND BRASS" reads "Control point FOUND BRASS"). A shot on a line
+    or an area, numbered or not (FNC, FNC1, FNC12), goes on that code's
+    layer with a small cross
+  - a survey figure style for each linetype, named "OFL " and the linetype
+  Running it again changes nothing that is already right, so run it again
+  after a new version of the library. It needs the library's blocks, layers
+  and linetypes in the drawing, which the template has. It reaches Civil 3D
+  through its COM interface and needs nothing installed. Tested in Civil 3D
+  2027.
+
+${FIGURE_PREFIX_FILE}
+  For Civil 3D's survey database: a figure prefix for each of the ${figurePrefixList().length}
+  line and area codes, which puts a figure on its code's layer in the
+  figure style OFLSETUP made for its linetype. Copy the file into the
+  folder Civil 3D keeps its figure prefix databases in, which Survey User
+  Settings names (C:\\ProgramData\\Autodesk\\C3D 2027\\enu\\Survey for
+  Civil 3D 2027 in English), and make "${KEY_SET}" the current
+  figure prefix database. A figure is a breakline where its code's shots
+  are on the ground, and none makes a lot line. Civil 3D takes the longest
+  prefix a figure's name begins with, so GRT1 is GRT's and GR1 is GR's.
+
 ${TEMPLATE_NAME}-codes.csv
   Every code with its layer, color, linetype or block, symbol size and
-  surface. Build Civil 3D description keys and figure prefixes, or Carlson
-  field to finish codes, from this table.
+  surface. Build Carlson's field to finish codes, or another program's,
+  from this table.
 
 Corner record
   California's Corner Record form may not be redrawn. Its layout here is a
@@ -120,6 +158,8 @@ export function templateFiles(seed: Uint8Array, standards = cadStandards()): Tem
     { name: SHAPE_FILE, bytes: shapes.shx },
     { name: `${TEMPLATE_NAME}.shp`, bytes: text(shapes.shp) },
     { name: `${TEMPLATE_NAME}.lin`, bytes: text(linFile(standards)) },
+    { name: CIVIL3D_LISP, bytes: text(civil3dLisp(undefined, standards)) },
+    { name: FIGURE_PREFIX_FILE, bytes: text(figurePrefixes(undefined, standards)) },
     { name: `${TEMPLATE_NAME}-codes.csv`, bytes: text(codeTable()) },
     { name: 'README.txt', bytes: text(README(standards).replace(/\n/g, '\r\n')) },
   ];

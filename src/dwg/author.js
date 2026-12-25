@@ -535,6 +535,8 @@ export class Drawing {
     }
     const info = this.dwg.container.sections['AcDb:AppInfo'];
     if (info) sections['AcDb:AppInfo'] = ownAppInfo(info);
+    const summary = this.dwg.container.sections['AcDb:SummaryInfo'];
+    if (summary) sections['AcDb:SummaryInfo'] = ownSummaryInfo(summary);
     if (template !== undefined) {
       // RS length (with the terminating null), UTF-16 text, null, RS MEASUREMENT (0 = English, 1 = metric)
       const t = [], n = template.length + 1;
@@ -803,6 +805,21 @@ export function ownAppInfo(src) {
   out.push(...g2);
   str(`<ProductInformation name ="${APP_NAME}" build_version="0.1.0" registry_version="24.2" install_id_string="" registry_localeID="1033" git_commit_id=""`);
   return Uint8Array.from(out);
+}
+
+/**
+ * AcDb:SummaryInfo without the name of whoever last saved the seed, which DWGPROPS would show as this drawing's
+ * "Last saved by". Layout (Inferred from the seed's 80 bytes, where the only text is that name): eight strings,
+ * each RS length (with the null) + UTF-16LE, of which the sixth is the name; then the editing time and the dates
+ * the drawing was made and last saved, which are kept.
+ */
+export function ownSummaryInfo(src) {
+  const dv = new DataView(src.buffer, src.byteOffset, src.byteLength);
+  let p = 0;
+  for (let i = 0; i < 5; i++) p += 2 + dv.getUint16(p, true) * 2;
+  const end = p + 2 + dv.getUint16(p, true) * 2;
+  if (end > src.length) return src;
+  return Uint8Array.from([...src.slice(0, p), 1, 0, 0, 0, ...src.slice(end)]);
 }
 
 /**
