@@ -209,7 +209,7 @@ export class Crew {
   // ---------------------------------------------------------------- one shot
 
   /** Measure one thing where it really is. */
-  shot(code: string, truth: Grid3, o: { attrs?: Attrs; note?: string; sky?: number; kind?: RtkOptions['kind']; reflectorless?: boolean; name?: string; linger?: number; design?: RtkOptions['design']; classification?: string; rough?: number; measured?: Grid3; quick?: boolean } = {}): StoredPoint {
+  shot(code: string, truth: Grid3, o: { attrs?: Attrs; note?: string; sky?: number; kind?: RtkOptions['kind']; reflectorless?: boolean; name?: string; linger?: number; design?: RtkOptions['design']; classification?: string; rough?: number; measured?: Grid3; quick?: boolean; attrsOf?: (measured: Grid3) => Attrs } = {}): StoredPoint {
     const job = this.job;
     const rng = this.rng;
     const rtk = this.o.mode === 'rtk';
@@ -225,7 +225,7 @@ export class Crew {
         if (sky > 0.55 && rng.chance(0.25)) job.lostInit(rng.uniform(15, 90));
         return job.rtk({ name, code, pos: at, attrs: o.attrs, note: o.note, sky, kind: o.kind, design: o.design, classification: o.classification, deleted, measured: deleted ? undefined : o.measured });
       }
-      return job.ts({ name, code, pos: at, attrs: o.attrs, note: o.note, target: o.reflectorless ? DR : this.rod, design: o.design, classification: o.classification, deleted, rough: o.rough });
+      return job.ts({ name, code, pos: at, attrs: o.attrs, attrsOf: o.attrsOf, note: o.note, target: o.reflectorless ? DR : this.rod, design: o.design, classification: o.classification, deleted, rough: o.rough });
     };
     const name = o.name ?? this.name();
     if (blunder) {

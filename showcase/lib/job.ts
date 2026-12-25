@@ -153,6 +153,8 @@ export interface TsOptions {
   note?: string;
   classification?: string;
   design?: RtkOptions['design'];
+  /** Attributes worked out from what was measured, before the point is stored: the cut read off the screen and written on the stake. */
+  attrsOf?: (measured: Grid3) => Attrs;
   /** Extra seconds of pointing error, for a shot through heat shimmer or to a hand-held rod. */
   rough?: number;
   deleted?: boolean;
@@ -1231,7 +1233,7 @@ export class Job {
     const az = backsight ? s.bsAzimuth : wrap360(s.bsAzimuth + circle - s.bsCircle);
     const measured = this.reduce(az, zenith, edm, target);
     const classification = o.classification ?? (o.design ? 'Stakeout' : 'Normal');
-    const features = backsight ? [] : this.featuresXml(o.code, o.attrs);
+    const features = backsight ? [] : this.featuresXml(o.code, o.attrsOf ? { ...o.attrs, ...o.attrsOf(measured) } : o.attrs);
     const mode = dr || backsight ? (dr ? 'Track' : 'Fine') : 'Track';
     const multi = target.prism === 'VXSSeriesMultiTrack';
     const stakeout = o.design ? stakeoutXml(o.design, measured) : [];
