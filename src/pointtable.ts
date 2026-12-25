@@ -41,6 +41,8 @@ export interface PointTable {
  * again, so an assistant isn't told what the map no longer shows.
  */
 export const READER = 2;
+/** The same for GNSS logs, whose positions get better on their own. */
+export const LOG_READER = 3;
 
 /** What went wrong, in words an assistant can act on. */
 export class ToolError extends Error {}

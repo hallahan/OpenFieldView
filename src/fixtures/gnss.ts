@@ -182,6 +182,57 @@ export function toRinex(log: GnssLog, version: 2 | 3, approx?: Ecef): string {
   return out.join('\n') + '\n';
 }
 
+/** An observation file in its compact form, as RNX2CRX makes it: third differences of the numbers, changed letters of the text. */
+export function toCompact(rinex: string): string {
+  const lines = rinex.trimEnd().split('\n').map((l) => l.trimEnd());
+  const v3 = Number(lines[0].slice(0, 9)) >= 3;
+  const end = lines.findIndex((l) => l.slice(60) === 'END OF HEADER');
+  const counts = new Map(lines.slice(0, end).flatMap((l) => (l.slice(60) === 'SYS / # / OBS TYPES' ? l[0] === ' ' ? [] : [[l[0], Number(l.slice(3, 6))] as const] : l.slice(60) === '# / TYPES OF OBSERV' ? Number(l.slice(0, 6)) ? [['', Number(l.slice(0, 6))] as const] : [] : [])));
+  const out = [head(`${v3 ? '3.0' : '1.0'}${' '.repeat(17)}COMPACT RINEX FORMAT`, 'CRINEX VERS   / TYPE'), head('MADE UP', 'CRINEX PROG / DATE'), ...lines.slice(0, end + 1)];
+  const letters = (was: string, now: string) => [...now.padEnd(was.length)].map((c, i) => (c === (was[i] ?? ' ') ? ' ' : c === ' ' ? '&' : c)).join('').trimEnd();
+  let was = new Map<string, { d: (number[] | undefined)[]; flags: string }>();
+  let before = '';
+  for (let i = end + 1; i < lines.length; ) {
+    let line = lines[i++];
+    const n = Number(v3 ? line.slice(32, 35) : line.slice(29, 32));
+    const names: string[] = [];
+    if (v3) for (let k = 0; k < n; k++) names.push(lines[i + k].slice(0, 3));
+    else {
+      for (let k = 12; k < n; k += 12) line += lines[i++].slice(32);
+      for (let k = 0; k < n; k++) names.push(line.slice(32 + k * 3, 35 + k * 3));
+    }
+    const all = v3 ? line.padEnd(41) + names.join('') : line;
+    out.push(before ? letters(before, all) : v3 ? all : `&${all.slice(1)}`, '');
+    before = all;
+    const now: typeof was = new Map();
+    for (const name of names) {
+      // Version 2 has five readings to a line.
+      let row = v3 ? lines[i++].slice(3) : '';
+      if (!v3) for (let k = 0; k < counts.get('')!; k += 5) row += (lines[i++] ?? '').padEnd(80);
+      const old = was.get(name);
+      let flags = '';
+      let text = '';
+      const d = Array.from({ length: counts.get(v3 ? name[0] : '')! }, (_, k) => {
+        flags += row.slice(k * 16 + 14, k * 16 + 16).padEnd(2);
+        const v = row.slice(k * 16, k * 16 + 14).trim();
+        const last = old?.d[k];
+        // New differences from the bottom up; the highest is what is written.
+        const next = v ? [Math.round(Number(v) * 1000)] : undefined;
+        if (next && last) for (let j = 0; j < Math.min(last.length, 3); j++) next.push(next[j] - last[j]);
+        text += `${next ? (last ? next[next.length - 1] : `3&${next[0]}`) : ''} `;
+        return next;
+      });
+      now.set(name, { d, flags });
+      out.push((text + letters(old?.flags ?? '', flags)).trimEnd());
+    }
+    was = now;
+  }
+  return out.join('\n') + '\n';
+}
+
+/** Packed as archives hand their files out. */
+export const toGzip = async (body: string): Promise<Uint8Array> => new Uint8Array(await new Response(new Response(body).body!.pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+
 /** A navigation file: version 2 holds GPS alone. */
 export function toRinexOrbits(orbits: Orbit[], version: 2 | 3): string {
   const n = (v: number) => {

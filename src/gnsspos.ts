@@ -576,13 +576,33 @@ export function pointPosition(log: GnssLog, orbits: Orbit[]): Position | undefin
 
 // ------------------------------------------------------------- two logs together
 
-/** A pair of signals both receivers have, without the clock it goes with: differences don't need one. */
-function shared(a: SatReadings, b: SatReadings): { pair: Pair; a: Reading; b: Reading } | undefined {
-  for (const pair of PAIRS[a.sat[0]] ?? []) {
+/**
+ * A pair of signals both receivers have, without the clock it goes with:
+ * differences don't need one. GPS sends its second signal two ways, and a
+ * receiver may log only the one or the other. They can be a part of a wave
+ * apart, so between two such receivers the phase is as good, and its count
+ * isn't a whole number.
+ */
+function shared(a: SatReadings, b: SatReadings): { pair: Pair; a: Reading; b: Reading; mixed?: boolean } | undefined {
+  const pairs = PAIRS[a.sat[0]] ?? [];
+  const whole = (r: Reading | undefined): r is Reading => !!r?.la && !!r.lb;
+  for (const pair of pairs) {
     const [x, y] = [readingOf(a, pair), readingOf(b, pair)];
-    if (x?.la && x.lb && y?.la && y.lb) return { pair, a: x, b: y };
+    if (whole(x) && whole(y)) return { pair, a: x, b: y };
   }
-  return undefined;
+  if (a.sat[0] !== 'G') return undefined;
+  const [x, y] = [a, b].map((s) => pairs.map((p) => readingOf(s, p)).find(whole));
+  return x && y ? { pair: pairs[0], a: x, b: y, mixed: true } : undefined;
+}
+
+/** A satellite's unbroken run of readings in two logs, with the wide-lane counts seen in it. */
+interface Fact {
+  sat: string;
+  pair: Pair;
+  mixed?: boolean;
+  sum: number;
+  sq: number;
+  n: number;
 }
 
 /** Epochs two logs have in common. */
@@ -610,7 +630,7 @@ export function baseline(log: GnssLog, other: GnssLog, base: Ecef, orbits: Orbit
     const clocks = new Map<string, number>();
     const seen = new Set<string>();
     /** For each run: its satellite, pair, and the wide-lane counts seen. */
-    const facts: { sat: string; pair: Pair; sum: number; sq: number; n: number }[] = [];
+    const facts: Fact[] = [];
     const epochs: Row[][] = [];
     for (const { t, sats } of log.epochs) {
       const there = others.get(Math.round(t * 10));
@@ -626,8 +646,8 @@ export function baseline(log: GnssLog, other: GnssLog, base: Ecef, orbits: Orbit
         if (m.sinE < MIN_ELEVATION || b.sinE < MIN_ELEVATION) continue;
         const [ra, rb] = [both.a, both.b];
         const wide = wideLane(ra) - wideLane(rb);
-        const run = runs.of(s.sat + ra.names, t, ra.slip || rb.slip, phaseIono(ra) - phaseIono(rb), wide, 90);
-        const f = (facts[run] ??= { sat: s.sat, pair: both.pair, sum: 0, sq: 0, n: 0 });
+        const run = runs.of(s.sat + ra.names + rb.names, t, ra.slip || rb.slip, phaseIono(ra) - phaseIono(rb), wide, 90);
+        const f = (facts[run] ??= { sat: s.sat, pair: both.pair, mixed: both.mixed, sum: 0, sq: 0, n: 0 });
         f.sum += wide;
         f.sq += wide * wide;
         f.n++;
@@ -676,19 +696,20 @@ export function baseline(log: GnssLog, other: GnssLog, base: Ecef, orbits: Orbit
  * must be a whole number of 10.7 cm steps apart. The surest is fixed first,
  * and each one sharpens the rest, until what is left can't be told.
  */
-function settle(a: Adjusted, facts: { sat: string; pair: Pair; sum: number; sq: number; n: number }[], epochs: Row[][], runs: number, clocks: number, weights: Weights): { adjusted: Adjusted; count: number } | undefined {
+function settle(a: Adjusted, facts: Fact[], epochs: Row[][], runs: number, clocks: number, weights: Weights): { adjusted: Adjusted; count: number } | undefined {
   const at = a.n - runs;
   const open = new Set<number>();
   // A reference for each system: its longest run.
   const lead = new Map<string, number>();
   facts.forEach((f, i) => {
+    if (f.mixed) return;
     const k = f.sat[0];
     if (!lead.has(k) || f.n > facts[lead.get(k)!].n) lead.set(k, i);
   });
   const wide = new Map<number, number>();
   facts.forEach((f, i) => {
     const r = lead.get(f.sat[0])!;
-    if (i === r) return;
+    if (i === r || f.mixed) return;
     const ref = facts[r];
     const w = f.sum / f.n - ref.sum / ref.n;
     if (Math.abs(w - Math.round(w)) > 0.25 || f.n < 20) return;

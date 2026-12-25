@@ -2,6 +2,7 @@
 
 // Inside the page's own file, so a log opens where the signal has gone since the page loaded.
 import LogWorker from './gnsswork?worker&inline';
+import type { CorsSource } from './cors';
 import { inline, type Job, type LogFile, type Run, type SolvedLog, solveLogs } from './gnsslogs';
 
 /** The page keeps a processor for itself, and a phone isn't asked for more than it has. */
@@ -50,11 +51,11 @@ function hire(): { run: Run; done: () => void } {
   };
 }
 
-/** Read and position a set of logs together, off the page's own thread. */
-export async function solveTogether(files: LogFile[], step?: (done: number, of: number) => void): Promise<SolvedLog[]> {
+/** Read and position a set of logs together, off the page's own thread, with the stations of `cors` where it is given. */
+export async function solveTogether(files: LogFile[], step?: (done: number, of: number) => void, cors?: CorsSource): Promise<SolvedLog[]> {
   const { run, done } = hire();
   try {
-    return await solveLogs(files, run, step);
+    return await solveLogs(files, run, step, cors);
   } finally {
     done();
   }

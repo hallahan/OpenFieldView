@@ -42,7 +42,7 @@ import {
 import { pointTable } from './agenttools';
 import { PRESETS } from './crs';
 import type { Geoid } from './geoid';
-import { decodePoints, encodePoints, READER } from './pointtable';
+import { decodePoints, encodePoints, LOG_READER, READER } from './pointtable';
 import { unitOf, type Unit } from './properties';
 import { BOOK_SKETCH, isSketchFile, parseSketch } from './sketch';
 import { isDirectionsFile, parseDirections, type DirectionsView } from './linedirections';
@@ -51,8 +51,9 @@ import { isPointsList, mayKeep, readSurvey, signatureOf, SURVEY_FILE, worthKeepi
 import { bundleShapefiles, DRAWING_FILE, NotADrawing, textOf } from './drawings';
 import { isGeoJson } from './geojson';
 import { logJob, saysOf, why } from './gnssjxl';
-import { BOOK_POSITIONS, isGnssFile, isStation, type Kept, LOG_FILE, ORBIT_FILE, parsePositions, serializePositions, solveMore, type LogFile, type SolvedLog } from './gnsslogs';
+import { BOOK_POSITIONS, isGnssFile, isStation, type Kept, LOG_FILE, logTitle, ORBIT_FILE, parsePositions, serializePositions, solveMore, waiting, type LogFile, type SolvedLog } from './gnsslogs';
 import { solveTogether } from './gnsspool';
+import { noaa } from './cors';
 import type { JxlPoint } from './jxl';
 import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import type { ShownFile } from './together';
@@ -465,6 +466,8 @@ export function initFieldBook(host: FieldBookHost) {
 
   // ---------------------------------------------------------------- GNSS logs
 
+  /** Logs that had a position and got a new one on this visit. */
+  const placedNow = new Set<string>();
   /** Where the book's logs were observed: as the book has it, or worked out now by its owner's page and saved for everyone. */
   function solveBook(): Promise<Kept> {
     solving ??= (async () => {
@@ -472,7 +475,10 @@ export function initFieldBook(host: FieldBookHost) {
       const saved = view!.files.filter((f) => f.name === BOOK_POSITIONS).sort(byAge).pop();
       const kept = saved ? parsePositions(await (await download(saved)).text()) : { files: [], logs: [] };
       const missing = files.filter((f) => !kept.files.includes(f.sha256));
-      if (!missing.length || !owner()) return (solved = kept);
+      if (!owner()) return (solved = kept);
+      const late = waiting(kept);
+      const again = late.size && (await noaa.stations().then(() => true, () => false)) ? late : new Set<string>();
+      if (!missing.length && !again.size) return (solved = kept);
       // Not kept for the visit, as other downloads are: a day of raw logs is hundreds of megabytes.
       const bytes = async (f: BookFile) => {
         const res = await fetch(fileUrl(view!.book.id, f.id), { credentials: 'same-origin' });
@@ -480,9 +486,11 @@ export function initFieldBook(host: FieldBookHost) {
         return new Uint8Array(await res.arrayBuffer());
       };
       const asked = files.map((f): LogFile => ({ id: f.sha256, name: f.name, bytes: () => bytes(f) }));
-      const say = (done: number, of: number) => note(`Working out where ${plural(missing.length, 'GNSS log')} ${missing.length === 1 ? 'was' : 'were'} observed: ${Math.round((100 * done) / of)}%`);
+      const count = missing.length + again.size;
+      const say = (done: number, of: number) => note(`Working out where ${plural(count, 'GNSS log')} ${count === 1 ? 'was' : 'were'} observed: ${Math.round((100 * done) / of)}%`);
       try {
-        solved = await solveMore(asked, kept, (some) => solveTogether(some, say));
+        solved = await solveMore(asked, kept, (some) => solveTogether(some, say, noaa), again);
+        for (const id of again) placedNow.add(id);
       } finally {
         note('');
       }
@@ -513,7 +521,7 @@ export function initFieldBook(host: FieldBookHost) {
         if (doc) others.push({ name: e.shown.name, doc });
       }
     }
-    return logJob([log], { all: logs, jobName: f.name.replace(/\.[^.]*$/, ''), projection: projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 }, geoid: host.geoid, others });
+    return logJob([log], { all: logs, jobName: logTitle(f.name), projection: projection ?? { input: PRESETS[0].id, proj4: PRESETS[0].proj4 }, geoid: host.geoid, others });
   }
 
   // ---------------------------------------------------------------- what's drawn
@@ -757,7 +765,7 @@ export function initFieldBook(host: FieldBookHost) {
     const geoid = noGeoid.get(f.id);
     const table = pointTable(doc.points, unitOf(doc.crs.distanceUnits), system);
     if (geoid) table.note = `${NO_GEOID} the job uses the geoid model ${geoid}, which the device that made this table couldn't get.`;
-    table.reader = READER;
+    table.reader = readerOf(f);
     try {
       await api.sendPoints(book, f.id, encodePoints(table));
       f.hasPoints = true;
@@ -768,6 +776,8 @@ export function initFieldBook(host: FieldBookHost) {
     }
   }
 
+  const readerOf = (f: BookFile) => (LOG_FILE.test(f.name) ? LOG_READER : READER);
+
   /**
    * Make a table again when it is out of date: one an older reader made
    * (READER), or one of a .job file with no elevations for GNSS points, from
@@ -775,10 +785,10 @@ export function initFieldBook(host: FieldBookHost) {
    * one. Newest first, a few a visit; each file is looked at once on a device.
    */
   async function renewTables(book: string) {
-    const key = `book.${book}.tables${READER}`;
+    const key = `book.${book}.tables${READER}.${LOG_READER}`;
     const checked = new Set<number>(JSON.parse(pref(key) || '[]') as number[]);
     const made = view!.files
-      .filter((f) => f.hasPoints && SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && !checked.has(f.id) && !tabled.has(f.id))
+      .filter((f) => f.hasPoints && SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && (!checked.has(f.id) || placedNow.has(f.sha256)) && !tabled.has(f.id))
       .sort((a, b) => byAge(b, a));
     let renewed = 0;
     for (const f of made) {
@@ -792,7 +802,7 @@ export function initFieldBook(host: FieldBookHost) {
       }
       const { note, reader } = decodePoints(head);
       const flat = !!note?.startsWith(NO_GEOID);
-      if (flat || (reader ?? 1) < READER) {
+      if (flat || (reader ?? 1) < readerOf(f) || placedNow.has(f.sha256)) {
         renewed++;
         try {
           if (!LOG_FILE.test(f.name)) await download(f);

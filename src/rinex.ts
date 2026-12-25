@@ -1,9 +1,10 @@
 // Reader for RINEX, the receiver-independent text format for GNSS logs:
-// observation files (versions 2 and 3) and the navigation files with the
+// observation files (versions 2 and 3, plain or compact: hatanaka.ts) and the navigation files with the
 // satellites' broadcast orbits that go with them. Only what a position needs
 // is kept: code and phase of GPS, Galileo and BeiDou.
 
 import { type Ecef, type GnssLog, gpsSeconds, keepEpoch, type Orbit, type SatReadings, type Signal, THIN, WEEK } from './gnss';
+import { compactEpochs } from './hatanaka';
 
 export class RinexParseError extends Error {}
 
@@ -54,10 +55,19 @@ function signalOf(type: string, system: string, version: number): { name: string
   return name ? { name, what: kind === 'L' ? 'phase' : 'code' } : undefined;
 }
 
-/** Read an observation file. */
+/** When an epoch was, by its line. */
+const timeOf = (line: string, v3: boolean): number =>
+  v3
+    ? gpsSeconds(Number(line.slice(2, 6)), Number(line.slice(7, 9)), Number(line.slice(10, 12)), Number(line.slice(13, 15)), Number(line.slice(16, 18)), Number(line.slice(18, 29)))
+    : gpsSeconds(year4(Number(line.slice(1, 3))), Number(line.slice(4, 6)), Number(line.slice(7, 9)), Number(line.slice(10, 12)), Number(line.slice(13, 15)), Number(line.slice(15, 26)));
+
+/** Read an observation file, plain or compact. */
 export function readRinex(text: string): GnssLog {
   const lines = text.split(/\r?\n/);
-  if (rinexKind(text) !== 'observations') throw new RinexParseError("This isn't a RINEX observation file.");
+  const compact = rinexKind(text) === 'compact';
+  // Two lines about the compacting come before the header of the file itself.
+  if (compact) lines.splice(0, 2);
+  if (rinexKind(lines[0] ?? '') !== 'observations') throw new RinexParseError("This isn't a RINEX observation file.");
   const version = Number(lines[0].slice(0, 9));
   const system = lines[0][40]?.trim() || 'G';
   const log: GnssLog = { format: 'RINEX', count: 0, epochs: [], orbits: [] };
@@ -136,21 +146,35 @@ export function readRinex(text: string): GnssLog {
     log.epochs.push({ t, sats });
   };
 
-  const read = (sat: string, text: string): SatReadings | undefined => {
+  const read = (sat: string, value: (k: number) => number | undefined, flag: (k: number) => number): SatReadings | undefined => {
     if (!SYSTEMS.includes(sat[0])) return undefined;
     const list = signalsOf(sat[0]);
     const signals: Record<string, Signal> = {};
     for (let k = 0; k < list.length; k++) {
       const known = list[k];
       if (!known) continue;
-      const v = number(text.slice(k * 16, k * 16 + 14));
+      const v = value(k);
       if (!v) continue;
       const signal = (signals[known.name] ??= {});
       signal[known.what] = v;
-      if (known.what === 'phase' && Number(text[k * 16 + 14]) & 1) signal.slip = true;
+      if (known.what === 'phase' && flag(k) & 1) signal.slip = true;
     }
     return Object.keys(signals).length ? { sat, signals } : undefined;
   };
+  /** The readings in a line of plain RINEX: 14 columns for a number, one for each of its two flags. */
+  const plain = (sat: string, row: string) => read(sat, (k) => number(row.slice(k * 16, k * 16 + 14)), (k) => Number(row[k * 16 + 14]));
+  const nameOf = (s: string) => (s[0] === ' ' || !s[0] ? (system === 'M' ? 'G' : system) : s[0]) + s.slice(1, 3).replace(' ', '0');
+
+  if (compact) {
+    const v3 = version >= 3;
+    const count = (sys: string) => (v3 ? types[sys] : types.all)?.length ?? 0;
+    for (const epoch of compactEpochs(lines, i, v3, count)) {
+      const t = timeOf(epoch.line, v3);
+      const sats = epoch.sats.flatMap((s) => read(nameOf(s.name), (k) => s.values[k], (k) => Number(s.flags[k * 2])) ?? []);
+      if (Number.isFinite(t)) add(t, sats);
+    }
+    i = lines.length;
+  }
 
   while (i < lines.length) {
     const line = lines[i++];
@@ -163,11 +187,11 @@ export function readRinex(text: string): GnssLog {
         i += n;
         continue;
       }
-      const t = gpsSeconds(Number(line.slice(2, 6)), Number(line.slice(7, 9)), Number(line.slice(10, 12)), Number(line.slice(13, 15)), Number(line.slice(16, 18)), Number(line.slice(18, 29)));
+      const t = timeOf(line, true);
       const sats: SatReadings[] = [];
       for (let k = 0; k < n; k++) {
         const l = lines[i++] ?? '';
-        const s = read(l.slice(0, 3).replace(' ', '0'), l.slice(3));
+        const s = plain(l.slice(0, 3).replace(' ', '0'), l.slice(3));
         if (s) sats.push(s);
       }
       if (Number.isFinite(t)) add(t, sats);
@@ -179,13 +203,13 @@ export function readRinex(text: string): GnssLog {
       i += n;
       continue;
     }
-    const t = gpsSeconds(year4(Number(line.slice(1, 3))), Number(line.slice(4, 6)), Number(line.slice(7, 9)), Number(line.slice(10, 12)), Number(line.slice(13, 15)), Number(line.slice(15, 26)));
+    const t = timeOf(line, false);
     const names: string[] = [];
     let l = line;
     for (let k = 0; k < n; k++) {
       if (k && k % 12 === 0) l = lines[i++] ?? '';
       const o = 32 + (k % 12) * 3;
-      names.push((l[o] === ' ' || !l[o] ? (system === 'M' ? 'G' : system) : l[o]) + l.slice(o + 1, o + 3).replace(' ', '0'));
+      names.push(nameOf(l.slice(o, o + 3)));
     }
     const rows = Math.ceil((types.all?.length ?? 0) / 5);
     const sats: SatReadings[] = [];
@@ -193,7 +217,7 @@ export function readRinex(text: string): GnssLog {
       // Five readings to a line of 80, and lines can end early.
       let row = '';
       for (let k = 0; k < rows; k++) row += (lines[i++] ?? '').padEnd(80).slice(0, 80);
-      const s = read(name, row);
+      const s = plain(name, row);
       if (s) sats.push(s);
     }
     if (Number.isFinite(t)) add(t, sats);

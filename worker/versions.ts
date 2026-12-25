@@ -42,8 +42,9 @@ const KINDS: Record<string, Kind> = {
 
 export function kindOf(name: string): Kind {
   // A RINEX log is named for its year (.26o); one of orbits (..._MN.rnx) goes with a log and isn't one.
-  if (/\.\d\do$/i.test(name)) return 'survey';
-  if (/_[a-z]n\.rnx$/i.test(name)) return 'other';
+  // Archives pack them (.26o.gz) or hand out the compact form (.26d, .crx).
+  if (/_[a-z]n\.rnx(\.gz)?$/i.test(name)) return 'other';
+  if (/\.(\d\d[od]|crx|(\d\d[od]|crx|rnx|obs)\.gz)$/i.test(name)) return 'survey';
   return KINDS[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'other';
 }
 
@@ -90,7 +91,7 @@ const MIN_POINTS = 3;
  * the same job. Taken for the job saved again, it would hide the crew's file.
  * A GNSS log is one point.
  */
-export const byNameOnly = (name: string) => /\.(csv|txt|xlsx?|ds|asc|vcl|vce~?|t04|rnx|obs|\d\do)$/i.test(name);
+export const byNameOnly = (name: string) => /\.(csv|txt|xlsx?|ds|asc|vcl|vce~?|t04|(rnx|obs|crx|\d\d[od])(\.gz)?)$/i.test(name);
 
 export function decide(existing: Existing[], file: Incoming): Decision {
   const same = existing.find((e) => e.sha256 === file.sha256);

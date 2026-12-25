@@ -45,7 +45,7 @@ Files are always parsed in the browser. Only the files you add to a field book a
 | Points files | `.csv`, `.txt`, `.xlsx`, `.xls` | `src/csv.ts`, `src/xlsx.ts`, `src/xls.ts` |
 | AutoCAD, Civil 3D, MicroStation | `.dwg`, `.dxf`, `.dgn` | `src/dwg/`, `src/dxf.ts`, `src/dgn.ts` |
 | Alignments | LandXML `.xml`, Trimble road `.rxl` | `src/alignments.ts` |
-| GNSS logs | RINEX 2 and 3 observations `.26o`, `.obs`, `.rnx` with their orbits `.26n`, `.nav`; Trimble `.t04` | `src/rinex.ts`, `src/t04.ts` |
+| GNSS logs | RINEX 2 and 3 observations `.26o`, `.obs`, `.rnx`, compact ones `.26d`, `.crx`, their orbits `.26n`, `.nav`, all of them also as `.gz`; Trimble `.t04` | `src/rinex.ts`, `src/hatanaka.ts`, `src/t04.ts` |
 | Shapefiles | `.shp` with its `.dbf` and `.prj`, or a `.zip` of them | `src/shp.ts` |
 | Map layers | `.kml`, `.kmz`, `.geojson` | `src/kml.ts`, `src/geojson.ts` |
 | Control and levels | NGS datasheet `.ds`, digital level `.dat` (M5) | `src/datasheet.ts`, `src/level.ts` |
@@ -53,7 +53,9 @@ Files are always parsed in the browser. Only the files you add to a field book a
 
 What a file is comes from what is inside it, not from its name. When a whole folder is added to a field book, a file whose name could mean anything (`.txt`, `.xml`, `.zip`, `.xlsx`, `.dat`, `.json`) is kept only when there is something to draw or list in it.
 
-**GNSS logs** become a point each, at a position worked out in the browser from the satellite measurements in the log: usually within 1 to 2 ft in the open, and a few feet under trees. Add the daily file of a CORS station from the same day and the log is measured from that station instead, usually within half a foot; add a project or a points file that has the station's coordinates too, and in the open it is usually within 0.1 ft across and 0.3 ft in height. The point's details say which it was and how far off it may be. A `.T04` has the satellites' orbits in it; a RINEX file needs its navigation file (`.26n`) beside it, or a `.T04` of the same day. Nothing is sent anywhere. See [docs/t04-format.md](docs/t04-format.md#from-measurements-to-a-position).
+**GNSS logs** become a point each, at a position worked out in the browser. The log is measured from the nearest two stations of the NOAA CORS Network that have its day, within 80 km (50 miles): for an hour or two in the open that is usually within 0.1 ft across and 0.3 ft in height. A log too short for that, or with no station near it, is placed from its own satellite measurements, usually within 1 to 2 ft in the open and a few feet under trees. The point's details say how it was placed, how far off it may be, and what date the coordinates are for: coastal California moves by about 0.1 ft a year in NAD83, so a log of this year is up to a couple of feet from a list made for 2010. Where a project or points file beside the log has the coordinates of its station, those are used, so the log agrees with the job.
+
+The log stays on the device. What the app asks for is a station's file of a day, NOAA's list of station coordinates and, for a RINEX file without its navigation file (`.26n`), that day's orbits. They come from [NOAA's public storage](https://registry.opendata.aws/noaa-ncn/), which is at Amazon, so NOAA and Amazon can see which station and day was asked for. A day is there soon after it ends; a log in a field book that was too early for it, or was added without a connection, is worked out again when its owner next opens the book. Files you download yourself work too: drop them in with the log. See [docs/t04-format.md](docs/t04-format.md#from-measurements-to-a-position).
 
 ## Field books
 

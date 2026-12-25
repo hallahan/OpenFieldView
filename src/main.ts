@@ -70,6 +70,7 @@ import { isGnss, isPointsFile, isUnknownText, onMap, surveyText, unknownFile } f
 import { logJob, saysOf, why } from './gnssjxl';
 import { isGnssFile, LOG_FILE } from './gnsslogs';
 import { solveTogether } from './gnsspool';
+import { noaa } from './cors';
 import { bundleShapefiles, isDrawing, NAMED_DRAWING, readAnyDrawing } from './drawings';
 import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import { mergeCredits } from './credits';
@@ -1139,7 +1140,7 @@ async function loadFile(file: File, size = file.size) {
   if (isDirectionsFile(file.name)) return addDirections(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
-  if (isGnss(bytes)) return loadLogs([file]);
+  if (await isGnss(bytes)) return loadLogs([file]);
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
   if (isVce(bytes)) return loadVce(bytes, file.name, file.size);
@@ -1168,7 +1169,7 @@ async function loadLogs(files: File[], job = false) {
   const say = (done: number, of: number) => setStatus(`Working out where ${logs.length > 1 ? 'the receivers' : 'the receiver'} stood: ${Math.round((100 * done) / of)}%…`);
   say(0, 1);
   try {
-    const solved = await solveTogether(files.map((f, i) => ({ id: String(i), name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })), say);
+    const solved = await solveTogether(files.map((f, i) => ({ id: String(i), name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })), say, noaa);
     const others = job && loaded && lead ? [{ name: loaded.name, doc: lead }] : [];
     const text = await logJob(solved, { jobName: name, projection: fieldBook.projection() ?? rw5Projection(), geoid: findGeoid, others });
     if (!others.length) {

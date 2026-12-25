@@ -4,9 +4,8 @@
 import { doJob, type Job } from './gnsslogs';
 
 addEventListener('message', (e: MessageEvent<Job>) => {
-  try {
-    postMessage({ answer: doJob(e.data) });
-  } catch (err) {
-    postMessage({ problem: (err as Error).message });
-  }
+  doJob(e.data).then(
+    (answer) => postMessage({ answer }),
+    (err) => postMessage({ problem: (err as Error).message }),
+  );
 });

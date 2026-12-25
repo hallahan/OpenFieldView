@@ -135,6 +135,36 @@ log. All stations are taken from one file where possible, the one with the most
 of them and then the newest, because lists of different years are often on
 different epochs.
 
+GPS sends its second signal two ways (2W and 2X above), and some receivers log
+only the one or the other. Between two such receivers the phase is used all
+the same, but its count isn't a whole number, so it is left free.
+
+**From the NOAA CORS Network.** `src/cors.ts` fetches the stations a log
+didn't come with, from NOAA's public storage
+(`noaa-cors-pds.s3.amazonaws.com`): the nearest within 80 km that have a file
+of that day, going on to the next until two have had their counts settled, five
+at most. The files are compact RINEX (`src/hatanaka.ts`), an epoch every 30
+seconds. Only the station and the day are asked for.
+
+- NOAA's coordinates are of the antenna's reference point, in ITRF2020 at
+  2020.00, with how the station moves. They are carried to the day of the log,
+  which is the frame the broadcast orbits are in.
+- The phase center is taken as 0.05 m above the reference point, which is right
+  for the usual choke rings. Some antennas differ by 0.06 m, which goes into
+  the height. The aviation network's stations (WAAS) differ by 0.4 m and are
+  passed over.
+- A station's own daily file among the logs gets NOAA's coordinates too, and
+  nothing is fetched for a log that could be measured from it.
+- A log without its navigation file gets NOAA's `brdc` file of the day.
+- When NOAA can't be reached, or doesn't have the day yet, the log is placed
+  without, and a field book asks again on a later visit.
+
+The position is in NAD83(2011) **at the date of the log**, and the point says
+so. Published lists are for another date: 2010.00 or, for much of California's
+control, 2017.50. Near the coast of California the difference grows by about
+0.03 m a year. That is why the coordinates in the field
+book's own files come first: a log measured from those agrees with the job.
+
 **Slips.** Receivers flag many more slips than there are. Breaking the phase
 at each one made a two-receiver solution no better than one log alone, so a
 run of phase is broken only when the two frequencies stop agreeing with each
@@ -155,6 +185,18 @@ Center:
 settled; short logs and logs under trees often can't be, and are then 0.2 m
 off as a rule and up to 1.3 m. Each log's details in the app say how it was
 placed and how far off it may be.
+
+From the CORS Network, 26 logs of 40 minutes to four hours against the same control,
+stations 15 to 26 km away, after taking out the one shift between the
+epochs (and a plane for the geoid in height):
+
+| | logs | across, usual | across, worst | height, usual | height, worst |
+| --- | --- | --- | --- | --- | --- |
+| counts settled | 20 | 0.004 m | 0.012 m | 0.01 m | 0.04 m |
+| counts left free | 6 | 0.02 m | 0.16 m | 0.02 m | 0.07 m |
+
+The compact reader was checked against NOAA's plain files of the same day:
+2,880 epochs from each of three stations, all readings the same.
 
 This is for finding a log on the map and knowing which mark it was on. It is
 not a substitute for processing the baselines.

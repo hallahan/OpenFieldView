@@ -11,7 +11,7 @@ import { currentEpoch, nad83ToWgs84, toEcef, toGeodetic, wgs84ToNad83 } from './
 import type { Geoid } from './geoid';
 import { withTiles } from './geoidtiles';
 import { type Ecef, gpsToDate } from './gnss';
-import { isStation, moved, minus, type SolvedLog, type TieTo } from './gnsslogs';
+import { CHOKE_RING, DAILY, isStation, logTitle, moved, minus, type SolvedLog, type TieTo } from './gnsslogs';
 import { Xml } from './job';
 import type { JxlDocument } from './jxl';
 
@@ -30,6 +30,8 @@ export interface Placed {
   how: string;
   /** What it was measured from. */
   station?: string;
+  /** The file whose coordinates it goes by, and whose epoch. */
+  by?: string;
 }
 
 /** A mark's published or surveyed position, from another file of the field book. */
@@ -69,14 +71,10 @@ function tieError(t: TieTo): Expected {
 }
 
 const epochOf = (s: SolvedLog) => currentEpoch(gpsToDate(s.facts!.start!));
-const markName = (s: SolvedLog) => s.facts?.marker || s.name.replace(/\.[^.]*$/, '');
-/** A CORS station's file is named for the station, day and hour. */
-const DAILY = /^[a-z0-9]{4}\d{3}[a-x0-9]\./i;
+const markName = (s: SolvedLog) => s.facts?.marker || logTitle(s.name);
 /** Names a station may go by in the field book: its marker's, or the four letters its files start with. */
 export const stationNames = (s: SolvedLog): string[] => [...new Set([markName(s), ...(DAILY.test(s.name) ? [s.name.slice(0, 4)] : [])].map((n) => n.trim().toUpperCase()))];
 
-/** The phase center of the usual choke ring antenna, above its reference point. */
-const CHOKE_RING = 0.05;
 /** From the mark up to the antenna's phase center. */
 const above = (s: SolvedLog) => (s.facts!.antennaHeight ?? 0) + (s.facts!.phaseCenter ?? (s.facts!.antennaHeight === undefined ? 0 : CHOKE_RING));
 
@@ -95,25 +93,51 @@ function knownAntenna(s: SolvedLog, known: KnownMarks): { at: Ecef; mark: KnownM
   return undefined;
 }
 
+/** How good NOAA's coordinates for its stations are, some years after they were set. Their antennas' phase centers differ by as much as 0.1 m in height. */
+const NOAA: Expected = { across: 0.02, height: 0.08 };
+/**
+ * The field book's own coordinates are what its job is built on, and may be a
+ * foot from NOAA's when they are for another year. So a log goes by them
+ * unless something else is this much surer, meters.
+ */
+const HOME = 0.1;
+
 /** Where the log's antenna was, by the surest way there is. */
 export function placeLog(s: SolvedLog, all: SolvedLog[], known: KnownMarks = []): Placed | undefined {
   const own = isStation(s) && knownAntenna(s, known);
-  if (own) return { at: own.at, expected: { across: 0.02, height: own.mark.height === undefined ? 0.3 : 0.05 }, how: `at its coordinates in ${own.file}` };
-  const ways: Placed[] = [];
+  if (own) return { at: own.at, expected: { across: 0.02, height: own.mark.height === undefined ? 0.3 : 0.05 }, how: `at its coordinates in ${own.file}`, by: own.file };
+  if (s.cors) return { at: raised(s.cors.at, above(s)), expected: NOAA, how: "at NOAA's coordinates for this CORS station" };
+  const ways: (Placed & { home?: boolean })[] = [];
+  const far = (t: TieTo) => `${t.km.toFixed(t.km < 10 ? 1 : 0)} km away`;
   for (const t of s.ties) {
+    if (t.cors) {
+      ways.push({ at: t.position.at, expected: both(tieError(t), NOAA), how: `measured from CORS station ${t.cors.id}, at NOAA's coordinates`, station: `${t.cors.id}, ${far(t)} (${t.base}, from NOAA)` });
+      continue;
+    }
     const base = all.find((b) => b.id === t.base);
     if (!base?.alone) continue;
     const from = (at: Ecef): Ecef => [at[0] + t.vector[0], at[1] + t.vector[1], at[2] + t.vector[2]];
     const mark = knownAntenna(base, known);
-    const station = `${mark?.name ?? (DAILY.test(base.name) ? base.name.slice(0, 4).toUpperCase() : markName(base))}, ${t.km.toFixed(t.km < 10 ? 1 : 0)} km away (${base.name})`;
-    if (mark) ways.push({ at: from(mark.at), expected: both(tieError(t), mark.mark.height === undefined ? { across: 0, height: 0.3 } : { across: 0, height: 0 }), how: `measured from station ${mark.name}, at its coordinates in ${mark.file}`, station });
-    ways.push({ at: from(base.alone.at), expected: both(tieError(t), both(aloneError(base), { across: 0, height: 0.1 })), how: `measured from station ${station.split(',')[0]}, placed by its own data`, station });
+    const name = mark?.name ?? (DAILY.test(base.name) ? base.name.slice(0, 4).toUpperCase() : markName(base));
+    const station = `${name}, ${far(t)} (${base.name})`;
+    if (mark) ways.push({ at: from(mark.at), expected: both(tieError(t), { across: 0, height: mark.mark.height === undefined ? 0.3 : 0 }), how: `measured from station ${name}, at its coordinates in ${mark.file}`, station, by: mark.file, home: true });
+    // The station itself may have been measured from another, which ran longer still.
+    const its = base.cors || base.ties.length ? placeLog(base, all, known) : undefined;
+    if (its && its.how !== ALONE) ways.push({ at: from(its.at), expected: both(tieError(t), its.expected), how: `measured from station ${name}, ${its.how}`, station, by: its.by });
+    ways.push({ at: from(base.alone.at), expected: both(tieError(t), both(aloneError(base), { across: 0, height: 0.1 })), how: `measured from station ${name}, placed by its own data`, station });
   }
-  if (s.alone) ways.push({ at: s.alone.at, expected: aloneError(s), how: "from the log's own code and phase, with the satellites' broadcast orbits" });
-  ways.sort((a, b) => a.expected.across - b.expected.across);
+  if (s.alone) ways.push({ at: s.alone.at, expected: aloneError(s), how: ALONE });
+  const rank = (w: (typeof ways)[number]) => w.expected.across - (w.home ? HOME : 0);
+  ways.sort((a, b) => rank(a) - rank(b));
   if (ways.length) return ways[0];
   if (s.rough) return { at: s.rough.at, expected: { across: 3, height: 10 }, how: `as given by ${s.rough.from}` };
   return undefined;
+}
+const ALONE = "from the log's own code and phase, with the satellites' broadcast orbits";
+/** A place moved straight up, meters. */
+function raised(at: Ecef, up: number): Ecef {
+  const g = toGeodetic(...at);
+  return toEcef(g.lat, g.lon, g.height + up);
 }
 
 /**
@@ -210,6 +234,7 @@ export function logsToJxl(logs: SolvedLog[], o: LogDocOptions): string {
       ['Position', p.how[0].toUpperCase() + p.how.slice(1)],
       ['Usually within', `${length(p.expected.across)} across, ${length(p.expected.height)} in height`],
       ['Station', p.station],
+      ['Coordinates are for', nad83 ? (p.by ? `the epoch of ${p.by}` : `${epochOf(s).toFixed(2)}, the day of the log`) : undefined],
       ['Height is of', header || f.antennaHeight !== undefined ? 'the mark' : 'the antenna: the log has no antenna height'],
       ['Receiver moved', moved(s) ? `for much of the log: this is where it stood longest` : undefined],
       ['Logged for', `${span(seconds)}, every ${Number((f.interval ?? 0).toFixed(2))} s`],
@@ -219,6 +244,7 @@ export function logsToJxl(logs: SolvedLog[], o: LogDocOptions): string {
       ['Serial number', f.serial],
       ['Antenna', f.antenna],
       ['Antenna height', f.antennaHeight === undefined ? undefined : `${f.antennaHeight.toFixed(3)} m`],
+      ['CORS stations', s.askAgain !== undefined && !s.ties.length ? "NOAA couldn't be reached, or has no files of that day yet. Add the log again later for a better position" : undefined],
       ['Orbits', s.noOrbits ? "None at hand. Add the navigation file that goes with it (such as .26n) for a better position" : undefined],
       ['File', f.cut ? `${s.name}, which ends partway` : s.name],
     ];

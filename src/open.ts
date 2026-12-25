@@ -17,7 +17,8 @@ import { datasheetToJxl, isDatasheet } from './datasheet';
 import { drawingInside, isDrawing, NAMED_DRAWING, readAnyDrawing, textOf } from './drawings';
 import { isGeoJson } from './geojson';
 import { logJob } from './gnssjxl';
-import { isGnssFile } from './gnsslogs';
+import { isGnssFile, logTitle } from './gnsslogs';
+import { isGzip, peek } from './gzip';
 import { solveTogether } from './gnsspool';
 import { isLevelRun } from './level';
 import { rinexKind } from './rinex';
@@ -58,7 +59,7 @@ export interface FileProjection {
 }
 
 /** Names of the files the map can draw points from: jobs, projects, lists, GNSS logs, and the drawings that can hold points. */
-export const SURVEY_FILE = /^(?!.*_[a-z]n\.rnx$).*\.(jxl|job|rw5|vce~?|vcl|asc|ds|csv|txt|xlsx?|dwg|xml|t04|rnx|obs|\d\do)$/i;
+export const SURVEY_FILE = /^(?!.*_[a-z]n\.rnx(\.gz)?$).*\.(jxl|job|rw5|vce~?|vcl|asc|ds|csv|txt|xlsx?|dwg|xml|t04|(rnx|obs|crx|\d\d[od])(\.gz)?)$/i;
 
 /**
  * True for a file that is only a list of points, as against a job: a points
@@ -143,14 +144,17 @@ export async function worthKeeping(file: File): Promise<boolean> {
   } catch {
     return false;
   }
-  if (isGnssFile(file.name)) return isGnss(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
+  if (isGnssFile(file.name)) return isGnss(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));
   return kindOf(file.name) !== 'other';
 }
 /** By name alone, whether a folder's file is worth that look. */
 export const mayKeep = (name: string): boolean => kindOf(name) !== 'other' || isGnssFile(name) || /\.(shx|dbf|prj|cpg|json|dat)$/i.test(name);
 
-/** A GNSS receiver's log, or the satellites' orbits that go with one: by what is in it, not its name. */
-export const isGnss = (bytes: Uint8Array): boolean => isT04(bytes) || rinexKind(textOf(bytes.subarray(0, 400))) !== undefined;
+/** A GNSS receiver's log, or the satellites' orbits that go with one: by what is in it, not its name. Archives pack theirs with gzip. */
+export async function isGnss(bytes: Uint8Array): Promise<boolean> {
+  if (isGzip(bytes)) bytes = await peek(bytes.subarray(0, 65536));
+  return isT04(bytes) || rinexKind(textOf(bytes.subarray(0, 400))) !== undefined;
+}
 
 /** Read any survey file, or the points of a drawing, and work out where its points go on the map. */
 export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions = {}): Promise<JxlDocument> {
@@ -167,9 +171,9 @@ export async function readSurvey(bytes: Uint8Array, name: string, o: ReadOptions
     doc = drawingToDocument(await readAnyDrawing(bytes, name), { projection: { label: preset?.label ?? chosen.input, proj4: chosen.proj4, id: preset?.id }, units: o.projection?.units });
   }
   else if (isVce(bytes)) doc = parseJxl(vceToJxl(await readVce(bytes), { jobName: name.replace(/\.(vce~?|vcl)$/i, '') }), {});
-  else if (isGnss(bytes)) {
+  else if (await isGnss(bytes)) {
     const logs = await solveTogether([{ id: name, name, bytes: async () => bytes.slice() }]);
-    doc = parseJxl(await logJob(logs, { jobName: name.replace(/\.[^.]*$/, ''), projection: o.projection, geoid: o.geoid }), {});
+    doc = parseJxl(await logJob(logs, { jobName: logTitle(name), projection: o.projection, geoid: o.geoid }), {});
   } else {
     const text = await surveyText(bytes, name);
     if (isLevelRun(text)) throw new Error('This is a level run: elevations with no positions, so there is nothing of it to put on the map.');

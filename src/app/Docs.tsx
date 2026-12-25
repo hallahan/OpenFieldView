@@ -240,12 +240,13 @@ const SECTIONS: Section[] = [
             </tr>
             <tr>
               <td>
-                GNSS logs: Trimble <code>.t04</code>, RINEX <code>.26o</code> <code>.obs</code> <code>.rnx</code>
+                GNSS logs: Trimble <code>.t04</code>, RINEX <code>.26o</code> <code>.obs</code> <code>.rnx</code>, compact <code>.26d</code> <code>.crx</code>, also packed as{' '}
+                <code>.gz</code>
               </td>
               <td>
-                A point where the receiver stood, worked out from the log itself: usually within 1 to 2 ft in the open. Add a CORS station's file of the same day, and a
-                project with the station's coordinates, for a better one. The point's details say how it was placed and how far off it may be. A RINEX file needs its
-                navigation file (.26n) with it.
+                A point where the receiver stood, measured from the nearest NOAA CORS stations: usually within 0.1 ft for an hour or two in the open. Without a station it is
+                worked out from the log itself, usually within 1 to 2 ft. The point's details say how it was placed, how far off it may be and what date the coordinates are
+                for. The log stays on your device; only the station and the day are asked of NOAA's public storage, which is at Amazon.
               </td>
             </tr>
             <tr>

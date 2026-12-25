@@ -3,7 +3,7 @@ import { Blob as NodeBlob } from 'node:buffer';
 import { describe, expect, it } from 'vitest';
 import { bunzip2 } from './bunzip2';
 import { nad83ToWgs84, toEcef, wgs84ToNad83 } from './datum';
-import { apart, logOf, type Session, sky, START, toRinex, toRinexOrbits, toT04 } from './fixtures/gnss';
+import { apart, logOf, type Session, sky, START, toCompact, toGzip, toRinex, toRinexOrbits, toT04 } from './fixtures/gnss';
 import { type Ecef, gpsToDate } from './gnss';
 import { knownMarks, logJob, logsToJxl, placeLog, saysOf, why } from './gnssjxl';
 import { BOOK_POSITIONS, isGnssFile, type Kept, LOG_FILE, moved, ORBIT_FILE, parsePositions, readLog, serializePositions, solveLogs, solveMore, type SolvedLog } from './gnsslogs';
@@ -105,6 +105,67 @@ describe('RINEX', () => {
     expect(slips).toEqual([0, 0, 1, 0, 0, 0, 0, 0, 0]);
   });
 
+  it('reads the compact form to the same readings', () => {
+    const gaps = structuredClone(log);
+    // A satellite goes for a while, one loses a reading, and a slip is flagged and then isn't.
+    gaps.epochs.slice(10, 14).forEach((e) => e.sats.splice(1, 1));
+    gaps.epochs.slice(20, 22).forEach((e) => delete e.sats[2].signals['2W']);
+    gaps.epochs[30].sats[0].signals['1C'].slip = true;
+    const fill = (l: typeof log) => l.epochs.forEach((e) => e.sats.forEach((s) => s.sat[0] === 'G' && (s.signals['2W'] ??= {})));
+    fill(gaps);
+    for (const version of [2, 3] as const) {
+      const plain = toRinex(gaps, version, antenna(MARK, 0));
+      const compact = toCompact(plain);
+      expect(compact.length).toBeLessThan(plain.length / 2);
+      expect(rinexKind(compact)).toBe('compact');
+      expect(readRinex(compact)).toEqual(readRinex(plain));
+    }
+  });
+
+  it('takes third differences of numbers, and changes of letters, as worked by hand', () => {
+    const line = (body: string, label: string) => body.padEnd(60) + label;
+    const back = readRinex(
+      [
+        line('1.0                 COMPACT RINEX FORMAT', 'CRINEX VERS   / TYPE'),
+        line('MADE UP', 'CRINEX PROG / DATE'),
+        line('     2.11           OBSERVATION DATA    G (GPS)', 'RINEX VERSION / TYPE'),
+        line('     2    C1    L1', '# / TYPES OF OBSERV'),
+        line('', 'END OF HEADER'),
+        '&26  3  2 10 15  0.0000000  0  2G05G12',
+        '',
+        '3&20000000000 3&105000000250  414',
+        '3&21000000000',
+        '                3',
+        '',
+        '100000 525500   &',
+        '-7000 3&110000000000',
+        // An event, with a line of its own.
+        '&                           4  1',
+        line('A NOTE', 'COMMENT'),
+        '&26  3  2 10 16  0.0000000  0  2G05G12',
+        '',
+        '3&20000210000 3&105001100750',
+        '3&20999985000',
+        '                3              1   &&&',
+        '',
+        '125000 550000',
+        '                45',
+        '',
+        '5000 -500',
+        '              7 &0',
+        '',
+        '7000 500',
+      ].join('\n'),
+    );
+    const g05 = back.epochs.map((e) => e.sats.find((s) => s.sat === 'G05')!.signals['1C']);
+    expect(back.epochs.map((e) => e.t - back.start!)).toEqual([0, 30, 60, 90, 105, 120]);
+    expect(g05.map((s) => s.code)).toEqual([20000000, 20000100, 20000210, 20000335, 20000465, 20000607]);
+    expect(g05.map((s) => s.phase)).toEqual([105000000.25, 105000525.75, 105001100.75, 105001650.75, 105002200.25, 105002749.75]);
+    expect(g05.map((s) => !!s.slip)).toEqual([true, false, false, false, false, false]);
+    expect(back.epochs.map((e) => e.sats.length)).toEqual([2, 2, 2, 1, 1, 1]);
+    expect(back.epochs[1].sats[1].signals['1C']).toMatchObject({ code: 20999993, phase: 110000000 });
+  });
+
   it('reads the orbits', () => {
     for (const version of [2, 3] as const) {
       const back = readRinexOrbits(toRinexOrbits(orbits, version));
@@ -165,12 +226,12 @@ describe('T04', () => {
     expect(readT04(toT04(log, orbits, { phaseCenter: 0.13 })).antennaHeight).toBeUndefined();
   });
 
-  it("says what is wrong with one it can't read", () => {
+  it("says what is wrong with one it can't read", async () => {
     expect(isT04(text('anything else, long enough to look at twice'))).toBe(false);
     expect(() => readT04(new Uint8Array(100))).toThrow(T04ParseError);
     expect(() => readT04(toT04({ ...log, epochs: [] }, orbits))).toThrow(/no satellite measurements/);
-    expect(readLog('a.T04', new Uint8Array(100)).problem).toMatch(/Convert it to RINEX/);
-    expect(readLog('a.26o', text(`${'1.0                 COMPACT RINEX FORMAT'.padEnd(60)}CRINEX VERS   / TYPE\n`)).problem).toMatch(/Hatanaka/);
+    expect((await readLog('a.T04', new Uint8Array(100))).problem).toMatch(/Convert it to RINEX/);
+    expect((await readLog('a.26d', text(`${'1.0                 COMPACT RINEX FORMAT'.padEnd(60)}CRINEX VERS   / TYPE\n`))).problem).toMatch(/isn't a RINEX observation file/);
   });
 });
 
@@ -291,7 +352,7 @@ describe("a field book's positions", () => {
   it('are kept in a file, and worked out again when the arithmetic changes', () => {
     const kept: Kept = { files: ['a.T04'], logs: [solvedLog('a.T04', 1)] };
     expect(parsePositions(serializePositions(kept))).toEqual(kept);
-    expect(parsePositions(serializePositions(kept).replace('"version":1', '"version":0'))).toEqual({ files: [], logs: [] });
+    expect(parsePositions(serializePositions(kept).replace(/"version":\d+/, '"version":0'))).toEqual({ files: [], logs: [] });
     expect(parsePositions('not json')).toEqual({ files: [], logs: [] });
     expect(kindOf(BOOK_POSITIONS)).toBe('other');
   });
@@ -318,10 +379,10 @@ describe("a field book's positions", () => {
 
 describe('GNSS files in the app', () => {
   it('are known by name', async () => {
-    for (const name of ['a.T04', 'p1231180.26o', 'SITE00USA_R_20261180000_01D_30S_MO.rnx', 'a.obs']) {
+    for (const name of ['a.T04', 'p1231180.26o', 'SITE00USA_R_20261180000_01D_30S_MO.rnx', 'a.obs', 'p1231180.26d', 'p1231180.26d.gz', 'p1231180.26o.gz', 'SITE00USA_R_20261180000_01D_30S_MO.crx.gz']) {
       expect([name, LOG_FILE.test(name), SURVEY_FILE.test(name), kindOf(name), byNameOnly(name)]).toEqual([name, true, true, 'survey', true]);
     }
-    for (const name of ['brdc1180.26n', 'p123.26l', 'BRDC00IGS_R_20261180000_01D_MN.rnx']) {
+    for (const name of ['brdc1180.26n', 'p123.26l', 'BRDC00IGS_R_20261180000_01D_MN.rnx', 'brdc1180.26n.gz', 'BRDC00IGS_R_20261180000_01D_MN.rnx.gz']) {
       expect([name, ORBIT_FILE.test(name), LOG_FILE.test(name), SURVEY_FILE.test(name), kindOf(name)]).toEqual([name, true, false, false, 'other']);
       expect(mayKeep(name)).toBe(true);
     }
@@ -330,11 +391,17 @@ describe('GNSS files in the app', () => {
     const made = (body: string, name: string) => Object.assign(new NodeBlob([body]), { name }) as unknown as File;
     expect(await worthKeeping(made(toRinexOrbits(orbits, 2), 'brdc1180.26n'))).toBe(true);
     expect(await worthKeeping(made('something else', 'a.26n'))).toBe(false);
+    const compact = await toGzip(toCompact(toRinex(log, 2)));
+    expect(await isGnss(compact)).toBe(true);
+    // Only the start of a file, as it is looked at in a folder.
+    expect(await isGnss(compact.subarray(0, 3000))).toBe(true);
+    expect(await isGnss(await toGzip('something else'))).toBe(false);
+    expect((await readLog('p1231180.26d.gz', compact)).log?.epochs).toHaveLength(log.epochs.length);
   });
 
   it('are read like any other survey file, dropped on their own', async () => {
     const t04 = toT04(log, orbits, { antennaHeight: 2, phaseCenter: 0 });
-    expect(isGnss(t04)).toBe(true);
+    expect(await isGnss(t04)).toBe(true);
     const doc = await readSurvey(t04, 'one.T04', { align: true, epoch: 2026.34 });
     // Shifted to the map's datum for the day it was logged, it is back where it was.
     expect(Math.abs(doc.points[0].coords.mapLat! - MARK.lat) * 111_000).toBeLessThan(0.4);
