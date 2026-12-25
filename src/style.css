@@ -134,7 +134,7 @@ body.book-owner #book-name { cursor: text; }
 @media (min-width: 761px) and (max-width: 1099px) {
   :root { --side-w: 330px; }
   /* Share and Settings as icons, so the book's name and day keep their room. Draft a plan keeps its words. */
-  #top-actions > .top-btn:not(#plan-open) { width: 38px; padding: 0; }
+  #top-actions > .top-btn:not(#plan-open):not(#simulated-open) { width: 38px; padding: 0; }
   #top-actions > .top-btn:not(#plan-open) > span { display: none; }
   /* In a field book, the logo alone: the book's name is what matters here. */
   body.book-mode #brand .brand-name { display: none; }

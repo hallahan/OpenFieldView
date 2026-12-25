@@ -123,7 +123,7 @@ export interface RtkOptions {
   note?: string;
   classification?: string;
   /** The design point this shot stakes or checks. */
-  design?: { name: string; code: string; pos: Grid3; method?: 'ToThePoint' };
+  design?: { name: string; code: string; pos: Grid3; method?: 'ToThePoint'; /** The design has a position only: a corner staked from a list with no elevations. */ noElevation?: boolean };
   /** Stored without elevation worth using. */
   deleted?: boolean;
 }
@@ -1275,13 +1275,13 @@ function stakeoutXml(design: NonNullable<RtkOptions['design']>, measured: Grid3)
     `        <Name>${esc(design.name)}</Name>`,
     `        <Code>${esc(design.code)}</Code>`,
     '        <StakeoutMethod>ToThePoint</StakeoutMethod>',
-    `        <DesignElevation>${num(design.pos.z)}</DesignElevation>`,
+    ...(design.noElevation ? [] : [`        <DesignElevation>${num(design.pos.z)}</DesignElevation>`]),
     '    </PointDesign>',
     '',
     '    <GridDeltas>',
     `        <DeltaNorth>${num(design.pos.n - measured.n)}</DeltaNorth>`,
     `        <DeltaEast>${num(design.pos.e - measured.e)}</DeltaEast>`,
-    `        <DeltaElevation>${num(design.pos.z - measured.z)}</DeltaElevation>`,
+    design.noElevation ? '        <DeltaElevation/>' : `        <DeltaElevation>${num(design.pos.z - measured.z)}</DeltaElevation>`,
     '    </GridDeltas>',
     '</Stakeout>',
   ];

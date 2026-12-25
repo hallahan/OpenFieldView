@@ -212,7 +212,17 @@ const rad = (degrees: number) => (degrees * Math.PI) / 180;
 /** A lineweight in hundredths of a millimeter as a .dwg stores it: 29 by layer, 30 by block, 31 the default. */
 const weight = (lw: number) => (lw === -1 ? 29 : lw === -2 ? 30 : lw < 0 ? 31 : LW.indexOf(lw) >= 0 ? LW.indexOf(lw) : 31);
 /** Caret codes and Unicode escapes in a string. */
-const plain = (s: string) => s.replace(/\^J/g, '\n').replace(/\^I/g, '\t').replace(/\^ /g, '^').replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+/** The codes a drawing writes for characters its text can't hold: %%d is the degree sign of a bearing. */
+const SPECIAL: Record<string, string> = { d: '°', p: '±', c: '⌀', '%': '%' };
+const plain = (s: string) =>
+  s
+    .replace(/\^J/g, '\n')
+    .replace(/\^I/g, '\t')
+    .replace(/\^ /g, '^')
+    .replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/%%(\d{3})/g, (_, d) => String.fromCharCode(Number(d)))
+    // Underline, overline and strike-through are switched on and off by codes of their own: dropped.
+    .replace(/%%([dpc%uok])/gi, (_, c: string) => SPECIAL[c.toLowerCase()] ?? '');
 
 /** Records as entities. A polyline takes in the vertices that follow it, and an insert its attributes. */
 function toEntities(raw: Raw[], layerKey: (name: string) => string, inBlock = false): Entity[] {

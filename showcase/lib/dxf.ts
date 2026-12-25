@@ -47,7 +47,9 @@ export class Dxf {
   }
   /** Text, with its rotation in degrees counterclockwise from east. `align` 1 centers it on the place. */
   text(layer: string, at: Xy, height: number, text: string, rotation = 0, align: 0 | 1 = 0): this {
-    this.ents.push(...this.head('TEXT', layer, 'AcDbText'), '10', n(at[0]), '20', n(at[1]), '30', '0.0', '40', n(height), '1', text, '50', n(rotation));
+    // The file is plain ASCII, as a drawing of its version is: a degree sign is written the way CAD writes it.
+    const ascii = text.replace(/°/g, '%%d').replace(/[^\x20-\x7e]/g, (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+    this.ents.push(...this.head('TEXT', layer, 'AcDbText'), '10', n(at[0]), '20', n(at[1]), '30', '0.0', '40', n(height), '1', ascii, '50', n(rotation));
     if (align) this.ents.push('72', '1', '11', n(at[0]), '21', n(at[1]), '31', '0.0');
     this.ents.push('100', 'AcDbText');
     return this;
