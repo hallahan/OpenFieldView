@@ -10,6 +10,7 @@ import type { Book } from './lib/book.ts';
 
 const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>> = {
   'ca-scott-creek-bridge': () => import('./books/scott-creek.ts'),
+  'ca-watsonville-longview': () => import('./books/watsonville-longview.ts'),
 };
 
 const only = process.argv.slice(2).filter((a) => a !== '--');

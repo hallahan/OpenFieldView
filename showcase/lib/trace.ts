@@ -152,6 +152,69 @@ export function pavementEdge(site: Site, pic: Picture, line: Line, o: { start: (
   };
 }
 
+/**
+ * A rough line moved onto the edge it follows on the photo: a curb against
+ * pavement, a walk against grass. At each step along it the strongest change
+ * of brightness within `window` is taken; a car, a shadow or a tree that
+ * breaks the edge is put back in line with its neighbors. With `lighter`
+ * only an edge with the lighter side there counts.
+ */
+export function onEdge(site: Site, pic: Picture, rough: Line, o: { window?: number; every?: number; lighter?: 'left' | 'right'; curve?: boolean; jump?: number } = {}): Line {
+  const base = o.curve ? spline(rough, 1) : rough;
+  const window = o.window ?? 0.8;
+  const every = o.every ?? 0.5;
+  const total = lengthOf(base);
+  const step = 0.06;
+  const k = 4;
+  const found: { s: number; o: number | undefined }[] = [];
+  for (let s = 0; s <= total + 1e-6; s += every) {
+    const row = across(site, pic, base, Math.min(s, total), -window - 0.4, window + 0.4, step);
+    let [best, at] = [0, undefined as number | undefined];
+    if (row.length > 2 * k + 2) {
+      const lum = row.map((x) => mean(x.rgb));
+      for (let i = k; i < row.length - k; i++) {
+        if (Math.abs(row[i].o) > window) continue;
+        let [a, b] = [0, 0];
+        for (let j = 1; j <= k; j++) {
+          a += lum[i - j];
+          b += lum[i + j];
+        }
+        let g = (b - a) / k;
+        if (o.lighter === 'left') g = -g;
+        else if (!o.lighter) g = Math.abs(g);
+        // Of two edges as strong, the one nearer the pick.
+        const w = g * (1 - (0.4 * Math.abs(row[i].o)) / window);
+        if (w > best) [best, at] = [w, row[i].o];
+      }
+    }
+    found.push({ s: Math.min(s, total), o: best > 7 ? at : undefined });
+  }
+  // What disagrees with the places around it is not the edge.
+  const jump = o.jump ?? 0.3;
+  const kept = found.map((f, i) => {
+    if (f.o === undefined) return undefined;
+    const near = found.slice(Math.max(0, i - 6), i + 7).map((x) => x.o).filter((x): x is number => x !== undefined);
+    return near.length >= 4 && Math.abs(f.o - median(near)) <= jump ? f.o : undefined;
+  });
+  const known = kept.map((v, i) => ({ v, i })).filter((x): x is { v: number; i: number } => x.v !== undefined);
+  if (known.length < 2) return base;
+  const filled = kept.map((v, i) => {
+    if (v !== undefined) return v;
+    const before = [...known].reverse().find((x) => x.i < i);
+    const after = known.find((x) => x.i > i);
+    if (before && after) return before.v + ((after.v - before.v) * (i - before.i)) / (after.i - before.i);
+    return (before ?? after)!.v;
+  });
+  const eased = filled.map((_, i) => {
+    const near = filled.slice(Math.max(0, i - 2), i + 3);
+    return near.reduce((t, x) => t + x, 0) / near.length;
+  });
+  return found.map((f, i) => {
+    const a = along(base, f.s);
+    return side(a.p, a.az, eased[i]);
+  });
+}
+
 /** A rough line moved onto the stripe it follows, and made smooth. */
 export function onStripe(site: Site, pic: Picture, rough: Line, o: { paint?: Paint; window?: number; passes?: number } = {}): Line {
   let line = spline(rough, 1);

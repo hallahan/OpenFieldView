@@ -74,6 +74,8 @@ export interface CrewOptions {
   sky?: (p: Grid) => number;
   /** Walking speed with gear, meters a second. */
   walk?: number;
+  /** Seconds to plumb the rod, measure and code a shot, least and most: a careful crew takes longer. */
+  settle?: [number, number];
   /** One shot in this many is stored wrong and shot again. */
   blunder?: number;
   /** Whether the crew ends a line with a code, or just starts the next. */
@@ -211,7 +213,7 @@ export class Crew {
     const job = this.job;
     const rng = this.rng;
     const rtk = this.o.mode === 'rtk';
-    this.travel(truth, rtk ? (o.kind === 'observed' ? [200, 240] : [9, 22]) : o.reflectorless ? [5, 12] : [6, 15]);
+    this.travel(truth, rtk ? (o.kind === 'observed' ? [200, 240] : [9, 22]) : o.reflectorless ? [5, 12] : (this.o.settle ?? [6, 15]));
     if (o.attrs && Object.keys(o.attrs).length && !o.quick) job.wait(rng.uniform(6, 14) * Object.keys(o.attrs).length);
     if (o.linger) job.wait(o.linger * rng.uniform(0.7, 1.4));
     // Now and then something stops the work: a phone, a truck, a question.
