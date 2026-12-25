@@ -90,7 +90,7 @@ describe('a plan as a DXF drawing', () => {
     expect(points[0].get(420)).toBeUndefined();
     // A point itself is a dot: what shows is its symbol, or the dot drawn for a point with none.
     expect(file.header.get('$PDMODE')).toEqual([[70, '0']]);
-    const dots = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'OFV_FILLED_CIRCLE');
+    const dots = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'OFV_DOT');
     const symbols = model(file).filter((r) => r.type === 'INSERT' && r.get(2)!.startsWith('SYM_'));
     expect(dots.length + symbols.length).toBe(points.length);
     // A millimeter across on paper, at the point.
@@ -153,7 +153,7 @@ describe('a plan as a DXF drawing', () => {
   it('draws a library symbol once, as a block, and places it on each point', () => {
     const blocks = file.section('BLOCKS');
     // The fence's marks along it are a block too (below).
-    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'OFV_FILLED_CIRCLE', 'SYM_Circle']);
+    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'OFV_DOT', 'SYM_Circle']);
     const start = blocks.findIndex((r) => r.get(2) === 'SYM_Circle');
     expect(blocks[start + 1].type).toBe('CIRCLE');
     // On layer 0, so the symbol takes the layer it is placed on.

@@ -218,7 +218,7 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions, extras: Cad
         marked = true;
       }
     }
-    if (!marked) dxf.model.insert(shapeBlock(dxf, 'filled_circle')!, p.x, p.y, dot * 2 * k, 0, l);
+    if (!marked) dxf.model.insert(dotBlock(dxf), p.x, p.y, dot * 2 * k, 0, l);
     // To the right of the point: its name above, its elevation beside it and
     // its code below. Each number is where that text's baseline sits, in text heights.
     const dx = reach * k + h * 0.6;
@@ -309,6 +309,7 @@ export function planCad(dxf: Cad, plan: Plan, options: SheetOptions, extras: Cad
     pointSize: 0,
     ltscale,
     psltscale: extras.template === undefined ? 0 : 1,
+    msltscale: extras.template === undefined ? 0 : 1,
     template: extras.template,
     layout: main,
   });
@@ -364,6 +365,17 @@ function drawMark(dxf: Cad, space: CadSpace, m: Mark, into: Into) {
       }
     }
   }
+}
+
+/**
+ * The dot of a point with no symbol, as a block one unit across on layer 0. It is the fill alone: an outline would
+ * be drawn at the layer's line weight, which on a dot this small makes it half again as wide as the PDF's.
+ */
+function dotBlock(dxf: Cad): string {
+  const name = dxf.blockName('OFV_DOT');
+  const { space, made } = dxf.block(name);
+  if (made) space.fill(Array.from({ length: 24 }, (_, i): [number, number] => [0.5 * Math.cos((i * Math.PI) / 12), 0.5 * Math.sin((i * Math.PI) / 12)]), { layer: '0' });
+  return name;
 }
 
 /** One of the drafting's point shapes as a block one unit across, on layer 0 so it takes the color of where it is inserted. */

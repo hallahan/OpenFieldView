@@ -217,6 +217,8 @@ export class DwgOut implements Cad {
       // 21 is US survey feet, 2 international feet, 6 meters.
       INSUNITS: metric ? 6 : setup.unit === 'sft' ? 21 : 2,
     });
+    // Said outright, so the model tab reads linetypes the same from a DWG as from a DXF.
+    this.drawing.variable('MSLTSCALE', setup.msltscale ?? 0);
     this.sheets[0].layout = layout;
     for (const s of this.sheets) {
       const sheet = (this.sheet = this.drawing.layout(s.layout!.name, { paper: [inches(s.layout!.width), inches(s.layout!.height)] }));

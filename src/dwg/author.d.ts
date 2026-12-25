@@ -31,6 +31,10 @@ export class Drawing {
   readonly model: AuthorSpace;
   vars: Record<string, unknown>;
   setVars(v: Record<string, unknown>): this;
+  /** A setting kept by name in the drawing's variable dictionary, such as MSLTSCALE. False when the drawing has no such dictionary to put it in. */
+  variable(name: string, value: string | number): boolean;
+  /** What such a setting is set to, or undefined when the drawing does not say. */
+  variableValue(name: string): string | undefined;
   layer(o: { name: string; color?: Color; ltype?: string; lineweight?: number | 'default'; plot?: boolean; off?: boolean; description?: string }): number;
   /** A text or shape element belongs to the number after it, and is drawn from where that dash or gap ends. */
   linetype(o: {

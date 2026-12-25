@@ -148,6 +148,8 @@ export interface DxfSetup {
   ltscale?: number;
   /** PSLTSCALE: 1 has a viewport scale the model's linetypes to the sheet, 0 (the default here) leaves them as they are in the model. */
   psltscale?: 0 | 1;
+  /** MSLTSCALE: 1 has the model tab scale linetypes by its annotation scale, 0 (the default here) leaves them at LTSCALE alone. */
+  msltscale?: 0 | 1;
   /** Saved as a drawing template, with this description. A DWG only. */
   template?: string;
   layout: SheetSetup;
@@ -527,6 +529,7 @@ export class Dxf implements Cad {
     const h_ = () => this.handle();
     const [vport, byBlock, byLayer, continuous, appid, dimstyle] = [h_(), h_(), h_(), h_(), h_(), h_()];
     const [root, groups, layouts, mlines, plotSettings, plotStyles, placeholder, mlineStandard, modelLayout, paperLayout] = [h_(), h_(), h_(), h_(), h_(), h_(), h_(), h_(), h_(), h_()];
+    const [variables, modelLinetypes] = [h_(), h_()];
     const blockEnds = new Map<string, [string, string]>();
     const blockHandles = (key: string) => {
       let pair = blockEnds.get(key);
@@ -577,6 +580,7 @@ export class Dxf implements Cad {
     for (const [name, cpp] of [
       ['ACDBDICTIONARYWDFLT', 'AcDbDictionaryWithDefault'],
       ['ACDBPLACEHOLDER', 'AcDbPlaceHolder'],
+      ['DICTIONARYVAR', 'AcDbDictionaryVar'],
       ['LAYOUT', 'AcDbLayout'],
     ])
       out.add(0, 'CLASS').add(1, name).add(2, cpp).add(3, 'ObjectDBX Classes').int(90, 0).int(91, 0).int(280, 0).int(281, 0);
@@ -696,6 +700,7 @@ export class Dxf implements Cad {
       ['ACAD_MLINESTYLE', mlines],
       ['ACAD_PLOTSETTINGS', plotSettings],
       ['ACAD_PLOTSTYLENAME', plotStyles],
+      ['AcDbVariableDictionary', variables],
     ]);
     dictionary(groups, root, []);
     dictionary(layouts, root, [['Model', modelLayout], [layout.name, paperLayout], ...others.map((o): [string, string] => [o.layout.name, o.handle])]);
@@ -707,12 +712,19 @@ export class Dxf implements Cad {
     out.add(0, 'MLINESTYLE').add(5, mlineStandard).add(102, '{ACAD_REACTORS').add(330, mlines).add(102, '}').add(330, mlines).add(100, 'AcDbMlineStyle');
     out.add(2, 'Standard').int(70, 0).add(3, '').int(62, 256).add(51, 90).add(52, 90).int(71, 2).add(49, 0.5).int(62, 256).add(6, 'BYLAYER').add(49, -0.5).int(62, 256).add(6, 'BYLAYER');
 
+    // Settings a drawing keeps by name. Without MSLTSCALE here AutoCAD takes 0 for a DXF and 1 for a DWG, so it is said outright.
+    dictionary(variables, root, [['MSLTSCALE', modelLinetypes]]);
+    out.add(0, 'DICTIONARYVAR').add(5, modelLinetypes).add(102, '{ACAD_REACTORS').add(330, variables).add(102, '}').add(330, variables);
+    out.add(100, 'DictionaryVariables').int(280, 0).add(1, String(setup.msltscale ?? 0));
+
     const plot = (name: string, tab: number, model: boolean, sheet: { layout: SheetSetup; handle: string; record: string; main: string } = { layout, handle: paperLayout, record: this.paperRecord, main: mainViewport }) => {
       const [w, h] = [sheet.layout.width, sheet.layout.height];
-      const [pw, ph] = [w * mm, h * mm];
+      // The model tab has no plotter of its own, as in a new AutoCAD drawing: no device, and a letter page.
+      // Left blank, AutoCAD would give it the computer's default printer.
+      const [pw, ph] = model ? [215.9, 279.4] : [w * mm, h * mm];
       out.add(0, 'LAYOUT').add(5, model ? modelLayout : sheet.handle).add(330, layouts).add(100, 'AcDbPlotSettings').add(1, '');
-      if (!model) out.add(2, 'DWG To PDF.pc3');
-      out.add(4, sheet.layout.media).add(6, '');
+      out.add(2, model ? 'none_device' : 'DWG To PDF.pc3');
+      out.add(4, model ? 'ANSI_A_(8.50_x_11.00_Inches)' : sheet.layout.media).add(6, '');
       // No unprintable margins: the sheet's corner is the origin of the layout.
       out.add(40, 0).add(41, 0).add(42, 0).add(43, 0).add(44, pw).add(45, ph).add(46, 0).add(47, 0).add(48, 0).add(49, 0).add(140, 0).add(141, 0).add(142, 1).add(143, 1);
       // 1024: this is the model tab. Otherwise plot at a standard scale, with line weights, viewports first.

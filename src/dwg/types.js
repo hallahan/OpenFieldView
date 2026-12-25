@@ -156,6 +156,8 @@ export const SCHEMAS = {
     ['BL', 'count'], ['BS', 'cloning'], ['RC', 'hardOwner'],
     { loop: (o) => o.count, as: 'items', fields: [['TV', 'name']] },
     { loop: (o) => o.count, as: 'itemHandles', fields: [['H', 'h']] }],
+  // A setting kept by name in the AcDbVariableDictionary (MSLTSCALE, CANNOSCALE …): its value is always a string.
+  DICTIONARYVAR: [['RC', 'schema'], ['TV', 'value']],
   LAYOUT: [...PLOTSETTINGS,
     ['TV', 'layoutName'], ['BS', 'tabOrder'], ['BS', 'layoutFlags'], ['3BD', 'ucsOrigin'], ['2RD', 'limMin'], ['2RD', 'limMax'],
     ['3BD', 'insBase'], ['3BD', 'ucsX'], ['3BD', 'ucsY'], ['BD', 'elevation'], ['BS', 'orthoView'], ['3BD', 'extMin'], ['3BD', 'extMax'],

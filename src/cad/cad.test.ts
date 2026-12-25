@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Drawing } from '../dwg/author.js';
 import { openDwg } from '../dwg/index.js';
 import { planDxf } from '../export/drawing';
 import { planDwg } from '../export/dwgout';
@@ -181,6 +182,8 @@ describe('a plan drafted with the template in it', () => {
     const k = 1 / drawn.layout.scale.mmPerUnit;
     expect(Number(file.header.get('$LTSCALE')![0][1])).toBeCloseTo(INCH * k, 5);
     expect(file.header.get('$PSLTSCALE')).toEqual([[70, '0']]);
+    // The model tab draws linetypes at LTSCALE alone, whatever annotation scale is set there.
+    expect(file.section('OBJECTS').filter((r) => r.type === 'DICTIONARYVAR').map((r) => r.get(1))).toEqual(['0']);
     const lines = model.filter((r) => r.type === 'LWPOLYLINE' || r.type === 'LINE');
     const fence = lines.find((r) => r.get(8) === 'Fences and Gates')!;
     expect(fence.get(6)).toBe('OFL_FENCE');
@@ -213,6 +216,7 @@ describe('a plan drafted with the template in it', () => {
     expect(count('LTYPE')).toBe(3 + standards.linetypes.length);
     expect(count('BLOCK_HEADER')).toBe(1 + Object.keys(SHEETS).length + standards.blocks.length);
     expect(count('INSERT')).toBe(2);
+    expect(new Drawing(planDwg(codedPlan(), options, seed, { standards }).bytes).variableValue('MSLTSCALE')).toBe('0');
   });
 });
 
@@ -226,6 +230,7 @@ describe('the template files', () => {
     // Linetypes are left to scale with each viewport.
     expect(f.header.get('$LTSCALE')).toEqual([[40, '1']]);
     expect(f.header.get('$PSLTSCALE')).toEqual([[70, '1']]);
+    expect(f.section('OBJECTS').filter((r) => r.type === 'DICTIONARYVAR').map((r) => r.get(1))).toEqual(['1']);
     const texts = [...f.section('ENTITIES'), ...f.section('BLOCKS')].filter((r) => r.type === 'TEXT').map((r) => r.get(1));
     for (const words of ['RECORD OF SURVEY', "SURVEYOR'S STATEMENT", 'FIRM NAME', 'PROJECT TITLE', 'JOB NO.']) expect(texts).toContain(words);
     // The corner record's sketch box is on a letter page, where the Board's form has it, on a layer that does not plot.
@@ -246,5 +251,6 @@ describe('the template files', () => {
     const dwg = openDwg(files[0].bytes);
     expect(dwg.notes).toEqual([]);
     expect([...dwg.objects.values()].filter((o) => o.type === 'LAYOUT')).toHaveLength(7);
+    expect(new Drawing(files[0].bytes).variableValue('MSLTSCALE')).toBe('1');
   });
 });

@@ -113,6 +113,41 @@ export class Drawing {
 
   setVars(v) { Object.assign(this.vars, v); return this; }
 
+  /** What a setting in the drawing's variable dictionary is set to, or undefined when the drawing does not say. */
+  variableValue(name) {
+    const root = this.rec(this.vars.DICT_NAMED_OBJECTS.value);
+    const at = root.data.items.findIndex((it) => it.name === 'AcDbVariableDictionary');
+    if (at < 0) return undefined;
+    const held = this.rec(root.data.itemHandles[at].h.value).data;
+    const i = held.items.findIndex((it) => it.name === name);
+    return i < 0 ? undefined : this.rec(held.itemHandles[i].h.value).data.value;
+  }
+
+  /**
+   * A setting kept by name in the drawing's variable dictionary (AcDbVariableDictionary), such as MSLTSCALE: its
+   * value is a string. The drawing must hold that dictionary with a setting in it already, whose class number the
+   * new one takes. Returns whether it was set.
+   */
+  variable(name, value) {
+    const root = this.rec(this.vars.DICT_NAMED_OBJECTS.value);
+    const at = root.data.items.findIndex((it) => it.name === 'AcDbVariableDictionary');
+    if (at < 0) return false;
+    const dictH = root.data.itemHandles[at].h.value;
+    const held = this.rec(dictH).data;
+    const i = held.items.findIndex((it) => it.name === name);
+    if (i >= 0) { this.edit(held.itemHandles[i].h.value).data.value = String(value); return true; }
+    if (!held.count) return false;
+    const like = this.rec(held.itemHandles[0].h.value);
+    const h = this.alloc();
+    this.add({ type: 'DICTIONARYVAR', typeNum: like.typeNum, handle: h, eed: [], owner: H(4, dictH), reactors: [H(4, dictH)], noXdic: 1, hasDs: 0, data: { schema: 0, value: String(value) } });
+    // The names are kept in order, as AutoCAD writes them.
+    const dict = this.edit(dictH).data;
+    const before = dict.items.findIndex((it) => it.name > name);
+    const k = before < 0 ? dict.items.length : before;
+    dict.items.splice(k, 0, { name }); dict.itemHandles.splice(k, 0, { h: H(2, h) }); dict.count = dict.items.length;
+    return true;
+  }
+
   layerHandle(name = '0') {
     const h = this.index.LAYER.get(String(name).toUpperCase());
     if (h === undefined) throw new Error(`unknown layer ${name}`);
