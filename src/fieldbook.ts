@@ -332,6 +332,8 @@ export function initFieldBook(host: FieldBookHost) {
     const closed = closedLastTime();
     if (closed && owner()) tellClosed(closed.doing);
     render();
+    if (owner()) void findShareOrigin();
+    else void offerSignIn();
     host.ai.onChange(() => {
       renderZip();
       renderSettings();
@@ -1283,6 +1285,15 @@ export function initFieldBook(host: FieldBookHost) {
     </li>`;
   }
 
+  /** On a device where nobody is signed in, such as a data collector that scanned the book's code: the way to add files to it. */
+  async function offerSignIn() {
+    if (!view || owner()) return;
+    const session = await api.session().catch(() => undefined);
+    if (!session || session.user) return;
+    $<HTMLAnchorElement>('#book-signin a').href = `/signin?next=${encodeURIComponent(bookPath(view.book))}`;
+    $('#book-signin').hidden = false;
+  }
+
   function renderAdd() {
     const el = $('#book-add');
     el.hidden = !owner();
@@ -1316,15 +1327,27 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-ai-setup').innerHTML = setupLine(ASSISTANTS[0], location.origin);
   }
 
+  /** Where the crew opens this site. A server of your own, opened as localhost on the machine it runs on, is somewhere else to them. */
+  let shareOrigin = location.origin;
+  async function findShareOrigin() {
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
+    const address = (await api.network().catch(() => undefined))?.addresses[0];
+    if (!address) return;
+    shareOrigin = `${location.protocol}//${address}${location.port && `:${location.port}`}`;
+    renderSettings();
+  }
+
   function renderSettings() {
     if (!view) return;
     const { book } = view;
-    const link = `${location.origin}${bookPath(book)}`;
+    const link = `${shareOrigin}${bookPath(book)}`;
+    const nearby = shareOrigin !== location.origin;
     // Share shows the crew all they need to open the book: the link, its QR code and the password.
     const password = book.hasPassword ? (book.viewPassword ?? null) : null;
     $('#book-share-text').innerHTML = book.hasPassword
       ? 'Anyone with this link <strong>and the password</strong> can view this field book.'
       : `Anyone with this link can view this field book.${book.owner ? ' Set a password under <strong>Settings</strong> to keep it to the crew.' : ''}`;
+    if (nearby) $('#book-share-text').innerHTML += ' It works for phones and data collectors on the same network as this computer. <strong>Sign in</strong> there to add files.';
     // Where it wraps, it wraps before a slash of the path, never inside the site's name or the code.
     $('#book-link').innerHTML = esc(link).replace(/(?<!\/)\/(?!\/)/g, '<wbr>/');
     // A password set before passwords were kept can't be shown until the owner sets it again.

@@ -233,6 +233,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   session: () => call<Session>('GET', '/session'),
+  /** Where other devices reach a server of your own (worker/index.ts). */
+  network: () => call<{ addresses: string[] }>('GET', '/network'),
   signUp: (email: string, password: string, turnstile?: string) => call<{ user: User }>('POST', '/signup', { email, password, turnstile }),
   signIn: (email: string, password: string) => call<{ user: User }>('POST', '/signin', { email, password }),
   signOut: () => call<{ ok: true }>('POST', '/signout', {}),

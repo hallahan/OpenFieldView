@@ -494,6 +494,14 @@ app.get('/api/session', async (c) => {
   });
 });
 
+/** On a server of your own: its addresses on the network, for a link another device can open. The page at localhost asks. */
+app.get('/api/network', async (c) => {
+  if (!c.get('user')) return fail(c, 401, 'Sign in first.');
+  if (!onOwnServer(c.env)) return c.json({ addresses: [] });
+  const res = await c.env.LOCAL_FILES!.fetch('http://files/addresses');
+  return c.json(res.ok ? ((await res.json()) as { addresses: string[] }) : { addresses: [] });
+});
+
 async function turnstileOk(c: Ctx, token: string | undefined): Promise<boolean> {
   // Without a secret (local development) there is no check to make.
   if (!c.env.TURNSTILE_SECRET) return true;

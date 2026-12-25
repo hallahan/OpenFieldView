@@ -138,11 +138,16 @@ async function findPort(wanted, host) {
   stop(`Ports ${wanted} to ${wanted + 29} are all in use. Set another "port" in the settings file.`);
 }
 
-/** This machine's addresses on the networks it is on. */
-const lanAddresses = () =>
-  Object.values(networkInterfaces())
-    .flat()
-    .filter((a) => a && a.family === 'IPv4' && !a.internal)
+// Networks that exist only inside this computer, for virtual machines and the like: another device isn't on them.
+const VIRTUAL = /vethernet|virtual|vmware|vbox|docker|wsl|hyper-v|^br-|^veth|^virbr/i;
+
+/** This machine's addresses on the networks it is on, the ones other devices are likely to share first. */
+export const lanAddresses = (interfaces = networkInterfaces()) =>
+  Object.entries(interfaces)
+    .sort(([a], [b]) => Number(VIRTUAL.test(a)) - Number(VIRTUAL.test(b)))
+    .flatMap(([, addresses]) => addresses ?? [])
+    // 169.254 is what a computer gives itself when no network answered.
+    .filter((a) => a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.'))
     .map((a) => a.address);
 
 function openBrowser(url) {
@@ -174,6 +179,7 @@ async function main() {
   // There from the start, so the path the window shows is one that can be opened.
   mkdirSync(filesFolder, { recursive: true });
   const host = settings.host || '0.0.0.0';
+  const everywhere = host === '0.0.0.0' || host === '::';
 
   prepare();
   const wanted = args.port || Number(settings.port) || DEFAULT_PORT;
@@ -198,7 +204,7 @@ async function main() {
       // Named here so that the database file stays the same one whatever wrangler.jsonc comes to say.
       DB: { type: 'd1', database_name: 'openfieldview', database_id: 'openfieldview-server' },
       // The machine's folders, and the one files go in until the admin chooses another place.
-      LOCAL_FILES: { type: 'fetcher', fetcher: fileService() },
+      LOCAL_FILES: { type: 'fetcher', fetcher: fileService({ addresses: () => (everywhere ? lanAddresses() : []) }) },
       FILES_FOLDER: text(filesFolder),
       ADMIN_EMAIL: text(settings.adminEmail ?? ''),
       ADMIN_PASSWORD: secret(settings.adminPassword ?? ''),
@@ -217,7 +223,6 @@ async function main() {
 
   const scheme = https ? 'https' : 'http';
   const here = `${scheme}://localhost:${port}`;
-  const everywhere = host === '0.0.0.0' || host === '::';
   const line = (label, value) => say(`  ${label.padEnd(20)}${value}`);
   say('\nOpenFieldView is running.\n');
   line('On this computer:', here);

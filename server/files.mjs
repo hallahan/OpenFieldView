@@ -2,7 +2,7 @@
 //
 // The site's code runs in the Workers runtime, which can't open a file. This
 // runs beside it in Node and is handed to it as LOCAL_FILES: the only caller
-// is worker/storage.ts, and nothing here listens on the network. A file's key
+// is the Worker, and nothing here listens on the network. A file's key
 // (<email>/<book>/<upload time>/<file>) is its path under the folder the admin
 // chose, so the folder can be read, copied and backed up like any other.
 
@@ -229,12 +229,15 @@ async function checkFolder(root) {
  *   POST   /delete?root=           {keys: [...]}
  *   GET    /list?root=&prefix=&cursor=&limit=
  *   POST   /check?root=            make the folder if it isn't there
+ *   GET    /addresses              this machine's addresses on its networks
  */
-export function fileService() {
+export function fileService({ addresses = () => [] } = {}) {
   return async (request) => {
     const url = new URL(request.url);
     let root = '';
     try {
+      // Asked each time: a laptop changes networks while the server runs.
+      if (url.pathname === '/addresses') return json({ addresses: addresses() });
       root = rootOf(url.searchParams.get('root'));
       const action = `${request.method} ${url.pathname}`;
       if (action === 'GET /object') return await getObject(root, url.searchParams.get('key'), request);
