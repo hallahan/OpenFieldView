@@ -3,10 +3,14 @@
 //
 //   npx vite-node showcase/seed.ts -- --url http://localhost:3210 [--only key,key] [--replace] [--signup]
 //
-// The account comes from OFV_EMAIL and OFV_PASSWORD, or from account.json in
-// the work folder ({ "<url>": { "email": …, "password": … } }), which is
-// never in the repository. Which book on the site is which is kept in
-// seeded.json beside it, so a second run adds to the same books.
+// Every showcase book is under one account, showcase@openfieldview.org, on
+// any copy of the site. Its password comes from OFV_PASSWORD, or from
+// account.json in the work folder ({ "<url>": { "email": …, "password": … } }),
+// which is never in the repository. On a copy of the site on this computer,
+// --signup makes the account, and moves there any books an earlier run made
+// under another one. On the public site a person makes the account first.
+// Which book on the site is which is kept in seeded.json beside account.json,
+// so a second run adds to the same books.
 //
 // Only an administrator can put a book on the showcase page. That sign-in
 // comes from OFV_ADMIN_EMAIL and OFV_ADMIN_PASSWORD or, for a server of your
@@ -55,19 +59,33 @@ async function call<T = Record<string, unknown>>(method: string, path: string, b
   }
 }
 
+/** The one account every showcase book is under. */
+const SHOWCASE_EMAIL = 'showcase@openfieldview.org';
+
 async function signIn() {
-  let account = process.env.OFV_EMAIL && process.env.OFV_PASSWORD ? { email: process.env.OFV_EMAIL, password: process.env.OFV_PASSWORD } : accounts[url];
+  let account: { email: string; password: string } | undefined = process.env.OFV_PASSWORD ? { email: SHOWCASE_EMAIL, password: process.env.OFV_PASSWORD } : accounts[url];
+  if (account && account.email !== SHOWCASE_EMAIL) {
+    if (!flag('signup') || !LOCAL.test(url)) throw new Error(`The showcase books belong under ${SHOWCASE_EMAIL}, and ${account.email} holds them on ${url}. On a local copy, --signup moves them.`);
+    // Books an earlier run made under another account: take them down, and make them again under the right one.
+    await call('POST', '/api/signin', account);
+    const mine = (await call<{ books: { id: string }[] }>('GET', '/api/books')).books;
+    for (const id of Object.values(seeded[url])) if (mine.some((b) => b.id === id)) await call('DELETE', `/api/books/${id}`);
+    seeded[url] = {};
+    writeFileSync(seededPath, JSON.stringify(seeded, null, 2));
+    cookie = '';
+    account = undefined;
+  }
   if (!account && flag('signup')) {
     // An account for the showcase alone, on a copy of the site that is the builder's own.
     if (!LOCAL.test(url)) throw new Error('--signup is for a local copy of the site only');
-    account = { email: 'showcase@openfieldview.local', password: randomBytes(18).toString('base64url') };
+    account = { email: SHOWCASE_EMAIL, password: randomBytes(18).toString('base64url') };
     await call('POST', '/api/signup', account);
     accounts[url] = account;
     writeFileSync(accountsPath, JSON.stringify(accounts, null, 2));
     console.log(`Made the account ${account.email} (its password is in ${accountsPath})`);
     return;
   }
-  if (!account) throw new Error(`No account for ${url}: set OFV_EMAIL and OFV_PASSWORD, or pass --signup on a local copy`);
+  if (!account) throw new Error(`No account for ${url}: set OFV_PASSWORD to the password of ${SHOWCASE_EMAIL}, or pass --signup on a local copy`);
   await call('POST', '/api/signin', account);
 }
 
