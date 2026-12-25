@@ -67,6 +67,44 @@ describe('groundCode', () => {
   });
 });
 
+describe('groundCode with OpenFeatureLibrary', () => {
+  // It stores Surface and Use elevation where Caltrans libraries store DTM_Type and IgnoreElev.
+  const open = parseFxl(readFileSync(resolve(__dirname, '../public/libraries/OpenFeatureLibrary.fxl'), 'utf8'), 'OpenFeatureLibrary.fxl');
+  const shot = (code: string, attributes: Record<string, string>) => ({ ...one({ name: '1', code, e: 0, n: 0, z: 0 }), features: [{ name: code, attributes }] }) as JxlPoint;
+
+  it('reads Surface and Use elevation', () => {
+    expect(groundCode(shot('AC', { Surface: 'Ground' }), 'AC', open)).toBe(true);
+    expect(groundCode(shot('AC', { Surface: 'Deck' }), 'AC', open)).toBe(false);
+    expect(groundCode(shot('AC', { Surface: 'Ground under' }), 'AC', open)).toBe(false);
+    expect(groundCode(shot('AC', { Surface: 'Ground', 'Use elevation': 'No' }), 'AC', open)).toBe(false);
+    expect(groundCode(shot('AC', { Surface: 'Ground', 'Use elevation': 'Yes' }), 'AC', open)).toBe(true);
+    // The odd shot: a manhole rim the crew wants in the model.
+    expect(groundCode(shot('SMH', { Surface: 'Ground' }), 'SMH', open)).toBe(true);
+  });
+
+  it('falls back on what the library picks for each code', () => {
+    // Nobody is asked: a shot with no Surface takes the one its code normally sits on.
+    for (const code of ['AC', 'AC12', 'PCC', 'ACB', 'PCB', 'TC', 'GND', 'TOE', 'GR', 'CBR', 'WLB']) expect(groundCode(shot(code, {}), code, open), code).toBe(true);
+    // Monuments, hydrants, fences, trees, manholes and valves stand above or below the ground; a deck and its rail are on the bridge.
+    for (const code of ['FND', 'FH', 'FNC', 'TRD', 'SMH', 'WV', 'INL', 'WLT', 'BDK', 'BRL']) expect(groundCode(shot(code, {}), code, open), code).toBe(false);
+  });
+
+  it('builds a surface from a job coded with it', () => {
+    const pts = points([
+      { name: '1', code: 'TOE BL', e: 0, n: 0, z: 10 },
+      { name: '2', code: 'TOE', e: 10, n: 0, z: 10.2 },
+      { name: '3', code: 'TOE EL', e: 20, n: 0, z: 10.4 },
+      { name: '4', code: 'GND', e: 10, n: 10, z: 11 },
+      { name: '5', code: 'FH', e: 12, n: 8, z: 13 },
+      { name: '6', code: 'CP', e: 5, n: 5, z: 10.5 },
+    ]);
+    const input = dtmInput(pts, buildLinework(pts, open).figures, open);
+    expect(input.basis).toBe('library');
+    expect(input.pointOf.map((i) => pts[i].name)).toEqual(['1', '2', '3', '4']);
+    expect(input.lines.map((l) => l.nodes)).toEqual([[0, 1, 2]]);
+  });
+});
+
 describe('dtmInput', () => {
   const site: Shot[] = [
     { name: '1', code: 'PCC BL', e: 0, n: 0, z: 10 },

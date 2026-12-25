@@ -9,6 +9,7 @@ import { lineworkFor } from '../linework';
 import { METERS } from '../properties';
 import { LAYERS, planDxf } from './drawing';
 import { buildPlan, type Plan } from './plan';
+import type { StockSheet } from './layout';
 import { SHEETS, type SheetOptions } from './sheet';
 
 const library = parseFxl(readFileSync('src/fixtures/library.fxl', 'utf8'), 'library.fxl');
@@ -88,9 +89,14 @@ describe('a plan as a DXF drawing', () => {
     const onConcrete = points.find((r) => r.get(8) === 'Roadbed')!;
     expect(onConcrete.num(420)).toBe(0xc2410c);
     expect(points[0].get(420)).toBeUndefined();
-    // Points show as a small cross sized for the plot scale.
-    expect(file.header.get('$PDMODE')).toEqual([[70, '2']]);
-    expect(Number(file.header.get('$PDSIZE')![0][1])).toBeCloseTo(1.3 * k, 5);
+    // A point itself is a dot: what shows is its symbol, or the dot drawn for a point with none.
+    expect(file.header.get('$PDMODE')).toEqual([[70, '0']]);
+    const dots = model(file).filter((r) => r.type === 'INSERT' && r.get(2) === 'OFV_DOT');
+    const symbols = model(file).filter((r) => r.type === 'INSERT' && r.get(2)!.startsWith('SYM_'));
+    expect(dots.length + symbols.length).toBe(points.length);
+    // A millimeter across on paper, at the point.
+    expect([dots[0].num(10), dots[0].num(20)]).toEqual([6000020, 2000020]);
+    expect(dots[0].num(41)).toBeCloseTo(1 * k, 5);
   });
 
   it('draws the linework as polylines: a dashed edge with its curve, a fence and a closed building', () => {
@@ -117,11 +123,12 @@ describe('a plan as a DXF drawing', () => {
       [6000160, 2000180],
       [6000080, 2000180],
     ]);
-    // The library's 1.5 mm dash and 0.5 mm gap, as feet at this scale.
+    // The library's 1.5 mm dash and 0.5 mm gap, as inches on paper: LTSCALE is the plot's scale, feet to an inch of paper.
     const dashed = file.section('TABLES').find((r) => r.type === 'LTYPE' && r.get(2) === 'Dashed 3-1')!;
-    expect(dashed.all(49).map(Number)[0]).toBeCloseTo(1.5 * k, 5);
-    expect(dashed.all(49).map(Number)[1]).toBeCloseTo(-0.5 * k, 5);
-    expect(dashed.num(40)).toBeCloseTo(2 * k, 5);
+    expect(dashed.all(49).map(Number)[0]).toBeCloseTo(1.5 / 25.4, 5);
+    expect(dashed.all(49).map(Number)[1]).toBeCloseTo(-0.5 / 25.4, 5);
+    expect(dashed.num(40)).toBeCloseTo(2 / 25.4, 5);
+    expect(Number(file.header.get('$LTSCALE')![0][1])).toBeCloseTo(25.4 * k, 5);
   });
 
   it('writes every point’s name, elevation and code, with the kinds not asked for switched off', () => {
@@ -147,7 +154,7 @@ describe('a plan as a DXF drawing', () => {
   it('draws a library symbol once, as a block, and places it on each point', () => {
     const blocks = file.section('BLOCKS');
     // The fence's marks along it are a block too (below).
-    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'SYM_Circle']);
+    expect(blocks.filter((r) => r.type === 'BLOCK').map((r) => r.get(2))).toEqual(['*Model_Space', '*Paper_Space', 'LS_Fence', 'OFV_DOT', 'SYM_Circle']);
     const start = blocks.findIndex((r) => r.get(2) === 'SYM_Circle');
     expect(blocks[start + 1].type).toBe('CIRCLE');
     // On layer 0, so the symbol takes the layer it is placed on.
@@ -326,7 +333,7 @@ describe('a plan as a DXF drawing', () => {
       p.coords.mapLon ??= p.coords.lon;
     }
     const sample = buildPlan(doc, lineworkFor(doc, library, 1), library, colors);
-    for (const sheet of ['letter', 'tabloid', 'ros'] as const) {
+    for (const sheet of Object.keys(SHEETS) as StockSheet[]) {
       const out = planDxf(sample, { sheet, title: 'Sample job', system: doc.crs.projection?.label, labels: { name: true, code: true }, library, rotation: 'fit' });
       save(`sample-${sheet}`, out.bytes);
       const f = readDxf(out.bytes);
@@ -334,8 +341,9 @@ describe('a plan as a DXF drawing', () => {
       expect(model(f).filter((r) => r.type === 'POINT')).toHaveLength(sample.points.length);
       const layout = f.section('OBJECTS').filter((r) => r.type === 'LAYOUT')[1];
       const mm = sample.unit.label === 'm' ? 1 : 25.4;
-      expect(layout.num(11)).toBeCloseTo(SHEETS[sheet].width / mm, 6);
-      expect(layout.num(21)).toBeCloseTo(SHEETS[sheet].height / mm, 6);
+      // The paper is the sheet, but for the corner record's sketch: that is a box on a letter page.
+      expect(layout.num(11)).toBeCloseTo((SHEETS[sheet].paper?.width ?? SHEETS[sheet].width) / mm, 6);
+      expect(layout.num(21)).toBeCloseTo((SHEETS[sheet].paper?.height ?? SHEETS[sheet].height) / mm, 6);
       // Every byte is a character of the drawing's code page.
       expect(f.records.at(-1)!.type).toBe('EOF');
     }

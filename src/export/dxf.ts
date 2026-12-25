@@ -4,6 +4,8 @@
 // find is there, each with its handle and its owner, because AutoCAD refuses
 // a drawing that is short of one.
 
+import { textWidth } from './pdf';
+
 export type Rgb255 = [number, number, number];
 
 /** How an entity looks. Whatever is left out comes from its layer. */
@@ -26,6 +28,23 @@ export interface LayerOptions {
   plot?: boolean;
   /** Line weight in millimeters. */
   weight?: number;
+}
+
+/** The height of Arial's capitals, as a share of its font size. */
+const CAPITALS = 0.716;
+
+/**
+ * Where text that is centered on a point, or ends at it, begins. A program
+ * that opens a DXF works this out again, but one that opens a DWG draws the
+ * text from the point it finds there, so both files carry it. Arial is as
+ * wide as Helvetica, letter for letter.
+ */
+export function textStart(x: number, y: number, text: string, t: TextLook): [number, number] {
+  if (!t.align || t.align === 'left') return [x, y];
+  const width = textWidth(text, t.style === 'Bold' ? 'Helvetica-Bold' : 'Helvetica', t.height / CAPITALS);
+  const back = t.align === 'center' ? width / 2 : width;
+  const a = ((t.angle ?? 0) * Math.PI) / 180;
+  return [x - back * Math.cos(a), y - back * Math.sin(a)];
 }
 
 export interface TextLook {
@@ -64,6 +83,28 @@ export interface CadSpace {
   fill(pts: readonly (readonly [number, number])[], look: Look): void;
 }
 
+/** Text or a shape set into a linetype: it is drawn from where one of the pattern's elements ends. */
+export interface LinetypeInsert {
+  /** Which element of the pattern it follows, counted from 0. One to an element. */
+  after: number;
+  /** A shape, by its number in a compiled shape file (.shx). */
+  shape?: { number: number; file: string };
+  /** Or text, in a text style. */
+  text?: string;
+  style?: string;
+  /** A shape's scale, or the text's height, in the pattern's units. */
+  scale: number;
+  /** Along the line and to its left, from where the element ends. */
+  x: number;
+  y: number;
+}
+
+/** A sheet of the drawing: its paper space, and a call that puts a window onto the model in it. */
+export interface CadSheet {
+  paper: CadSpace;
+  viewport(v: Viewport): void;
+}
+
 /** A CAD drawing being made: a DXF (this file) or a DWG (dwgout.ts). */
 export interface Cad {
   readonly model: CadSpace;
@@ -72,14 +113,27 @@ export interface Cad {
   readonly paperInches?: boolean;
   layer(name: string, options?: LayerOptions): string;
   hasLayer(name: string): boolean;
-  linetype(name: string, description: string, pattern: number[]): string;
+  linetype(name: string, description: string, pattern: number[], inserts?: LinetypeInsert[]): string;
   linetypeName(name: string): string;
   style(name: string, font: string): string;
   styleName(name: string): string;
   block(name: string): { space: CadSpace; made: boolean };
   blockName(name: string): string;
   viewport(v: Viewport): void;
+  /** Another sheet, after the one `bytes` is told of. */
+  extraLayout(layout: SheetSetup): CadSheet;
   bytes(setup: DxfSetup): Uint8Array;
+}
+
+export interface SheetSetup {
+  name: string;
+  /** Paper size in paper units. */
+  width: number;
+  height: number;
+  /** What the layout is measured in. */
+  paperUnit: 'in' | 'mm';
+  /** The plotter's name for the paper. */
+  media: string;
 }
 
 export interface DxfSetup {
@@ -90,16 +144,15 @@ export interface DxfSetup {
   /** How points are drawn (PDMODE) and how big (PDSIZE, in drawing units). */
   pointMode?: number;
   pointSize?: number;
-  layout: {
-    name: string;
-    /** Paper size in paper units, landscape. */
-    width: number;
-    height: number;
-    /** What the layout is measured in. */
-    paperUnit: 'in' | 'mm';
-    /** The plotter's name for the paper. */
-    media: string;
-  };
+  /** LTSCALE: what every linetype's pattern is multiplied by. 1 without it. */
+  ltscale?: number;
+  /** PSLTSCALE: 1 has a viewport scale the model's linetypes to the sheet, 0 (the default here) leaves them as they are in the model. */
+  psltscale?: 0 | 1;
+  /** MSLTSCALE: 1 has the model tab scale linetypes by its annotation scale, 0 (the default here) leaves them at LTSCALE alone. */
+  msltscale?: 0 | 1;
+  /** Saved as a drawing template, with this description. A DWG only. */
+  template?: string;
+  layout: SheetSetup;
 }
 
 /** Line weights a drawing can hold, in hundredths of a millimeter. */
@@ -281,11 +334,12 @@ export class Space implements CadSpace {
   text(x: number, y: number, text: string, t: TextLook, look: Look) {
     const value = dxfText(text);
     if (!value.trim() || !(t.height > 0)) return;
-    const g = this.start('TEXT', look, 'AcDbText').xyz(x, y, 0).add(40, t.height).add(1, value);
+    const [x0, y0] = textStart(x, y, value, t);
+    const g = this.start('TEXT', look, 'AcDbText').xyz(x0, y0, 0).add(40, t.height).add(1, value);
     if (t.angle) g.add(50, ((t.angle % 360) + 360) % 360);
     if (t.style) g.add(7, this.dxf.styleName(t.style));
     const align = t.align === 'center' ? 1 : t.align === 'right' ? 2 : 0;
-    // Text that isn't left aligned is placed by its second point.
+    // Text that isn't left aligned is placed by its second point; its first is where its letters begin.
     if (align) g.int(72, align).xyz(x, y, 0, 1);
     g.add(100, 'AcDbText');
   }
@@ -348,8 +402,11 @@ interface Block {
 export class Dxf implements Cad {
   private next = 1;
   private layers = new Map<string, Layer>();
-  private linetypes = new Map<string, { name: string; handle: string; description: string; pattern: number[] }>();
+  private linetypes = new Map<string, { name: string; handle: string; description: string; pattern: number[]; inserts: LinetypeInsert[] }>();
   private styles = new Map<string, { name: string; handle: string; font: string }>();
+  /** Shape files the linetypes draw from, by file name: each is a text style without a name. */
+  private shapeFiles = new Map<string, string>();
+  private extras: { layout: SheetSetup; record: string; space: Space; viewports: Viewport[] }[] = [];
   private blocks = new Map<string, Block>();
   private modelRecord = this.handle();
   private paperRecord = this.handle();
@@ -385,12 +442,13 @@ export class Dxf implements Cad {
    * A linetype of dashes and gaps in drawing units: positive is a dash,
    * negative a gap and zero a dot. It starts with a dash or a dot.
    */
-  linetype(name: string, description: string, pattern: number[]): string {
+  linetype(name: string, description: string, pattern: number[], inserts: LinetypeInsert[] = []): string {
     const clean = tableName(name, 'Dashed');
     const key = clean.toLowerCase();
     const had = this.linetypes.get(key);
     if (had) return had.name;
-    this.linetypes.set(key, { name: clean, handle: this.handle(), description, pattern });
+    for (const n of inserts) if (n.shape && !this.shapeFiles.has(n.shape.file)) this.shapeFiles.set(n.shape.file, this.handle());
+    this.linetypes.set(key, { name: clean, handle: this.handle(), description, pattern, inserts });
     return clean;
   }
 
@@ -430,6 +488,13 @@ export class Dxf implements Cad {
   viewport(v: Viewport) {
     this.pendingViewports.push(v);
   }
+
+  extraLayout(layout: SheetSetup): CadSheet {
+    const record = this.handle();
+    const extra = { layout, record, space: new Space(this, record, true), viewports: [] as Viewport[] };
+    this.extras.push(extra);
+    return { paper: extra.space, viewport: (v) => void extra.viewports.push(v) };
+  }
   private pendingViewports: Viewport[] = [];
 
   /** The finished drawing as the bytes of a .dxf file. */
@@ -447,22 +512,31 @@ export class Dxf implements Cad {
 
     // The sheet's own view comes first among its viewports, then the windows onto the model.
     const sheetSpace = new Space(this, this.paperRecord, true);
-    const viewportLayer = this.pendingViewports[0]?.layer ?? '0';
-    const mainViewport = sheetSpace.viewport({ x: w / 2, y: h / 2, width: w * 1.1, height: h * 1.1, center: [w / 2, h / 2], viewHeight: h * 1.1, twist: 0, layer: viewportLayer }, 1, true);
+    // A sheet's view of itself has to be on layer 0, or AutoCAD's audit calls it an error.
+    const mainViewport = sheetSpace.viewport({ x: w / 2, y: h / 2, width: w * 1.1, height: h * 1.1, center: [w / 2, h / 2], viewHeight: h * 1.1, twist: 0, layer: '0' }, 1, true);
     for (const v of this.pendingViewports) sheetSpace.viewport(v, 2 + this.viewports++);
+    // The other sheets, each a block of its own: its view of itself, its windows, then what is drawn on it.
+    const others = this.extras.map((e, i) => {
+      const views = new Space(this, e.record, true);
+      const [ew, eh] = [e.layout.width, e.layout.height];
+      const main = views.viewport({ x: ew / 2, y: eh / 2, width: ew * 1.1, height: eh * 1.1, center: [ew / 2, eh / 2], viewHeight: eh * 1.1, twist: 0, layer: '0' }, 1, true);
+      e.viewports.forEach((v, n) => views.viewport(v, 2 + n));
+      return { ...e, key: `*paper${i}`, block: `*Paper_Space${i}`, views, main, handle: this.handle() };
+    });
 
     // Handles of the tables and objects, taken before anything refers to them.
     const tables = Object.fromEntries(['VPORT', 'LTYPE', 'LAYER', 'STYLE', 'VIEW', 'UCS', 'APPID', 'DIMSTYLE', 'BLOCK_RECORD'].map((t) => [t, this.handle()]));
     const h_ = () => this.handle();
     const [vport, byBlock, byLayer, continuous, appid, dimstyle] = [h_(), h_(), h_(), h_(), h_(), h_()];
     const [root, groups, layouts, mlines, plotSettings, plotStyles, placeholder, mlineStandard, modelLayout, paperLayout] = [h_(), h_(), h_(), h_(), h_(), h_(), h_(), h_(), h_(), h_()];
+    const [variables, modelLinetypes] = [h_(), h_()];
     const blockEnds = new Map<string, [string, string]>();
     const blockHandles = (key: string) => {
       let pair = blockEnds.get(key);
       if (!pair) blockEnds.set(key, (pair = [h_(), h_()]));
       return pair;
     };
-    for (const key of ['*model', '*paper', ...this.blocks.keys()]) blockHandles(key);
+    for (const key of ['*model', '*paper', ...others.map((o) => o.key), ...this.blocks.keys()]) blockHandles(key);
 
     const ext = setup.extents ?? [0, 0, 1, 1];
     const out = new Groups();
@@ -479,7 +553,7 @@ export class Dxf implements Cad {
     v('$EXTMAX').xyz(ext[2], ext[3], 0);
     v('$LIMMIN').xy(ext[0], ext[1]);
     v('$LIMMAX').xy(ext[2], ext[3]);
-    v('$LTSCALE').add(40, 1);
+    v('$LTSCALE').add(40, setup.ltscale ?? 1);
     v('$TEXTSTYLE').add(7, 'Standard');
     v('$CLAYER').add(8, '0');
     v('$CELTYPE').add(6, 'ByLayer');
@@ -495,7 +569,7 @@ export class Dxf implements Cad {
     v('$PLIMMAX').xy(w, h);
     // Linetypes are made for the plot's scale in model space, so a viewport
     // must not scale them again.
-    v('$PSLTSCALE').int(70, 0);
+    v('$PSLTSCALE').int(70, setup.psltscale ?? 0);
     v('$MEASUREMENT').int(70, metric ? 1 : 0);
     // 21 is US survey feet, 2 international feet, 6 meters.
     v('$INSUNITS').int(70, metric ? 6 : setup.unit === 'sft' ? 21 : 2);
@@ -506,6 +580,7 @@ export class Dxf implements Cad {
     for (const [name, cpp] of [
       ['ACDBDICTIONARYWDFLT', 'AcDbDictionaryWithDefault'],
       ['ACDBPLACEHOLDER', 'AcDbPlaceHolder'],
+      ['DICTIONARYVAR', 'AcDbDictionaryVar'],
       ['LAYOUT', 'AcDbLayout'],
     ])
       out.add(0, 'CLASS').add(1, name).add(2, cpp).add(3, 'ObjectDBX Classes').int(90, 0).int(91, 0).int(280, 0).int(281, 0);
@@ -537,7 +612,17 @@ export class Dxf implements Cad {
     for (const lt of this.linetypes.values()) {
       record('LTYPE', lt.handle, 'LTYPE', 'AcDbLinetypeTableRecord').add(2, lt.name).int(70, 0).add(3, dxfText(lt.description)).int(72, 65).int(73, lt.pattern.length);
       out.add(40, lt.pattern.reduce((s, x) => s + Math.abs(x), 0));
-      for (const x of lt.pattern) out.add(49, x).int(74, 0);
+      lt.pattern.forEach((x, i) => {
+        out.add(49, x);
+        const n = lt.inserts.find((insert) => insert.after === i);
+        if (!n) return void out.int(74, 0);
+        // 2 is text, 4 a shape, by its number in the shape file its style names.
+        const text = n.shape === undefined;
+        out.int(74, text ? 2 : 4).int(75, n.shape?.number ?? 0);
+        out.add(340, text ? this.styles.get(this.styleName(n.style ?? 'Standard').toLowerCase())!.handle : this.shapeFiles.get(n.shape!.file)!);
+        out.add(46, n.scale).add(50, 0).add(44, n.x).add(45, n.y);
+        if (text) out.add(9, dxfText(n.text ?? ''));
+      });
     }
     endTable();
 
@@ -554,9 +639,12 @@ export class Dxf implements Cad {
     }
     endTable();
 
-    table('STYLE', this.styles.size);
+    table('STYLE', this.styles.size + this.shapeFiles.size);
     for (const s of this.styles.values())
       record('STYLE', s.handle, 'STYLE', 'AcDbTextStyleTableRecord').add(2, s.name).int(70, 0).add(40, 0).add(41, 1).add(50, 0).int(71, 0).add(42, 2.5).add(3, s.font).add(4, '');
+    // A shape file is a style with no name and the flag that says so.
+    for (const [file, handle] of this.shapeFiles)
+      record('STYLE', handle, 'STYLE', 'AcDbTextStyleTableRecord').add(2, '').int(70, 1).add(40, 0).add(41, 1).add(50, 0).int(71, 0).add(42, 2.5).add(3, file).add(4, '');
     endTable();
 
     table('VIEW', 0);
@@ -572,9 +660,10 @@ export class Dxf implements Cad {
     out.add(0, 'DIMSTYLE').add(105, dimstyle).add(330, tables.DIMSTYLE).add(100, 'AcDbSymbolTableRecord').add(100, 'AcDbDimStyleTableRecord').add(2, 'Standard').int(70, 0);
     endTable();
 
-    table('BLOCK_RECORD', 2 + this.blocks.size);
+    table('BLOCK_RECORD', 2 + others.length + this.blocks.size);
     record('BLOCK_RECORD', this.modelRecord, 'BLOCK_RECORD', 'AcDbBlockTableRecord').add(2, '*Model_Space').add(340, modelLayout);
     record('BLOCK_RECORD', this.paperRecord, 'BLOCK_RECORD', 'AcDbBlockTableRecord').add(2, '*Paper_Space').add(340, paperLayout);
+    for (const o of others) record('BLOCK_RECORD', o.record, 'BLOCK_RECORD', 'AcDbBlockTableRecord').add(2, o.block).add(340, o.handle);
     for (const b of this.blocks.values()) record('BLOCK_RECORD', b.record, 'BLOCK_RECORD', 'AcDbBlockTableRecord').add(2, b.name).add(340, '0');
     endTable();
     end();
@@ -589,6 +678,8 @@ export class Dxf implements Cad {
     };
     block('*model', '*Model_Space', this.modelRecord);
     block('*paper', '*Paper_Space', this.paperRecord);
+    // A sheet that isn't the one shown keeps what is drawn on it inside its block.
+    for (const o of others) block(o.key, o.block, o.record, new Groups().append(o.views.groups).append(o.space.groups));
     for (const [key, b] of this.blocks) block(key, b.name, b.record, b.space.groups);
     end();
 
@@ -609,12 +700,10 @@ export class Dxf implements Cad {
       ['ACAD_MLINESTYLE', mlines],
       ['ACAD_PLOTSETTINGS', plotSettings],
       ['ACAD_PLOTSTYLENAME', plotStyles],
+      ['AcDbVariableDictionary', variables],
     ]);
     dictionary(groups, root, []);
-    dictionary(layouts, root, [
-      ['Model', modelLayout],
-      [layout.name, paperLayout],
-    ]);
+    dictionary(layouts, root, [['Model', modelLayout], [layout.name, paperLayout], ...others.map((o): [string, string] => [o.layout.name, o.handle])]);
     dictionary(mlines, root, [['Standard', mlineStandard]]);
     dictionary(plotSettings, root, []);
     dictionary(plotStyles, root, [['Normal', placeholder]], 'ACDBDICTIONARYWDFLT');
@@ -623,11 +712,19 @@ export class Dxf implements Cad {
     out.add(0, 'MLINESTYLE').add(5, mlineStandard).add(102, '{ACAD_REACTORS').add(330, mlines).add(102, '}').add(330, mlines).add(100, 'AcDbMlineStyle');
     out.add(2, 'Standard').int(70, 0).add(3, '').int(62, 256).add(51, 90).add(52, 90).int(71, 2).add(49, 0.5).int(62, 256).add(6, 'BYLAYER').add(49, -0.5).int(62, 256).add(6, 'BYLAYER');
 
-    const plot = (name: string, tab: number, model: boolean) => {
-      const [pw, ph] = [w * mm, h * mm];
-      out.add(0, 'LAYOUT').add(5, model ? modelLayout : paperLayout).add(330, layouts).add(100, 'AcDbPlotSettings').add(1, '');
-      if (!model) out.add(2, 'DWG To PDF.pc3');
-      out.add(4, layout.media).add(6, '');
+    // Settings a drawing keeps by name. Without MSLTSCALE here AutoCAD takes 0 for a DXF and 1 for a DWG, so it is said outright.
+    dictionary(variables, root, [['MSLTSCALE', modelLinetypes]]);
+    out.add(0, 'DICTIONARYVAR').add(5, modelLinetypes).add(102, '{ACAD_REACTORS').add(330, variables).add(102, '}').add(330, variables);
+    out.add(100, 'DictionaryVariables').int(280, 0).add(1, String(setup.msltscale ?? 0));
+
+    const plot = (name: string, tab: number, model: boolean, sheet: { layout: SheetSetup; handle: string; record: string; main: string } = { layout, handle: paperLayout, record: this.paperRecord, main: mainViewport }) => {
+      const [w, h] = [sheet.layout.width, sheet.layout.height];
+      // The model tab has no plotter of its own, as in a new AutoCAD drawing: no device, and a letter page.
+      // Left blank, AutoCAD would give it the computer's default printer.
+      const [pw, ph] = model ? [215.9, 279.4] : [w * mm, h * mm];
+      out.add(0, 'LAYOUT').add(5, model ? modelLayout : sheet.handle).add(330, layouts).add(100, 'AcDbPlotSettings').add(1, '');
+      out.add(2, model ? 'none_device' : 'DWG To PDF.pc3');
+      out.add(4, model ? 'ANSI_A_(8.50_x_11.00_Inches)' : sheet.layout.media).add(6, '');
       // No unprintable margins: the sheet's corner is the origin of the layout.
       out.add(40, 0).add(41, 0).add(42, 0).add(43, 0).add(44, pw).add(45, ph).add(46, 0).add(47, 0).add(48, 0).add(49, 0).add(140, 0).add(141, 0).add(142, 1).add(143, 1);
       // 1024: this is the model tab. Otherwise plot at a standard scale, with line weights, viewports first.
@@ -636,11 +733,12 @@ export class Dxf implements Cad {
       out.xy(0, 0).xy(model ? 12 : w, model ? 9 : h, 1).xyz(0, 0, 0, 2);
       if (model) out.xyz(ext[0], ext[1], 0, 4).xyz(ext[2], ext[3], 0, 5);
       else out.xyz(0, 0, 0, 4).xyz(w, h, 0, 5);
-      out.add(146, 0).xyz(0, 0, 0, 3).xyz(1, 0, 0, 6).xyz(0, 1, 0, 7).int(76, 1).add(330, model ? this.modelRecord : this.paperRecord);
-      if (!model) out.add(331, mainViewport);
+      out.add(146, 0).xyz(0, 0, 0, 3).xyz(1, 0, 0, 6).xyz(0, 1, 0, 7).int(76, 1).add(330, model ? this.modelRecord : sheet.record);
+      if (!model) out.add(331, sheet.main);
     };
     plot('Model', 0, true);
     plot(layout.name, 1, false);
+    others.forEach((o, i) => plot(o.layout.name, 2 + i, false, { layout: o.layout, handle: o.handle, record: o.record, main: o.main }));
     end();
     out.add(0, 'EOF');
 

@@ -21,6 +21,8 @@ const Ai = lazy(() => import('./Ai').then((m) => ({ default: m.Ai })));
 // The docs are long: fetched only when they are opened.
 const Docs = lazy(() => import('./Docs').then((m) => ({ default: m.Docs })));
 const Tour = lazy(() => import('./Docs').then((m) => ({ default: m.Tour })));
+// The feature library's reference carries every code and drawing: also fetched only when opened.
+const FeatureLibrary = lazy(() => import('./FeatureLibrary').then((m) => ({ default: m.FeatureLibrary })));
 const later = (page: ReactNode) => <Suspense fallback={<p className="loading">Loading…</p>}>{page}</Suspense>;
 
 const SessionContext = createContext<SessionState>({ session: undefined, offline: '', setUser: () => {}, refresh: async () => {} });
@@ -59,6 +61,7 @@ export function App() {
           <Route path="/ai" element={later(<Ai />)} />
           <Route path="/docs" element={later(<Docs />)} />
           <Route path="/docs/getting-started" element={later(<Tour />)} />
+          <Route path="/docs/feature-library" element={later(<FeatureLibrary />)} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

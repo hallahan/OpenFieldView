@@ -1,0 +1,369 @@
+Code,Name,Kind,Category,Layer,Color,Linetype,Linetype scale,Block,Symbol size (in),Surface
+CP,Control point,point,Control,Control,E53935,,,OFL_CONTROL_POINT,0.1,None
+BM,Benchmark,point,Control,Control,E53935,,,OFL_BENCHMARK,0.1,None
+TBM,Temporary benchmark,point,Control,Control,E53935,,,OFL_TEMPORARY_BENCHMARK,0.1,None
+TRV,Traverse point,point,Control,Control,E53935,,,OFL_TRAVERSE_POINT,0.1,None
+GCP,Aerial target,point,Control,Control,E53935,,,OFL_GROUND_TARGET,0.1,None
+CKP,Accuracy check point,point,Control,Control,E53935,,,OFL_CHECK_SHOT,0.08,None
+CHK,Check shot,point,Control,Control,E53935,,,OFL_CHECK_SHOT,0.08,None
+SCT,Scan target,point,Control,Control,E53935,,,OFL_SCAN_TARGET,0.08,None
+AZM,Azimuth mark,point,Control,Control,E53935,,,OFL_AZIMUTH_MARK,0.08,None
+TPT,Level turning point,point,Control,Control,E53935,,,OFL_TURNING_POINT,0.08,None
+FND,Found monument,point,Boundary,Boundary Monuments,FF3D00,,,OFL_FOUND_MONUMENT,0.1,None
+SET,Set monument,point,Boundary,Boundary Monuments,FF3D00,,,OFL_SET_MONUMENT,0.1,None
+SNF,"Searched, not found",point,Boundary,Boundary Monuments,FF3D00,,,OFL_SEARCHED_NOT_FOUND,0.1,None
+CALC,"Corner position, nothing set",point,Boundary,Boundary Monuments,FF3D00,,,OFL_CALCULATED_POSITION,0.1,None
+BRT,Bearing tree,point,Boundary,Boundary Evidence,F48460,,,OFL_BEARING_TREE,0.08,None
+ACC,Corner accessory,point,Boundary,Boundary Evidence,F48460,,,OFL_CORNER_ACCESSORY,0.08,None
+RFM,Reference monument,point,Boundary,Boundary Evidence,F48460,,,OFL_REFERENCE_MONUMENT,0.1,None
+TIE,Tie point,point,Boundary,Boundary Evidence,F48460,,,OFL_TIE_POINT,0.08,None
+LTR,Line tree,point,Boundary,Boundary Evidence,F48460,,,OFL_LINE_TREE,0.08,None
+BPS,Boundary sign or post,point,Boundary,Boundary Evidence,F48460,,,OFL_BOUNDARY_POST,0.08,None
+TCL,Line call,point,Boundary,Boundary Evidence,F48460,,,OFL_LINE_CALL,0.05,Ground
+OCC,Line of occupation,line,Boundary,Boundary Evidence,F48460,OFL_OCCUPATION,1,,,None
+ENC,Encroachment,point,Boundary,Boundary Evidence,F48460,,,OFL_ENCROACHMENT,0.08,None
+ENCR,Encroaching improvement,line,Boundary,Boundary Evidence,F48460,OFL_ENCROACHMENT,1,,,None
+ACS,Access point,point,Boundary,Boundary Evidence,F48460,,,OFL_ACCESS_POINT,0.08,Ground
+RWK,Recent work,point,Boundary,Boundary Evidence,F48460,,,OFL_RECENT_WORK,0.08,None
+BDY,Property boundary,line,Boundary,Boundary Lines,DD9400,OFL_PROPERTY_LINE,1,,,None
+LOTL,Lot line,line,Boundary,Boundary Lines,DD9400,OFL_LOT_LINE,1,,,None
+TRB,Tract or subdivision boundary,line,Boundary,Boundary Lines,DD9400,OFL_TRACT_BOUNDARY,1,,,None
+CLN,Centerline,line,Boundary,Boundary Lines,DD9400,OFL_CENTERLINE,1,,,None
+TIEL,Tie line,line,Boundary,Boundary Lines,DD9400,OFL_TIE_LINE,1,,,None
+SBK,Setback line,line,Boundary,Boundary Lines,DD9400,OFL_SETBACK,1,,,None
+JUR,Jurisdiction line,line,Boundary,Boundary Lines,DD9400,OFL_JURISDICTION_LINE,1,,,None
+ROW,Right of way line,line,Boundary,Right of Way,FF6D00,OFL_RIGHT_OF_WAY,1,,,None
+ESM,Easement line,line,Boundary,Easements,C99816,OFL_EASEMENT,1,,,None
+ESMA,Easement area,area,Boundary,Easements,C99816,OFL_EASEMENT,1,,,None
+SECL,Section line,line,Boundary,Public Land Survey,F4511E,OFL_SECTION_LINE,1,,,None
+GRT,Grant or rancho line,line,Boundary,Public Land Survey,F4511E,OFL_GRANT_LINE,1,,,None
+MEA,Meander line,line,Boundary,Public Land Survey,F4511E,OFL_MEANDER_LINE,1,,,None
+MDL,Median line,line,Boundary,Public Land Survey,F4511E,OFL_DASH_TWO_DOT,1,,,None
+OBK,Former bank or channel,line,Boundary,Public Land Survey,F4511E,OFL_FORMER_BANK,1,,,Ground
+GND,Ground shot,point,Terrain,Ground,A1887F,,,OFL_SPOT_SHOT,0.05,Ground
+XS,Cross section shot,point,Terrain,Ground,A1887F,,,OFL_SPOT_SHOT,0.05,Ground
+HPT,High point,point,Terrain,Ground,A1887F,,,OFL_HIGH_POINT,0.05,Ground
+LPT,Low point,point,Terrain,Ground,A1887F,,,OFL_LOW_POINT,0.05,Ground
+BRK,Breakline,line,Terrain,Breaklines,8D6E63,Continuous,1,,,Ground
+TOP,Top of slope,line,Terrain,Breaklines,8D6E63,OFL_TOP_OF_SLOPE,1,,,Ground
+TOE,Toe of slope,line,Terrain,Breaklines,8D6E63,OFL_TOE_OF_SLOPE,1,,,Ground
+RDG,Ridge line,line,Terrain,Breaklines,8D6E63,OFL_RIDGE,1,,,Ground
+DRW,Draw,line,Terrain,Breaklines,8D6E63,OFL_VALLEY,1,,,Ground
+BRM,Berm,line,Terrain,Breaklines,8D6E63,OFL_BERM,1,,,Ground
+DEP,Depression,line,Terrain,Breaklines,8D6E63,OFL_DEPRESSION,1,,,Ground
+GLY,Gully,line,Terrain,Breaklines,8D6E63,OFL_GULLY,1,,,Ground
+CLF,Cliff or bluff edge,line,Terrain,Rock,899CA6,OFL_CLIFF,1,,,Ground
+RKO,Rock outcrop,line,Terrain,Rock,899CA6,OFL_ROCK_EDGE,1,,,Ground
+BDR,Boulder,point,Terrain,Rock,899CA6,,,OFL_BOULDER,0.08,None
+SLIM,Surface limit,line,Terrain,Ground,A1887F,OFL_SURFACE_LIMIT,1,,,None
+VOID,Surface void,area,Terrain,Ground,A1887F,OFL_SURFACE_LIMIT,1,,,None
+AC,Asphalt edge,line,Roadway,Asphalt,909BA1,Continuous,1,,,Ground
+ACB,Asphalt breakline,line,Roadway,Asphalt,909BA1,OFL_DASH,1,,,Ground
+ACP,Asphalt shot,point,Roadway,Asphalt,909BA1,,,OFL_SPOT_SHOT,0.05,Ground
+ACA,Asphalt area,area,Roadway,Asphalt,909BA1,Continuous,1,,,Ground
+PCC,Concrete edge,line,Roadway,Concrete,41AFBE,OFL_CONCRETE_EDGE,1,,,Ground
+PCB,Concrete breakline,line,Roadway,Concrete,41AFBE,OFL_CONCRETE_BREAK,1,,,Ground
+PCP,Concrete shot,point,Roadway,Concrete,41AFBE,,,OFL_CONCRETE_SHOT,0.05,Ground
+PCA,Concrete area,area,Roadway,Concrete,41AFBE,OFL_CONCRETE_EDGE,1,,,Ground
+EP,"Edge of pavement, other",line,Roadway,Pavement,A69691,Continuous,1,,,Ground
+PBK,"Pavement breakline, other",line,Roadway,Pavement,A69691,OFL_DASH,1,,,Ground
+PVS,"Pavement shot, other",point,Roadway,Pavement,A69691,,,OFL_SPOT_SHOT,0.05,Ground
+PAVA,"Paved area, other",area,Roadway,Pavement,A69691,Continuous,1,,,Ground
+ETW,Edge of traveled way,line,Roadway,Pavement,A69691,OFL_DASH,1,,,Ground
+ES,Edge of shoulder,line,Roadway,Pavement,A69691,OFL_LONG_DASH,1,,,Ground
+HNG,Hinge point,line,Roadway,Pavement,A69691,OFL_DASH_DOT,1,,,Ground
+CRN,Crown,line,Roadway,Pavement,A69691,OFL_DASH_DOT,1,,,Ground
+JNT,Pavement joint,line,Roadway,Pavement,A69691,OFL_JOINT,1,,,Ground
+DWY,Driveway edge,line,Roadway,Pavement,A69691,Continuous,1,,,Ground
+DRD,Unpaved road,line,Roadway,Pavement,A69691,OFL_SHORT_DASH,1,,,Ground
+TRAIL,Trail or path,line,Roadway,Pavement,A69691,OFL_TRAIL,1,,,Ground
+RMB,Rumble strip,line,Roadway,Pavement,A69691,OFL_RUMBLE_STRIP,1,,,Ground
+SPB,Speed bump,line,Roadway,Pavement,A69691,Continuous,1,,,Ground
+WST,Wheel stop,line,Roadway,Pavement,A69691,Continuous,1,,,None
+PKA,Parking area,area,Roadway,Pavement,A69691,Continuous,1,,,Ground
+TC,Top of curb,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+GFL,Gutter flowline,line,Roadway,Curb and Walk,949A9D,OFL_FLOWLINE,1,,,Ground
+LIP,Lip of gutter,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+BOC,Back of curb,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+DIKE,Dike,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+SW,Sidewalk edge,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+RAMP,Curb ramp,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+DWS,Detectable warning surface,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+XGT,Cross gutter,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+MED,Median or island edge,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+SLB,Slab or pad edge,line,Roadway,Curb and Walk,949A9D,Continuous,1,,,Ground
+STR,Stripe,line,Roadway,Striping,B79C26,OFL_STRIPE,1,,,Ground
+PMK,Pavement marking,point,Roadway,Striping,B79C26,,,OFL_PAVEMENT_ARROW,0.08,Ground
+RPM,Raised pavement marker,point,Roadway,Striping,B79C26,,,OFL_PAVEMENT_MARKER,0.05,Ground
+PKC,Parking stall count,point,Roadway,Striping,B79C26,,,OFL_PARKING_COUNT,0.08,None
+GR,Guardrail,line,Roadway,Barriers,FF7043,OFL_GUARDRAIL,1,,,Ground
+GRE,Guardrail end,point,Roadway,Barriers,FF7043,,,OFL_GUARDRAIL_END,0.08,None
+CBR,Concrete barrier,line,Roadway,Barriers,FF7043,OFL_BARRIER,1,,,Ground
+CSH,Crash cushion,line,Roadway,Barriers,FF7043,OFL_CRASH_CUSHION,1,,,None
+HRL,Handrail,line,Roadway,Barriers,FF7043,OFL_HANDRAIL,1,,,None
+CTG,Cattle guard,line,Roadway,Barriers,FF7043,OFL_CATTLE_GUARD,1,,,Ground
+DLN,Delineator,point,Roadway,Barriers,FF7043,,,OFL_DELINEATOR,0.08,None
+MKR,Route marker,point,Roadway,Barriers,FF7043,,,OFL_ROUTE_MARKER,0.08,None
+SGN,Sign,point,Roadway,Signs,23B7CA,,,OFL_SIGN,0.08,None
+SGL,Large sign,line,Roadway,Signs,23B7CA,OFL_SIGN_LINE,1,,,None
+SIG,Signal pole,point,Roadway,Signals and Lighting,C2991E,,,OFL_SIGNAL_POLE,0.08,None
+LUM,Light pole,point,Roadway,Signals and Lighting,C2991E,,,OFL_LIGHT_POLE,0.08,None
+PBX,Pull box,point,Roadway,Signals and Lighting,C2991E,,,OFL_PULL_BOX,0.08,None
+CAB,Cabinet,point,Roadway,Signals and Lighting,C2991E,,,OFL_CABINET,0.08,None
+DET,Detector loop,line,Roadway,Signals and Lighting,C2991E,OFL_DASH,1,,,Ground
+ITS,Traffic monitoring device,point,Roadway,Signals and Lighting,C2991E,,,OFL_CAMERA,0.08,None
+RAIL,Rail,line,Roadway,Rail,78909C,OFL_RAIL,1,,,None
+TRK,Track centerline,line,Roadway,Rail,78909C,OFL_TRACK,1,,,None
+SWT,Switch,point,Roadway,Rail,78909C,,,OFL_RAIL_SWITCH,0.08,None
+RXG,Crossing device,point,Roadway,Rail,78909C,,,OFL_CROSSING_DEVICE,0.08,None
+BLT,Ballast edge,line,Roadway,Rail,78909C,OFL_SHORT_DASH,1,,,Ground
+RXS,Crossing surface,line,Roadway,Rail,78909C,Continuous,1,,,Ground
+PLF,Platform edge,line,Roadway,Rail,78909C,Continuous,1,,,None
+BDK,Bridge deck edge,line,Structures,Bridges,9575CD,Continuous,1,,,Deck
+BDS,Bridge deck shot,point,Structures,Bridges,9575CD,,,OFL_SPOT_SHOT,0.05,Deck
+BJT,Bridge joint,line,Structures,Bridges,9575CD,OFL_DASH_DOT,1,,,Deck
+BRL,Bridge rail,line,Structures,Bridges,9575CD,OFL_BARRIER,1,,,Deck
+ABT,Abutment,line,Structures,Bridges,9575CD,Continuous,1,,,Ground
+WGW,Wingwall,line,Structures,Bridges,9575CD,Continuous,1,,,Ground
+PIER,Pier or bent,line,Structures,Bridges,9575CD,Continuous,1,,,None
+COL,Column,point,Structures,Bridges,9575CD,,,OFL_COLUMN,0.08,None
+SOF,Soffit or low chord,line,Structures,Bridges,9575CD,OFL_DASH,1,,,Soffit
+LOWC,Low chord shot,point,Structures,Bridges,9575CD,,,OFL_CLEARANCE,0.08,Soffit
+UGS,Ground under structure,point,Structures,Bridges,9575CD,,,OFL_SPOT_SHOT,0.05,Ground under
+UGL,Breakline under structure,line,Structures,Bridges,9575CD,OFL_SHORT_DASH,1,,,Ground under
+BRG,Bearing seat,point,Structures,Bridges,9575CD,,,OFL_DECK_DRAIN,0.08,None
+FTG,Footing,line,Structures,Bridges,9575CD,OFL_SHORT_DASH,1,,,None
+PILE,Pile,point,Structures,Bridges,9575CD,,,OFL_PILE,0.08,None
+SCP,Deck drain,point,Structures,Bridges,9575CD,,,OFL_DECK_DRAIN,0.08,Deck
+APS,Approach slab,line,Structures,Bridges,9575CD,Continuous,1,,,Ground
+SPV,Slope protection,line,Structures,Bridges,9575CD,OFL_REVETMENT,1,,,Ground
+TUN,Tunnel,line,Structures,Bridges,9575CD,Continuous,1,,,None
+CLR,Clearance shot,point,Structures,Bridges,9575CD,,,OFL_CLEARANCE,0.08,Ground
+STRL,"Structure line, other",line,Structures,Bridges,9575CD,Continuous,1,,,None
+STRP,"Structure point, other",point,Structures,Bridges,9575CD,,,OFL_COLUMN,0.08,None
+WLT,Top of wall,line,Structures,Walls,999999,OFL_WALL,1,,,None
+WLB,Base of wall,line,Structures,Walls,999999,Continuous,1,,,Ground
+BLD,Building,line,Structures,Buildings,EC407A,OFL_BUILDING,1,,,None
+BLDA,Building footprint,area,Structures,Buildings,EC407A,Continuous,1,,,None
+OVH,Overhang,line,Structures,Buildings,EC407A,OFL_DASH,1,,,None
+FFE,Floor elevation,point,Structures,Buildings,EC407A,,,OFL_FLOOR_ELEVATION,0.08,None
+ROOF,Roof or height shot,point,Structures,Buildings,EC407A,,,OFL_ROOF_POINT,0.08,None
+DOOR,Door,point,Structures,Buildings,EC407A,,,OFL_DOOR,0.08,None
+STEP,Steps,line,Structures,Buildings,EC407A,OFL_STEPS,1,,,None
+DECK,Deck or porch,line,Structures,Buildings,EC407A,Continuous,1,,,None
+FDN,Foundation or ruins,line,Structures,Buildings,EC407A,OFL_SHORT_DASH,1,,,None
+TNK,Tank,line,Structures,Buildings,EC407A,Continuous,1,,,None
+TNKC,Tank center,point,Structures,Buildings,EC407A,,,OFL_TANK_CENTER,0.08,None
+TWR,Tower or mast,point,Structures,Buildings,EC407A,,,OFL_TOWER,0.08,None
+TWRL,Tower base,line,Structures,Buildings,EC407A,Continuous,1,,,None
+POOL,Pool,line,Structures,Buildings,EC407A,Continuous,1,,,None
+EQP,Equipment outline,line,Structures,Buildings,EC407A,Continuous,1,,,None
+ACU,Mechanical unit,point,Structures,Buildings,EC407A,,,OFL_MECHANICAL_UNIT,0.08,None
+SOL,Solar array,line,Structures,Buildings,EC407A,OFL_SOLAR_ARRAY,1,,,None
+FNC,Fence,line,Site,Fences and Gates,B39664,OFL_FENCE,1,,,None
+FCL,Chain link fence,line,Site,Fences and Gates,B39664,OFL_CHAIN_LINK_FENCE,1,,,None
+FBW,Wire fence,line,Site,Fences and Gates,B39664,OFL_WIRE_FENCE,1,,,None
+FWD,Wood fence,line,Site,Fences and Gates,B39664,OFL_WOOD_FENCE,1,,,None
+GATE,Gate,line,Site,Fences and Gates,B39664,OFL_GATE,1,,,None
+FPT,Fence post,point,Site,Fences and Gates,B39664,,,OFL_FENCE_POST,0.08,None
+PEN,Enclosure,line,Site,Fences and Gates,B39664,Continuous,1,,,None
+BOL,Bollard,point,Site,Site Features,999999,,,OFL_BOLLARD,0.08,None
+POST,Post,point,Site,Site Features,999999,,,OFL_POST,0.05,None
+MBX,Mailbox,point,Site,Site Features,999999,,,OFL_MAILBOX,0.08,None
+FLG,Flagpole,point,Site,Site Features,999999,,,OFL_FLAGPOLE,0.08,None
+FURN,Site furnishing,point,Site,Site Features,999999,,,OFL_FURNISHING,0.08,None
+CRT,Court or field line,line,Site,Site Features,999999,Continuous,1,,,Ground
+PLN,Planter or landscape edge,line,Site,Site Features,999999,OFL_LANDSCAPE_EDGE,1,,,Ground
+RDL,Roof drain or downspout,point,Site,Site Features,999999,,,OFL_DOWNSPOUT,0.08,None
+DIR,Direction line,line,Site,Site Features,999999,OFL_DOT,1,,,None
+FL,Flowline,line,Drainage,Open Drainage,00ACC1,OFL_FLOWLINE,1,,,Ground
+DTT,Top of ditch,line,Drainage,Open Drainage,00ACC1,OFL_DASH,1,,,Ground
+DTB,Ditch bottom edge,line,Drainage,Open Drainage,00ACC1,Continuous,1,,,Ground
+DDR,Downdrain,line,Drainage,Open Drainage,00ACC1,OFL_DOWNDRAIN,1,,,None
+WEIR,Weir or spillway,line,Drainage,Open Drainage,00ACC1,OFL_WEIR,1,,,None
+DAM,Dam or embankment crest,line,Drainage,Open Drainage,00ACC1,Continuous,1,,,Ground
+LVE,Levee crown,line,Drainage,Open Drainage,00ACC1,Continuous,1,,,Ground
+HGT,Gate or diversion,point,Drainage,Open Drainage,00ACC1,,,OFL_CONTROL_GATE,0.08,None
+BSN,Basin,area,Drainage,Open Drainage,00ACC1,OFL_TOP_OF_BANK,1,,,Ground
+RRP,Riprap edge,line,Drainage,Open Drainage,00ACC1,OFL_RIPRAP,1,,,Ground
+RRA,Riprap area,area,Drainage,Open Drainage,00ACC1,OFL_RIPRAP,1,,,Ground
+INL,Inlet,point,Drainage,Storm Drain,26A69A,,,OFL_INLET,0.08,None
+INB,Inlet outline,line,Drainage,Storm Drain,26A69A,Continuous,1,,,None
+DMH,Storm drain manhole,point,Drainage,Storm Drain,26A69A,,,OFL_STORM_MANHOLE,0.08,None
+INV,Pipe invert,point,Drainage,Storm Drain,26A69A,,,OFL_PIPE_INVERT,0.08,None
+CULV,Culvert,line,Drainage,Storm Drain,26A69A,OFL_CULVERT,1,,,None
+CUE,Culvert end,point,Drainage,Storm Drain,26A69A,,,OFL_CULVERT_END,0.08,None
+OUTF,Outfall,point,Drainage,Storm Drain,26A69A,,,OFL_OUTFALL,0.08,None
+SDL,Storm drain pipe,line,Drainage,Storm Drain,26A69A,OFL_STORM_DRAIN_LINE,1,,,None
+TDR,Trench drain,line,Drainage,Storm Drain,26A69A,OFL_GRATE,1,,,None
+UDR,Underdrain,point,Drainage,Storm Drain,26A69A,,,OFL_UNDERDRAIN,0.08,None
+RSR,Riser,point,Drainage,Storm Drain,26A69A,,,OFL_RISER,0.08,None
+HDW,Headwall,line,Drainage,Storm Drain,26A69A,Continuous,1,,,Ground
+BMP,Stormwater treatment device,point,Drainage,Storm Drain,26A69A,,,OFL_TREATMENT_DEVICE,0.08,None
+PMP,Pump,point,Drainage,Storm Drain,26A69A,,,OFL_PUMP,0.08,None
+ECL,Erosion control line,line,Drainage,Erosion Control,80A753,OFL_SILT_FENCE,1,,,None
+ECA,Erosion control area,area,Drainage,Erosion Control,80A753,Continuous,1,,,Ground
+EW,Edge of water,line,Water,Water,1E88E5,OFL_WATER_EDGE,1,,,Ground
+WSE,Water surface,point,Water,Water,1E88E5,,,OFL_WATER_LEVEL,0.08,None
+WTR,Water area,area,Water,Water,1E88E5,OFL_WATER_EDGE,1,,,None
+SND,Sounding,point,Water,Water,1E88E5,,,OFL_SOUNDING,0.05,Ground
+SPR,Spring or seep,point,Water,Water,1E88E5,,,OFL_SPRING,0.08,Ground
+GGE,Gauge,point,Water,Water,1E88E5,,,OFL_GAUGE,0.08,None
+THW,Thalweg,line,Water,Stream Channel,42A5F5,OFL_THALWEG,1,,,Ground
+BED,Channel bed shot,point,Water,Stream Channel,42A5F5,,,OFL_SPOT_SHOT,0.05,Ground
+TOB,Top of bank,line,Water,Stream Channel,42A5F5,OFL_TOP_OF_BANK,1,,,Ground
+BKT,Toe of bank,line,Water,Stream Channel,42A5F5,OFL_TOE_OF_SLOPE,1,,,Ground
+BKF,Bankfull indicator,point,Water,Stream Channel,42A5F5,,,OFL_BANKFULL,0.08,Ground
+OHW,Ordinary high water mark,line,Water,Stream Channel,42A5F5,OFL_HIGH_WATER,1,,,Ground
+HWM,High water mark,point,Water,Stream Channel,42A5F5,,,OFL_HIGH_WATER_MARK,0.08,None
+HAB,Habitat unit break,point,Water,Stream Channel,42A5F5,,,OFL_HABITAT_BREAK,0.08,Ground
+LWD,Large wood,line,Water,Stream Channel,42A5F5,OFL_LOG,1,,,None
+BAR,Bar edge,line,Water,Stream Channel,42A5F5,OFL_DOT,1,,,Ground
+HCT,Headcut,line,Water,Stream Channel,42A5F5,OFL_SCARP,1,,,Ground
+CUTB,Eroding bank,line,Water,Stream Channel,42A5F5,OFL_SCARP,1,,,Ground
+RVT,Bank protection,line,Water,Stream Channel,42A5F5,OFL_REVETMENT,1,,,Ground
+XSP,Cross section pin,point,Water,Stream Channel,42A5F5,,,OFL_SECTION_PIN,0.08,None
+WET,Wetland boundary,line,Water,Wetlands,00BFA5,OFL_WETLAND,1,,,Ground
+WETA,Wetland area,area,Water,Wetlands,00BFA5,OFL_WETLAND,1,,,Ground
+WFL,Wetland flag,point,Water,Wetlands,00BFA5,,,OFL_FLAG,0.08,Ground
+WDP,Wetland data point,point,Water,Wetlands,00BFA5,,,OFL_DATA_POINT,0.08,Ground
+RPE,Riparian edge,line,Water,Wetlands,00BFA5,OFL_DRIPLINE,1,,,None
+MHW,Tide or shore line,line,Water,Shore and Tide,5C6BC0,OFL_TIDE_LINE,1,,,Ground
+TID,Tide observation,point,Water,Shore and Tide,5C6BC0,,,OFL_WATER_LEVEL,0.08,None
+DOCK,Dock or pier,line,Water,Shore and Tide,5C6BC0,Continuous,1,,,None
+JTY,Jetty or breakwater,line,Water,Shore and Tide,5C6BC0,OFL_RIPRAP,1,,,Ground
+DUNE,Dune line,line,Water,Shore and Tide,5C6BC0,OFL_DASH,1,,,Ground
+BUOY,Buoy or marker,point,Water,Shore and Tide,5C6BC0,,,OFL_BUOY,0.08,None
+UE,Buried electric line,line,Utilities,Utility Electric,F44336,OFL_ELECTRIC_LINE,1,,,None
+USL,Lighting or signal conduit,line,Utilities,Utility Electric,F44336,OFL_LIGHTING_LINE,1,,,None
+OHE,Overhead electric line,line,Utilities,Utility Electric,F44336,OFL_OVERHEAD_ELECTRIC,1,,,None
+PP,Utility pole,point,Utilities,Utility Electric,F44336,,,OFL_UTILITY_POLE,0.08,None
+GUY,Guy anchor,point,Utilities,Utility Electric,F44336,,,OFL_GUY_ANCHOR,0.08,None
+GUYW,Guy wire,line,Utilities,Utility Electric,F44336,OFL_SHORT_DASH,1,,,None
+WHT,Wire height shot,point,Utilities,Utility Electric,F44336,,,OFL_WIRE_HEIGHT,0.08,None
+TRF,Transformer or switchgear,point,Utilities,Utility Electric,F44336,,,OFL_TRANSFORMER,0.08,None
+EMR,Electric meter or service,point,Utilities,Utility Electric,F44336,,,OFL_ELECTRIC_METER,0.08,None
+EMH,Electric manhole or vault,point,Utilities,Utility Electric,F44336,,,OFL_ELECTRIC_MANHOLE,0.08,None
+EVC,Vehicle charger,point,Utilities,Utility Electric,F44336,,,OFL_VEHICLE_CHARGER,0.08,None
+UG,Buried gas line,line,Utilities,Utility Gas and Fuel,AC9F28,OFL_GAS_LINE,1,,,None
+UOL,Fuel or oil pipeline,line,Utilities,Utility Gas and Fuel,AC9F28,OFL_FUEL_LINE,1,,,None
+GV,Gas valve,point,Utilities,Utility Gas and Fuel,AC9F28,,,OFL_GAS_VALVE,0.08,None
+GM,Gas meter,point,Utilities,Utility Gas and Fuel,AC9F28,,,OFL_GAS_METER,0.08,None
+CPT,Cathodic test station,point,Utilities,Utility Gas and Fuel,AC9F28,,,OFL_TEST_STATION,0.08,None
+FUEL,Fuel system feature,point,Utilities,Utility Gas and Fuel,AC9F28,,,OFL_FUEL_FEATURE,0.08,None
+UC,Buried communication line,line,Utilities,Utility Communication,EF8F00,OFL_COMMUNICATION_LINE,1,,,None
+UFO,Buried fiber optic line,line,Utilities,Utility Communication,EF8F00,OFL_FIBER_OPTIC_LINE,1,,,None
+OHC,Overhead communication line,line,Utilities,Utility Communication,EF8F00,OFL_OVERHEAD_COMMUNICATION,1,,,None
+CMH,Communication manhole or vault,point,Utilities,Utility Communication,EF8F00,,,OFL_COMMUNICATION_MANHOLE,0.08,None
+CPD,Communication pedestal,point,Utilities,Utility Communication,EF8F00,,,OFL_PEDESTAL,0.08,None
+UW,Water line,line,Utilities,Utility Water,2196F3,OFL_WATER_LINE,1,,,None
+WV,Water valve,point,Utilities,Utility Water,2196F3,,,OFL_VALVE,0.08,None
+WM,Water meter,point,Utilities,Utility Water,2196F3,,,OFL_WATER_METER,0.08,None
+FH,Fire hydrant,point,Utilities,Utility Water,2196F3,,,OFL_FIRE_HYDRANT,0.08,None
+FDC,Fire connection,point,Utilities,Utility Water,2196F3,,,OFL_FIRE_CONNECTION,0.08,None
+BFP,Backflow preventer,point,Utilities,Utility Water,2196F3,,,OFL_BACKFLOW_PREVENTER,0.08,None
+HSB,Hose bib,point,Utilities,Utility Water,2196F3,,,OFL_HOSE_BIB,0.08,None
+WELL,Well,point,Utilities,Utility Water,2196F3,,,OFL_WELL,0.08,None
+USS,Sewer line,line,Utilities,Utility Sewer,4CAF50,OFL_SEWER_LINE,1,,,None
+UFM,Sewer force main,line,Utilities,Utility Sewer,4CAF50,OFL_FORCE_MAIN,1,,,None
+SMH,Sewer manhole,point,Utilities,Utility Sewer,4CAF50,,,OFL_SEWER_MANHOLE,0.08,None
+SCO,Cleanout,point,Utilities,Utility Sewer,4CAF50,,,OFL_CLEANOUT,0.08,None
+SEPT,Septic tank,point,Utilities,Utility Sewer,4CAF50,,,OFL_SEPTIC_TANK,0.08,None
+LEACH,Leach field,line,Utilities,Utility Sewer,4CAF50,OFL_LEACH_LINE,1,,,None
+GRS,Interceptor or separator,point,Utilities,Utility Sewer,4CAF50,,,OFL_INTERCEPTOR,0.08,None
+URW,Reclaimed water line,line,Utilities,Utility Reclaimed,AB47BC,OFL_RECLAIMED_WATER_LINE,1,,,None
+UIR,Irrigation line,line,Utilities,Utility Reclaimed,AB47BC,OFL_IRRIGATION_LINE,1,,,None
+ICV,Irrigation valve,point,Utilities,Utility Reclaimed,AB47BC,,,OFL_IRRIGATION_VALVE,0.08,None
+SPK,Sprinkler head,point,Utilities,Utility Reclaimed,AB47BC,,,OFL_SPRINKLER,0.05,None
+UHT,Steam or heating line,line,Utilities,Utility Other,999999,OFL_HEATING_LINE,1,,,None
+UUK,Unknown buried line,line,Utilities,Utility Other,999999,OFL_UNKNOWN_UTILITY_LINE,1,,,None
+AGP,Above ground pipe,line,Utilities,Utility Other,999999,OFL_PIPE,1,,,None
+MH,"Manhole, other",point,Utilities,Utility Other,999999,,,OFL_MANHOLE,0.08,None
+VLT,Vault,point,Utilities,Utility Other,999999,,,OFL_VAULT,0.08,None
+UBX,Utility box outline,line,Utilities,Utility Other,999999,Continuous,1,,,None
+VLV,"Valve, other",point,Utilities,Utility Other,999999,,,OFL_VALVE,0.08,None
+VNT,Vent,point,Utilities,Utility Other,999999,,,OFL_VENT,0.08,None
+URS,Utility riser,point,Utilities,Utility Other,999999,,,OFL_UTILITY_RISER,0.08,None
+UTP,"Utility feature, other",point,Utilities,Utility Other,999999,,,OFL_UTILITY_FEATURE,0.08,None
+UMK,Utility locate mark,point,Utilities,Utility Locating,BC8E9E,,,OFL_LOCATE_MARK,0.05,None
+PHL,Test hole,point,Utilities,Utility Locating,BC8E9E,,,OFL_TEST_HOLE,0.08,None
+UMP,Utility marker post,point,Utilities,Utility Locating,BC8E9E,,,OFL_MARKER_POST,0.08,None
+TRD,Broadleaf tree,point,Vegetation,Trees,43A047,,,OFL_BROADLEAF_TREE,0.1,None
+TRC,Conifer tree,point,Vegetation,Trees,43A047,,,OFL_CONIFER_TREE,0.1,None
+TRP,Palm tree,point,Vegetation,Trees,43A047,,,OFL_PALM_TREE,0.1,None
+STMP,Stump,point,Vegetation,Trees,43A047,,,OFL_STUMP,0.08,None
+DRP,Dripline,line,Vegetation,Trees,43A047,OFL_DRIPLINE,1,,,None
+WDS,Tree line,line,Vegetation,Trees,43A047,OFL_TREE_LINE,1,,,None
+LOG,Down log,line,Vegetation,Trees,43A047,OFL_LOG,1,,,None
+SHB,Shrub,point,Vegetation,Vegetation,77AC3F,,,OFL_SHRUB,0.08,None
+VGP,Vegetation point,point,Vegetation,Vegetation,77AC3F,,,OFL_GROUND_COVER,0.05,Ground
+HDG,Hedge,line,Vegetation,Vegetation,77AC3F,OFL_HEDGE,1,,,Ground
+VGE,Vegetation edge,line,Vegetation,Vegetation,77AC3F,OFL_VEGETATION_EDGE,1,,,Ground
+VGA,Vegetation area,area,Vegetation,Vegetation,77AC3F,OFL_VEGETATION_EDGE,1,,,Ground
+LSA,Landscaped area,area,Vegetation,Vegetation,77AC3F,OFL_LANDSCAPE_EDGE,1,,,Ground
+CRP,Crop or orchard row,line,Vegetation,Vegetation,77AC3F,OFL_DASH_DOT,1,,,Ground
+CRST,Crest,line,Mining,Mine Surface,D69600,OFL_CREST,1,,,Ground
+BTOE,Toe,line,Mining,Mine Surface,D69600,OFL_TOE_OF_SLOPE,1,,,Ground
+HWL,Face shot,point,Mining,Mine Surface,D69600,,,OFL_SPOT_SHOT,0.05,Ground
+HRD,Haul road edge,line,Mining,Mine Surface,D69600,Continuous,1,,,Ground
+SBM,Safety berm,line,Mining,Mine Surface,D69600,OFL_BERM,1,,,Ground
+SPT,Stockpile toe,line,Mining,Mine Surface,D69600,OFL_STOCKPILE,1,,,Ground
+SPS,Stockpile shot,point,Mining,Mine Surface,D69600,,,OFL_SPOT_SHOT,0.05,Ground
+SPA,Stockpile,area,Mining,Mine Surface,D69600,OFL_STOCKPILE,1,,,None
+PITA,Pit or excavation,area,Mining,Mine Surface,D69600,OFL_CREST,1,,,None
+BLH,Blast hole,point,Mining,Mine Surface,D69600,,,OFL_BLAST_HOLE,0.05,Ground
+CONV,Conveyor,line,Mining,Mine Surface,D69600,OFL_CONVEYOR,1,,,None
+LNR,Liner edge,line,Mining,Mine Surface,D69600,OFL_LINER,1,,,Ground
+MOP,Mine opening,point,Mining,Mine Surface,D69600,,,OFL_MINE_OPENING,0.08,None
+SHFT,Shaft collar,line,Mining,Mine Surface,D69600,Continuous,1,,,None
+SUBS,Subsidence,line,Mining,Mine Surface,D69600,OFL_SCARP,1,,,Ground
+RCA,Reclaimed area,area,Mining,Mine Surface,D69600,Continuous,1,,,Ground
+SPAD,Underground station,point,Mining,Mine Underground,B287FE,,,OFL_UNDERGROUND_STATION,0.08,None
+RIB,Rib,line,Mining,Mine Underground,B287FE,Continuous,1,,,None
+BACK,Back shot,point,Mining,Mine Underground,B287FE,,,OFL_BACK_SHOT,0.05,None
+SILL,Floor shot,point,Mining,Mine Underground,B287FE,,,OFL_SPOT_SHOT,0.05,None
+DCL,Drift centerline,line,Mining,Mine Underground,B287FE,OFL_DASH_DOT,1,,,None
+FACE,Working face,line,Mining,Mine Underground,B287FE,Continuous,1,,,None
+PLR,Pillar,line,Mining,Mine Underground,B287FE,Continuous,1,,,None
+STPE,Stope,line,Mining,Mine Underground,B287FE,OFL_DASH,1,,,None
+UGF,Underground feature,point,Mining,Mine Underground,B287FE,,,OFL_UNDERGROUND_FEATURE,0.08,None
+RBLT,Ground support,point,Mining,Mine Underground,B287FE,,,OFL_GROUND_SUPPORT,0.05,None
+CLMC,Claim corner,point,Mining,Mining Claims,BA68C8,,,OFL_CLAIM_POST,0.08,None
+DISC,Discovery monument,point,Mining,Mining Claims,BA68C8,,,OFL_DISCOVERY_MONUMENT,0.08,None
+CLML,Claim line,line,Mining,Mining Claims,BA68C8,OFL_CLAIM_LINE,1,,,None
+DHC,Drill hole collar,point,Mining,Exploration,F57C00,,,OFL_DRILL_HOLE,0.08,Ground
+TRCH,Trench,line,Mining,Exploration,F57C00,OFL_TRENCH,1,,,Ground
+SAMP,Sample point,point,Mining,Exploration,F57C00,,,OFL_SAMPLE,0.08,None
+GEO,Geologic contact,line,Mining,Exploration,F57C00,OFL_DASH,1,,,None
+FLT,Fault trace,line,Mining,Exploration,F57C00,OFL_FAULT,1,,,None
+SDP,Strike and dip,point,Mining,Exploration,F57C00,,,OFL_STRIKE_AND_DIP,0.08,None
+LIM,Limit line,line,Environment,Environment,00C853,OFL_LIMIT,1,,,None
+ESA,Sensitive area limit,line,Environment,Environment,00C853,OFL_SENSITIVE_AREA,1,,,None
+ESAA,Sensitive area,area,Environment,Environment,00C853,OFL_SENSITIVE_AREA,1,,,None
+ESP,Sensitive area point,point,Environment,Environment,00C853,,,OFL_SENSITIVE_AREA,0.08,None
+BIO,Wildlife observation,point,Environment,Environment,00C853,,,OFL_WILDLIFE,0.08,None
+SPP,Rare plant,point,Environment,Environment,00C853,,,OFL_RARE_PLANT,0.08,None
+DBR,Debris or dump,line,Environment,Environment,00C853,OFL_DEBRIS,1,,,Ground
+HAZ,Hazardous material evidence,point,Environment,Environment,00C853,,,OFL_HAZARD,0.08,None
+BOR,Boring or test pit,point,Environment,Geotechnical,BF8F00,,,OFL_BORING,0.08,Ground
+MW,Monitoring well,point,Environment,Geotechnical,BF8F00,,,OFL_MONITORING_WELL,0.08,None
+PIEZ,Piezometer or inclinometer,point,Environment,Geotechnical,BF8F00,,,OFL_PIEZOMETER,0.08,None
+DFM,Monitoring point,point,Environment,Geotechnical,BF8F00,,,OFL_MONITORING_POINT,0.08,None
+CRK,Crack,line,Environment,Geotechnical,BF8F00,OFL_CRACK,1,,,Ground
+SCARP,Landslide scarp,line,Environment,Geotechnical,BF8F00,OFL_SCARP,1,,,Ground
+SLDA,Landslide area,area,Environment,Geotechnical,BF8F00,OFL_SCARP,1,,,Ground
+ARCH,Cultural resource,point,Environment,Cultural,C089C9,,,OFL_CULTURAL_RESOURCE,0.08,None
+ARCA,Cultural site limit,area,Environment,Cultural,C089C9,OFL_SENSITIVE_AREA,1,,,None
+GRV,Grave,point,Environment,Cultural,C089C9,,,OFL_GRAVE,0.08,None
+STK,Stake set,point,Construction,Stakeout,F77CA5,,,OFL_STAKE,0.08,None
+ASB,As-built shot,point,Construction,Stakeout,F77CA5,,,OFL_AS_BUILT_SHOT,0.08,None
+GRD,Grade check,point,Construction,Stakeout,F77CA5,,,OFL_GRADE_CHECK,0.05,Ground
+PAD,Building pad,line,Construction,Stakeout,F77CA5,Continuous,1,,,Ground
+EXC,Excavation edge,line,Construction,Stakeout,F77CA5,OFL_TOP_OF_SLOPE,1,,,Ground
+QTY,Quantity line,line,Construction,Stakeout,F77CA5,OFL_DOT,1,,,None
+QTA,Quantity area,area,Construction,Stakeout,F77CA5,OFL_DOT,1,,,None
+PHO,Photo point,point,General,General,999999,,,OFL_PHOTO_POINT,0.08,None
+NOTE,Note,point,General,General,999999,,,OFL_NOTE,0.08,None
+MSP,"Point, other",point,General,General,999999,,,OFL_MISCELLANEOUS,0.08,None
+MSL,"Line, other",line,General,General,999999,Continuous,1,,,None
+MSA,"Area, other",area,General,General,999999,Continuous,1,,,None

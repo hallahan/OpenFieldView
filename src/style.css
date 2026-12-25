@@ -790,6 +790,10 @@ button, input, select, textarea, summary, .segmented, #tabs, .feature-table td {
 #export-row[hidden] { display: none; }
 .export-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .export-fields select { min-width: 0; width: 100%; max-width: none; }
+.export-size { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.export-size[hidden] { display: none; }
+.export-size input { width: 4.6em; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-variant-numeric: tabular-nums; }
+.export-size input:disabled { cursor: not-allowed; opacity: 0.7; }
 .export-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .export-buttons button { padding: 8px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
 .export-buttons button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

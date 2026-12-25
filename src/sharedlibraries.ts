@@ -1,7 +1,8 @@
-// Feature libraries the site's admin shares with everyone (the Admin page,
-// worker/index.ts). The map page offers them beside the libraries a person
-// keeps on their own device (librarystore.ts), and a job that names one as
-// the library it was coded with is drawn with it.
+// Feature libraries nobody has to add: OpenFeatureLibrary, which comes
+// with the app (src/ofl), and the ones the site's admin shares with everyone
+// (the Admin page, worker/index.ts). The map page offers them beside the
+// libraries a person keeps on their own device (librarystore.ts), and a job
+// that names one as the library it was coded with is drawn with it.
 
 import { api, libraryUrl, type SharedLibrary } from './api';
 
@@ -19,6 +20,25 @@ export async function listShared(): Promise<SharedLibrary[]> {
     () => [],
   );
   return Promise.race([listed, late]);
+}
+
+/**
+ * The library that comes with the app: OpenFeatureLibrary, written by
+ * scripts/feature-library.mjs into public/libraries. Its name is the file's,
+ * which is what a job coded with it records.
+ */
+export const BUILT_IN = { name: 'OpenFeatureLibrary', file: 'libraries/OpenFeatureLibrary.fxl' } as const;
+
+/** The built-in library's file, which the site serves like any other page. */
+export async function builtInText(): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`${import.meta.env.BASE_URL}${encodeURI(BUILT_IN.file)}`);
+  } catch {
+    throw new Error(`${BUILT_IN.name} couldn't be downloaded. Check your connection.`);
+  }
+  if (!res.ok) throw new Error(`${BUILT_IN.name} couldn't be downloaded: the site answered ${res.status}.`);
+  return res.text();
 }
 
 /** A shared library's file. The browser keeps its copy until the admin replaces the library. */
@@ -39,24 +59,37 @@ export interface FoundLibrary {
   name: string;
   /** Set when it is the site's copy, not one on this device. */
   shared?: SharedLibrary;
+  /** Set when it is the one that comes with the app. */
+  builtIn?: true;
 }
 
 /**
  * The library a name means, whatever its capitals: the person's own copy
  * first, so someone who keeps an edited library under the same name gets
- * theirs, then the site's.
+ * theirs, then the site's, then the one that comes with the app.
  */
 export function findLibrary(name: string, device: string[], shared: SharedLibrary[]): FoundLibrary | undefined {
   const wanted = name.toLowerCase();
   const own = device.find((n) => n.toLowerCase() === wanted);
   if (own !== undefined) return { name: own };
   const fromSite = shared.find((l) => l.name.toLowerCase() === wanted);
-  return fromSite && { name: fromSite.name, shared: fromSite };
+  if (fromSite) return { name: fromSite.name, shared: fromSite };
+  return wanted === BUILT_IN.name.toLowerCase() ? { name: BUILT_IN.name, builtIn: true } : undefined;
 }
 
-/** The libraries to offer, A to Z. One that is both on the device and shared is listed once, as the device's. */
-export function libraryChoices(device: string[], shared: SharedLibrary[], inUse?: string): { name: string; shared: boolean }[] {
-  const choices = new Map<string, { name: string; shared: boolean }>();
+export interface LibraryChoice {
+  name: string;
+  shared: boolean;
+  /** Set on the one that comes with the app. */
+  builtIn?: true;
+}
+
+/**
+ * The libraries to offer, A to Z. One that is on the device as well as shared
+ * or built in is listed once, as the device's.
+ */
+export function libraryChoices(device: string[], shared: SharedLibrary[], inUse?: string): LibraryChoice[] {
+  const choices = new Map<string, LibraryChoice>([[BUILT_IN.name.toLowerCase(), { name: BUILT_IN.name, shared: false, builtIn: true }]]);
   for (const l of shared) choices.set(l.name.toLowerCase(), { name: l.name, shared: true });
   for (const name of device) choices.set(name.toLowerCase(), { name, shared: false });
   // The one in use is always offered, even if it was only opened for this visit.

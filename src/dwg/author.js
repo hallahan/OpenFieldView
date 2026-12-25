@@ -113,6 +113,41 @@ export class Drawing {
 
   setVars(v) { Object.assign(this.vars, v); return this; }
 
+  /** What a setting in the drawing's variable dictionary is set to, or undefined when the drawing does not say. */
+  variableValue(name) {
+    const root = this.rec(this.vars.DICT_NAMED_OBJECTS.value);
+    const at = root.data.items.findIndex((it) => it.name === 'AcDbVariableDictionary');
+    if (at < 0) return undefined;
+    const held = this.rec(root.data.itemHandles[at].h.value).data;
+    const i = held.items.findIndex((it) => it.name === name);
+    return i < 0 ? undefined : this.rec(held.itemHandles[i].h.value).data.value;
+  }
+
+  /**
+   * A setting kept by name in the drawing's variable dictionary (AcDbVariableDictionary), such as MSLTSCALE: its
+   * value is a string. The drawing must hold that dictionary with a setting in it already, whose class number the
+   * new one takes. Returns whether it was set.
+   */
+  variable(name, value) {
+    const root = this.rec(this.vars.DICT_NAMED_OBJECTS.value);
+    const at = root.data.items.findIndex((it) => it.name === 'AcDbVariableDictionary');
+    if (at < 0) return false;
+    const dictH = root.data.itemHandles[at].h.value;
+    const held = this.rec(dictH).data;
+    const i = held.items.findIndex((it) => it.name === name);
+    if (i >= 0) { this.edit(held.itemHandles[i].h.value).data.value = String(value); return true; }
+    if (!held.count) return false;
+    const like = this.rec(held.itemHandles[0].h.value);
+    const h = this.alloc();
+    this.add({ type: 'DICTIONARYVAR', typeNum: like.typeNum, handle: h, eed: [], owner: H(4, dictH), reactors: [H(4, dictH)], noXdic: 1, hasDs: 0, data: { schema: 0, value: String(value) } });
+    // The names are kept in order, as AutoCAD writes them.
+    const dict = this.edit(dictH).data;
+    const before = dict.items.findIndex((it) => it.name > name);
+    const k = before < 0 ? dict.items.length : before;
+    dict.items.splice(k, 0, { name }); dict.itemHandles.splice(k, 0, { h: H(2, h) }); dict.count = dict.items.length;
+    return true;
+  }
+
   layerHandle(name = '0') {
     const h = this.index.LAYER.get(String(name).toUpperCase());
     if (h === undefined) throw new Error(`unknown layer ${name}`);
@@ -175,9 +210,11 @@ export class Drawing {
   }
 
   /**
-   * linetype({ name, description, elements: [number | { text, style, scale, rotation, x, y, upright }] })
-   * Numbers are dash (+), gap (-) or dot (0) lengths in drawing units at LTSCALE 1. A text element
-   * occupies the gap that follows it (give the gap as the next number), like AutoCAD's .lin syntax.
+   * linetype({ name, description, elements: [number | { text, style, scale, rotation, x, y, upright }
+   *   | { shape: number, file: 'marks.shx', scale, rotation, x, y }] })
+   * Numbers are dash (+), gap (-) or dot (0) lengths in drawing units at LTSCALE 1. A text or shape element
+   * belongs to the number that follows it here, and is drawn from where that dash or gap ends (in a .lin file
+   * it is written after that number). A shape is a shape number in a compiled shape file.
    */
   linetype({ name, description = '', elements }) {
     if (this.index.LTYPE.has(name.toUpperCase())) throw new Error(`linetype ${name} exists`);
@@ -185,14 +222,22 @@ export class Drawing {
     const area = new Uint8Array(512);
     let at = 0;
     elements.forEach((e, i) => {
-      if (typeof e !== 'number' && !(elements[i + 1] <= 0)) throw new Error(`linetype ${name}: text must be followed by a gap`);
+      if (typeof e !== 'number' && e.shape === undefined && !(elements[i + 1] <= 0)) throw new Error(`linetype ${name}: text must be followed by a gap`);
+      if (typeof e !== 'number' && typeof elements[i + 1] !== 'number') throw new Error(`linetype ${name}: a shape or text must be followed by a length`);
     });
     let pendingText = null;
     for (const e of elements) {
       if (typeof e !== 'number') { pendingText = e; continue; }
       const d = { length: e, shapeCode: 0, xOffset: 0, yOffset: 0, scale: 1, rotation: 0, shapeFlag: 0 };
       let st = H(5, 0);
-      if (pendingText) {
+      if (pendingText && pendingText.shape !== undefined) {
+        // a shape: flag 4, its number in the shape file, and the shape file's style
+        const t = pendingText; pendingText = null;
+        d.shapeFlag = 4 | (t.absolute ? 1 : 0);
+        d.shapeCode = t.shape;
+        d.scale = t.scale ?? 1; d.rotation = t.rotation ?? 0; d.xOffset = t.x ?? 0; d.yOffset = t.y ?? 0;
+        st = H(5, this.shapeFile(t.file));
+      } else if (pendingText) {
         const t = pendingText; pendingText = null;
         d.shapeFlag = 2 | (t.absolute ? 1 : 0) | (t.upright ? 8 : 0);
         d.shapeCode = at;
@@ -210,6 +255,19 @@ export class Drawing {
     if (dashes.some((d) => d.shapeFlag & 2)) data.stringsArea = area;
     const h = this.tableEntry('LTYPE_CONTROL', 'LTYPE', data);
     this.index.LTYPE.set(name.toUpperCase(), h);
+    return h;
+  }
+
+  /** The STYLE record of a compiled shape file (.shx): a text style with no name and the shape-file flag. */
+  shapeFile(file) {
+    this._shapeFiles ||= new Map();
+    const k = file.toUpperCase();
+    if (this._shapeFiles.has(k)) return this._shapeFiles.get(k);
+    const h = this.tableEntry('STYLE_CONTROL', 'STYLE', {
+      name: '', flags: 0, vertical: 0, isShape: 1, fixedHeight: 0, widthFactor: 1, oblique: 0,
+      generation: 0, lastHeight: 0.2, font: file, bigFont: '', xrefBlock: H(5, 0),
+    });
+    this._shapeFiles.set(k, h);
     return h;
   }
 
@@ -477,6 +535,8 @@ export class Drawing {
     }
     const info = this.dwg.container.sections['AcDb:AppInfo'];
     if (info) sections['AcDb:AppInfo'] = ownAppInfo(info);
+    const summary = this.dwg.container.sections['AcDb:SummaryInfo'];
+    if (summary) sections['AcDb:SummaryInfo'] = ownSummaryInfo(summary);
     if (template !== undefined) {
       // RS length (with the terminating null), UTF-16 text, null, RS MEASUREMENT (0 = English, 1 = metric)
       const t = [], n = template.length + 1;
@@ -748,6 +808,21 @@ export function ownAppInfo(src) {
 }
 
 /**
+ * AcDb:SummaryInfo without the name of whoever last saved the seed, which DWGPROPS would show as this drawing's
+ * "Last saved by". Layout (Inferred from the seed's 80 bytes, where the only text is that name): eight strings,
+ * each RS length (with the null) + UTF-16LE, of which the sixth is the name; then the editing time and the dates
+ * the drawing was made and last saved, which are kept.
+ */
+export function ownSummaryInfo(src) {
+  const dv = new DataView(src.buffer, src.byteOffset, src.byteLength);
+  let p = 0;
+  for (let i = 0; i < 5; i++) p += 2 + dv.getUint16(p, true) * 2;
+  const end = p + 2 + dv.getUint16(p, true) * 2;
+  if (end > src.length) return src;
+  return Uint8Array.from([...src.slice(0, p), 1, 0, 0, 0, ...src.slice(end)]);
+}
+
+/**
  * DWG To PDF.pc3 media for a sheet pw x ph inches (as it lies on the screen). Stock full-bleed sizes where one
  * exists, else a custom "UserDefinedImperial" size, which the plotter's PC3 must define (Plotter Configuration
  * Editor > Custom Paper Sizes). Width/height are the media's own; rotation 1 turns it 90 degrees, as AutoCAD
@@ -756,7 +831,9 @@ export function ownAppInfo(src) {
 export function mediaFor(pw, ph) {
   const stock = [[24, 36, 'ARCH_full_bleed_D_(24.00_x_36.00_Inches)'], [8.5, 11, 'ANSI_full_bleed_A_(8.50_x_11.00_Inches)'],
     [11, 17, 'ANSI_full_bleed_B_(11.00_x_17.00_Inches)'], [18, 24, 'ARCH_full_bleed_C_(18.00_x_24.00_Inches)'],
-    [17, 22, 'ANSI_full_bleed_C_(17.00_x_22.00_Inches)'], [22, 34, 'ANSI_full_bleed_D_(22.00_x_34.00_Inches)']];
+    [17, 22, 'ANSI_full_bleed_C_(17.00_x_22.00_Inches)'], [22, 34, 'ANSI_full_bleed_D_(22.00_x_34.00_Inches)'],
+    [34, 44, 'ANSI_full_bleed_E_(34.00_x_44.00_Inches)'], [30, 42, 'ARCH_full_bleed_E1_(30.00_x_42.00_Inches)'],
+    [36, 48, 'ARCH_full_bleed_E_(36.00_x_48.00_Inches)']];
   for (const [w, h, name] of stock) {
     if (pw === w && ph === h) return { name, w, h, rot: 0 };
     if (pw === h && ph === w) return { name, w, h, rot: 1 };

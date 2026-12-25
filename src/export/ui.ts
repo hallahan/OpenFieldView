@@ -16,12 +16,13 @@ import { planDxf } from './drawing';
 import type { SketchFeature } from '../sketch';
 import { planToWorld, renderBackdrop, type Tie } from './backdrop';
 import { initDraftBox, type DraftHost } from './draftbox';
-import { draftedSheet, type Drafting } from './drafting';
+import { draftedSheet, DRAFT_SHEET_OF, SHEET_OF, type Drafting } from './drafting';
 import { withoutStrays } from '../frame';
 import { plotScale, unitName } from './layout';
 import { buildPlan, sketchLines } from './plan';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
 import { CanvasPage } from './preview';
+import { CUSTOM_SIZE, sheetOf, type StockSheet } from './layout';
 import { drawSheet, drawSheetOn, layoutSheet, SHEETS, standardScales, surveyedOn, type SheetName, type SheetOptions } from './sheet';
 
 export interface ExportJob {
@@ -74,6 +75,8 @@ const MOST_PIXELS = 12_000_000;
 export function initExport(host: ExportHost) {
   const row = $('#export-row');
   const sheet = $<HTMLSelectElement>('#export-sheet');
+  const wide = $<HTMLInputElement>('#export-sheet-wide');
+  const high = $<HTMLInputElement>('#export-sheet-high');
   const area = $<HTMLSelectElement>('#export-area');
   const scale = $<HTMLSelectElement>('#export-scale');
   const turn = $<HTMLInputElement>('#export-turn');
@@ -91,10 +94,11 @@ export function initExport(host: ExportHost) {
   const bigScroll = document.querySelector<HTMLElement>('#plan-big-scroll');
   const drafted = document.querySelector<HTMLElement>('#export-drafted');
 
-  sheet.innerHTML = (Object.keys(SHEETS) as SheetName[])
-    .reverse()
-    .map((name) => `<option value="${name}">${SHEETS[name].label}</option>`)
-    .join('');
+  sheet.innerHTML =
+    (Object.keys(SHEETS) as StockSheet[])
+      .reverse()
+      .map((name) => `<option value="${name}">${SHEETS[name].label}</option>`)
+      .join('') + '<option value="custom">Custom size…</option>';
 
   // Choices are remembered on the device. The scale isn't: it belongs to a job.
   const selects: [HTMLSelectElement, string][] = [
@@ -106,6 +110,22 @@ export function initExport(host: ExportHost) {
     if (saved && [...el.options].some((o) => o.value === saved)) el.value = saved;
     el.addEventListener('change', () => host.writePref(key, el.value));
   }
+  // A sheet of the person's own size: its width and height in inches show only when it is chosen.
+  const inRange = (v: string) => Number(v) >= CUSTOM_SIZE.least && Number(v) <= CUSTOM_SIZE.most;
+  for (const [el, key] of [[wide, 'exportSheetWide'], [high, 'exportSheetHigh']] as const) {
+    const saved = host.readPref(key);
+    if (saved && inRange(saved)) el.value = saved;
+    el.addEventListener('change', () => {
+      // A size out of range is brought into it, as the sheet will be.
+      el.value = String(Math.min(CUSTOM_SIZE.most, Math.max(CUSTOM_SIZE.least, Number(el.value) || (el === wide ? CUSTOM_SIZE.width : CUSTOM_SIZE.height))));
+      host.writePref(key, el.value);
+    });
+  }
+  const showSize = () => {
+    for (const id of ['#export-size-label', '#export-size']) $(id).hidden = sheet.value !== 'custom';
+  };
+  sheet.addEventListener('change', showSize);
+  showSize();
   const checks: [HTMLInputElement, string][] = [
     [turn, 'exportTurn'],
     [color, 'exportColor'],
@@ -131,7 +151,7 @@ export function initExport(host: ExportHost) {
   strength.addEventListener('change', () => host.writePref('exportStrength', strength.value));
   showStrength();
   // Any choice redraws the preview.
-  for (const el of [sheet, area, scale, turn, color, ...Object.values(boxes)]) el.addEventListener('change', () => schedule());
+  for (const el of [sheet, wide, high, area, scale, turn, color, ...Object.values(boxes)]) el.addEventListener('change', () => schedule());
 
   // ---------------------------------------------------------------- Draft with AI
 
@@ -208,6 +228,7 @@ export function initExport(host: ExportHost) {
     }
     const base: SheetOptions = {
       sheet: sheet.value as SheetName,
+      size: sheet.value === 'custom' ? { width: Number(wide.value), height: Number(high.value) } : undefined,
       scale: scale.value ? Number(scale.value) : undefined,
       rotation: turn.checked ? 'fit' : 'north',
       labels: { name: boxes.name.checked, elevation: boxes.elevation.checked, code: boxes.code.checked },
@@ -245,9 +266,10 @@ export function initExport(host: ExportHost) {
    * never saved over, since nothing here fires a change.
    */
   function showDrafted(d: Drafting | undefined) {
-    const SHEET_VALUE = { letter: 'letter', '11x17': 'tabloid', '18x26': 'ros' } as const;
     const set: [HTMLInputElement | HTMLSelectElement, string | boolean | undefined][] = [
-      [sheet, d?.sheet && SHEET_VALUE[d.sheet]],
+      [sheet, d?.sheet && SHEET_OF[d.sheet]],
+      [wide, d?.sheet_size && String(d.sheet_size.width_in)],
+      [high, d?.sheet_size && String(d.sheet_size.height_in)],
       [scale, d?.scale ? String(d.scale) : undefined],
       [turn, d?.turn && d.turn !== 'north'],
       [color, d?.color],
@@ -260,8 +282,9 @@ export function initExport(host: ExportHost) {
       const by = value !== undefined && value !== '';
       const own = el.dataset.own;
       if (by) {
-        if (own === undefined) el.dataset.own = el instanceof HTMLInputElement ? String(el.checked) : el.value;
-        if (el instanceof HTMLInputElement) el.checked = value === true;
+        const box = el instanceof HTMLInputElement && el.type === 'checkbox';
+        if (own === undefined) el.dataset.own = box ? String(el.checked) : el.value;
+        if (box) el.checked = value === true;
         else {
           // A scale the card doesn't list is shown as the drafting has it.
           if (el === scale && ![...scale.options].some((o) => o.value === value)) {
@@ -271,7 +294,7 @@ export function initExport(host: ExportHost) {
           el.value = String(value);
         }
       } else if (own !== undefined) {
-        if (el instanceof HTMLInputElement) el.checked = own === 'true';
+        if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = own === 'true';
         else el.value = own;
         delete el.dataset.own;
       }
@@ -280,6 +303,7 @@ export function initExport(host: ExportHost) {
       el.title = by ? 'Set by the drafting. Switch it off below to choose here.' : '';
     }
     if (drafted) drafted.hidden = !set.some(([, v]) => v !== undefined && v !== '');
+    showSize();
   }
 
   // ---------------------------------------------------------------- the preview
@@ -442,7 +466,8 @@ export function initExport(host: ExportHost) {
     try {
       const { plan, options, problems: asked, fitted: fittedCount, left } = makeSheet(job, box.current());
       const name = options.sheet;
-      const file = `${fileBase(job.name)} ${name === 'ros' ? '18x26' : name === 'tabloid' ? '11x17' : 'letter'}.${kind}`;
+      // A sheet of the person's own size is named by it: "42x30".
+      const file = `${fileBase(job.name)} ${name === 'custom' ? sheetOf(options).short.replace('Custom ', '') : DRAFT_SHEET_OF[name]}.${kind}`;
       const fitted = fittedCount ? ` ${fittedCount} points had only a latitude and longitude and were placed on the grid from the others.` : '';
       const away = left ? ` ${left}` : '';
       const drafting = options.drafting ? ' Drawn with the drafting shown below.' : '';
@@ -451,15 +476,17 @@ export function initExport(host: ExportHost) {
         return all.length ? ` ${all.length === 1 ? 'One thing in the drafting wasn’t drawn' : `${all.length} things in the drafting weren’t drawn`}: ${all.join(' ')}` : '';
       };
       if (kind === 'dxf' || kind === 'dwg') {
+        // The drawing carries the drawing template: OpenFeatureLibrary's layers, linetypes and blocks, and every sheet.
+        const extras = { standards: (await import('../cad/standards')).cadStandards() };
         // A DWG starts from a blank AutoCAD drawing, fetched the first time.
-        const { bytes, layout, sheet: tab, problems: more } = kind === 'dwg' ? (await import('./dwgout')).planDwg(plan, options, await seed()) : planDxf(plan, options);
+        const { bytes, layout, sheet: tab, problems: more } = kind === 'dwg' ? (await import('./dwgout')).planDwg(plan, options, await seed(), extras) : planDxf(plan, options, extras);
         download(new Blob([bytes as BlobPart], { type: kind === 'dwg' ? 'image/vnd.dwg' : 'image/vnd.dxf' }), file);
         const turned = Math.abs(layout.rotation) >= 0.05 ? `, its view turned ${Math.abs(layout.rotation).toFixed(1)}° ${layout.rotation > 0 ? 'left' : 'right'}` : '';
         const large = layout.fits ? '' : ' The job is larger than the sheet at this scale: the whole of it is in model space.';
         const noPicture = imagery.checked ? ` The imagery is left out: a ${kind.toUpperCase()} from here holds no pictures.` : '';
         // AutoCAD says when a file was saved by another program; that is expected.
         const made = kind === 'dwg' ? ' It is in the AutoCAD 2018 format, made by OpenFieldView, so AutoCAD may say it was saved by another program.' : '';
-        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}.${large}${away}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
+        note.textContent = `Saved ${file}. Model space is the job in its own coordinates; the layout “${tab}” is the sheet at ${layout.scale.text}${turned}, and the drawing template comes with it: every OpenFeatureLibrary layer, linetype and symbol, and the other sheets.${large}${away}${made}${fitted}${noPicture}${drafting}${problems(more)}`;
         return;
       }
       // The imagery is laid under the sheet as it will be drawn, lined up by the job's own points.

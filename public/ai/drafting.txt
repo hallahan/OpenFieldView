@@ -9,7 +9,10 @@ With the OpenFieldView connector (https://openfieldview.org/mcp) and the field b
 Sizes are millimeters on the printed sheet: text_mm is the height of capitals (2 mm is about 0.08 in), weight_mm a line weight (0.25 thin, 0.35 medium, 0.5 to 0.7 heavy), symbol_mm a symbol's width. A place is a point by name ({"point": "104"}, or just "104"), a northing and easting on the job's grid in the survey file's unit, or a corner of the drawing area; dx and dy move it that many millimeters right and up on the sheet as printed. Codes match their numbered kin: EP takes EP1 and EP2; EP* and MON? are wildcards. Styles apply in order, later ones over earlier.
 
 The fields:
-sheet: letter | 11x17 | 18x26. The sheet: letter, 11x17, or 18x26 (the California record of survey sheet). Landscape.
+sheet: letter | 11x17 | 22x34 | 24x36 | 18x26 | ros-nv | ros-ak | ros-me | corner | custom. The sheet. letter and 11x17 have a title strip along the bottom; 22x34 and 24x36 a title block down the right side; 18x26 is the California record of survey sheet, with the statements the law asks for; ros-nv is the Nevada record of survey sheet (24 × 32 in, its margins as NRS 625.350 sets them); ros-ak an Alaska record of survey sheet (24 × 36 in); ros-me a Maine plan for recording (24 × 36 in, with the register's block); corner is the sketch area of page 2 of a California Corner Record, upright, to place in the Board's form; custom is a sheet of the size in sheet_size.
+sheet_size: object.
+  width_in (required): number. How wide the sheet is, in inches, from 5 to 120.
+  height_in (required): number. How high, in inches.
 scale: number. The plot scale: feet to an inch for a job in feet (20 is 1 in = 20 ft), or N of 1:N for meters. Without it, the largest standard scale that fits.
 turn: fit | north | angle | align. fit: turned to plot largest; north: north straight up; angle: turned by angle; align: turned so the line in align runs across the sheet.
 angle: number. For turn angle: degrees counterclockwise, north this far left of straight up.
@@ -24,8 +27,18 @@ center: object.
   dy: number. Millimeters on the printed sheet above it (negative: below).
   corner: top-left | top-right | bottom-left | bottom-right. Or a corner of the drawing area.
 color: boolean. False draws everything in black.
-title: string. The title in the title strip. Without it, the job's name.
-subtitle: list of strings. Up to 6 lines under the title: the client, the address, the job number.
+title: string. The title in the title strip or title block. Without it, the job's name.
+subtitle: list of strings. Up to 6 lines under the title: the client, the address, the job number. On a record of survey, the legal designation of the property.
+title_block: object. Who made the sheet and for whom, for the sheets with a title block (22x34, 24x36, a large custom sheet) and the record sheets (18x26, ros-nv, ros-ak, ros-me). What is left out stays blank, to fill in by hand.
+  firm: list of strings. Who prepared the sheet: the firm's name, then up to 5 lines of address and phone.
+  client: string. Who it was prepared for. On a record of survey, the person who asked for the survey.
+  job: string. The job number.
+  drawn: string. Who drew it: initials.
+  checked: string. Who checked it: initials.
+  sheet: string. This sheet among the set, such as 1 of 3. 1 of 1 without it.
+  surveyor: string. A record sheet: the surveyor's name, under the signature line.
+  license: string. A record sheet: the surveyor's license number.
+  county: string. A California or Nevada record of survey: the county the land is in.
 labels: object.
   name: boolean. Point names.
   elevation: boolean. Elevations.

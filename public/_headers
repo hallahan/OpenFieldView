@@ -7,3 +7,26 @@
 # published, but a rebuild keeps the same names, so a day rather than for good.
 /geoid/*
   Cache-Control: public, max-age=86400
+
+# OpenFeatureLibrary, written by scripts/feature-library.mjs. It is XML,
+# and it changes only with a new version of the app.
+/libraries/*
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+# OpenFeatureLibrary's CAD template, written by scripts/cad-templates.ts.
+# The drawings and the shape file are downloads, not pages.
+/templates/*
+  Cache-Control: public, max-age=3600
+/templates/*.dwt
+  Content-Type: application/acad
+/templates/*.shx
+  Content-Type: application/octet-stream
+/templates/*.lin
+  Content-Type: text/plain; charset=utf-8
+/templates/*.shp
+  Content-Type: text/plain; charset=utf-8
+/templates/*.lsp
+  Content-Type: text/plain; charset=utf-8
+/templates/*.fdb_xdef
+  Content-Type: application/xml; charset=utf-8

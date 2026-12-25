@@ -2,10 +2,11 @@
 // walk through it with pictures (/docs/getting-started). Written for the
 // crew and the office, not for developers: the README has the rest.
 
-import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { COMING_SOON } from './formats';
 import { Icon } from './icons';
+import { useHashScroll, useTitle } from './pagehooks';
 
 /** A picture from the walk-through, with what it shows. */
 function Shot({ src, alt, wide = false }: { src: string; alt: string; wide?: boolean }) {
@@ -18,26 +19,6 @@ function Shot({ src, alt, wide = false }: { src: string; alt: string; wide?: boo
 
 /** A key on the keyboard or a word to type. */
 const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
-
-/** The tab's title while the page is open, and the site's again after. */
-function useTitle(title: string) {
-  useEffect(() => {
-    const before = document.title;
-    document.title = title;
-    return () => {
-      document.title = before;
-    };
-  }, [title]);
-}
-
-/** Scroll to the section the address names, once the page has drawn. */
-function useHashScroll() {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-  }, [hash]);
-}
 
 interface Section {
   id: string;
@@ -441,6 +422,14 @@ const SECTIONS: Section[] = [
           feature as it defines it: colors, dashes, guardrail posts and fence crosses, symbols, fills and offset lines. A library is kept on the device, and a job
           that names the library it was coded with picks it up by itself. The site's admin can also share libraries with everyone; they're listed as "(shared)".
         </p>
+        <h3 id="open-feature-library">OpenFeatureLibrary</h3>
+        <p>
+          One library needs no adding: <Link to="/docs/feature-library">OpenFeatureLibrary</Link> comes with OpenFieldView, listed as "(built in)". It is a
+          free library of 368 codes for boundary and public land surveys, topo, highways, site plans, utilities, streams, mining and construction, and it is
+          yours to load on a data collector, change and pass on. <Link to="/docs/feature-library">Its reference</Link> shows every code with its symbol or line
+          style, its attributes and where to hold the rod, and lists the{' '}
+          <Link to="/docs/feature-library#others">feature libraries other agencies publish</Link>.
+        </p>
         <h3 id="line-direction">Which way a line runs</h3>
         <p>
           A line runs from the first point shot on it to the last, and a line style with marks on one side puts them by that: guardrail posts, a tree
@@ -659,7 +648,9 @@ const SECTIONS: Section[] = [
         </p>
         <ul>
           <li>
-            <strong>Sheet</strong>: letter, 11 × 17, or the 18 × 26 record of survey sheet.
+            <strong>Sheet</strong>: letter, 11 × 17, 22 × 34 or 24 × 36 with a title block, the 18 × 26 California record of survey sheet with its statements, the
+            record sheets of Nevada (24 × 32), Alaska and Maine (24 × 36), the sketch for a corner record, or <strong>Custom size</strong>, where you type the
+            sheet’s width and height in inches. A DXF or DWG also carries the <Link to="/docs/feature-library#cad">CAD template</Link>.
           </li>
           <li>
             <strong>Area</strong>: the whole job, or what the map shows.
@@ -678,8 +669,8 @@ const SECTIONS: Section[] = [
         <p>
           <strong>Save as PDF</strong> gives a vector PDF with layers. <strong>Save as DXF</strong> and <strong>Save as DWG</strong> give the job in its own
           grid coordinates for AutoCAD, Civil 3D or BricsCAD, on the feature library's layers, with the same sheet as a layout: a viewport onto the model
-          at the plot scale, turned as the PDF is. The DWG is in the AutoCAD 2018 format; it is made by OpenFieldView, so AutoCAD may say it was saved by
-          another program. Its points are AutoCAD points with their names and elevations as text, not Civil 3D COGO points.
+          at the plot scale, turned as the PDF is. The DWG is in the AutoCAD 2018 format; it is made by OpenFieldView, so AutoCAD says “Foreign DWG File” each time it
+          opens it, even after AutoCAD has saved it. The DXF opens without that, and saved from AutoCAD is a drawing of its own. Its points are AutoCAD points with their names and elevations as text, not Civil 3D COGO points.
         </p>
         <h3 id="draft-with-ai">Draft with AI</h3>
         <p>

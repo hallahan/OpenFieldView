@@ -53,6 +53,8 @@ export interface Dwg {
   notes: string[];
   classes: DwgClass[];
   objects: Map<number, DwgObject>;
+  /** The file's sections by name, such as `AcDb:Header`, each as its bytes. */
+  container: { sections: Record<string, Uint8Array> };
 }
 
 /** A Civil 3D COGO point with what the drawing's point database says about it. */

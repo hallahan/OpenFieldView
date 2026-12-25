@@ -16,7 +16,7 @@
 
 import { ToolError } from '../pointtable';
 import { textWidth, type Font } from './pdf';
-import type { SheetLayout, SheetName, SheetOptions } from './layout';
+import { CUSTOM_SIZE, trim, type SheetLayout, type SheetName, type SheetOptions, type TitleBlock } from './layout';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
 
 type XY = [number, number];
@@ -120,12 +120,28 @@ export interface Annotation {
   cad_layer?: string;
 }
 
-export type DraftSheet = 'letter' | '11x17' | '18x26';
-export const SHEET_OF: Record<DraftSheet, SheetName> = { letter: 'letter', '11x17': 'tabloid', '18x26': 'ros' };
-export const DRAFT_SHEET_OF: Record<SheetName, DraftSheet> = { letter: 'letter', tabloid: '11x17', ros: '18x26' };
+export const DRAFT_SHEETS = ['letter', '11x17', '22x34', '24x36', '18x26', 'ros-nv', 'ros-ak', 'ros-me', 'corner', 'custom'] as const;
+export type DraftSheet = (typeof DRAFT_SHEETS)[number];
+export const SHEET_OF: Record<DraftSheet, SheetName> = { letter: 'letter', '11x17': 'tabloid', '22x34': 'ansid', '24x36': 'archd', '18x26': 'ros', 'ros-nv': 'rosnv', 'ros-ak': 'rosak', 'ros-me': 'rosme', corner: 'corner', custom: 'custom' };
+export const DRAFT_SHEET_OF: Record<SheetName, DraftSheet> = { letter: 'letter', tabloid: '11x17', ansid: '22x34', archd: '24x36', ros: '18x26', rosnv: 'ros-nv', rosak: 'ros-ak', rosme: 'ros-me', corner: 'corner', custom: 'custom' };
+/** A sheet as a person reads it in a list. */
+export const SHEET_WORDS: Record<DraftSheet, string> = {
+  letter: 'letter',
+  '11x17': '11 × 17 in',
+  '22x34': '22 × 34 in',
+  '24x36': '24 × 36 in',
+  '18x26': '18 × 26 in (California record of survey)',
+  'ros-nv': '24 × 32 in (Nevada record of survey)',
+  'ros-ak': '24 × 36 in (Alaska record of survey)',
+  'ros-me': '24 × 36 in (Maine plan for recording)',
+  corner: 'corner record sketch',
+  custom: 'of a size typed in',
+};
 
 export interface Drafting {
   sheet?: DraftSheet;
+  /** The size of a `custom` sheet, in inches. */
+  sheet_size?: { width_in: number; height_in: number };
   scale?: number;
   turn?: 'fit' | 'north' | 'angle' | 'align';
   angle?: number;
@@ -134,6 +150,8 @@ export interface Drafting {
   color?: boolean;
   title?: string;
   subtitle?: string[];
+  /** Who made the sheet and for whom: the title block of a large sheet, the statements of a record of survey. */
+  title_block?: TitleBlock;
   labels?: LabelSet & { text_mm?: number };
   styles?: StyleRule[];
   annotations?: Annotation[];
@@ -244,6 +262,24 @@ function readPlace(v: unknown, where: string, problems: Problems): Place | undef
   return clean(p);
 }
 
+function readTitleBlock(v: unknown, where: string, problems: Problems): TitleBlock | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!isObj(v)) return void problems.push(`${where} should be an object such as {"firm": ["Elm Court Surveying", "12 Main Street, Davis, CA"], "job": "12-345"}.`);
+  only(v, TITLE_BLOCK_KEYS, where, problems);
+  const line = (key: string, most = 80) => str(v[key], `${where}.${key}`, problems, most);
+  return clean({
+    firm: list(v.firm, `${where}.firm`, problems, (s, w) => str(s, w, problems, 80) || undefined, 6),
+    client: line('client', 120),
+    job: line('job', 40),
+    drawn: line('drawn', 20),
+    checked: line('checked', 20),
+    sheet: line('sheet', 20),
+    surveyor: line('surveyor'),
+    license: line('license', 30),
+    county: line('county', 60),
+  });
+}
+
 function readLabels(v: unknown, where: string, problems: Problems, withSize: boolean): (LabelSet & { text_mm?: number }) | undefined {
   if (v === undefined || v === null) return undefined;
   if (!isObj(v)) return void problems.push(`${where} should be an object such as {"name": true, "elevation": true}.`);
@@ -258,7 +294,8 @@ function readLabels(v: unknown, where: string, problems: Problems, withSize: boo
 
 const STYLE_KEYS = ['codes', 'layers', 'points', 'applies_to', 'hide', 'color', 'weight_mm', 'linetype', 'symbol', 'symbol_mm', 'labels', 'text_mm', 'cad_layer', 'legend'];
 const ANNOTATION_KEYS = ['kind', 'text', 'at', 'to', 'from', 'through', 'closed', 'text_mm', 'angle', 'align', 'box', 'bold', 'color', 'weight_mm', 'linetype', 'arrow', 'side', 'show', 'cad_layer'];
-const DRAFTING_KEYS = ['sheet', 'scale', 'turn', 'angle', 'align', 'center', 'color', 'title', 'subtitle', 'labels', 'styles', 'annotations', 'notes', 'notes_title', 'notes_corner', 'legend', 'legend_corner'];
+const TITLE_BLOCK_KEYS = ['firm', 'client', 'job', 'drawn', 'checked', 'sheet', 'surveyor', 'license', 'county'];
+const DRAFTING_KEYS = ['sheet', 'sheet_size', 'scale', 'turn', 'angle', 'align', 'center', 'color', 'title', 'subtitle', 'title_block', 'labels', 'styles', 'annotations', 'notes', 'notes_title', 'notes_corner', 'legend', 'legend_corner'];
 
 const words = (v: unknown, where: string, problems: Problems, most = 80) => list(v, where, problems, (s, w) => str(s, w, problems, most) || undefined);
 
@@ -368,8 +405,28 @@ export function readDrafting(input: unknown): Drafting {
     if (!isObj(align) || typeof align.from !== 'string' || typeof align.to !== 'string') problems.push('align should be {"from": "<point>", "to": "<point>"}: the sheet is turned so that line runs level, left to right.');
     else alignPair = { from: align.from.trim(), to: align.to.trim() };
   }
+  // A size typed in is a custom sheet: saying `custom` as well is allowed, any other sheet with it is not.
+  let sheetSize: Drafting['sheet_size'];
+  let sheet = oneOf(v.sheet, DRAFT_SHEETS, 'sheet', problems);
+  if (v.sheet_size !== undefined && v.sheet_size !== null) {
+    const size = v.sheet_size;
+    const range = [CUSTOM_SIZE.least, CUSTOM_SIZE.most] as const;
+    if (!isObj(size)) problems.push('sheet_size should be {"width_in": 42, "height_in": 30}: the sheet\'s width and height in inches.');
+    else {
+      only(size, ['width_in', 'height_in'], 'sheet_size', problems);
+      const [w, h] = [num(size.width_in, 'sheet_size.width_in', problems, range), num(size.height_in, 'sheet_size.height_in', problems, range)];
+      if (w === undefined || h === undefined) {
+        if (size.width_in === undefined || size.height_in === undefined) problems.push('sheet_size needs both width_in and height_in.');
+      } else if (sheet !== undefined && sheet !== 'custom') problems.push(`sheet_size goes with sheet "custom", not "${sheet}". Leave one of them out.`);
+      else {
+        sheetSize = { width_in: w, height_in: h };
+        sheet = 'custom';
+      }
+    }
+  } else if (sheet === 'custom') problems.push('sheet "custom" needs sheet_size, such as {"width_in": 42, "height_in": 30}.');
   const d: Drafting = clean({
-    sheet: oneOf(v.sheet, ['letter', '11x17', '18x26'] as const, 'sheet', problems),
+    sheet,
+    sheet_size: sheetSize,
     scale: num(v.scale, 'scale', problems, RANGE.scale),
     turn: oneOf(v.turn, ['fit', 'north', 'angle', 'align'] as const, 'turn', problems),
     angle: num(v.angle, 'angle', problems, [-360, 360]),
@@ -378,6 +435,7 @@ export function readDrafting(input: unknown): Drafting {
     color: bool(v.color, 'color', problems),
     title: str(v.title, 'title', problems, 120),
     subtitle: list(v.subtitle, 'subtitle', problems, (s, w) => str(s, w, problems, 160), 6),
+    title_block: readTitleBlock(v.title_block, 'title_block', problems),
     labels: readLabels(v.labels, 'labels', problems, true),
     styles: list(v.styles, 'styles', problems, (s, w) => readStyle(s, w, problems), LIMITS.styles),
     annotations: list(v.annotations, 'annotations', problems, (s, w) => readAnnotation(s, w, problems), LIMITS.annotations),
@@ -479,10 +537,25 @@ export interface DraftItem {
   text: string;
 }
 
+function titleBlockWords(b: TitleBlock): string {
+  return [
+    b.firm?.length ? `prepared by ${quote(b.firm[0])}` : '',
+    b.client ? `for ${quote(b.client)}` : '',
+    b.job ? `job ${b.job}` : '',
+    b.surveyor ? `surveyor ${[b.surveyor, b.license].filter(Boolean).join(', ')}` : b.license ? `license ${b.license}` : '',
+    b.county ? `${b.county} County` : '',
+    b.drawn ? `drawn ${b.drawn}` : '',
+    b.checked ? `checked ${b.checked}` : '',
+    b.sheet ? `sheet ${b.sheet}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** The drafting as a list a person can read, and take items off. */
 export function draftingItems(d: Drafting, scaleText?: (v: number) => string): DraftItem[] {
   const out: DraftItem[] = [];
-  if (d.sheet) out.push({ id: 'sheet', text: `Sheet ${d.sheet === 'letter' ? 'letter' : d.sheet === '11x17' ? '11 × 17 in' : '18 × 26 in (record of survey)'}` });
+  if (d.sheet) out.push({ id: 'sheet', text: d.sheet === 'custom' && d.sheet_size ? `Sheet ${trim(d.sheet_size.width_in)} × ${trim(d.sheet_size.height_in)} in, wide by high` : `Sheet ${SHEET_WORDS[d.sheet]}` });
   if (d.scale) out.push({ id: 'scale', text: `Scale ${scaleText ? scaleText(d.scale) : d.scale}` });
   if (d.turn === 'north') out.push({ id: 'turn', text: 'North straight up' });
   if (d.turn === 'fit') out.push({ id: 'turn', text: 'Turned to fit the sheet' });
@@ -492,6 +565,7 @@ export function draftingItems(d: Drafting, scaleText?: (v: number) => string): D
   if (d.color !== undefined) out.push({ id: 'color', text: d.color ? 'In color' : 'In black' });
   if (d.title) out.push({ id: 'title', text: `Title ${quote(d.title)}` });
   if (d.subtitle?.length) out.push({ id: 'subtitle', text: `Under the title: ${d.subtitle.map(quote).join(', ')}` });
+  if (d.title_block && Object.keys(d.title_block).length) out.push({ id: 'title_block', text: `Title block: ${titleBlockWords(d.title_block)}` });
   if (d.labels) out.push({ id: 'labels', text: `Point labels: ${[labelWords(d.labels), d.labels.text_mm ? `text ${mm(d.labels.text_mm)}` : ''].filter(Boolean).join(', ')}` });
   d.styles?.forEach((r, i) => out.push({ id: `styles.${i}`, text: styleWords(r) }));
   d.annotations?.forEach((a, i) => out.push({ id: `annotations.${i}`, text: annotationWords(a) }));
@@ -518,6 +592,9 @@ export function withoutItem(d: Drafting, id: string): Drafting {
   } else if (group === 'legend') {
     delete next.legend;
     delete next.legend_corner;
+  } else if (group === 'sheet') {
+    delete next.sheet;
+    delete next.sheet_size;
   } else delete next[group as keyof Drafting];
   return next;
 }
@@ -675,7 +752,10 @@ export function draftedSheet(plan: Plan, base: SheetOptions, d: Drafting | undef
   const styled = stylePlan(plan, d);
   for (const i of styled.unmatched) problems.push(`styles[${i}] (${styleWords(d.styles![i])}) matches nothing on this plan.`);
   const options: SheetOptions = { ...base, drafting: d };
-  if (d.sheet) options.sheet = SHEET_OF[d.sheet];
+  if (d.sheet) {
+    options.sheet = SHEET_OF[d.sheet];
+    if (d.sheet_size) options.size = { width: d.sheet_size.width_in, height: d.sheet_size.height_in };
+  }
   if (d.scale) options.scale = d.scale;
   if (d.turn === 'fit' || d.turn === 'north') {
     options.rotation = d.turn;
@@ -695,6 +775,7 @@ export function draftedSheet(plan: Plan, base: SheetOptions, d: Drafting | undef
   if (d.color !== undefined) options.color = d.color;
   if (d.title) options.title = d.title;
   if (d.subtitle?.length) options.subtitle = d.subtitle;
+  if (d.title_block) options.block = d.title_block;
   if (d.labels) {
     const { text_mm, ...which } = d.labels;
     options.labels = { ...base.labels, ...which };
@@ -1027,7 +1108,8 @@ export function draftMarks(d: Drafting, plan: Plan, layout: SheetLayout): MarkRe
     }
   });
 
-  const blockWidth = Math.min(area.w * 0.34, layout.sheet.name === 'ros' ? 150 : layout.sheet.name === 'tabloid' ? 110 : 80);
+  // A wider block on a wider sheet: 80 mm on letter, 110 on 11 × 17, 150 on the largest.
+  const blockWidth = Math.min(area.w * 0.34, Math.max(80, Math.min(150, Math.round(layout.sheet.width / 40) * 10)));
 
   if (d.notes?.length) {
     const cap = 1.9;

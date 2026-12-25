@@ -2,12 +2,13 @@
 // standard scale inside a border, turned to fit when that lets it plot
 // larger, with grid ticks, a title strip, a scale bar and a north arrow.
 
-import type { FeatureLibrary, LineStyle, Stroke } from '../fxl';
+import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Stroke } from '../fxl';
 import { isFeet, layoutSheet, roundDown, trim, unitName, unitShort, type PlotScale, type SheetLayout, type SheetOptions, type XY } from './layout';
 import { CAPS, colorOf, draftMarks, isShape, shapeParts, type LineLook, type Mark, type MarkPart, type PointLook } from './drafting';
 import { markGroups, placeMarks } from './linemarks';
 import { Pdf, textWidth, type Font, type Page, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
+import { drawTitleBlock } from './titleblock';
 
 export { INCH, layoutSheet, plotScale, SHEETS, standardScales, type PlotScale, type Sheet, type SheetLayout, type SheetName, type SheetOptions } from './layout';
 
@@ -396,14 +397,55 @@ function drawLine(pdf: Page, line: PlanLine, pts: XY[], color: boolean, library:
   if (style?.decorations.length) decorate(pdf, style, k, pts, stroke, library);
 }
 
-/** Repeat a line style's ticks, crosses and text along a line. */
+/** Whether a stroke of a line style runs beside the line: the second line of a wall or an abutment. */
+const runsBeside = (s: Stroke): s is Extract<Stroke, { kind: 'line' }> =>
+  s.kind === 'line' && s.points.length === 2 && Math.abs(s.points[0][0] - s.points[1][0]) > 1e-6 && Math.abs(s.points[0][1] - s.points[1][1]) < 1e-6;
+
+/**
+ * Repeat a line style's ticks, crosses and text along a line, where
+ * `placeMarks` puts them: none sticks out past a corner or the line's end.
+ *
+ * A stroke that runs beside the line (the second line of a wall) is not a
+ * mark to put down here and there: it follows the line around its bends and
+ * stops where the line stops.
+ */
 function decorate(pdf: Page, style: LineStyle, k: number, pts: XY[], color: Rgb, library: FeatureLibrary | undefined) {
-  if (style.period * k < 0.5) return;
-  const groups = markGroups(style);
-  for (const m of placeMarks(pts, style, k)) {
+  const period = style.period * k;
+  if (period < 0.5) return;
+  const width = LINE / k;
+  const beside = style.decorations.filter(runsBeside);
+  const marks: LineStyle = beside.length ? { ...style, decorations: style.decorations.filter((s) => !runsBeside(s)) } : style;
+  const groups = markGroups(marks);
+  for (const m of placeMarks(pts, marks, k)) {
     pdf.placed(m.x, m.y, m.angle, k, () => {
-      for (const s of m.group === undefined ? style.decorations : groups[m.group].strokes) drawStroke(pdf, s, color, LINE / k, library);
+      for (const s of m.group === undefined ? marks.decorations : groups[m.group].strokes) drawStroke(pdf, s, color, width, library);
     });
+  }
+  if (!beside.length) return;
+  const segments: { a: XY; angle: number; from: number; length: number }[] = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!length) continue;
+    segments.push({ a, angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, from: total, length });
+    total += length;
+  }
+  // As for the marks: a line far too long for its style to be seen gets none of it.
+  if (!segments.length || total / period > 3000) return;
+  const slack = 1e-6 * total;
+  for (let next = 0; next <= total; next += period) {
+    for (const s of beside) {
+      const xs = s.points.map(([x]) => x);
+      const [from, to] = [next + Math.min(...xs) * k, next + Math.max(...xs) * k];
+      const y = s.points[0][1];
+      for (const seg of segments) {
+        const [a, b] = [Math.max(from, seg.from, 0), Math.min(to, seg.from + seg.length)];
+        if (b - a <= slack) continue;
+        const piece: Stroke = { kind: 'line', points: [[(a - seg.from) / k, y], [(b - seg.from) / k, y]] };
+        pdf.placed(seg.a[0], seg.a[1], seg.angle, k, () => drawStroke(pdf, piece, color, width, library));
+      }
+    }
   }
 }
 
@@ -445,9 +487,10 @@ function reachOf(s: Stroke, library: FeatureLibrary | undefined, depth = 0): num
     case 'line':
       return Math.max(0, ...s.points.map(([x, y]) => Math.hypot(x, y)));
     case 'arc':
-      return Math.hypot(s.x, s.y) + s.radius;
+      // Only as far as the part of the circle that is drawn.
+      return Math.max(...arcPoints(s).map(([x, y]) => Math.hypot(x, y)));
     case 'text':
-      return Math.hypot(s.x, s.y) + s.height * Math.max(1, s.text.length * 0.7);
+      return Math.max(...textCorners(s).map(([x, y]) => Math.hypot(x, y)));
     case 'symbol': {
       const symbol = library?.symbols.get(s.name);
       if (!symbol || depth > 2) return Math.hypot(s.x, s.y);
@@ -520,10 +563,11 @@ function labelPoint(pdf: Page, at: XY, reach: number, lines: { text: string; fon
   return false;
 }
 
-/** The border, the title strip, the scale bar and the north arrow. */
+/** The border, the title strip or title block, the scale bar and the north arrow. */
 export function drawFrame(pdf: Canvas, plan: Plan, layout: SheetLayout, options: SheetOptions, labels: { shown: number; wanted: number }) {
   const { sheet, area, scale, rotation } = layout;
-  const [x0, y0, w] = [sheet.margin, sheet.margin, area.w];
+  if (sheet.frame !== 'strip') return drawTitleBlock(pdf, plan, layout, options, labels, { north: drawNorth, bar: drawScaleBar });
+  const [x0, y0, w] = [area.x, sheet.margin, area.w];
   const strip = sheet.strip;
   pdf.stroke(BLACK, 0.5);
   pdf.rect(x0, y0, w, strip + area.h).paint('stroke');

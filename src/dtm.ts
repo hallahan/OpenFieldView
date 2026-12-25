@@ -2,13 +2,17 @@
 // feature library and the crew coded them, ready for buildSurface.
 //
 // A shot is in the surface when one of its codes is ground. That's the
-// DTM_Type attribute the crew recorded with the code (Caltrans libraries ask
-// for Ground, Bridge deck or None at every shot); without one, the library's
-// default for DTM_Type, then its IncludeInSurface flag. IgnoreElev = Yes keeps
-// a shot out. A line is a breakline where both ends of a segment are ground
-// for the line's code. Only measured shots count: control keyed into a field
-// job is left out, but a shot keyed in again under a feature code is kept (a
-// job of nothing but keyed-in points, such as an office export, uses them all).
+// surface attribute stored with the code: DTM_Type (Ground, Bridge deck or
+// None) in Caltrans libraries, Surface (Ground, Ground under, Deck, Soffit or
+// None) in OpenFeatureLibrary. Each code comes with the surface its feature
+// normally sits on, so the crew changes it only for the odd shot. Where a
+// shot carries none, the library's default for the code is used, then its
+// IncludeInSurface flag.
+// IgnoreElev = Yes, or Use elevation = No, keeps a shot out. A line is a
+// breakline where both ends of a segment are ground for the line's code.
+// Only measured shots count: control keyed into a field job is left out, but
+// a shot keyed in again under a feature code is kept (a job of nothing but
+// keyed-in points, such as an office export, uses them all).
 
 import { lookupFeature, type FeatureLibrary } from './fxl';
 import type { JxlPoint } from './jxl';
@@ -19,6 +23,16 @@ import { buildSurface, localPlane, type BreaklineInput, type Plane, type Surface
 const NOT_TOPO = new Set(['BackSight', 'Check', 'Stakeout', 'Control', 'Construction']);
 
 const truthy = (v: string | undefined) => /^(yes|true|1)$/i.test((v ?? '').trim());
+const falsy = (v: string | undefined) => /^(no|false|0)$/i.test((v ?? '').trim());
+
+/** What libraries call the attribute that says which surface a shot is on. */
+const SURFACE_ATTRIBUTES = ['DTM_Type', 'Surface'];
+
+/** The surface the crew recorded with a code, if they did. */
+const surfaceOf = (attrs: Record<string, string> | undefined) => SURFACE_ATTRIBUTES.map((name) => attrs?.[name]?.trim()).find((v) => v);
+
+/** The crew said this shot's elevation is no good. */
+const elevationIgnored = (attrs: Record<string, string> | undefined) => truthy(attrs?.IgnoreElev) || falsy(attrs?.['Use elevation']);
 
 /** The attributes recorded with one of a point's codes. */
 function attributesFor(p: JxlPoint, code: string): Record<string, string> | undefined {
@@ -28,11 +42,11 @@ function attributesFor(p: JxlPoint, code: string): Record<string, string> | unde
 /** Is this code ground at this shot: true, false, or undefined when nothing says. */
 export function groundCode(p: JxlPoint, code: string, library?: FeatureLibrary): boolean | undefined {
   const attrs = attributesFor(p, code);
-  if (truthy(attrs?.IgnoreElev)) return false;
-  const recorded = attrs?.DTM_Type?.trim();
+  if (elevationIgnored(attrs)) return false;
+  const recorded = surfaceOf(attrs);
   if (recorded) return /^ground$/i.test(recorded);
   const def = lookupFeature(library, code);
-  const fallback = def?.attributes.get('DTM_Type')?.defaultItem;
+  const fallback = SURFACE_ATTRIBUTES.map((name) => def?.attributes.get(name)?.defaultItem).find((v) => v);
   if (fallback) return /^ground$/i.test(fallback);
   return def?.includeInSurface;
 }
@@ -43,7 +57,7 @@ export interface DtmInput {
   /** Job point index of each vertex. */
   pointOf: number[];
   plane: Plane;
-  /** How the shots were picked, for the legend: from recorded DTM_Type attributes, the library, or every coded shot. */
+  /** How the shots were picked, for the legend: from the surface attributes the crew recorded, the library, or every coded shot. */
   basis: 'attributes' | 'library' | 'all';
 }
 
@@ -54,9 +68,9 @@ export interface DtmInput {
 export function dtmInput(points: JxlPoint[], figures: LineFigure[], library?: FeatureLibrary, plane?: Plane): DtmInput {
   const live = points.filter((p) => !p.deleted && p.coords.mapLon !== undefined && p.coords.mapLat !== undefined && p.coords.elevation !== undefined);
   const measured = live.some((p) => p.type === 'GNSS' || p.type === 'Total station');
-  const hasAttributes = live.some((p) => p.features.some((f) => f.attributes.DTM_Type !== undefined));
+  const hasAttributes = live.some((p) => p.features.some((f) => SURFACE_ATTRIBUTES.some((name) => f.attributes[name] !== undefined)));
   const basis: DtmInput['basis'] = hasAttributes ? 'attributes' : library ? 'library' : 'all';
-  const ground = (p: JxlPoint, code: string) => (basis === 'all' ? !truthy(attributesFor(p, code)?.IgnoreElev) : groundCode(p, code, library) === true);
+  const ground = (p: JxlPoint, code: string) => (basis === 'all' ? !elevationIgnored(attributesFor(p, code)) : groundCode(p, code, library) === true);
   // A shot the crew deleted and keyed in again carries a feature code; keyed-in control doesn't.
   const featureCoded = (p: JxlPoint) => !!lookupFeature(library, p.code.trim().split(/\s+/)[0] ?? '');
   const usable = (p: JxlPoint) => !(measured && p.type === 'Keyed in' && !featureCoded(p)) && !NOT_TOPO.has(p.classification) && !/^CTRL/i.test(p.code.trim());

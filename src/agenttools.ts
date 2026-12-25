@@ -13,6 +13,7 @@ import type { LineFigure } from './linework';
 import { measureFigure, type Measures } from './lineprops';
 import { codeCounts, findRow, hasCodeWord, POINTS_DEFAULT, POINTS_MOST, queryRows, ToolError, type PointList, type PointQuery, type PointRow, type PointTable } from './pointtable';
 import { dms, type Unit } from './properties';
+import { DRAFT_SHEETS } from './export/drafting';
 import { draftingSchema } from './export/draftschema';
 import { aboutApp, checkInput, SOURCE, SOURCE_NOTE, type Json, type JsonSchema, type ToolSpec } from './toolspec';
 
@@ -206,7 +207,7 @@ const flag = (description: string): JsonSchema => ({ type: 'boolean', descriptio
 
 export const BASEMAPS = ['streets', 'satellite', 'topo', 'grid'] as const;
 export const LAYERS = ['linework', 'shot_lines', 'gnss_baselines', 'contours', 'elevation_colors', 'hillshade', '3d', 'changes'] as const;
-export const SHEETS = ['letter', '11x17', '18x26'] as const;
+export const SHEETS = DRAFT_SHEETS;
 
 export const TOOLS: ToolSpec[] = [
   {
@@ -387,11 +388,12 @@ export const TOOLS: ToolSpec[] = [
     name: 'save_plan',
     title: 'Save a PDF, DXF or DWG plan',
     description:
-      "Saves the open job as a survey plan in its own grid coordinates, which downloads a file in the person's browser: a PDF to print, or a DXF or DWG drawing for CAD. It is drawn with the drafting there is (draft_plan), which can set the sheet, scale and turn itself. `sheet` is letter, 11x17 or 18x26 (the California record of survey sheet); `area` is the whole job or what the map shows now; `scale` is the plot scale (feet to an inch for a job in feet, 1:N for meters) and is the largest that fits unless given.",
+      "Saves the open job as a survey plan in its own grid coordinates, which downloads a file in the person's browser: a PDF to print, or a DXF or DWG drawing for CAD. It is drawn with the drafting there is (draft_plan), which can set the sheet, scale and turn itself. `sheet` is letter, 11x17, 22x34, 24x36, 18x26 (the California record of survey sheet) or corner (the sketch for page 2 of a California Corner Record); `area` is the whole job or what the map shows now; `scale` is the plot scale (feet to an inch for a job in feet, 1:N for meters) and is the largest that fits unless given.",
     inputSchema: obj(
       {
         format: str('pdf, dxf or dwg (AutoCAD 2018 format).', { enum: ['pdf', 'dxf', 'dwg'] }),
-        sheet: str('The sheet size.', { enum: [...SHEETS] }),
+        sheet: str('The sheet. ros-nv, ros-ak and ros-me are the Nevada, Alaska and Maine record sheets, 18x26 the California record of survey, and custom a sheet of the size in sheet_size.', { enum: [...SHEETS] }),
+        sheet_size: obj({ width_in: number('How wide the sheet is, in inches, from 5 to 120.'), height_in: number('How high, in inches.') }, ['width_in', 'height_in']),
         area: str('`job` for the whole job, `view` for what the map shows now.', { enum: ['job', 'view'] }),
         scale: number('Plot scale: feet to the inch, or N of 1:N for a metric job. One the page offers; the largest that fits unless given.'),
         elevations: flag('Label each point with its elevation.'),
