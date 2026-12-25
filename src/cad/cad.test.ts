@@ -330,7 +330,9 @@ describe('the library for Civil 3D', () => {
       const real = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n));
       expect(entry).toBe(`"${r.code}" "${r.name}" "${r.kind}" "${r.layer}" "${r.block}" ${real(r.size)} "${r.linetype}" ${real(r.linetypeScale)} "${r.surface}"`);
     });
-    for (const name of ['c:OFLSETUP', 'ofl:point-styles', 'ofl:keys', 'ofl:figure-styles']) expect(lisp).toContain(`(defun ${name} `);
+    for (const name of ['c:OFLSETUP', 'ofl:point-styles', 'ofl:keys', 'ofl:figure-styles', 'ofl:missing-blocks']) expect(lisp).toContain(`(defun ${name} `);
+    // A point's full description is its code's name and the words typed after the code.
+    expect(lisp).toContain('(setq ofl:after-name " $+")');
   });
 
   it('gives a description key no chance to take another code: no code is another one and a number', () => {

@@ -76,9 +76,12 @@ ${TEMPLATE_NAME}.dwt
   are added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom
   Paper Sizes, Add, and make one 26 wide and 18 high in inches with no
   margins, and one 32 wide and 24 high.
-  AutoCAD says "Foreign DWG File" when it opens this file or a drawing
-  begun from it, because OpenFieldView wrote it and not an Autodesk
-  program. That is all the message means: AUDIT finds nothing wrong.
+  AutoCAD says "Foreign DWG File" when it opens this file, because
+  OpenFieldView wrote it and not an Autodesk program. That is all the
+  message means: AUDIT finds nothing wrong, and starting a new drawing
+  from the file does not bring it up. For a template that is AutoCAD's
+  own, open ${TEMPLATE_NAME}.dxf and save it as a drawing template:
+  it has the same layers, linetypes, blocks and sheets.
 
 ${TEMPLATE_NAME}.dxf
   The same drawing as a DXF, for Carlson, BricsCAD and any other program:
@@ -114,10 +117,20 @@ ${CIVIL3D_LISP}
     layer with a small cross
   - a survey figure style for each linetype, named "OFL " and the linetype
   Running it again changes nothing that is already right, so run it again
-  after a new version of the library. It needs the library's blocks, layers
-  and linetypes in the drawing, which the template has. It reaches Civil 3D
-  through its COM interface and needs nothing installed. Tested in Civil 3D
-  2027.
+  after a new version of the library. It reaches Civil 3D through its COM
+  interface and needs nothing installed. Tested in Civil 3D 2027.
+  In your own Civil 3D template: the command needs the library's blocks,
+  layers and linetypes in the drawing first. INSERT ${TEMPLATE_NAME}.dwt
+  at 0,0 and erase the insert, which brings them all in, the layers with
+  their colors (PURGE then removes the one block left over, named
+  ${TEMPLATE_NAME}). Then run OFLSETUP, and put "${KEY_SET}"
+  first in the search order of the description key sets (Toolspace,
+  Settings tab, Point, right-click Description Key Sets, Properties):
+  Civil 3D's stock template has a key TR* of its own that otherwise takes
+  TRD and the other codes that begin with TR.
+  A code with no words after it gets a full description that ends in a
+  space, which is how Civil 3D fills in "$+". To have the code's name
+  alone, set ofl:after-name to "" near the top of the file.
 
 ${FIGURE_PREFIX_FILE}
   For Civil 3D's survey database: a figure prefix for each of the ${figurePrefixList().length}

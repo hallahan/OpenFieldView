@@ -389,6 +389,10 @@
 (setq ofl:keyset-name "OpenFeatureLibrary")
 (setq ofl:line-style-name "OFL Line point")
 (setq ofl:line-marker-in 0.05)
+;; What a point's full description has after its code's name. " $+" is the words typed after the
+;; code in the field, so "CP FOUND BRASS" reads "Control point FOUND BRASS"; where no words follow,
+;; Civil 3D keeps the space. Make this "" to have the name alone.
+(setq ofl:after-name " $+")
 (setq ofl:com-versions '("13.9" "13.8" "13.7" "13.6" "13.5" "13.4" "13.3"))
 
 (defun ofl:warn (msg)
@@ -535,8 +539,7 @@
   (ofl:put k 'OverrideLayer :vlax-true)
   k)
 
-;; A point's full description is its code's name and then the words that followed the code in the
-;; field ($+), so "CP FOUND BRASS" reads "Control point FOUND BRASS". A shot on a line keeps what
+;; A point's full description is its code's name and ofl:after-name. A shot on a line keeps what
 ;; was typed ($*).
 (defun ofl:keys (ldoc styles / sets ks)
   (setq sets (vlax-get-property ldoc 'PointDescriptionKeySets))
@@ -546,7 +549,7 @@
   (setq ofl:kidx (ofl:index ks))
   (foreach c ofl:codes
     (if (= (nth 2 c) "point")
-      (ofl:key ks (car c) (cdr (assoc (list (nth 4 c) (nth 5 c)) styles)) (nth 3 c) (strcat (cadr c) " $+"))
+      (ofl:key ks (car c) (cdr (assoc (list (nth 4 c) (nth 5 c)) styles)) (nth 3 c) (strcat (cadr c) ofl:after-name))
       (progn
         (ofl:key ks (car c) (cdr (assoc "line" styles)) (nth 3 c) "$*")
         (ofl:key ks (strcat (car c) "#*") (cdr (assoc "line" styles)) (nth 3 c) "$*")))))
@@ -588,18 +591,31 @@
           (ofl:put ds 'Linetype lt)
           (ofl:put ds 'LinetypeScale (cdr p)))))))
 
-(defun ofl:setup (/ land ldoc uf styles)
+;; The point styles draw the library's symbol blocks, which have to be in the drawing already:
+;; a style made without its block has no symbol, and a layer made here has no color.
+(defun ofl:missing-blocks (/ n)
+  (setq n 0)
+  (foreach s (ofl:point-style-specs)
+    (if (null (tblsearch "BLOCK" (car s))) (setq n (1+ n))))
+  n)
+
+(defun ofl:setup (/ land missing ldoc uf styles)
   (setq land (ofl:app "AeccXUiLand.AeccApplication"))
-  (if (null land)
-    (ofl:warn "this is not Civil 3D (no AeccXUiLand.AeccApplication), so nothing was made")
-    (progn
-      (setq ldoc (vlax-get-property land 'ActiveDocument))
-      (setq uf (ofl:unit-factor ldoc))
-      (foreach c ofl:codes (ofl:ensure-layer (nth 3 c)))
-      (setq styles (ofl:point-styles ldoc uf))
-      (ofl:keys ldoc styles)
-      (ofl:all-points ldoc)
-      (ofl:figure-styles))))
+  (setq missing (ofl:missing-blocks))
+  (cond
+    ((null land)
+     (ofl:warn "this is not Civil 3D (no AeccXUiLand.AeccApplication), so nothing was made"))
+    ((> missing 0)
+     (ofl:warn (strcat (itoa missing) " of the library's symbol blocks are not in this drawing, so nothing was made."
+                       " Start from OpenFeatureLibrary.dwt, or INSERT that file into this drawing and erase the insert, then run OFLSETUP again.")))
+    (T
+     (setq ldoc (vlax-get-property land 'ActiveDocument))
+     (setq uf (ofl:unit-factor ldoc))
+     (foreach c ofl:codes (ofl:ensure-layer (nth 3 c)))
+     (setq styles (ofl:point-styles ldoc uf))
+     (ofl:keys ldoc styles)
+     (ofl:all-points ldoc)
+     (ofl:figure-styles))))
 
 (defun c:OFLSETUP (/ doc r)
   (setq ofl:created 0 ofl:changed 0 ofl:warnings nil)

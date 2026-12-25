@@ -596,6 +596,17 @@ export function FeatureLibrary() {
               changes nothing that is already right. Tested in Civil 3D 2027, where it needs nothing installed.
             </li>
             <li>
+              <strong>In your own Civil 3D template:</strong> INSERT the .dwt at 0,0 and erase the insert, which brings in the layers with their colors, the
+              linetypes and the blocks. Then run <kbd>OFLSETUP</kbd>, and put <kbd>OpenFeatureLibrary</kbd> first in the search order of the description key
+              sets (Toolspace, Settings tab, Point, right-click Description Key Sets, Properties): Civil 3D’s stock template has a key TR* of its own that
+              otherwise takes TRD and the other codes that begin with TR.
+            </li>
+            <li>
+              <strong>“Foreign DWG File”:</strong> AutoCAD says this when it opens the .dwt itself, because OpenFieldView wrote it and not an Autodesk program;
+              starting a new drawing from it does not bring the message up. For a template that is AutoCAD’s own, open the .dxf and save it as a drawing
+              template.
+            </li>
+            <li>
               <strong>Civil 3D figure prefixes:</strong>{' '}
               <a href="/templates/OpenFeatureLibrary.fdb_xdef" download>
                 OpenFeatureLibrary.fdb_xdef
