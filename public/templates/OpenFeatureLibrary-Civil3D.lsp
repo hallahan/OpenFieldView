@@ -625,7 +625,7 @@
   (vla-endundomark doc)
   (if (vl-catch-all-error-p r) (ofl:warn (strcat "stopped: " (vl-catch-all-error-message r))))
   (princ (strcat "\nOFLSETUP: made " (itoa ofl:created) ", changed " (itoa ofl:changed)
-                 " settings, " (itoa (length ofl:warnings)) " warnings."))
+                 " settings, " (itoa (length ofl:warnings)) (if (= (length ofl:warnings) 1) " warning." " warnings.")))
   (princ))
 
 (princ "\nOpenFeatureLibrary loaded. Type OFLSETUP to make its styles and description keys.")

@@ -669,8 +669,8 @@ const SECTIONS: Section[] = [
         <p>
           <strong>Save as PDF</strong> gives a vector PDF with layers. <strong>Save as DXF</strong> and <strong>Save as DWG</strong> give the job in its own
           grid coordinates for AutoCAD, Civil 3D or BricsCAD, on the feature library's layers, with the same sheet as a layout: a viewport onto the model
-          at the plot scale, turned as the PDF is. The DWG is in the AutoCAD 2018 format; it is made by OpenFieldView, so AutoCAD may say it was saved by
-          another program. Its points are AutoCAD points with their names and elevations as text, not Civil 3D COGO points.
+          at the plot scale, turned as the PDF is. The DWG is in the AutoCAD 2018 format; it is made by OpenFieldView, so AutoCAD says “Foreign DWG File” each time it
+          opens it, even after AutoCAD has saved it. The DXF opens without that, and saved from AutoCAD is a drawing of its own. Its points are AutoCAD points with their names and elevations as text, not Civil 3D COGO points.
         </p>
         <h3 id="draft-with-ai">Draft with AI</h3>
         <p>

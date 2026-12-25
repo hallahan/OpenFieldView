@@ -561,7 +561,13 @@ export function FeatureLibrary() {
               plan, the corner record sheet is a PDF of exactly that box.
             </li>
             <li>
-              <strong>AutoCAD and Civil 3D:</strong> start a drawing from the .dwt, or keep it in your template folder. Put{' '}
+              <strong>AutoCAD and Civil 3D:</strong> open{' '}
+              <a href="/templates/OpenFeatureLibrary.dxf" download>
+                OpenFeatureLibrary.dxf
+              </a>{' '}
+              and save it as a drawing template (SAVEAS), and keep that in your template folder. The .dwt above is the same drawing and opens as it is, but
+              AutoCAD says “Foreign DWG File” each time it opens the .dwt or a drawing begun from it, because OpenFieldView wrote it and not an Autodesk
+              program; a template saved from the .dxf is AutoCAD’s own. Put{' '}
               <a href="/templates/OpenFeatureLibrary.shx" download>
                 OpenFeatureLibrary.shx
               </a>{' '}
@@ -569,11 +575,7 @@ export function FeatureLibrary() {
               the lines draw with their dashes and letters only.
             </li>
             <li>
-              <strong>Carlson, BricsCAD and others:</strong> open{' '}
-              <a href="/templates/OpenFeatureLibrary.dxf" download>
-                OpenFeatureLibrary.dxf
-              </a>
-              , the same drawing, and save it as your program’s template. The linetypes on their own are{' '}
+              <strong>Carlson, BricsCAD and others:</strong> open the .dxf too, and save it as your program’s template. The linetypes on their own are{' '}
               <a href="/templates/OpenFeatureLibrary.lin" download>
                 OpenFeatureLibrary.lin
               </a>
@@ -584,8 +586,8 @@ export function FeatureLibrary() {
               .
             </li>
             <li>
-              <strong>Civil 3D point styles, description keys and figure styles:</strong> only Civil 3D can write these, so they come as a command. Start a
-              drawing from the .dwt, load{' '}
+              <strong>Civil 3D point styles, description keys and figure styles:</strong> only Civil 3D can write these, so they come as a command. Open the
+              .dxf, load{' '}
               <a href="/templates/OpenFeatureLibrary-Civil3D.lsp" download>
                 OpenFeatureLibrary-Civil3D.lsp
               </a>{' '}
@@ -600,11 +602,6 @@ export function FeatureLibrary() {
               linetypes and the blocks. Then run <kbd>OFLSETUP</kbd>, and put <kbd>OpenFeatureLibrary</kbd> first in the search order of the description key
               sets (Toolspace, Settings tab, Point, right-click Description Key Sets, Properties): Civil 3D’s stock template has a key TR* of its own that
               otherwise takes TRD and the other codes that begin with TR.
-            </li>
-            <li>
-              <strong>“Foreign DWG File”:</strong> AutoCAD says this when it opens the .dwt itself, because OpenFieldView wrote it and not an Autodesk program;
-              starting a new drawing from it does not bring the message up. For a template that is AutoCAD’s own, open the .dxf and save it as a drawing
-              template.
             </li>
             <li>
               <strong>Civil 3D figure prefixes:</strong>{' '}

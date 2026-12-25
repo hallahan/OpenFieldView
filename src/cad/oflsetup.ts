@@ -25,6 +25,11 @@
 //   symbol ("handle is invalid"), so OFLSETUP stops before making anything.
 //   INSERT of the template brings the layers with their colors, the
 //   linetypes and the blocks into another drawing.
+// - A drawing begun from the template .dwt and saved by Civil 3D has no
+//   "Trusted DWG" entry in its AcDb:AppInfo, so "Foreign DWG File" shows
+//   each time it is opened, and saving it again does not add one. A
+//   template that Civil 3D saved from the .dxf, and a drawing the .dwt was
+//   INSERTed into, have the entry.
 
 export const OFLSETUP = String.raw`;; ---------------------------------------------------------------------------
 ;; OFLSETUP: make the library's Civil 3D styles in the current drawing.
@@ -270,7 +275,7 @@ export const OFLSETUP = String.raw`;; ------------------------------------------
   (vla-endundomark doc)
   (if (vl-catch-all-error-p r) (ofl:warn (strcat "stopped: " (vl-catch-all-error-message r))))
   (princ (strcat "\nOFLSETUP: made " (itoa ofl:created) ", changed " (itoa ofl:changed)
-                 " settings, " (itoa (length ofl:warnings)) " warnings."))
+                 " settings, " (itoa (length ofl:warnings)) (if (= (length ofl:warnings) 1) " warning." " warnings.")))
   (princ))
 
 (princ "\nOpenFeatureLibrary loaded. Type OFLSETUP to make its styles and description keys.")

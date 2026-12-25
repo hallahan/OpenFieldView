@@ -29,16 +29,20 @@ OpenFeatureLibrary.dwt
   are added, once: in PLOT pick DWG To PDF.pc3, then Properties, Custom
   Paper Sizes, Add, and make one 26 wide and 18 high in inches with no
   margins, and one 32 wide and 24 high.
-  AutoCAD says "Foreign DWG File" when it opens this file, because
-  OpenFieldView wrote it and not an Autodesk program. That is all the
-  message means: AUDIT finds nothing wrong, and starting a new drawing
-  from the file does not bring it up. For a template that is AutoCAD's
-  own, open OpenFeatureLibrary.dxf and save it as a drawing template:
-  it has the same layers, linetypes, blocks and sheets.
+  AutoCAD and Civil 3D say "Foreign DWG File" each time they open this
+  file or a drawing begun from it, because OpenFieldView wrote it and not
+  an Autodesk program, and saving the drawing there does not end that.
+  The drawings are sound: AUDIT finds nothing wrong. To have none of it,
+  make your template from OpenFeatureLibrary.dxf instead: open the DXF
+  and save it as a drawing template (SAVEAS). That template and the
+  drawings begun from it are AutoCAD's own, with the same layers,
+  linetypes, blocks and sheets. Nor is a drawing foreign for having this
+  file brought into it with INSERT.
 
 OpenFeatureLibrary.dxf
   The same drawing as a DXF, for Carlson, BricsCAD and any other program:
-  open it and save it as that program's template.
+  open it and save it as that program's template. It is the one to make
+  an AutoCAD or Civil 3D template from as well (see above).
 
 OpenFeatureLibrary.shx
   The marks of the linetypes: a fence's crosses, a guardrail's posts, a tree
@@ -57,8 +61,9 @@ OpenFeatureLibrary.lin
 
 OpenFeatureLibrary-Civil3D.lsp
   For Civil 3D: the command OFLSETUP, which makes what only Civil 3D can
-  write. Start a drawing from OpenFeatureLibrary.dwt, load this file with
-  APPLOAD, type OFLSETUP, and save the drawing as your Civil 3D template.
+  write. Open OpenFeatureLibrary.dxf (or start a drawing from the
+  .dwt), load this file with APPLOAD, type OFLSETUP, and save the drawing
+  as your Civil 3D template.
   It makes:
   - a point style for each symbol, named "OFL " and the symbol, which plots
     the symbol at its size on paper at any drawing scale
