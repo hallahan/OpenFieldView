@@ -57,6 +57,16 @@ A zip with these parts:
 Strings are .NET `BinaryWriter` strings: a 7-bit-encoded length, then UTF-8.
 Everything is little-endian.
 
+### Copied objects: .vcl
+
+Business Center writes a `.vcl` when objects are copied out of a project. It
+is the same three parts without the zip: the string `Trimble VCL\n`, `u32`
+version, `u8` flag, `u32` where the field names start, `u32` where the class
+table starts, then the object data, the field names and the class table. Every
+point in the ones it was checked against is where the project has it.
+
+A `.vce~` is an ordinary project file: the one before the last save.
+
 ## ObjectData
 
 `SG`, then objects back to back, then `TE`. Each object:
@@ -84,7 +94,8 @@ Each field is `MF`, a `u16` type, a `u32` field name number (from
 | 7, 8, 9, 10, 11, 12, 19 | array: `u32` rank (always 1), `u32` count, then items: 7 `f64`, 8 `u32`, 9 and 19 `i32`, 10 strings, 11 `u8` booleans, 12 serials |
 | 14 | struct: `bs`, `u32` field count, fields, `cq` |
 | 16 | array of structs |
-| 17 | array, only seen empty |
+| 17 | array of bytes, seen in surfaces |
+| 18 | array of `i16`, seen in surfaces |
 | 20 | `i64` (.NET ticks) |
 
 **Known:** this reads every byte of both sample projects, 13 000+ objects
@@ -122,6 +133,13 @@ residuals and covariances), `PointDerivedFromCoordinate`,
 **Known:** these are exactly the grid coordinates and elevations TBC exports to
 JobXML.
 
+A project that was never computed has an empty block. Its points still have
+the coordinates they were given in `Coordinates`: imported from a file or
+typed in, in grid, each component with an `m_Quality` (3000 for control), or
+`m_Point.x` east, `.y` north, `.z` elevation for points made from a drawing.
+CAD's own point entities are also of a class called `Point`; they have
+`m_Point0` and no `m_PointID`.
+
 ### Deleted points
 
 Raw data deleted on the controller has `m_Status` 1. A point with nothing but
@@ -158,16 +176,25 @@ each with an `IElementTypeId` that says how the line arrives at it:
 | 17 | smooth curve to the point `m_PointSerialNumber` |
 | 0 | a bare position, `m_Position.x` east, `.y` north (lines from imported KML) |
 
-TBC draws a run of smooth segments as one curve through the points that
-meets the straight segments either side, and the next line, without a corner.
-The app draws it the same way (Hermite curves whose tangents continue the
-neighboring straights). When a project has linestrings, the app draws them
-instead of building lines from the codes, so edits made in TBC show. They go
-into the JobXML as a `<Linework>` block of `<Linestring>`s, which isn't part of
-Trimble's JobXML.
+TBC draws a run of smooth segments as one curve through its points, whatever
+the straight segments beside it do. Measured on the vertices of lines it
+exported to shapefiles (121 lines with curves, of five projects):
 
-**Known:** on L2 the curb nose matches TBC's drawing. Bare-position elements
-are skipped.
+- A run of two segments is the circular arc through its three points.
+- In a longer run each segment is a cubic Hermite curve whose tangents are as
+  long as its chord. At a point inside the run the tangent is that of the
+  circle through the point and its two neighbors. At the ends of the run the
+  segment is symmetrical about the middle of its chord.
+- A run of one segment is straight.
+
+The app draws it the same way, and lines from the `BC` and `EC` codes of a
+field job too, which TBC turns into smooth segments. When a project has
+linestrings, the app draws them instead of building lines from the codes, so
+edits made in TBC show. They go into the JobXML as a `<Linework>` block of
+`<Linestring>`s, which isn't part of Trimble's JobXML.
+
+**Known:** the curves are within 0.04 ft of the exported ones, which is how far
+the export moves the points themselves. Bare-position elements are skipped.
 
 ### Coordinate system
 
@@ -181,7 +208,7 @@ coordinate system blob:
 | magic | `TNL CSIB`, then `f64` version (11.1) |
 | names | system, zone, … datum name, ellipsoid name: null-terminated, each followed by a zero byte. The spacing between varies, so the reader finds the ellipsoid by its axes |
 | ellipsoid | `f64` semi-major and semi-minor axes, then three datum translations |
-| projection | `u8` type (4 = Lambert two-parallel; others unseen), name, a zero byte, then central latitude, central longitude, false northing, false easting, scale, scale, 0, 0 (`f64`, radians), `u16`, two empty values, project height, 0, 3 bytes, parallel 1, parallel 2 |
+| projection | `u8` type (4 = Lambert two-parallel; others unseen), name, a zero byte, then central latitude, central longitude, false northing, false easting, scale, scale, 0, 0 (`f64`, radians); `u8` 1 if the project has a location, then a zero byte, two empty values and the project height; then 0 (`f64`), two zero bytes, `u8` number of standard parallels, and parallel 1 and parallel 2 if there are two. With one, the central latitude is the parallel and the scale applies on it |
 | geoid | `u8` 1 if present, then "Geoid Grid", model name (`GEOID18 (Conus)`) and file name (`g18us.ggf`) |
 | horizontal adjustment | `u8` 1 if present, name, then origin N, origin E, translation N, translation E, rotation (radians), scale |
 | vertical adjustment | `u8` 1 if present, name, then origin N, origin E, constant, slope N, slope E |

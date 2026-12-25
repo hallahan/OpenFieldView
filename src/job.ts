@@ -25,6 +25,8 @@ import { applyPlaneAdjustment, removePlaneAdjustment } from './datum';
 import type { Geoid } from './geoid';
 import { parseJxl, type JxlDocument, type ParseOptions } from './jxl';
 
+const UTF8 = new TextDecoder();
+
 export class JobParseError extends Error {}
 
 const MAGIC = 'Trimble General Survey Journal';
@@ -38,6 +40,7 @@ const KIND_NEW = 0x2a30;
 const KIND_REPLACE = 0x2a31;
 const KIND_CHILD_REPLACE = 0x2a32;
 const KIND_CHILD = 0x2a33;
+const KIND_REMOVED = 0x2a36;
 
 /** Record types seen so far. Names follow the matching JobXML record. */
 export const RecordType = {
@@ -46,6 +49,7 @@ export const RecordType = {
   Point: 2,
   GnssVector: 8,
   GnssVectorTilted: 9,
+  EcefPosition: 10,
   Wgs84Position: 15,
   GridPosition: 17,
   Polar: 19,
@@ -73,6 +77,10 @@ export const RecordType = {
   Initialisation: 68,
   Reference: 70,
   CoordinateSystem: 87,
+  StakeoutDeltas: 94,
+  StakeoutLinear: 95,
+  StakeoutPoint: 96,
+  StakeoutRoad: 98,
   ActiveMapFiles: 127,
   GridStandardDeviations: 144,
   TimeZone: 146,
@@ -80,6 +88,7 @@ export const RecordType = {
   AverageResiduals: 155,
   Target: 135,
   BubbleTilt: 172,
+  GnssVerticalOffset: 197,
   KinematicTransformations: 216,
   Deleted: 1000,
   TargetChange: 1001,
@@ -207,7 +216,7 @@ export class Cursor {
   str() {
     let e = this.o;
     while (e < this.bytes.length && this.bytes[e] !== 0) e++;
-    const s = new TextDecoder().decode(this.bytes.subarray(this.o, e));
+    const s = UTF8.decode(this.bytes.subarray(this.o, e));
     this.o = e + 1;
     return s;
   }
@@ -220,6 +229,13 @@ export class Cursor {
     this.o = o;
     return this;
   }
+}
+
+/** What a record holds after the note it opens with: "Old target values 5.550sft +10mm" once edited, or most often nothing. */
+function afterNote(payload: Uint8Array): Cursor {
+  const c = new Cursor(payload);
+  c.str();
+  return c;
 }
 
 // ---------------------------------------------------------------- decoders
@@ -243,6 +259,8 @@ export interface JobPointRecord {
   /** Note text stored with the point: "Modified ...", "Old values ...". */
   note: string;
   features: JobFeature[];
+  /** What Business Center knew of the point it is a check or a stakeout of. */
+  extended: JobFeature[];
   description1: string;
   description2: string;
   /** Two-letter source tag: KI keyed in, TP topo, SI base, CN control... */
@@ -254,7 +272,9 @@ export interface JobPointRecord {
   sourceFile: string;
 }
 
-const ATTRIBUTE_TYPES: Record<number, string> = { 0: 'Numeric', 1: 'Text', 2: 'Menu', 5: 'File', 8: 'Photo' };
+const ATTRIBUTE_TYPES: Record<number, string> = { 0: 'Numeric', 1: 'Text', 2: 'Menu', 5: 'File', 7: 'Integer', 8: 'Photo' };
+/** An Integer attribute the crew left empty is `01 00 00 80`. */
+const NULL_INTEGER = -0x7fffffff;
 
 // Enum values seen so far, checked against JobXML. Anything else is shown as
 // its number so it can be filled in later.
@@ -262,10 +282,15 @@ const METHODS: Record<number, string> = {
   1: 'Coordinates',
   6: 'BearingDistancePointIntersection',
   11: 'GpsStaticObservation',
+  12: 'GpsFastStaticObservation',
   13: 'GpsRTKControlPoint',
+  21: 'GpsSingleAutonomousPoint',
+  32: 'CogoCalculated',
   37: 'AngleOnly',
   39: 'DirectReading',
+  44: 'DistanceOffset',
   54: 'MeanTurnedAngle',
+  56: 'Resection',
   59: 'CopiedPoint',
   60: 'FromBase',
   61: 'TraverseAdjusted',
@@ -280,6 +305,7 @@ const CLASSIFICATIONS: Record<number, string> = {
   5: 'MTA',
   6: 'Adjusted',
   7: 'Averaged',
+  8: 'NetworkAdjusted',
   9: 'Control',
 };
 
@@ -287,19 +313,29 @@ function enumName(map: Record<number, string>, v: number): string {
   return map[v] ?? `Unknown${v}`;
 }
 
-/**
- * Whether a job was written by Trimble Access before 2025.10 (database
- * version 25.10). Those have one byte fewer after each feature code.
- */
-function isOlderLayout(file: JobFile): boolean {
-  return Number(file.version.split('.')[0]) < 25;
+/** Where a point's record differs from one version of Trimble Access to another. */
+interface PointLayout {
+  /** Bytes between a feature code and its attribute count. */
+  afterCode: number;
+  /** The features Business Center gave a point it sent to the field come after its descriptions. */
+  extended: boolean;
+}
+const LATEST_LAYOUT: PointLayout = { afterCode: 3, extended: true };
+
+/** The layout of a job's points, by the database version of the Trimble Access that wrote it: 25.10 is 2025.10. */
+function pointLayout(file: JobFile): PointLayout {
+  const major = Number(file.version.split('.')[0]);
+  if (major >= 25) return LATEST_LAYOUT;
+  if (major === 24) return { afterCode: 2, extended: true };
+  // Seen in 2022.10. 2021 is what Business Center writes a job as.
+  return { afterCode: 0, extended: major >= 22 };
 }
 
 /**
  * The feature codes and their attributes, as in a point or a type 1004
- * record. `older`: the job is from before Trimble Access 2025.10.
+ * record.
  */
-function readFeatures(c: Cursor, older = false): JobFeature[] {
+function readFeatures(c: Cursor, layout: PointLayout): JobFeature[] {
   const n = c.u32();
   const out: JobFeature[] = [];
   for (let i = 0; i < n; i++) {
@@ -307,40 +343,63 @@ function readFeatures(c: Cursor, older = false): JobFeature[] {
     // byte), then the code itself. JobXML joins them: "1" + "EL" is "EL1".
     const stringNumber = c.str();
     const name = c.str() + stringNumber;
-    // `03 00 00` before the attribute count, or `03 00` in an older job.
-    c.o += older ? 2 : 3;
+    // `03 00 00` before the attribute count, `03 00` or nothing in an older job.
+    c.o += layout.afterCode;
     const count = c.u32();
-    const attributes: JobAttribute[] = [];
-    for (let k = 0; k < count; k++) {
-      const t = c.u16();
-      const attrName = c.str();
-      const type = ATTRIBUTE_TYPES[t] ?? `Unknown${t}`;
-      if (t === 0) {
-        const v = c.f64();
-        attributes.push({ name: attrName, type, value: v === undefined ? '' : num(v) });
-      } else if (t === 2) {
-        const itemIndex = c.u16();
-        attributes.push({ name: attrName, type, value: c.str(), itemIndex });
-      } else {
-        attributes.push({ name: attrName, type, value: c.str() });
-      }
-    }
-    out.push({ name, attributes });
+    out.push({ name, attributes: readAttributes(c, count) });
   }
   return out;
 }
 
-export function decodePoint(payload: Uint8Array, older = false): JobPointRecord {
+function readAttributes(c: Cursor, count: number): JobAttribute[] {
+  const attributes: JobAttribute[] = [];
+  for (let k = 0; k < count; k++) {
+    const t = c.u16();
+    const attrName = c.str();
+    const type = ATTRIBUTE_TYPES[t] ?? `Unknown${t}`;
+    if (t === 0) {
+      const v = c.f64();
+      attributes.push({ name: attrName, type, value: v === undefined ? '' : num(v) });
+    } else if (t === 2) {
+      const itemIndex = c.u16();
+      attributes.push({ name: attrName, type, value: c.str(), itemIndex });
+    } else if (t === 7) {
+      const v = c.i32();
+      attributes.push({ name: attrName, type, value: v <= NULL_INTEGER ? '' : String(v) });
+    } else {
+      attributes.push({ name: attrName, type, value: c.str() });
+    }
+  }
+  return attributes;
+}
+
+/**
+ * The features a point brought from Business Center, which a check or a
+ * stakeout of it carries along: the string number and code, two bytes, the ID
+ * that links it to the office's feature, and its attributes.
+ */
+function readExtendedFeatures(c: Cursor): JobFeature[] {
+  const n = c.u32();
+  const out: JobFeature[] = [];
+  for (let i = 0; i < n; i++) {
+    const stringNumber = c.str();
+    const name = c.str() + stringNumber;
+    c.o += 2;
+    c.str();
+    out.push({ name, attributes: readAttributes(c, c.u32()) });
+  }
+  return out;
+}
+
+export function decodePoint(payload: Uint8Array, layout = LATEST_LAYOUT): JobPointRecord {
   const c = new Cursor(payload);
   // The record opens with the point's note text (empty for most points).
   const note = c.str();
-  const features = readFeatures(c, older);
+  const features = readFeatures(c, layout);
   const description1 = c.str();
-  // Seven bytes sit between the first description and the name. They are all
-  // zero in every sample so far; the first is taken to be an empty second
-  // description, since a string would fit there.
   const description2 = c.str();
-  c.o += 6;
+  c.o += 2;
+  const extended = layout.extended ? readExtendedFeatures(c) : [];
   const name = c.str();
   const source = c.chars(2);
   const method = c.u16();
@@ -352,6 +411,7 @@ export function decodePoint(payload: Uint8Array, older = false): JobPointRecord 
     name,
     note,
     features,
+    extended,
     description1,
     description2,
     source,
@@ -369,7 +429,7 @@ interface Vector {
   reference: number;
   antenna: number;
   /** Yaw, pitch and roll in radians, when the receiver's IMU measured tilt. */
-  attitude?: { yaw: number; pitch: number; roll: number; sdYaw?: number; sdPitch?: number; sdRoll?: number };
+  attitude?: { yaw: number; pitch: number; roll: number; sdYaw?: number; sdPitch?: number; sdRoll?: number; alignment?: string };
 }
 
 function decodeVector(payload: Uint8Array): Vector {
@@ -377,8 +437,65 @@ function decodeVector(payload: Uint8Array): Vector {
   const v: Vector = { dx: c.f64Raw(), dy: c.f64Raw(), dz: c.f64Raw(), reference: c.u32(), antenna: c.u32() };
   if (c.remaining >= 49 && c.u8() === 3) {
     v.attitude = { yaw: c.f64Raw(), pitch: c.f64Raw(), roll: c.f64Raw(), sdYaw: c.f64(), sdPitch: c.f64(), sdRoll: c.f64() };
+    // How well the IMU was aligned. Only 3 has been seen so far.
+    if (c.remaining >= 1) v.attitude.alignment = c.u8() === 3 ? 'Fine' : undefined;
   }
   return v;
+}
+
+/**
+ * A height as it was measured, what it was measured to (0 is the true height),
+ * and how far out and up from there the axis is. Measured to a notch on the
+ * side of an instrument's base, it is the slope up to the notch.
+ */
+function trueHeight(c: Cursor): number | undefined {
+  const measured = c.f64();
+  const method = c.u16();
+  const out = c.f64() ?? 0;
+  const up = c.f64() ?? 0;
+  if (measured === undefined || method === 0 || Math.abs(measured) <= out) return measured;
+  return Math.sqrt(measured ** 2 - out ** 2) + up;
+}
+
+interface Target {
+  height?: number;
+  /** Prism constant in meters. */
+  constant?: number;
+  /** How far the prism's center is behind the axis of the pole, in meters, for a prism Trimble knows the shape of. */
+  behind: number;
+}
+
+/** The target types whose shape is known, worked out from JobXML of the same shots. */
+const MULTITRACK = 1;
+
+function decodeTarget(payload: Uint8Array): Target {
+  // Name, target number, then the height. The prism constant is the double 27
+  // bytes from the end: what lies between it and the height isn't decoded,
+  // and is 31 bytes shorter before Trimble Access 2025.10.
+  const c = afterNote(payload);
+  c.str();
+  c.o += 3;
+  const height = trueHeight(c);
+  const type = c.at(payload.length - 31).u32();
+  const constant = c.f64();
+  // Two numbers follow. The second is 3 for a target whose center is 15 mm
+  // behind the pole, and 0 or 4 for the ones where it is 22 mm.
+  const shape = c.at(payload.length - 15).u32();
+  return { height, constant, behind: type !== MULTITRACK ? 0 : shape === 3 ? 0.015 : 0.022 };
+}
+
+/**
+ * A shot's vertical circle and distance as Trimble corrects them for the
+ * shape of a 360° prism: seen from above or below, its center isn't on the
+ * axis of the pole. About a millimeter in elevation on a steep shot. The
+ * distance's 9.2 mm is fitted, to within 0.03 mm over 3,631 shots.
+ */
+export function prismCorrected(va: number, sd: number, target: { constant?: number; behind: number }): { va: number; sd: number } {
+  if (!target.behind) return { va, sd };
+  const face2 = va > Math.PI;
+  const up = Math.PI / 2 - (face2 ? 2 * Math.PI - va : va);
+  const dv = (target.behind * Math.sin(up)) / (sd + (target.constant ?? 0));
+  return { va: face2 ? va - dv : va + dv, sd: sd - (target.behind + 0.0092) * (1 - Math.cos(up)) };
 }
 
 interface Equipment {
@@ -395,7 +512,7 @@ interface Equipment {
 }
 
 function decodeEquipment(payload: Uint8Array): Equipment {
-  const c = new Cursor(payload, 1);
+  const c = afterNote(payload);
   const receiverType = c.str();
   c.str();
   const receiverSerial = c.str();
@@ -424,7 +541,7 @@ function decodeEquipment(payload: Uint8Array): Equipment {
 const ANTENNA_MEASUREMENTS: Record<number, string> = { 0: 'Corrected', 3: 'Raw' };
 
 function decodeAntenna(payload: Uint8Array) {
-  const c = new Cursor(payload, 1);
+  const c = afterNote(payload);
   const measuredHeight = c.f64();
   const type = c.u8();
   c.u8();
@@ -507,9 +624,13 @@ class Journal {
   constructor(public file: JobFile) {
     file.records.forEach((r, i) => this.position.set(r, i));
     for (const r of file.records) {
+      // A note written over a point is a note about it.
+      const about = r.kind === KIND_REPLACE && r.type === RecordType.Note && this.byId.get(r.parent)?.type !== RecordType.Note;
       if (r.kind === KIND_NEW) this.byId.set(r.id, r);
-      else if (r.kind === KIND_REPLACE) this.byId.set(r.parent, r);
-      else if (r.kind === KIND_CHILD || r.kind === KIND_CHILD_REPLACE) {
+      else if (r.kind === KIND_REPLACE && !about) this.byId.set(r.parent, r);
+      // Such as the position a resection had after each of its shots.
+      else if (r.kind === KIND_REMOVED) this.byId.delete(r.parent);
+      else if (r.kind === KIND_CHILD || r.kind === KIND_CHILD_REPLACE || about) {
         const list = this.children.get(r.parent) ?? [];
         list.push(r);
         this.children.set(r.parent, list);
@@ -520,7 +641,8 @@ class Journal {
   *topLevel(): Generator<JobRecord> {
     for (const r of this.file.records) {
       if (r.kind !== KIND_NEW) continue;
-      const latest = this.byId.get(r.id) ?? r;
+      const latest = this.byId.get(r.id);
+      if (!latest) continue;
       if (latest === r) yield r;
       else {
         // A replacement keeps the record's place, ID and time, as in JobXML.
@@ -597,6 +719,8 @@ const VERTICAL_TYPES: Record<number, string> = {
   5: 'GeoidModelAndInclinedPlane',
 };
 const DISTANCES: Record<number, string> = { 0: 'GridDistance', 2: 'GroundDistance' };
+const AZIMUTH_TYPES: Record<number, string> = { 0x49: 'WGS84', 0xa4: 'Grid' };
+const DISTANCE_TYPES: Record<number, string> = { 4: 'Ground', 8: 'Grid' };
 const DIMENSIONS: Record<number, string> = { 1: '1D', 2: '2D', 3: '3D' };
 
 // Units are numbered in one list across every kind of unit. Only the ones
@@ -683,8 +807,11 @@ function writeSystemRecord(x: Xml, r: JobRecord, info: SystemInfo, geoidName?: s
       c.at(3);
       x.el('EarthRadius', c.f64());
       x.el('Flattening', c.f64());
-      c.u32();
-      x.el('LocalEllipsoidEPSG', code(c.i32()));
+      // Trimble Access 2022 and earlier stop here.
+      if (c.remaining >= 8) {
+        c.u32();
+        x.el('LocalEllipsoidEPSG', code(c.i32()));
+      }
       x.close('EllipsoidRecord');
       break;
     }
@@ -714,10 +841,13 @@ function writeSystemRecord(x: Xml, r: JobRecord, info: SystemInfo, geoidName?: s
     case RecordType.Datum: {
       x.open('DatumRecord', attrs);
       x.el('ReferenceGlobalFrameID', code(c.at(62).i32()));
-      x.el('ReferenceGlobalFrameEPSG', code(c.i32()));
-      x.el('ReferenceGlobalFrameEpoch', c.at(74).f64()?.toFixed(2));
-      x.el('ReferenceGlobalFrameName', c.at(82).str() || undefined);
-      x.el('DisplacementModelName', c.str() || undefined);
+      // Trimble Access 2021 and earlier stop here.
+      if (r.payload.length >= 82) {
+        x.el('ReferenceGlobalFrameEPSG', code(c.i32()));
+        x.el('ReferenceGlobalFrameEpoch', c.at(74).f64()?.toFixed(2));
+        x.el('ReferenceGlobalFrameName', c.at(82).str() || undefined);
+        x.el('DisplacementModelName', c.str() || undefined);
+      }
       x.close('DatumRecord');
       break;
     }
@@ -1011,11 +1141,12 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
         break;
       }
       case RecordType.Station: {
+        const c = afterNote(r.payload);
         x.open('StationRecord', attrs);
-        x.el('StationName', c.at(1).str());
-        x.el('TheodoliteHeight', c.f64());
-        // After 18 empty bytes: the instrument's record, then the atmosphere's.
-        const atmosphere = c.at(c.o + 22).u32();
+        x.el('StationName', c.str());
+        x.el('TheodoliteHeight', trueHeight(c));
+        // The instrument's record, then the atmosphere's.
+        const atmosphere = c.at(c.o + 4).u32();
         if (j.byId.get(atmosphere)?.type === RecordType.Atmosphere) x.el('AtmosphereID', hexId(atmosphere));
         x.el('ScaleFactor', c.at(c.o + 10).f64());
         x.close('StationRecord');
@@ -1047,15 +1178,10 @@ export function jobToJxl(bytes: Uint8Array, opts: JobOptions | string = {}): str
         break;
       }
       case RecordType.Target: {
-        // Name, target number, then the height. The prism constant is the
-        // double 27 bytes from the end: what lies between it and the height
-        // isn't decoded, and is 31 bytes shorter before Trimble Access 2025.10.
-        c.at(1).str();
-        c.o += 3;
-        const height = c.f64();
+        const target = decodeTarget(r.payload);
         x.open('TargetRecord', attrs);
-        x.el('TargetHeight', height);
-        x.el('PrismConstant', c.at(r.payload.length - 27).f64());
+        x.el('TargetHeight', target.height);
+        x.el('PrismConstant', target.constant);
         x.close('TargetRecord');
         break;
       }
@@ -1266,13 +1392,13 @@ function writeGrid(x: Xml, tag: string, g: PointState['grid']) {
 
 function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
   const { j, positions, references } = ctx;
-  const older = isOlderLayout(j.file);
-  const point = decodePoint(r.payload, older);
+  const layout = pointLayout(j.file);
+  const point = decodePoint(r.payload, layout);
   // A rename, and a later attribute edit, each carry the new value whole.
   const renamed = j.latestChild(r.id, RecordType.JobName);
   if (renamed) point.name = new Cursor(renamed.payload, 2).str();
   const edited = j.latestChild(r.id, RecordType.Features);
-  if (edited) point.features = readFeatures(new Cursor(edited.payload, 1), older);
+  if (edited) point.features = readFeatures(new Cursor(edited.payload, 1), layout);
   const del = j.latestChild(r.id, RecordType.Deleted);
   const deleted = !!del && del.payload[1] === 0;
   const state: PointState = { record: r, point, deleted, stored: false, fixes: true };
@@ -1291,9 +1417,10 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
   x.el('Source', point.sourceFile || undefined);
   // Like JobXML, only codes that carry feature attributes are listed as
   // features. Plain codes and control codes (BL, EL...) are only in the code.
-  const withAttributes = point.features.filter((f) => f.attributes.length);
-  if (withAttributes.length) {
-    x.open('Features');
+  for (const [tag, features] of [['Features', point.features], ['ExtendedFeatures', point.extended]] as const) {
+    const withAttributes = features.filter((f) => f.attributes.length);
+    if (!withAttributes.length) continue;
+    x.open(tag);
     for (const f of withAttributes) {
       x.open('Feature', { Name: f.name });
       for (const a of f.attributes) {
@@ -1307,13 +1434,20 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
       }
       x.close('Feature');
     }
-    x.close('Features');
+    x.close(tag);
   }
 
   const wgs = j.latestChild(r.id, RecordType.Wgs84Position);
   const grid = j.latestChild(r.id, RecordType.GridPosition);
   const vector = j.latestChild(r.id, RecordType.GnssVectorTilted) ?? j.latestChild(r.id, RecordType.GnssVector);
+  // A GNSS position with no base to measure from: autonomous, or a control point occupied over a VRS.
+  const ecef = vector ? undefined : j.latestChild(r.id, RecordType.EcefPosition);
   const polar = j.latestChild(r.id, RecordType.Polar);
+  // The surveyor can note that the point is above or below where the pole stood:
+  // the bottom of a culvert, say, from the top of its headwall.
+  const below = vector || ecef ? nextOfType(j, r, RecordType.GnssVerticalOffset) : undefined;
+  // An offset corrected later replaces the record.
+  const verticalOffset = below && afterNote((j.byId.get(below.id) ?? below).payload).f64();
   // A measured point's position is worked out here, not stored.
   let measured = false;
 
@@ -1343,20 +1477,7 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     x.el('ReferenceRecordID', hexId(v.reference));
     x.el('RTK_Base', baseName);
     x.el('AntennaID', hexId(v.antenna));
-    // An electronic bubble's tilt is noted with the shot but, unlike IMU
-    // tilt, isn't used to move the point.
-    const bubble = nextOfType(j, r, RecordType.BubbleTilt);
-    if (v.attitude || bubble) {
-      const b = bubble && new Cursor(bubble.payload, 2);
-      x.open('DeviceAxisOrientation');
-      x.el('Type', v.attitude ? 'InertialTiltComp' : 'VerticalTiltError');
-      x.open('Attitude');
-      x.el('Pitch', deg(v.attitude ? v.attitude.pitch : b!.f64Raw()));
-      x.el('Roll', deg(v.attitude ? v.attitude.roll : b!.f64Raw()));
-      if (v.attitude) x.el('Yaw', deg(v.attitude.yaw));
-      x.close('Attitude');
-      x.close('DeviceAxisOrientation');
-    }
+    writeTilt(x, v.attitude, nextOfType(j, r, RecordType.BubbleTilt));
     // The vector runs between the two antennas' phase centers.
     const mark = positions.get(baseName);
     const height = antennaHeight(j, v.antenna);
@@ -1364,7 +1485,25 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
       const baseHeight = (reference && antennaHeight(j, reference.antenna)) ?? 0;
       const base = offset(mark, enuToEcef(mark[0], mark[1], 0, 0, baseHeight));
       const apc = offset(base, [v.dx, v.dy, v.dz]);
-      state.wgs84 = groundUnderAntenna(apc, height, v.attitude);
+      state.wgs84 = offsetUp(groundUnderAntenna(apc, height, v.attitude), verticalOffset);
+      measured = true;
+    }
+  }
+  if (ecef) {
+    const c = new Cursor(ecef.payload, 1);
+    const p: Vec3 = [c.f64Raw(), c.f64Raw(), c.f64Raw()];
+    x.open('ECEF');
+    x.el('X', p[0]);
+    x.el('Y', p[1]);
+    x.el('Z', p[2]);
+    x.close('ECEF');
+    const antennaId = c.u32();
+    x.el('AntennaID', hexId(antennaId));
+    writeTilt(x, undefined, nextOfType(j, r, RecordType.BubbleTilt));
+    // Like a vector, it ends at the antenna's phase center.
+    const height = antennaHeight(j, antennaId);
+    if (height !== undefined) {
+      state.wgs84 = offsetUp(groundUnderAntenna(ecefToGeodetic(p), height), verticalOffset);
       measured = true;
     }
   }
@@ -1382,8 +1521,8 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     x.el('HorizontalDistance', hd);
     x.el('VerticalDistance', vd);
     x.close('Polar');
-    x.el('AzimuthType', azimuthType === 0x49 ? 'WGS84' : `Unknown${azimuthType}`);
-    x.el('DistanceType', distanceType === 4 ? 'Ground' : `Unknown${distanceType}`);
+    x.el('AzimuthType', AZIMUTH_TYPES[azimuthType] ?? `Unknown${azimuthType}`);
+    x.el('DistanceType', DISTANCE_TYPES[distanceType] ?? `Unknown${distanceType}`);
     const from = positions.get(source);
     if (from) {
       state.wgs84 = offset(from, enuToEcef(from[0], from[1], hd * Math.sin(azimuth), hd * Math.cos(azimuth), vd));
@@ -1396,13 +1535,26 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
   if (shot) {
     // Reduced to grid by the JobXML reader, from the setup records.
     const o = decodeObservation(shot.payload);
+    // An edit to a shot's target (a corrected height, say) stores a new
+    // target record and points the shot at it.
+    const retargeted = j.latestChild(r.id, RecordType.TargetChange);
+    const targetId = retargeted ? new Cursor(retargeted.payload, 1).u32() : o.target;
+    const target = j.byId.get(targetId);
+    const corrected =
+      target?.type === RecordType.Target && o.va !== undefined && o.sd !== undefined
+        ? prismCorrected(o.va, o.sd, decodeTarget(target.payload))
+        : { va: o.va, sd: o.sd };
     x.open(observation ? 'Circle' : 'MTA');
     x.el('HorizontalCircle', degOrUndefined(o.ha));
-    x.el('VerticalCircle', degOrUndefined(o.va));
-    x.el('EDMDistance', o.sd);
+    x.el('VerticalCircle', degOrUndefined(corrected.va));
+    x.el('EDMDistance', corrected.sd);
+    if (observation && corrected.va !== o.va) {
+      x.el('RawVerticalCircle', degOrUndefined(o.va));
+      x.el('RawEDMDistance', o.sd);
+    }
     if (observation) {
-      // The point's source tag gives the face.
-      x.el('Face', point.source === 'F1' ? 'Face1' : point.source === 'F2' ? 'Face2' : undefined);
+      const face = new Cursor(shot.payload, 25).u8();
+      x.el('Face', face === 1 || face === 2 ? `Face${face}` : undefined);
     } else {
       // How well the rounds agree, then how many readings of each kind went in.
       const c = new Cursor(shot.payload, 25);
@@ -1414,12 +1566,9 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
       x.el('NumberOfDistances', c.u32());
     }
     x.close(observation ? 'Circle' : 'MTA');
-    // An edit to a shot's target (a corrected height, say) stores a new
-    // target record and points the shot at it.
-    const retargeted = j.latestChild(r.id, RecordType.TargetChange);
     x.el('StationID', hexId(o.station));
     x.el('BackBearingID', hexId(o.backBearing));
-    x.el('TargetID', hexId(retargeted ? new Cursor(retargeted.payload, 1).u32() : o.target));
+    x.el('TargetID', hexId(targetId));
     state.station = o.station;
     state.fixes = o.sd !== undefined;
   }
@@ -1462,6 +1611,12 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     x.el('UnitVariance', c.f64());
     x.close('QualityControl2');
   }
+  if (verticalOffset) {
+    x.open('GNSSVerticalOffset');
+    x.el('VerticalOffset', verticalOffset);
+    x.close('GNSSVerticalOffset');
+  }
+  writeStakeout(x, j, r);
 
   // A point edited before it was stored carries its note itself; later
   // edits add note records, each repeating the earlier ones, newest first.
@@ -1482,6 +1637,79 @@ function writePoint(x: Xml, ctx: Context, r: JobRecord): PointState {
     }
   }
   return state;
+}
+
+/**
+ * Tilt of the pole: what the receiver's IMU measured, or its electronic
+ * bubble's. The bubble's is noted with the shot but, unlike IMU tilt, isn't
+ * used to move the point.
+ */
+function writeTilt(x: Xml, attitude: Vector['attitude'], bubble: JobRecord | undefined) {
+  if (!attitude && !bubble) return;
+  const b = bubble && new Cursor(bubble.payload, 2);
+  x.open('DeviceAxisOrientation');
+  x.el('Type', attitude ? 'InertialTiltComp' : 'VerticalTiltError');
+  x.open('Attitude');
+  x.el('Pitch', deg(attitude ? attitude.pitch : b!.f64Raw()));
+  x.el('Roll', deg(attitude ? attitude.roll : b!.f64Raw()));
+  if (attitude) x.el('Yaw', deg(attitude.yaw));
+  x.close('Attitude');
+  x.el('IMUAlignmentState', attitude?.alignment);
+  x.close('DeviceAxisOrientation');
+}
+
+/**
+ * What a point stakes out, and how far from it the stake is. These records
+ * are children of the record that ends the point.
+ */
+function writeStakeout(x: Xml, j: Journal, point: JobRecord) {
+  const end = nextOfType(j, point, RecordType.PointEnd);
+  const deltas = end && j.latestChild(end.id, RecordType.StakeoutDeltas);
+  if (!end || !deltas) return;
+  x.open('Stakeout');
+  const design = j.latestChild(end.id, RecordType.StakeoutPoint);
+  const road = design ? undefined : j.latestChild(end.id, RecordType.StakeoutRoad);
+  if (design) {
+    const c = new Cursor(design.payload, 1);
+    // The list the point was picked from: "Default", or nothing.
+    c.str();
+    x.open('PointDesign');
+    x.el('Name', c.str());
+    c.o += 2;
+    x.el('Code', c.str());
+    x.el('DesignElevation', c.f64());
+    x.close('PointDesign');
+  }
+  if (road) {
+    const c = new Cursor(road.payload, 1);
+    c.str();
+    // How it was picked, and a number that isn't known.
+    c.o += 4;
+    x.open('RoadDesign');
+    x.el('Name', c.str());
+    x.el('Station', c.f64());
+    // The station again, then eight bytes: a -1 and the station's class.
+    c.o += 16;
+    x.el('Offset', c.f64());
+    x.el('Elevation', c.f64());
+    x.close('RoadDesign');
+  }
+  const c = new Cursor(deltas.payload, 1);
+  x.open('GridDeltas');
+  x.el('DeltaNorth', c.f64());
+  x.el('DeltaEast', c.f64());
+  x.el('DeltaElevation', c.f64());
+  x.close('GridDeltas');
+  const linear = j.latestChild(end.id, RecordType.StakeoutLinear);
+  if (linear) {
+    const l = new Cursor(linear.payload, 1);
+    x.open('LinearDeltas');
+    x.el('DeltaStation', l.f64());
+    x.el('DeltaOffset', l.f64());
+    x.el('DeltaElevation', l.f64());
+    x.close('LinearDeltas');
+  }
+  x.close('Stakeout');
 }
 
 /** How each observation of an averaged point differs from the average. */
@@ -1565,6 +1793,11 @@ export function combinedScaleFactor(toGrid: proj4.Converter, lat: number, lon: n
   const n = A / Math.sqrt(1 - E2 * sin2);
   const r = Math.sqrt(m * n);
   return (k * r) / (r + h);
+}
+
+/** A position moved straight up by an offset in meters, or down when it is negative. */
+function offsetUp(p: Vec3, up = 0): Vec3 {
+  return [p[0], p[1], p[2] + up];
 }
 
 /** Ground mark to antenna phase center: measured height plus the antenna's offset. */

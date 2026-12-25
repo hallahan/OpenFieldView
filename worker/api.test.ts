@@ -228,7 +228,6 @@ describe('field books', () => {
     const id = plan.data.files[0].fileId;
     expect((await owner.send(`/books/${book}/files/${id}`, bytesOf('what it sent instead, same size!'))).status).toBe(400);
     expect((await owner.send(`/books/${book}/files/${id}`, bytesOf('short'))).status).toBe(400);
-    expect((await client().send(`/books/${book}/files/${id}`, real)).status).toBe(404);
     // Not in the book until the right bytes arrive.
     expect((await owner.get(`/books/${book}`)).data.files.some((f: { id: number }) => f.id === id)).toBe(false);
     expect((await owner.send(`/books/${book}/files/${id}`, real)).status).toBe(200);
@@ -242,7 +241,61 @@ describe('field books', () => {
     expect((await owner.post(`/books/${book}/uploads`, { day: '2999-01-01', files: [f] })).status).toBe(400);
     expect((await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [] })).status).toBe(400);
     expect((await owner.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [{ ...f, sha256: 'nope' }] })).status).toBe(400);
-    expect((await client().post(`/books/${book}/uploads`, { day: '2026-12-19', files: [f] })).status).toBe(404);
+  });
+
+  it('takes files from anyone who can open the book, and leaves the rest to its owner', async () => {
+    const own = (await owner.post('/books', { name: 'For the crew' })).data.book.id as string;
+    const crew = client();
+    const bytes = bytesOf('what the collector measured');
+    const plan = { day: '2026-12-19', files: [describeFile('Day 1.jxl', bytes)] };
+    const add = async (c: ReturnType<typeof client>) => {
+      const res = await c.post(`/books/${own}/uploads`, plan);
+      return { status: res.status, id: res.data.files?.[0].fileId as number };
+    };
+    // With the link alone, signed in to nothing.
+    expect((await crew.get(`/books/${own}`)).data).toMatchObject({ canAdd: true, usage: null, book: { owner: false } });
+    const first = await add(crew);
+    expect(first.status).toBe(200);
+    expect((await crew.send(`/books/${own}/files/${first.id}`, bytes)).status).toBe(200);
+    expect((await owner.get(`/books/${own}`)).data.files.map((f: { name: string }) => f.name)).toEqual(['Day 1.jxl']);
+    // What is in the book is the owner's to delete or change; an upload called off is the crew's own.
+    expect((await crew.del(`/books/${own}/files/${first.id}`)).status).toBe(404);
+    expect((await crew.patch(`/books/${own}/files/${first.id}`, { versionOf: 'none' })).status).toBe(404);
+    const second = await crew.post(`/books/${own}/uploads`, { day: '2026-12-19', files: [describeFile('Day 1.jxl', bytesOf('a second try'))] });
+    expect(second.data.files[0].action).toBe('version');
+    expect((await crew.del(`/books/${own}/files/${second.data.files[0].fileId}?versions=all`)).status).toBe(404);
+    expect((await crew.del(`/books/${own}/files/${second.data.files[0].fileId}`)).status).toBe(200);
+    // A password keeps out whoever doesn't have it.
+    await owner.del(`/books/${own}/files/${first.id}`);
+    await owner.patch(`/books/${own}`, { viewPassword: 'crew' });
+    const planned = await add(owner);
+    expect((await add(crew)).status).toBe(401);
+    expect((await crew.send(`/books/${own}/files/${planned.id}`, bytes)).status).toBe(404);
+    expect((await crew.del(`/books/${own}/files/${planned.id}`)).status).toBe(404);
+    expect((await crew.post(`/books/${own}/unlock`, { password: 'crew' })).status).toBe(200);
+    expect((await crew.send(`/books/${own}/files/${planned.id}`, bytes)).status).toBe(200);
+    expect((await owner.del(`/books/${own}`)).status).toBe(200);
+  });
+
+  it('takes files from its owner alone when the owner says so', async () => {
+    const own = (await owner.post('/books', { name: 'To look at' })).data.book;
+    expect(own.crewUploads).toBe(true);
+    const crew = client();
+    const [one, two] = [bytesOf('planned while it was on'), bytesOf('after it was turned off')];
+    const plan = (bytes: Uint8Array) => ({ day: '2026-12-19', files: [describeFile('Day 1.jxl', bytes)] });
+    const id = (await crew.post(`/books/${own.id}/uploads`, plan(one))).data.files[0].fileId;
+    expect((await crew.patch(`/books/${own.id}`, { crewUploads: false })).status).toBe(404);
+    expect((await owner.patch(`/books/${own.id}`, { crewUploads: 'no' })).status).toBe(400);
+    expect((await owner.patch(`/books/${own.id}`, { crewUploads: false })).data.book.crewUploads).toBe(false);
+    // Still open to look at.
+    expect((await crew.get(`/books/${own.id}`)).data).toMatchObject({ canAdd: false, book: { crewUploads: false } });
+    expect((await crew.post(`/books/${own.id}/uploads`, plan(two))).status).toBe(403);
+    expect((await crew.send(`/books/${own.id}/files/${id}`, one)).status).toBe(404);
+    expect((await owner.get(`/books/${own.id}`)).data.canAdd).toBe(true);
+    expect((await owner.post(`/books/${own.id}/uploads`, plan(two))).status).toBe(200);
+    await owner.patch(`/books/${own.id}`, { crewUploads: true });
+    expect((await crew.get(`/books/${own.id}`)).data.canAdd).toBe(true);
+    expect((await owner.del(`/books/${own.id}`)).status).toBe(200);
   });
 
   it('keeps a book with a password to those who know it', async () => {

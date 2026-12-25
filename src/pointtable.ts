@@ -30,8 +30,19 @@ export interface PointTable {
   system?: string;
   /** Something whoever reads the points should know, such as elevations that are missing and why. */
   note?: string;
+  /** The version of the app's readers that made it: see READER. Not said in tables made before they were numbered. */
+  reader?: number;
   rows: PointRow[];
 }
+
+/**
+ * Raise this when a survey file's points come out differently than before, such
+ * as after a fix to a height: the owner's page then makes the older tables
+ * again, so an assistant isn't told what the map no longer shows.
+ */
+export const READER = 2;
+/** The same for GNSS logs, whose positions get better on their own. */
+export const LOG_READER = 4;
 
 /** What went wrong, in words an assistant can act on. */
 export class ToolError extends Error {}
@@ -49,7 +60,7 @@ const numberCell = (v: number | undefined) => (v === undefined || !Number.isFini
  * column names, then a line a point. Deleted points are left out.
  */
 export function encodePoints(table: PointTable): string {
-  const head = [MAGIC, `unit=${cell(table.unit)}`, ...(table.system ? [`system=${cell(table.system)}`] : []), ...(table.note ? [`note=${cell(table.note)}`] : [])].join('\t');
+  const head = [MAGIC, `unit=${cell(table.unit)}`, ...(table.system ? [`system=${cell(table.system)}`] : []), ...(table.note ? [`note=${cell(table.note)}`] : []), ...(table.reader ? [`reader=${table.reader}`] : [])].join('\t');
   const lines = [head, COLUMNS.join('\t')];
   for (const r of table.rows) {
     if (r.deleted) continue;
@@ -112,7 +123,7 @@ export function decodePoints(text: string): PointTable {
     }
     pos = next + 1;
   }
-  return { unit: meta.get('unit') || 'm', ...(meta.get('system') ? { system: meta.get('system') } : {}), ...(meta.get('note') ? { note: meta.get('note') } : {}), rows };
+  return { unit: meta.get('unit') || 'm', ...(meta.get('system') ? { system: meta.get('system') } : {}), ...(meta.get('note') ? { note: meta.get('note') } : {}), ...(Number(meta.get('reader')) ? { reader: Number(meta.get('reader')) } : {}), rows };
 }
 
 // ------------------------------------------------------------------ finding

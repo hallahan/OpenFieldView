@@ -1,15 +1,16 @@
-// Opening KML and KMZ files: finding the KML in a KMZ, its bundled files,
+// Opening KML, KMZ and GeoJSON files: finding the KML in a KMZ, its bundled files,
 // and which datum its positions are in. Kept apart from the map code so it
 // can be tested without a browser.
 
+import { isGeoJson, parseGeoJson } from './geojson';
 import { isKml, parseKml, type KmlDocument } from './kml';
 import { isZip, readZip } from './zip';
 
 export type OverlayDatum = 'wgs84' | 'nad83';
 
-/** Whether a file is KML or KMZ, by its name or its first bytes. */
+/** Whether a file is KML, KMZ or GeoJSON, by its name or its first bytes. */
 export function isOverlayFile(name: string, bytes: Uint8Array): boolean {
-  if (/\.(kml|kmz)$/i.test(name)) return true;
+  if (/\.(kml|kmz|geojson)$/i.test(name)) return true;
   if (isZip(bytes)) {
     try {
       return readZip(bytes).some((e) => /\.kml$/i.test(e.name));
@@ -17,7 +18,8 @@ export function isOverlayFile(name: string, bytes: Uint8Array): boolean {
       return false;
     }
   }
-  return isKml(new TextDecoder().decode(bytes.subarray(0, 4096)));
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096));
+  return isKml(head) || (/\.json$/i.test(name) && isGeoJson(head));
 }
 
 /** Guess the datum of a KML whose positions aren't really WGS84. */
@@ -28,7 +30,7 @@ export function guessDatum(fileName: string, doc: KmlDocument): { datum: Overlay
   return { datum: 'wgs84', note: '' };
 }
 
-/** Read a KML or KMZ into an overlay's document and bundled files. */
+/** Read a KML, KMZ or GeoJSON into an overlay's document and bundled files. */
 export async function readOverlayFile(name: string, bytes: Uint8Array): Promise<{ doc: KmlDocument; assets: Map<string, Blob>; base: string }> {
   const assets = new Map<string, Blob>();
   let text: string;
@@ -48,6 +50,7 @@ export async function readOverlayFile(name: string, bytes: Uint8Array): Promise<
     }
   } else {
     text = decodeXml(bytes);
+    if (isGeoJson(text)) return { doc: parseGeoJson(text), assets, base };
   }
   return { doc: parseKml(text), assets, base };
 }

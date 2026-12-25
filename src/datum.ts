@@ -113,6 +113,17 @@ export function nad83ToWgs84(lat: number, lon: number, h: number, epoch: number,
   return toGeodetic(...xyz);
 }
 
+/** The way back: a WGS84 position of `epoch` in NAD83(2011). */
+export function wgs84ToNad83(lat: number, lon: number, h: number, epoch: number) {
+  // The shift is the same to a hair a couple of meters away, so taking it off twice is exact.
+  let g = { lat, lon, height: h };
+  for (let i = 0; i < 2; i++) {
+    const w = nad83ToWgs84(g.lat, g.lon, g.height, epoch);
+    g = { lat: g.lat + lat - w.lat, lon: g.lon + lon - w.lon, height: g.height + h - w.height };
+  }
+  return g;
+}
+
 /** Apply `p` from its target frame back to its source frame at `epoch`. */
 function reverse([x, y, z]: [number, number, number], p: Helmert, epoch: number): [number, number, number] {
   const dy = epoch - p.epoch;
@@ -129,14 +140,15 @@ function reverse([x, y, z]: [number, number, number], p: Helmert, epoch: number)
   ];
 }
 
-function toEcef(lat: number, lon: number, h: number): [number, number, number] {
+/** Latitude, longitude (degrees) and ellipsoid height to earth-centered meters. */
+export function toEcef(lat: number, lon: number, h: number): [number, number, number] {
   const sin = Math.sin(lat * RAD);
   const cos = Math.cos(lat * RAD);
   const n = A / Math.sqrt(1 - E2 * sin * sin);
   return [(n + h) * cos * Math.cos(lon * RAD), (n + h) * cos * Math.sin(lon * RAD), (n * (1 - E2) + h) * sin];
 }
 
-function toGeodetic(x: number, y: number, z: number) {
+export function toGeodetic(x: number, y: number, z: number) {
   const lon = Math.atan2(y, x);
   const p = Math.hypot(x, y);
   let lat = Math.atan2(z, p * (1 - E2));

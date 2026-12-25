@@ -57,7 +57,7 @@ export function humanize(s: string): string {
 
 export function observationProperties(record: Element | undefined, records: RecordIndex): PropGroup[] {
   if (!record) return [];
-  const groups: PropGroup[] = [gnssQuality(record), antenna(record, records), tilt(record), totalStation(record, records), computed(record), notes(record)];
+  const groups: PropGroup[] = [gnssQuality(record), antenna(record, records), tilt(record), totalStation(record, records), computed(record), stakeout(record), notes(record)];
   return groups.filter((g) => g.props.length);
 }
 
@@ -138,6 +138,10 @@ function antenna(r: Element, records: RecordIndex): PropGroup {
     const measuredTo = equipment ? text_(equipment, 'AntennaMeasurementMethod') : '';
     if (measuredTo || method) props.push({ label: 'Measured to', value: [measuredTo, method && humanize(method)].filter(Boolean).join(', ') });
   }
+  // The point itself is this far above or below where the pole stood.
+  const above = child(r, 'GNSSVerticalOffset');
+  const offset = above && num(above, 'VerticalOffset');
+  if (offset) length(props, 'Vertical offset', offset);
   return { title: 'Antenna', props };
 }
 
@@ -187,7 +191,7 @@ function totalStation(r: Element, records: RecordIndex): PropGroup {
       length(props, 'Vertical distance', sd * Math.cos((va * Math.PI) / 180));
     }
     const face = text_(circle, 'Face');
-    if (face) props.push({ label: 'Face', value: face.replace('Face', 'Face ') });
+    if (face && face !== 'FaceNull') props.push({ label: 'Face', value: face.replace('Face', 'Face ') });
   }
   // The mean of a point's rounds. Its horizontal angle is turned from the
   // backsight, not read off the circle.
@@ -231,6 +235,40 @@ function computed(r: Element): PropGroup {
     length(props, 'Vertical distance', num(polar, 'VerticalDistance'));
   }
   return { title: 'Computed from', props };
+}
+
+/** What a stake was set for, and how far from the design it is. */
+function stakeout(r: Element): PropGroup {
+  const props: Prop[] = [];
+  const el = child(r, 'Stakeout');
+  const design = el && (child(el, 'PointDesign') ?? child(el, 'RoadDesign'));
+  if (design) {
+    const road = design.tagName === 'RoadDesign';
+    const name = text_(design, 'Name');
+    if (name) props.push({ label: road ? 'Road' : 'Design point', value: name });
+    if (road) {
+      length(props, 'Design station', num(design, 'Station'));
+      length(props, 'Design offset', num(design, 'Offset'));
+    }
+    length(props, 'Design elevation', num(design, 'DesignElevation') ?? num(design, 'Elevation'));
+  }
+  const linear = el && child(el, 'LinearDeltas');
+  const grid = el && child(el, 'GridDeltas');
+  if (linear && num(linear, 'DeltaStation') !== undefined) {
+    length(props, 'Station to design', num(linear, 'DeltaStation'));
+    length(props, 'Offset to design', num(linear, 'DeltaOffset'));
+    cutFill(props, num(linear, 'DeltaElevation'));
+  } else if (grid) {
+    length(props, 'North to design', num(grid, 'DeltaNorth'));
+    length(props, 'East to design', num(grid, 'DeltaEast'));
+    cutFill(props, num(grid, 'DeltaElevation'));
+  }
+  return { title: 'Stakeout', props };
+}
+
+/** Trimble's vertical delta is the design less the ground: up to it is fill. */
+function cutFill(props: Prop[], up: number | undefined) {
+  if (up !== undefined) length(props, up < 0 ? 'Cut' : 'Fill', Math.abs(up));
 }
 
 function notes(r: Element): PropGroup {

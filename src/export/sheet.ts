@@ -5,6 +5,7 @@
 import { arcPoints, textCorners, type FeatureLibrary, type LineStyle, type Stroke } from '../fxl';
 import { isFeet, layoutSheet, roundDown, trim, unitName, unitShort, type PlotScale, type SheetLayout, type SheetOptions, type XY } from './layout';
 import { CAPS, colorOf, draftMarks, isShape, shapeParts, type LineLook, type Mark, type MarkPart, type PointLook } from './drafting';
+import { markGroups, placeMarks } from './linemarks';
 import { Pdf, textWidth, type Font, type Page, type Rgb, type TextOptions } from './pdf';
 import type { Plan, PlanLine, PlanPoint } from './plantypes';
 import { drawTitleBlock } from './titleblock';
@@ -204,6 +205,8 @@ export function drawSheetOn(pdf: Page, plan: Plan, options: SheetOptions, layout
   const want = options.labels ?? { name: true };
   const labels = { shown: 0, wanted: 0 };
   const decimals = isFeet(plan.unit) ? 2 : 3;
+  // Two copies of a job, from two controllers, hold the same points: a label is said once.
+  const said = new Map<string, XY[]>();
   pdf.layer('Point labels', () => {
     for (const { p, at, reach } of placed) {
       const look = (p as { look?: PointLook }).look;
@@ -213,6 +216,11 @@ export function drawSheetOn(pdf: Page, plan: Plan, options: SheetOptions, layout
       if (these.elevation && p.z !== undefined) lines.push({ text: p.z.toFixed(decimals), font: 'Helvetica' });
       if (these.code && p.code) lines.push({ text: p.code, font: 'Helvetica-Oblique' });
       if (!lines.length) continue;
+      const key = lines.map((l) => l.text).join('\n');
+      const same = said.get(key);
+      if (same?.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < SAME_SPOT)) continue;
+      if (same) same.push(at);
+      else said.set(key, [at]);
       labels.wanted++;
       const cap = look?.textMm ?? options.labelCap;
       if (labelPoint(pdf, at, reach, lines, taken, linework, area, cap ? cap / CAPS : LABEL)) labels.shown++;
@@ -272,6 +280,8 @@ function drawPart(pdf: Page, part: MarkPart, ink: Rgb) {
 
 /** Text height of point labels and grid values, in millimeters (the size of the type, not of its capitals). */
 const LABEL = 2.1;
+/** Points this near each other on the sheet, in millimeters, are drawn on one spot. */
+const SAME_SPOT = 0.5;
 const GRID_LABEL = 1.9;
 /** Text height of the line that says whose the imagery is. */
 const CREDIT = 1.6;
@@ -387,56 +397,48 @@ function drawLine(pdf: Page, line: PlanLine, pts: XY[], color: boolean, library:
   if (style?.decorations.length) decorate(pdf, style, k, pts, stroke, library);
 }
 
-/** How far along the line a stroke of a line style reaches, in the style's own units. */
-function reach(s: Stroke): [number, number] {
-  const xs =
-    s.kind === 'line' ? s.points.map(([x]) => x)
-    : s.kind === 'arc' ? [s.x - s.radius, s.x + s.radius]
-    : s.kind === 'text' ? textCorners(s).map(([x]) => x)
-    : [s.x - s.scale / 2, s.x + s.scale / 2];
-  return [Math.min(...xs), Math.max(...xs)];
-}
+/** Whether a stroke of a line style runs beside the line: the second line of a wall or an abutment. */
+const runsBeside = (s: Stroke): s is Extract<Stroke, { kind: 'line' }> =>
+  s.kind === 'line' && s.points.length === 2 && Math.abs(s.points[0][0] - s.points[1][0]) > 1e-6 && Math.abs(s.points[0][1] - s.points[1][1]) < 1e-6;
 
 /**
- * Repeat a line style's ticks, crosses and text along a line.
+ * Repeat a line style's ticks, crosses and text along a line, where
+ * `placeMarks` puts them: none sticks out past a corner or the line's end.
  *
- * A stroke that runs beside the line (the second line of a wall) follows
- * it around its bends and stops where the line stops. Any other mark is
- * drawn whole or not at all: a letter that would hang past the end of the
- * line is left out, as is a mark whose middle is past it.
+ * A stroke that runs beside the line (the second line of a wall) is not a
+ * mark to put down here and there: it follows the line around its bends and
+ * stops where the line stops.
  */
 function decorate(pdf: Page, style: LineStyle, k: number, pts: XY[], color: Rgb, library: FeatureLibrary | undefined) {
   const period = style.period * k;
   if (period < 0.5) return;
-  const segments: { a: XY; b: XY; angle: number; from: number; length: number }[] = [];
+  const width = LINE / k;
+  const beside = style.decorations.filter(runsBeside);
+  const marks: LineStyle = beside.length ? { ...style, decorations: style.decorations.filter((s) => !runsBeside(s)) } : style;
+  const groups = markGroups(marks);
+  for (const m of placeMarks(pts, marks, k)) {
+    pdf.placed(m.x, m.y, m.angle, k, () => {
+      for (const s of m.group === undefined ? marks.decorations : groups[m.group].strokes) drawStroke(pdf, s, color, width, library);
+    });
+  }
+  if (!beside.length) return;
+  const segments: { a: XY; angle: number; from: number; length: number }[] = [];
   let total = 0;
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (!length) continue;
-    segments.push({ a, b, angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, from: total, length });
+    segments.push({ a, angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, from: total, length });
     total += length;
   }
+  // As for the marks: a line far too long for its style to be seen gets none of it.
   if (!segments.length || total / period > 3000) return;
-  const width = LINE / k;
-  const strokes = style.decorations.map((s) => {
-    const [x0, x1] = reach(s);
-    const beside = s.kind === 'line' && s.points.length === 2 && x1 - x0 > 1e-6 && Math.abs(s.points[0][1] - s.points[1][1]) < 1e-6;
-    return { s, x0, x1, beside };
-  });
   const slack = 1e-6 * total;
-  let at = 0;
   for (let next = 0; next <= total; next += period) {
-    while (at < segments.length - 1 && next > segments[at].from + segments[at].length) at++;
-    const here = segments[at];
-    const whole: Stroke[] = [];
-    for (const { s, x0, x1, beside } of strokes) {
-      const [from, to] = [next + x0 * k, next + x1 * k];
-      if (!beside) {
-        if (s.kind === 'text' ? to <= total + slack : (from + to) / 2 <= total + slack) whole.push(s);
-        continue;
-      }
-      const y = (s as Extract<Stroke, { kind: 'line' }>).points[0][1];
+    for (const s of beside) {
+      const xs = s.points.map(([x]) => x);
+      const [from, to] = [next + Math.min(...xs) * k, next + Math.max(...xs) * k];
+      const y = s.points[0][1];
       for (const seg of segments) {
         const [a, b] = [Math.max(from, seg.from, 0), Math.min(to, seg.from + seg.length)];
         if (b - a <= slack) continue;
@@ -444,11 +446,6 @@ function decorate(pdf: Page, style: LineStyle, k: number, pts: XY[], color: Rgb,
         pdf.placed(seg.a[0], seg.a[1], seg.angle, k, () => drawStroke(pdf, piece, color, width, library));
       }
     }
-    if (!whole.length) continue;
-    const t = (next - here.from) / here.length;
-    pdf.placed(here.a[0] + (here.b[0] - here.a[0]) * t, here.a[1] + (here.b[1] - here.a[1]) * t, here.angle, k, () => {
-      for (const s of whole) drawStroke(pdf, s, color, width, library);
-    });
   }
 }
 

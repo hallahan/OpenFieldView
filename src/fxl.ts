@@ -87,7 +87,7 @@ export function parseFxl(source: string, fileName = ''): FeatureLibrary {
   }
   for (const el of section(root, 'SymbolDefinitions', 'SymbolDefinition')) {
     const name = el.getAttribute('Name') ?? '';
-    library.symbols.set(name, { name, strokes: kids(el, 'Component').flatMap(strokes) });
+    library.symbols.set(name, { name, strokes: kids(el, 'Component').flatMap((c) => strokes(c)) });
   }
 
   const layers = new Map<string, { color?: string; lineStyle?: string }>();
@@ -303,8 +303,13 @@ function orientation(el: Element): number {
   return Number(kids(el, 'Orientation')[0]?.getAttribute('Angle')) || 0;
 }
 
-/** Lines, arcs, text and symbols directly inside an element. */
-function strokes(el: Element): Stroke[] {
+/**
+ * Lines, arcs, text and symbols directly inside an element. An arc's angles
+ * are written two ways: in a symbol, counterclockwise from the x axis; in a
+ * line style, clockwise from the y axis, as azimuths. Read the other way, the
+ * scallops of a vegetation line fall apart instead of meeting end to end.
+ */
+function strokes(el: Element, azimuths = false): Stroke[] {
   const out: Stroke[] = [];
   for (const c of Array.from(el.children)) {
     const loc = kids(c, 'Location').map(location);
@@ -316,7 +321,9 @@ function strokes(el: Element): Stroke[] {
         const radius = number(childText(c, 'Radius'));
         if (loc.length && radius) {
           const [x, y] = loc[0];
-          out.push({ kind: 'arc', x, y, radius, start: number(childText(c, 'StartAngle')) ?? 0, delta: number(childText(c, 'DeltaAngle')) ?? 360 });
+          const start = number(childText(c, 'StartAngle')) ?? 0;
+          const delta = number(childText(c, 'DeltaAngle')) ?? 360;
+          out.push({ kind: 'arc', x, y, radius, start: azimuths ? 90 - start : start, delta: azimuths ? -delta : delta });
         }
         break;
       }
@@ -346,7 +353,7 @@ function parseLineStyle(el: Element): LineStyle {
   const name = el.getAttribute('Name') ?? '';
   const patterns = kids(el, 'Pattern');
   const period = Math.max(0, ...patterns.map((p) => number(p.getAttribute('TotalLength')) ?? 0));
-  const all = patterns.flatMap(strokes);
+  const all = patterns.flatMap((p) => strokes(p, true));
   if (!period || period >= 1000) return { name, period: period || 1, base: 'solid', decorations: [] };
 
   // Straight runs on the line itself make the dash pattern; the rest decorates.

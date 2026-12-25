@@ -20,7 +20,7 @@ beforeAll(async () => {
     // The same settings as on Cloudflare, bucket and all: on a server the bucket is left alone.
     config: resolve(__dirname, 'wrangler.test.jsonc'),
     bindings: {
-      LOCAL_FILES: { type: 'fetcher', fetcher: fileService() as never },
+      LOCAL_FILES: { type: 'fetcher', fetcher: fileService({ addresses: () => ['192.168.1.28'] }) as never },
       FILES_FOLDER: { type: 'plain_text', value: first },
       ADMIN_EMAIL: { type: 'plain_text', value: 'boss@example.com' },
       ADMIN_PASSWORD: { type: 'secret_text', value: 'server-setup-1' },
@@ -101,6 +101,11 @@ describe('a server of your own', () => {
     const back = await admin.get(`/books/${book}/files/${jobId}`);
     expect(back.status).toBe(200);
     expect(new TextDecoder().decode(back.data)).toBe('<JOBFile day="1"/>');
+  });
+
+  it('tells someone signed in where other devices on the network open it', async () => {
+    expect((await admin.get('/network')).data).toEqual({ addresses: ['192.168.1.28'] });
+    expect((await client().get('/network')).status).toBe(401);
   });
 
   it('refuses bytes that changed on the way', async () => {

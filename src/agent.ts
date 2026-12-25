@@ -109,7 +109,7 @@ type Args = Record<string, unknown>;
 type Handler = (args: Args) => Json | Promise<Json>;
 
 const UNIT_NAMES: Record<string, string> = { sft: 'US survey feet', ift: 'international feet', m: 'meters' };
-const TEXT_FILE = /\.(csv|txt|jxl|xml|rw5|kml|json|geojson|dxf|fxl|prj)$/i;
+const TEXT_FILE = /\.(csv|txt|jxl|xml|rw5|asc|ds|rxl|dat|kml|json|geojson|dxf|fxl|prj)$/i;
 const READ_DEFAULT = 20000;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);

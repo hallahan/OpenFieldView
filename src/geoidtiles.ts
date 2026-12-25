@@ -13,6 +13,7 @@
 // (src/geoid.ts).
 
 import { covers, interpolate, type Geoid, type GridShape } from './geoid';
+import { gunzip, isGzip } from './gzip';
 
 export interface ServedModel extends GridShape {
   /** NOAA's or NRCan's own name for the grid: g2018u0. Also its folder under /geoid/. */
@@ -69,7 +70,7 @@ const MAGIC = 'OFVG';
 
 /** Read a tile file: gzip (unless whoever served it has unzipped it already), then the layout in scripts/geoids.mjs. */
 export async function decodeTile(bytes: Uint8Array): Promise<GeoidTile> {
-  const b = bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes;
+  const b = isGzip(bytes) ? await gunzip(bytes) : bytes;
   if (b.length < 20 || new TextDecoder().decode(b.subarray(0, 4)) !== MAGIC || b[4] !== 1) throw new Error('Not a geoid tile.');
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const rows = v.getUint16(6, true);
@@ -101,11 +102,6 @@ export async function decodeTile(bytes: Uint8Array): Promise<GeoidTile> {
     heights[k] = mask && !(mask[k >> 3] & (1 << (k & 7))) ? NaN : q[k] * step;
   }
   return { rows, cols, heights };
-}
-
-async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Response(bytes as BodyInit).body!.pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 const listed = new Map<GeoidFetch, Promise<ServedModel[]>>();

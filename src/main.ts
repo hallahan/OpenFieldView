@@ -6,6 +6,7 @@ import { calibrationHtml } from './calibrationview';
 import { PRESETS } from './crs';
 import proj4 from 'proj4';
 import { applyPlaneAdjustment, currentEpoch, nad83ToWgs84, NAD83_TO_ITRF2020, removePlaneAdjustment, type Helmert, type PlaneAdjustment } from './datum';
+import { pointsToFrame } from './frame';
 import { DEFAULT_CONTROLS, jobLibraryName, lookupFeature, parseFxl, type FeatureLibrary } from './fxl';
 import { deleteLibrary, getLibrary, listLibraries, saveLibrary } from './librarystore';
 import { builtInText, findLibrary, libraryChoices, listShared, sharedText } from './sharedlibraries';
@@ -18,8 +19,8 @@ import { initAiLayers } from './ailayers';
 import { initFieldBook } from './fieldbook';
 import { droppedFiles } from './folder';
 import { initOverlays, isOverlayFile } from './overlays';
-import { drawingToDocument, isDwg, readDrawing, type Drawing } from './c3d';
-import { initDrawingLayers, type Placing } from './drawinglayer';
+import { drawingToDocument, type Drawing } from './c3d';
+import { drawingExtent, initDrawingLayers, type Placing } from './drawinglayer';
 import { DEFAULT_COLOR as SKETCH_COLOR, isSketchFile, KIND_NAMES } from './sketch';
 import { describeFeature } from './sketchtool';
 import { initSketch } from './sketchlayer';
@@ -65,7 +66,13 @@ import {
 } from './placement';
 import { formatArea, formatProp, latLonDms, unitOf, unitWords, type Prop, type PropGroup, type Unit } from './properties';
 import { esc, formatBytes } from './util';
-import { isUnknownText, unknownFile } from './open';
+import { isGnss, isPointsFile, isUnknownText, onMap, surveyText, unknownFile } from './open';
+import { logJob, saysOf, why } from './gnssjxl';
+import { isGnssFile, LOG_FILE, type SolvedLog } from './gnsslogs';
+import { solveTogether } from './gnsspool';
+import { noaa } from './cors';
+import { bundleShapefiles, isDrawing, NAMED_DRAWING, readAnyDrawing } from './drawings';
+import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import { mergeCredits } from './credits';
 import { DEFAULT_UNITS, shownFor, shownUnit, storedUnits, storeUnits, unitChoice, type UnitChoice } from './unitpref';
 import { openReport } from './report';
@@ -359,7 +366,12 @@ observationLines.setVisible('shot', showShots);
 observationLines.setVisible('baseline', showBaselines);
 // The open job as a PDF plan, drawn in its own coordinates.
 const exportBox = initExport({
-  job: () => (doc ? { doc, linework: showLines ? linework : undefined, library, name: statusNote.name, system: planSystem, sketch: sketch.drawn() } : undefined),
+  job: () => {
+    if (!doc) return undefined;
+    // A plan of several files of a field book is a plan of the book.
+    const book = parts.length > 1 ? fieldBook.info()?.name : undefined;
+    return { doc, linework: showLines ? linework : undefined, library, name: book ?? statusNote.name, title: book, system: planSystem, sketch: sketch.drawn() };
+  },
   inView: (p) => p.coords.mapLat !== undefined && map.getBounds().contains([p.coords.mapLon!, p.coords.mapLat]),
   colorOf: () => codeColorFn(true),
   imageryShift: () => (imageryOffset ? mercatorShift(imageryOffset) : undefined),
@@ -387,7 +399,7 @@ const overlays = initOverlays({
 // The linework of AutoCAD and Civil 3D drawings, above the KML layers and under the job.
 const drawings = initDrawingLayers({
   map,
-  placing: () => drawingPlacing(),
+  placing: (drawing) => placingOf(drawing),
   basemap: () => tone(),
   removed: () => settleDrawingView(),
   above: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
@@ -490,10 +502,10 @@ exportBox.connectAi(aiLayers);
 const fieldBook = initFieldBook({
   map,
   ai: aiLayers,
-  open: async (file, keepView) => {
+  open: async (file, keepView, size) => {
     holdView = !!keepView;
     try {
-      await loadFile(file);
+      await loadFile(file, size);
     } finally {
       holdView = false;
     }
@@ -504,12 +516,13 @@ const fieldBook = initFieldBook({
   overlays,
   drawings: {
     addFile: async (file) => {
-      const drawing = readDrawing(new Uint8Array(await file.arrayBuffer()));
+      const drawing = await readAnyDrawing(new Uint8Array(await file.arrayBuffer()), file.name);
       const added = drawings.add(file.name, drawing);
       settleDrawingView();
-      return { points: drawing.points.length, drawn: !added.empty };
+      return { points: drawing.points.length, drawn: !added.empty, what: drawing.what };
     },
     removeFile: (name) => drawings.removeFile(name),
+    showAll: () => drawings.showAll(),
   },
   sketches: sketch,
   directions,
@@ -526,6 +539,7 @@ const fieldBook = initFieldBook({
   startAt,
   setSheet: (expanded) => setSheet(expanded),
   shownUnit: (own) => shownFor(units, own),
+  points: () => doc?.points ?? [],
   photoPoint: (name) => {
     const p = doc && photoIndex(doc).get(photoKey(name));
     return p && { name: p.name, show: (photo) => select(p.index, true, { photo }) };
@@ -756,16 +770,6 @@ function lineRefs(figs: LineFigure[]): LineRef[] {
   return refs;
 }
 
-/** Feature code without its string number: GR1 and GR2 are both GR. */
-const featureOf = (fig: LineFigure) => fig.def?.code ?? fig.code.replace(/\d+$/, '');
-
-/** Lines (or areas) of the same feature as `fig`, in every file shown: the ones a crew shot the same way. */
-function sameFeature(fig: LineFigure): LineFigure[] {
-  const area = isArea(fig);
-  const feature = featureOf(fig);
-  return (linework?.figures ?? []).filter((f) => !f.offset && isArea(f) === area && featureOf(f) === feature);
-}
-
 /** Which way a figure runs, in words: from its first point to its last, or round. */
 function runsHtml(fig: LineFigure): string {
   const first = fig.nodes[0];
@@ -781,17 +785,13 @@ function runsHtml(fig: LineFigure): string {
   return fig.shape === 'line' ? `${way}, from ${name(first)}` : way;
 }
 
-/** The Direction part of a line's or area's details: which way it runs, and the buttons that turn it round (HTML). */
+/** The Direction part of a line's or area's details: which way it runs, and the button that turns it round (HTML). */
 function directionHtml(fig: LineFigure): string {
   const base = fig.offset ? linework!.figures[fig.offset.of] : fig;
-  const same = sameFeature(base);
-  const noun = isArea(base) ? 'area' : 'line';
-  const word = featureOf(base) || base.code;
   const buttons = !directions.editable()
     ? `<p class="group-note">Lines can be turned round on the field book's latest day.</p>`
     : `<div class="dir-actions">
         <button type="button" data-dir="one" title="Draw it the other way. The job file is unchanged.">${REVERSE_ICON}<span>Reverse${fig.offset ? ` ${esc(base.code)}` : ''}</span></button>
-        ${same.length > 1 ? `<button type="button" data-dir="feature" class="link" title="Turn round every ${esc(word)} ${noun} shown, each the other way from how it runs now">Reverse all ${same.length} ${esc(word)} ${noun}s</button>` : ''}
       </div>`;
   return `<details class="group dir-group" open>
       <summary>Direction</summary>
@@ -822,13 +822,11 @@ function renderDirectionsKept() {
   document.querySelectorAll<HTMLElement>('.dir-kept').forEach((el) => (el.innerHTML = html));
 }
 
-/** Turn the lines given round, or put them back as measured, and say so. */
-function changeDirections(how: 'toggle' | 'putBack', figs: LineFigure[]) {
+/** Turn a line round (or back as measured), and say so. */
+function reverseLine(fig: LineFigure) {
   directionsProblem = '';
   directionsSaved = false;
-  const refs = lineRefs(figs);
-  if (how === 'toggle') directions.toggle(refs);
-  else directions.putBack(refs);
+  directions.toggle(lineRefs([fig]));
   renderDirectionsKept();
 }
 
@@ -840,15 +838,8 @@ document.addEventListener('click', (e) => {
   const base = picked && (picked.offset ? linework.figures[picked.offset.of] : picked);
   switch (b.dataset.dir) {
     case 'one':
-      if (base) changeDirections('toggle', [base]);
+      if (base) reverseLine(base);
       return;
-    case 'feature':
-      if (base) changeDirections('toggle', sameFeature(base));
-      return;
-    case 'listed':
-      return changeDirections('toggle', listedLines());
-    case 'put-back':
-      return changeDirections('putBack', listedLines().filter((f) => f.reversed));
     case 'save':
       void directions.save().then((problem) => {
         directionsProblem = problem ?? '';
@@ -1027,17 +1018,9 @@ document.querySelectorAll<HTMLButtonElement>('#color-by button').forEach((b) =>
   }),
 );
 
-/**
- * The points the map frames when a job opens: what was measured on it.
- * Keyed-in control can be kilometers away. With several files, each file's:
- * a points file is all keyed in, and all of it is framed.
- */
+/** The points the map frames when a job opens: what was measured on it (frame.ts). */
 function framedPoints(): JxlPoint[] {
-  return (doc ? parts : []).flatMap((part) => {
-    const located = partPoints(doc!, part).filter((p) => p.coords.mapLat !== undefined);
-    const measured = located.filter((p) => p.type !== 'Keyed in' && !p.deleted);
-    return measured.length ? measured : located;
-  });
+  return pointsToFrame((doc ? parts : []).map((part) => partPoints(doc!, part)));
 }
 
 /**
@@ -1128,19 +1111,105 @@ let tried: File | undefined;
 /** Opening a file leaves the map where it is, rather than framing what's shown. */
 let holdView = false;
 
-async function loadFile(file: File) {
+async function loadFile(file: File, size = file.size) {
   tried = file;
   if (isSketchFile(file.name)) return addSketch(file);
   if (isDirectionsFile(file.name)) return addDirections(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isGgf(bytes)) return addGeoid(bytes, file.name);
+  if (await isGnss(bytes)) return loadLogs([file]);
   if (isOverlayFile(file.name, bytes)) return overlays.addFile(file);
   if (isJob(bytes)) return loadJob(bytes, file.name, file.size);
   if (isVce(bytes)) return loadVce(bytes, file.name, file.size);
-  if (isDwg(bytes)) return loadDwg(bytes, file.name, file.size);
-  const text = new TextDecoder().decode(bytes);
-  if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
-  else load(text, file.name, file.size);
+  if (isDrawing(bytes) || NAMED_DRAWING.test(file.name)) return loadDwg(bytes, file.name, file.size);
+  let text: string;
+  try {
+    text = await surveyText(bytes, file.name);
+  } catch (e) {
+    setStatus(esc((e as Error).message), true);
+    return;
+  }
+  if (isLevelRun(text)) showLevelRun(readLevelRun(text), file.name);
+  else if (isLibraryFile(file.name, text)) addLibrary(text, file.name);
+  else load(text, file.name, size);
+}
+
+/**
+ * GNSS logs, and the orbits that go with them: worked out together, as one
+ * job with a point for each log. With `job`, another file dropped with them is
+ * open, and they join it; its points may have the coordinates of a station.
+ * What the logs give by themselves is on the map at once, and gives way to what
+ * is measured from the CORS stations when those have been fetched.
+ */
+async function loadLogs(files: File[], job = false) {
+  const turn = ++logsOpened;
+  const logs = files.filter((f) => LOG_FILE.test(f.name));
+  const name = logs.length === 1 ? logs[0].name : logs.length ? `${logs.length} GNSS logs` : files[0].name;
+  const size = files.reduce((n, f) => n + f.size, 0);
+  /** What is on the map of them so far. */
+  let shownText: string | undefined;
+  const say = (done: number, of: number) => {
+    if (shownText === undefined && turn === logsOpened) setStatus(`Working out where ${logs.length > 1 ? 'the receivers' : 'the receiver'} stood: ${Math.round((100 * done) / of)}%…`);
+  };
+  say(0, 1);
+  const beside = job ? loaded : undefined;
+  const others = beside && lead ? [{ name: beside.name, doc: lead }] : [];
+  const show = async (solved: SolvedLog[], more: boolean) => {
+    const text = await logJob(solved, { jobName: name, projection: fieldBook.projection() ?? rw5Projection(), geoid: findGeoid, others });
+    // Something else was opened since.
+    if (turn !== logsOpened || (others.length ? loaded?.text !== beside!.text : shownText !== undefined && loaded?.text !== shownText)) return;
+    const again = shownText !== undefined;
+    const same = text === shownText;
+    shownText = text;
+    if (others.length) {
+      if (!same) setCompanions([{ id: 'logs', name, size, doc: onMap(parseJxl(text, {}), { align: alignToImagery, epoch: mapEpoch }) }], true);
+      if (!again) refreshMap(true);
+    } else if (!again) load(text, name, size);
+    else if (!same) reloadInPlace(text, name, size);
+    if (!others.length) statusNote.projected = logs.length === 1 && lead ? saysOf(lead) : '';
+    statusNote.logs = more ? `Measuring ${logs.length > 1 ? 'them' : 'it'} from NOAA's CORS stations…` : '';
+    renderLoadStatus();
+    const lost = solved.flatMap((s) => (why(s) ? [`${s.name}: ${why(s)}`] : []));
+    if (lost.length) setStatus(lost.map(esc).join('<br>'), true);
+  };
+  let opening: Promise<void> | undefined;
+  try {
+    const read = files.map((f, i) => ({ id: String(i), name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) }));
+    // Where they give nothing by themselves, what comes of it in the end says why.
+    const solved = await solveTogether(read, say, noaa, (soFar) => (opening = show(soFar, true).catch(() => undefined)));
+    await opening;
+    await show(solved, false);
+  } catch (e) {
+    statusNote.logs = '';
+    setStatus(esc((e as Error).message), true);
+  }
+}
+
+/** Counts the drops of logs: a later one takes the place of one still being worked on. */
+let logsOpened = 0;
+
+/** Open the same points again at better positions: the map, the tab and the point picked stay as they are. */
+function reloadInPlace(text: string, name: string, size: number) {
+  const picked = selected !== undefined && showingDetail ? pointKey(selected) : undefined;
+  const tab = document.querySelector<HTMLButtonElement>('#tabs button.active')?.dataset.tab;
+  holdView = true;
+  try {
+    load(text, name, size, appliedProjection);
+  } finally {
+    holdView = false;
+  }
+  const at = picked && findKey(picked);
+  if (at !== undefined) select(at, false);
+  if (tab) showTab(tab);
+}
+
+/** A digital level's file has no positions to draw: what it leveled is said, beside the open job's elevations of the same points. */
+function showLevelRun(run: LevelRun, name: string) {
+  const { lines, checks } = levelSummary(run, doc?.points ?? [], shown());
+  setStatus(
+    `<strong>${esc(name)}</strong>: a level run. ${lines.map(esc).join(' ')}` +
+      (checks ? `<br><span class="muted">${esc(checks)}</span>` : doc ? '' : '<br><span class="muted">It has elevations and no positions, so it isn\'t on the map. Open the job first to compare them.</span>'),
+  );
 }
 
 /** A file of line directions dropped on the page: the lines it names are drawn the other way. */
@@ -1223,18 +1292,20 @@ async function loadJob(bytes: Uint8Array, name: string, size: number) {
 async function loadVce(bytes: Uint8Array, name: string, size: number) {
   try {
     setStatus('Reading the project…');
-    const jobName = name.replace(/\.vce$/i, '');
+    const jobName = name.replace(/\.(vce~?|vcl)$/i, '');
     load(vceToJxl(await readVce(bytes), { jobName }), name, size);
   } catch (e) {
     setStatus(esc((e as Error).message), true);
   }
 }
 
-// An AutoCAD or Civil 3D drawing: its linework becomes a map layer, and its
+// A drawing of any kind (src/drawings.ts): its linework becomes a map layer, and its
 // COGO points, when it has any, are opened as the job. The points are the
 // drawing's own, so there's no text to parse again: load() is handed the
 // drawing, and a made-up key in place of the file's text.
 let openDrawing: Drawing | undefined;
+/** A drawing that could have held survey points, which is worth saying when it has none. */
+const cad = (d: Drawing) => /^AC/.test(d.version);
 /** Set by loadDwg for the load() it is about to make. */
 let nextDrawing: Drawing | undefined;
 let drawingSerial = 0;
@@ -1246,7 +1317,7 @@ async function loadDwg(bytes: Uint8Array, name: string, size: number) {
     setStatus('Reading the drawing…');
     // Let the page say so before a big drawing keeps it busy.
     await new Promise((done) => setTimeout(done));
-    drawing = readDrawing(bytes);
+    drawing = await readAnyDrawing(bytes, name);
     added = drawings.add(name, drawing);
   } catch (e) {
     setStatus(esc((e as Error).message), true);
@@ -1256,7 +1327,7 @@ async function loadDwg(bytes: Uint8Array, name: string, size: number) {
   if (!drawing.points.length) {
     const missing = added.missing ? `<br><span class="muted">${esc(added.missing)}</span>` : '';
     if (added.empty) {
-      setStatus(`<strong>${esc(name)}</strong> has no COGO points, and nothing in its model space that can be drawn.${missing}`, true);
+      setStatus(`<strong>${esc(name)}</strong> has nothing in it that can be drawn${cad(drawing) ? ', and no COGO points' : ''}.${missing}`, true);
       return;
     }
     settleDrawingView();
@@ -1267,8 +1338,8 @@ async function loadDwg(bytes: Uint8Array, name: string, size: number) {
         ? `Shown in its own northings and eastings on a plain background: they don't fall inside ${noJobSystem().label}.`
         : '';
     setStatus(
-      `<strong>${esc(name)}</strong> added as a map layer: ${esc(added.counts)}. It has no COGO points to list.` +
-        (where ? `<br><span class="muted">${esc(where)}</span>` : '') +
+      `<strong>${esc(name)}</strong> added as a map layer: ${esc(added.counts)}.${cad(drawing) ? ' It has no COGO points to list.' : ''}` +
+        ([where, drawing.note].some(Boolean) ? `<br><span class="muted">${esc([where, drawing.note].filter(Boolean).join(' '))}</span>` : '') +
         missing,
       !!problem,
     );
@@ -1307,7 +1378,7 @@ async function addGeoid(bytes: Uint8Array, fileName: string) {
 
 function isLibraryFile(name: string, text: string) {
   if (/\.fxl$/i.test(name)) return true;
-  if (/\.(jxl|rw5|csv)$/i.test(name)) return false;
+  if (/\.(jxl|rw5|csv|xlsx?|asc|ds)$/i.test(name)) return false;
   // Unknown extension: XML that isn't a JobXML job is tried as a library. What isn't XML at all is
   // no kind of file the app reads, and load() says so.
   return !isUnknownText(name, text) && !/<JOBFile[\s>]/.test(text.slice(0, 4096)) && !isRw5(text) && !isPointCsv(name, text);
@@ -1345,7 +1416,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   const drawing = nextDrawing ?? (loaded?.text === text ? openDrawing : undefined);
   const rw5 = !drawing && isRw5(text);
   // Any .csv is read as points, so one that isn't says why; another text file only when it looks like points.
-  const csv = !drawing && !rw5 && (/\.csv$/i.test(name) || isPointCsv(name, text));
+  const csv = !drawing && !rw5 && isPointsFile(name, text);
   if (!loaded || loaded.text !== text) {
     rw5Units = undefined;
     csvOrder = undefined;
@@ -1373,6 +1444,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
             projection,
             units,
             order: csvOrder,
+            name,
             usual: book?.order ?? oneOf(readPref('csv.order'), ORDERS),
           });
     } else {
@@ -1454,7 +1526,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   applyStyle();
   // The geoid only matters to GNSS points: a total station job needs no reminder.
   const geoidNote = job.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
-  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote, drawing: drawing ? drawingNote : '' };
+  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote, drawing: drawing ? drawingNote : '', logs: '' };
   planSystem = assumedJob || gridAssumed ? 'Assumed coordinates' : (projectionLabel ?? '');
   renderLoadStatus();
   exportBox.refresh();
@@ -1632,9 +1704,9 @@ function renderProjection() {
   const csv = doc.format === 'csv';
   const dwg = doc.format === 'dwg';
   $('#projection').hidden = !rw5 && !csv && !dwg && remaining === 0 && !assumedJob;
-  $('#units-row').hidden = !rw5 && !csv && !dwg;
+  $('#units-row').hidden = (!rw5 && !csv && !dwg) || !!doc.csv?.latLong;
   $<HTMLSelectElement>('#units-select').value = Object.entries(UNIT_LABELS).find(([, v]) => v === doc?.crs.distanceUnits)?.[0] ?? 'usft';
-  $('#order-row').hidden = !csv;
+  $('#order-row').hidden = !csv || !!doc.csv?.latLong;
   if (doc.csv) {
     $<HTMLSelectElement>('#order-select').value = doc.csv.order;
     $('#order-note').textContent = `${ORDER_HOW[doc.csv.source].replace(/^./, (c) => c.toUpperCase())}.`;
@@ -1652,7 +1724,9 @@ function renderProjection() {
       ? `RW5 files don't record their coordinate system. ${n} couldn't be placed with this one.`
       : `RW5 files don't record their coordinate system, so check this is the one the crew used.`;
   } else if (csv) {
-    text = remaining
+    text = doc.csv?.latLong
+      ? 'This file lists latitudes and longitudes. Its northings and eastings are worked out from them in this coordinate system.'
+      : remaining
       ? `A points file doesn't record its coordinate system. ${n} couldn't be placed with this one.`
       : `A points file doesn't record its coordinate system, units or column order, so check these are the ones it was written in.`;
   } else if (dwg) {
@@ -1684,7 +1758,7 @@ function renderProjection() {
 }
 
 /** The open file and how its points got on the map, for the status line. */
-let statusNote = { name: '', projected: '', geoid: '', drawing: '' };
+let statusNote = { name: '', projected: '', geoid: '', drawing: '', logs: '' };
 /** What the open job's coordinates are, for the title strip of a plan. */
 let planSystem = '';
 
@@ -1706,6 +1780,7 @@ function renderLoadStatus() {
       (statusNote.projected ? `<br><span class="muted">${esc(statusNote.projected)}</span>` : '') +
       (statusNote.geoid ? `<br><span class="muted">${esc(statusNote.geoid)}</span>` : '') +
       (statusNote.drawing ? `<br><span class="muted">${esc(statusNote.drawing)}</span>` : '') +
+      (statusNote.logs ? `<br><span class="muted">${esc(statusNote.logs)}</span>` : '') +
       (placed ? `<br><span class="muted">${placed} points in assumed coordinates, placed by hand.</span>` : '') +
       (local ? `<br><span class="muted">${local} points shown in their own assumed coordinates.</span>` : ''),
   );
@@ -1773,9 +1848,19 @@ $<HTMLInputElement>('#file-input').addEventListener('change', (e) => {
  * drawings first, then the one job among them, which is what stays open.
  */
 async function openFiles(files: File[]) {
-  const job = files.find((f) => !/\.(kml|kmz)$/i.test(f.name));
-  for (const f of files) if (f !== job) await loadFile(f);
+  const all = (await bundleShapefiles(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })))).map((f) => f.file);
+  // Shapefile parts with no .shp among them: opening one says what it is.
+  if (!all.length) all.push(...files);
+  const LAYER = /\.(kml|kmz|geojson|dxf|dgn|shp|rxl|xml|zip|dat)$/i;
+  const logs = all.filter((f) => isGnssFile(f.name));
+  const rest = all.filter((f) => !logs.includes(f));
+  const job = rest.find((f) => !LAYER.test(f.name) && !/\.dwg$/i.test(f.name)) ?? rest.find((f) => !LAYER.test(f.name)) ?? rest[0];
+  for (const f of rest) if (f !== job) await loadFile(f);
+  // What is opened now takes the place of the logs dropped before.
+  if (logs.length || (job && !LAYER.test(job.name))) companions = [];
+  const before = loaded;
   if (job) await loadFile(job);
+  if (logs.length) await loadLogs(logs, loaded !== before);
 }
 
 /** Read the open file again after a change of units or column order, in the coordinate system it has now. */
@@ -2555,30 +2640,16 @@ function figureRows(figs: LineFigure[], last: (fig: LineFigure) => string): stri
     .join('');
 }
 
-/** The lines the Lines list shows, as filtered. */
-function listedLines(): LineFigure[] {
-  return splitFigures(linework?.figures ?? []).lines.filter((fig) => !fig.offset && lineMatches(linework!.lines.features[fig.fid].properties, filters.lines));
-}
-
-/** Over the Lines list: reverse every line listed, or put the reversed ones back. */
+/** Over the Lines list: how many lines listed are reversed, and Save when that waits to be saved. Lines are reversed one at a time, from each line's panel. */
 function renderLineTools(shownLines: LineFigure[]) {
   const tools = $('#lines-tools');
-  const own = shownLines.filter((f) => !f.offset);
-  tools.hidden = featureKind !== 'lines' || !own.length;
+  const turned = shownLines.filter((f) => !f.offset && f.reversed).length;
+  tools.hidden = featureKind !== 'lines' || (!turned && !directions.dirty());
   if (tools.hidden) return;
-  const turned = own.filter((f) => f.reversed).length;
-  const filtered = !!filters.lines.trim();
+  const count = turned ? `${REVERSE_ICON}${turned} reversed` : 'None reversed';
   tools.innerHTML = directions.editable()
-    ? `<div class="dir-actions">
-        <button type="button" data-dir="listed" title="Turn every line listed round, each the other way from how it runs now. The job files are unchanged.">${REVERSE_ICON}<span>${own.length === 1 ? (filtered ? 'Reverse this one' : 'Reverse the line') : filtered ? `Reverse these ${own.length}` : `Reverse all ${own.length} lines`}</span></button>
-        ${turned ? `<button type="button" data-dir="put-back" class="link">Put ${turned === own.length ? (turned === 1 ? 'it' : 'all') : turned} back as measured</button>` : ''}
-        ${turned ? `<span class="muted dir-count">${turned} reversed</span>` : ''}
-      </div>
-      <div class="dir-kept"></div>
-      <p class="muted dir-note">Posts, scallops and offset lines go by the way a line runs, on the map and on plans. The job files are unchanged.</p>`
-    : turned
-      ? `<p class="muted">${turned} reversed. Lines can be turned round on the field book's latest day.</p>`
-      : '';
+    ? `<p class="muted dir-count">${count}</p><div class="dir-kept"></div>`
+    : `<p class="muted dir-count">${count}. Lines can be turned round on the field book's latest day.</p>`;
   renderDirectionsKept();
 }
 
@@ -3712,6 +3783,34 @@ function drawingPlacing(): Placing {
   }
   const nad83 = /ellps=GRS80|NAD83/i.test(system.proj4);
   return projectedPlacing(system, system.meters, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
+}
+
+/**
+ * How one drawing gets on the map: the way the job's grid does, in the
+ * drawing's own unit where it says. One that says its coordinate system goes
+ * on the map through that, unless it's the job's own, whose site calibration
+ * and hand placing hold for the drawing too.
+ */
+function placingOf(d: Drawing): Placing {
+  const base = drawingPlacing();
+  const own = d.unit;
+  const sameFoot = own?.loose && !('why' in base) && Math.abs(own.meters / base.meters - 1) < 1e-3;
+  const meters = own && !sameFoot ? own.meters : 'why' in base ? 1 : base.meters;
+  const shared: Placing = 'why' in base ? base : { ...base, meters };
+  if (!d.system || plainView()) return shared;
+  const nad83 = /ellps=GRS80|NAD83/i.test(d.system.proj4);
+  const system = projectedPlacing(d.system, meters, nad83 && alignToImagery ? NAD83_TO_ITRF2020 : undefined);
+  if ('why' in system) return shared;
+  // A list of latitudes and longitudes has no zone to be outside of.
+  if (/\+proj=longlat/.test(d.system.proj4)) return { ...system, fits: undefined };
+  if ('why' in shared) return system;
+  const middle = drawingExtent(d.model());
+  if (!middle) return shared;
+  const [north, east] = [((middle[1] + middle[3]) / 2) * meters, ((middle[0] + middle[2]) / 2) * meters];
+  const a = system.toMap(north, east);
+  const b = shared.toMap(north, east);
+  const near = a && b && Math.hypot((a[1] - b[1]) * 111_320, (a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180)) < 10;
+  return near ? shared : system;
 }
 
 /** With no job open: the field book's coordinate system and unit, else the ones used last on this device. */
