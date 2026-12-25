@@ -212,6 +212,8 @@ export class Job {
   private base?: { name: string; geo: Geo & { h: number }; antennaHeight: number; referenceId: string; network: boolean };
   private sky = { gps: [] as number[], glo: [] as number[], gal: [] as number[], bds: [] as number[], at: 0 };
   private drift = { n: 0, e: 0, u: 0 };
+  /** How much of the usual wander a session has: less with the base a few hundred meters off. */
+  private wander = 1;
   private surveying = false;
   /** The site calibration every position in the file is on, and whether its records are written yet. */
   private cal?: SiteCalibration;
@@ -679,6 +681,7 @@ export class Job {
    */
   startNetworkRtk(o: { rover: Receiver; pole?: number; mount: string; host: string; port?: number; format?: string; near: Grid3; vrsId?: number }): this {
     this.endSurvey();
+    this.wander = 1;
     this.rover = o.rover;
     this.roverPole = o.pole ?? 2;
     this.surveyOptions('RoverSurveyOptionsRecord');
@@ -734,8 +737,9 @@ export class Job {
    * Start an RTK survey from the crew's own base on a known point. The base
    * point has to be in the job already.
    */
-  startBaseRtk(o: { rover: Receiver; pole?: number; base: Receiver; basePoint: string; baseHeight: number }): this {
+  startBaseRtk(o: { rover: Receiver; pole?: number; base: Receiver; basePoint: string; baseHeight: number; /** The whole site is within a few hundred meters of the base. */ short?: boolean }): this {
     this.endSurvey();
+    this.wander = o.short ? 0.35 : 1;
     const mark = this.points.get(o.basePoint);
     if (!mark) throw new Error(`Base point ${o.basePoint} is not in the job`);
     this.rover = o.rover;
@@ -780,6 +784,7 @@ export class Job {
     this.roverAntennaId = '';
     this.newSky();
     this.drift = { n: this.rng.normal(0, 0.003), e: this.rng.normal(0, 0.003), u: this.rng.normal(0, 0.006) };
+    this.drift = { n: this.drift.n * this.wander, e: this.drift.e * this.wander, u: this.drift.u * this.wander };
     return this;
   }
 
@@ -824,7 +829,7 @@ export class Job {
     swap(this.sky.gal, 36);
     swap(this.sky.bds, 46, 19);
     // The part of the error that stays for a while (multipath, the air between base and rover) wanders.
-    const w = Math.sqrt(Math.min(minutes, 30)) * 0.0012;
+    const w = Math.sqrt(Math.min(minutes, 30)) * 0.0012 * this.wander;
     this.drift.n = this.drift.n * 0.92 + this.rng.normal(0, w);
     this.drift.e = this.drift.e * 0.92 + this.rng.normal(0, w);
     this.drift.u = this.drift.u * 0.92 + this.rng.normal(0, w * 1.8);

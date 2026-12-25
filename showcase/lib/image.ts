@@ -76,3 +76,20 @@ export async function fetchPicture(bbox: Bbox, ground = 0.12): Promise<Picture> 
     },
   };
 }
+
+/**
+ * Places read off a picture that tools/look.ts saved, by pixel: the
+ * picture's center, its half height and half width in meters and its width
+ * in pixels say where each pixel is.
+ */
+export function lookFrame(lat: number, lon: number, halfN: number, halfE: number, width: number): (x: number, y: number) => { lat: number; lon: number } {
+  const k = 1 / Math.cos((lat * Math.PI) / 180);
+  const height = Math.round((width * halfN) / halfE);
+  const pixel = (2 * halfE * k) / width;
+  const x0 = mx(lon) - halfE * k;
+  const y1 = my(lat) + (height / 2) * pixel;
+  return (x, y) => {
+    const [mxAt, myAt] = [x0 + x * pixel, y1 - y * pixel];
+    return { lat: (2 * Math.atan(Math.exp(myAt / R)) - Math.PI / 2) * (180 / Math.PI), lon: (mxAt / R) * (180 / Math.PI) };
+  };
+}

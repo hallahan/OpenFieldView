@@ -191,3 +191,148 @@ export function waterBed(o: { z: Z; level: number; box: { n0: number; n1: number
     return o.level - Math.max(0, depth);
   };
 }
+
+// ---------------------------------------------------------------- a surface kept on a grid
+
+export interface Box {
+  n0: number;
+  n1: number;
+  e0: number;
+  e1: number;
+}
+
+/** A surface sampled once on a square grid, to work on as a whole and read back anywhere. */
+export class Raster {
+  readonly cols: number;
+  readonly rows: number;
+  readonly v: Float64Array;
+
+  constructor(
+    readonly box: Box,
+    readonly cell: number,
+    z?: Z,
+  ) {
+    this.cols = Math.max(2, Math.round((box.e1 - box.e0) / cell) + 1);
+    this.rows = Math.max(2, Math.round((box.n1 - box.n0) / cell) + 1);
+    this.v = new Float64Array(this.cols * this.rows);
+    if (z) for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) this.v[r * this.cols + c] = z(this.place(r, c));
+  }
+
+  place(r: number, c: number): Grid {
+    return { n: this.box.n0 + r * this.cell, e: this.box.e0 + c * this.cell };
+  }
+
+  holds(p: Grid, margin = 0): boolean {
+    return p.n >= this.box.n0 + margin && p.n <= this.box.n1 - margin && p.e >= this.box.e0 + margin && p.e <= this.box.e1 - margin;
+  }
+
+  /** The surface at a place, between the four samples around it. */
+  at(p: Grid): number {
+    const x = Math.min(this.cols - 1.000001, Math.max(0, (p.e - this.box.e0) / this.cell));
+    const y = Math.min(this.rows - 1.000001, Math.max(0, (p.n - this.box.n0) / this.cell));
+    const [c, r] = [Math.floor(x), Math.floor(y)];
+    const [fx, fy] = [x - c, y - r];
+    const i = r * this.cols + c;
+    return this.v[i] * (1 - fx) * (1 - fy) + this.v[i + 1] * fx * (1 - fy) + this.v[i + this.cols] * (1 - fx) * fy + this.v[i + this.cols + 1] * fx * fy;
+  }
+
+  private filtered(radius: number, pick: (a: number, b: number) => number): Raster {
+    const w = Math.max(1, Math.round(radius / this.cell));
+    const pass = (src: Float64Array, across: boolean) => {
+      const out = new Float64Array(src.length);
+      const [outer, inner] = across ? [this.rows, this.cols] : [this.cols, this.rows];
+      for (let a = 0; a < outer; a++)
+        for (let b = 0; b < inner; b++) {
+          let best = NaN;
+          for (let k = Math.max(0, b - w); k <= Math.min(inner - 1, b + w); k++) {
+            const val = across ? src[a * this.cols + k] : src[k * this.cols + a];
+            best = Number.isNaN(best) ? val : pick(best, val);
+          }
+          out[across ? a * this.cols + b : b * this.cols + a] = best;
+        }
+      return out;
+    };
+    const out = new Raster(this.box, this.cell);
+    out.v.set(pass(pass(this.v, true), false));
+    return out;
+  }
+
+  /**
+   * The surface with everything narrower than twice `radius` taken off its
+   * top: piles, berms and parked machines go, and benches, walls and the
+   * floor between them stay where they are.
+   */
+  opened(radius: number): Raster {
+    return this.filtered(radius, Math.min).filtered(radius, Math.max);
+  }
+
+  /** How steep the surface is at each sample, rise over run. */
+  steepness(reach = 1): Raster {
+    const w = Math.max(1, Math.round(reach / this.cell));
+    const out = new Raster(this.box, this.cell);
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        const [r0, r1, c0, c1] = [Math.max(0, r - w), Math.min(this.rows - 1, r + w), Math.max(0, c - w), Math.min(this.cols - 1, c + w)];
+        const dn = (this.v[r1 * this.cols + c] - this.v[r0 * this.cols + c]) / ((r1 - r0) * this.cell);
+        const de = (this.v[r * this.cols + c1] - this.v[r * this.cols + c0]) / ((c1 - c0) * this.cell);
+        out.v[r * this.cols + c] = Math.hypot(dn, de);
+      }
+    return out;
+  }
+}
+
+/**
+ * The crests and toes of the banks in a surface: the lines where ground
+ * steeper than `steep` (rise over run) begins and ends, each walked along
+ * the bank and cut where the bank dies out. Banks lower than `height` are
+ * left out.
+ */
+export function breaklines(surface: Raster, o: { steep?: number; height?: number; minLength?: number; inside?: (p: Grid) => boolean } = {}): { crests: Line[]; toes: Line[] } {
+  const steep = o.steep ?? 0.45;
+  const height = o.height ?? 1;
+  const minLength = o.minLength ?? 12;
+  const slope = surface.steepness(surface.cell);
+  const crests: Line[] = [];
+  const toes: Line[] = [];
+  const reach = 2 * surface.cell;
+  for (const loop of contours((p) => slope.at(p), steep, surface.box, surface.cell)) {
+    if (lengthOf(loop) < 2 * minLength) continue;
+    // Which side of the bank each point of its outline is on: the bank is toward steeper ground.
+    const kinds = loop.map((p) => {
+      if (!surface.holds(p, 3 * reach) || (o.inside && !o.inside(p))) return 'out';
+      const dn = slope.at({ n: p.n + reach, e: p.e }) - slope.at({ n: p.n - reach, e: p.e });
+      const de = slope.at({ n: p.n, e: p.e + reach }) - slope.at({ n: p.n, e: p.e - reach });
+      const d = Math.hypot(dn, de);
+      if (d < 1e-9) return 'out';
+      // Across the bank from here, to its other side.
+      let far = p;
+      let rise = 0;
+      for (let t = surface.cell; t <= 40; t += surface.cell) {
+        const q = { n: p.n + (dn / d) * t, e: p.e + (de / d) * t };
+        if (!surface.holds(q)) break;
+        far = q;
+        rise = surface.at(q) - surface.at(p);
+        if (t > 2 * surface.cell && slope.at(q) < steep) break;
+      }
+      void far;
+      if (Math.abs(rise) < height) return 'out';
+      return rise < 0 ? 'crest' : 'toe';
+    });
+    let run: Line = [];
+    let kind = 'out';
+    const close = () => {
+      if (run.length > 1 && lengthOf(run) >= minLength) (kind === 'crest' ? crests : toes).push(run);
+      run = [];
+    };
+    for (let i = 0; i < loop.length; i++) {
+      if (kinds[i] !== kind) {
+        close();
+        kind = kinds[i];
+      }
+      if (kind !== 'out') run.push(loop[i]);
+    }
+    close();
+  }
+  const byLength = (a: Line, b: Line) => lengthOf(b) - lengthOf(a);
+  return { crests: crests.sort(byLength), toes: toes.sort(byLength) };
+}
