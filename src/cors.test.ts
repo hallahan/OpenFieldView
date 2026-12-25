@@ -149,6 +149,27 @@ describe('a log placed from CORS stations', () => {
     expect(Math.abs(c.height! - want.height)).toBeLessThan(0.15);
   });
 
+  it('has the position it gives by itself first, without waiting for a slow download', async () => {
+    const { source } = await pretend({ TSTA: NEAR, TSTB: NEXT });
+    let arrive = () => {};
+    const slow = new Promise<void>((resolve) => (arrive = resolve));
+    const late: CorsSource = { stations: () => slow.then(source.stations), file: source.file };
+    const early = await new Promise<Kept>((resolve) => {
+      void solveMore([rover], { files: [], logs: [] }, (some, first) => solveLogs(some, undefined, undefined, late, first), undefined, resolve);
+    });
+    expect(early.files).toEqual([rover.id]);
+    expect(early.logs[0].ties).toEqual([]);
+    const [n, e] = apart(placeLog(early.logs[0], early.logs)!.at, { ...MARK, height: MARK.height + 2 });
+    expect(Math.hypot(n, e)).toBeLessThan(1);
+    // What was shown stays as it was when the stations are in.
+    const told: Kept[] = [];
+    arrive();
+    const settled = await solveMore([rover], { files: [], logs: [] }, (some, first) => solveLogs(some, undefined, undefined, source, first), undefined, (k) => told.push(k));
+    expect(told).toHaveLength(1);
+    expect(told[0].logs[0].ties).toEqual([]);
+    expect(settled.logs[0].ties).toHaveLength(2);
+  });
+
   it('is placed without them where NOAA can\'t be reached, and asked about again later', async () => {
     const down: CorsSource = { stations: () => Promise.reject(new Error('offline')), file: () => Promise.reject(new Error('offline')) };
     const [one] = await solveLogs([rover], undefined, undefined, down);

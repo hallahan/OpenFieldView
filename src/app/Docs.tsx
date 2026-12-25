@@ -244,7 +244,7 @@ const SECTIONS: Section[] = [
                 <code>.gz</code>
               </td>
               <td>
-                A point where the receiver stood, measured from the nearest NOAA CORS stations: usually within 0.1 ft for an hour or two in the open. Without a station it is
+                A point where the receiver stood. It shows at once where the log itself puts it, and a few seconds later as measured from the nearest NOAA CORS stations: usually within 0.1 ft for an hour or two in the open. Without a station it is
                 worked out from the log itself, usually within 1 to 2 ft. The point's details say how it was placed, how far off it may be and what date the coordinates are
                 for. The log stays on your device; only the station and the day are asked of NOAA's public storage, which is at Amazon.
               </td>

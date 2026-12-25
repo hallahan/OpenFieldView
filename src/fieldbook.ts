@@ -468,9 +468,21 @@ export function initFieldBook(host: FieldBookHost) {
 
   /** Logs that had a position and got a new one on this visit. */
   const placedNow = new Set<string>();
-  /** Where the book's logs were observed: as the book has it, or worked out now by its owner's page and saved for everyone. */
+  /** Logs on the map as they are by themselves, while the CORS stations around them are fetched. */
+  let unsettled = new Set<string>();
+  /** Logs that were drawn from an earlier position than the one there is now. */
+  const redraw = new Set<number>();
+
+  /**
+   * Where the book's logs were observed: as the book has it, or worked out now
+   * by its owner's page and saved for everyone. What the logs give by themselves
+   * comes first, and the map is drawn again when the stations are in.
+   */
   function solveBook(): Promise<Kept> {
-    solving ??= (async () => {
+    if (solving) return solving;
+    let early: (soFar: Kept) => void;
+    const first = new Promise<Kept>((resolve) => (early = resolve));
+    const whole: Promise<Kept> = (async () => {
       const files = [...new Map(view!.files.filter((f) => isGnssFile(f.name)).map((f) => [f.sha256, f])).values()];
       const saved = view!.files.filter((f) => f.name === BOOK_POSITIONS).sort(byAge).pop();
       const kept = saved ? parsePositions(await (await download(saved)).text()) : { files: [], logs: [] };
@@ -487,9 +499,18 @@ export function initFieldBook(host: FieldBookHost) {
       };
       const asked = files.map((f): LogFile => ({ id: f.sha256, name: f.name, bytes: () => bytes(f) }));
       const count = missing.length + again.size;
-      const say = (done: number, of: number) => note(`Working out where ${plural(count, 'GNSS log')} ${count === 1 ? 'was' : 'were'} observed: ${Math.round((100 * done) / of)}%`);
+      const say = (done: number, of: number) => {
+        const part = `${Math.round((100 * done) / of)}%`;
+        note(unsettled.size ? `Measuring ${plural(count, 'GNSS log')} from NOAA's CORS stations: ${part}` : `Working out where ${plural(count, 'GNSS log')} ${count === 1 ? 'was' : 'were'} observed: ${part}`);
+      };
+      const begin = (soFar: Kept) => {
+        solved = soFar;
+        const old = new Set(kept.logs.map((l) => l.id));
+        unsettled = new Set(soFar.logs.flatMap((l) => (old.has(l.id) && !again.has(l.id) ? [] : [l.id])));
+        early(soFar);
+      };
       try {
-        solved = await solveMore(asked, kept, (some) => solveTogether(some, say, noaa), again);
+        solved = await solveMore(asked, kept, (some, tell) => solveTogether(some, say, noaa, tell), again, begin);
         for (const id of again) placedNow.add(id);
       } finally {
         note('');
@@ -499,7 +520,21 @@ export function initFieldBook(host: FieldBookHost) {
       await saveIntoBook(new File([serializePositions(solved)], BOOK_POSITIONS, { type: 'application/json' }), on).catch(() => undefined);
       return solved;
     })();
-    solving.catch(() => (solving = undefined));
+    solving = Promise.race([first, whole]);
+    whole.then(
+      () => {
+        if (!unsettled.size) return;
+        solving = whole;
+        for (const f of view!.files) {
+          if (!unsettled.has(f.sha256) || !LOG_FILE.test(f.name)) continue;
+          for (const m of [read, logSays, csvProblems, readProblems]) m.delete(f.id);
+          redraw.add(f.id);
+        }
+        unsettled = new Set();
+        void apply();
+      },
+      () => (solving = undefined),
+    );
     return solving;
   }
 
@@ -639,7 +674,7 @@ export function initFieldBook(host: FieldBookHost) {
       // With no job to frame, the map opens on the drawings, unless a map layer has taken it somewhere already.
       else if (undrawn && drawingsShown.size && !overlaysShown.size) host.drawings.showAll();
       opened = undefined;
-    } else if (opened !== lead.shown.id) {
+    } else if (opened !== lead.shown.id || redraw.delete(lead.shown.id)) {
       host.companions(others, false);
       // Switching the lead off hands its part to another file: the map stays put, as for any other switch.
       const had = opened !== undefined;
@@ -733,7 +768,7 @@ export function initFieldBook(host: FieldBookHost) {
       // Files that turned out to hold no points aren't read again on every visit.
       const empty = new Set<number>(JSON.parse(pref(`book.${book}.nopoints`) || '[]') as number[]);
       const waiting = view.files
-        .filter((f) => SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && !f.hasPoints && !tabled.has(f.id) && !empty.has(f.id))
+        .filter((f) => SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && !f.hasPoints && !tabled.has(f.id) && !empty.has(f.id) && !unsettled.has(f.sha256))
         .sort((a, b) => byAge(b, a))
         .slice(0, TABLES_PER_VISIT);
       for (const f of waiting) {
@@ -788,7 +823,7 @@ export function initFieldBook(host: FieldBookHost) {
     const key = `book.${book}.tables${READER}.${LOG_READER}`;
     const checked = new Set<number>(JSON.parse(pref(key) || '[]') as number[]);
     const made = view!.files
-      .filter((f) => f.hasPoints && SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && (!checked.has(f.id) || placedNow.has(f.sha256)) && !tabled.has(f.id))
+      .filter((f) => f.hasPoints && SURVEY_FILE.test(f.name) && (f.kind === 'survey' || f.kind === 'drawing') && (!checked.has(f.id) || placedNow.has(f.sha256)) && !tabled.has(f.id) && !unsettled.has(f.sha256))
       .sort((a, b) => byAge(b, a));
     let renewed = 0;
     for (const f of made) {

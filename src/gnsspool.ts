@@ -51,11 +51,11 @@ function hire(): { run: Run; done: () => void } {
   };
 }
 
-/** Read and position a set of logs together, off the page's own thread, with the stations of `cors` where it is given. */
-export async function solveTogether(files: LogFile[], step?: (done: number, of: number) => void, cors?: CorsSource): Promise<SolvedLog[]> {
+/** Read and position a set of logs together, off the page's own thread, with the stations of `cors` where it is given (solveLogs). */
+export async function solveTogether(files: LogFile[], step?: (done: number, of: number) => void, cors?: CorsSource, first?: (solved: SolvedLog[]) => void): Promise<SolvedLog[]> {
   const { run, done } = hire();
   try {
-    return await solveLogs(files, run, step, cors);
+    return await solveLogs(files, run, step, cors, first);
   } finally {
     done();
   }

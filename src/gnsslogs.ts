@@ -151,8 +151,18 @@ async function inTurn<T, R>(items: T[], work: (item: T, i: number) => Promise<R>
   return out;
 }
 
-/** Read and position a set of logs together. `step` hears how far it is. With `cors`, stations near a log are looked for there. */
-export async function solveLogs(files: LogFile[], run: Run = inline, step: (done: number, of: number) => void = () => {}, cors?: CorsSource): Promise<SolvedLog[]> {
+/**
+ * Read and position a set of logs together. `step` hears how far it is. With
+ * `cors`, stations near a log are looked for there; `first` gets the positions
+ * the files give by themselves, before that download.
+ */
+export async function solveLogs(
+  files: LogFile[],
+  run: Run = inline,
+  step: (done: number, of: number) => void = () => {},
+  cors?: CorsSource,
+  first?: (solved: SolvedLog[]) => void,
+): Promise<SolvedLog[]> {
   let done = 0;
   let of = files.length * 2;
   const tick = () => step(++done, of);
@@ -168,6 +178,8 @@ export async function solveLogs(files: LogFile[], run: Run = inline, step: (done
   const orbits = new Map<string, Orbit>();
   for (const r of read) for (const o of r.orbits) orbits.set(`${o.sat}${o.pair ?? ''}@${o.toe}`, o);
   const network = cors && new Network(cors, run);
+  // On its way while the logs are worked on.
+  void network?.stations();
   // A log without its orbits gets the day's from NOAA.
   if (network) {
     const bare = read.flatMap((r) => (r.log?.start && ![...orbits.values()].some((o) => Math.abs(o.toe - r.log!.start!) < ORBIT_REACH) ? [r.log] : []));
@@ -176,7 +188,7 @@ export async function solveLogs(files: LogFile[], run: Run = inline, step: (done
   const around = (log: GnssLog) => [...orbits.values()].filter((o) => o.toe > log.start! - ORBIT_REACH && o.toe < log.end! + ORBIT_REACH);
 
   const logs = read.filter((r) => r.log || r.problem);
-  of = files.length + logs.length * 2;
+  of = files.length + logs.length * (network ? 3 : 2);
   const solved = await inTurn(logs, async ({ id, name, log, problem }): Promise<SolvedLog> => {
     if (!log) {
       tick();
@@ -197,7 +209,6 @@ export async function solveLogs(files: LogFile[], run: Run = inline, step: (done
     };
   });
 
-  if (network) for (const s of solved) s.cors = await network.itself(s);
   await inTurn(solved, async (s, i) => {
     const log = logs[i].log;
     if (log && s.alone && !moved(s)) {
@@ -212,9 +223,17 @@ export async function solveLogs(files: LogFile[], run: Run = inline, step: (done
         // A tie that disagrees with the log's own position by meters has gone wrong somewhere.
         if (found(position) && Math.hypot(...minus(position.at, s.alone.at)) < 10) s.ties.push({ base: b.id, vector: minus(position.at, b.alone!.at), km: m / 1000, position });
       }
-      // A station of the network among the files does as well as fetching one.
-      if (network && !s.cors && !s.ties.some((t) => t.position.fixed && solved.some((b) => b.id === t.base && b.cors))) await network.tie(s, log, around(log));
     }
+    tick();
+  });
+  if (!network) return solved;
+
+  first?.(solved.map((s) => ({ ...s, ties: [...s.ties] })));
+  for (const s of solved) s.cors = await network.itself(s);
+  await inTurn(solved, async (s, i) => {
+    const log = logs[i].log;
+    // A station of the network among the files does as well as fetching one.
+    if (log && s.alone && !moved(s) && !s.cors && !s.ties.some((t) => t.position.fixed && solved.some((b) => b.id === t.base && b.cors))) await network.tie(s, log, around(log));
     tick();
   });
   return solved;
@@ -229,7 +248,7 @@ class Network {
     private run: Run,
   ) {}
 
-  private stations = () => this.from.stations().catch(() => undefined);
+  stations = () => this.from.stations().catch(() => undefined);
 
   private read(file: CorsFile): Promise<ReadLog | undefined> {
     let p = this.days.get(file.name);
@@ -269,9 +288,12 @@ class Network {
     let sure = 0;
     let days = 0;
     const ties: TieTo[] = [];
+    const daysOf = (c: CorsStation) => [...new Map([dayFile(c.id, log.start!), dayFile(c.id, log.end!)].map((f) => [f.name, f])).values()];
+    // The nearest are fetched together, and the others only as they are needed.
+    for (const { c } of near.slice(0, TIES)) for (const f of daysOf(c)) this.read(f).catch(() => undefined);
     for (const { c, m } of near) {
       if (sure === TIES || days === READ) break;
-      const files = [...new Map([dayFile(c.id, log.start!), dayFile(c.id, log.end!)].map((f) => [f.name, f])).values()];
+      const files = daysOf(c);
       const read = await Promise.all(files.map((f) => this.read(f).catch(() => void later(Date.now()))));
       const others = read.flatMap((r) => (r?.log ? [r.log] : []));
       if (others.length) days++;
@@ -352,13 +374,30 @@ export function parsePositions(text: string): Kept {
 /** Logs that NOAA had no answer for when they were worked out, and may have now. */
 export const waiting = (kept: Kept, now = Date.now()): Set<string> => new Set(kept.logs.flatMap((l) => (l.askAgain !== undefined && l.askAgain <= now ? [l.id] : [])));
 
-/** What still has to be read when `files` is what there is now and `kept` what was worked out before. The logs in `again` are worked out anew. */
-export async function solveMore(files: LogFile[], kept: Kept, solve: (files: LogFile[]) => Promise<SolvedLog[]>, again = new Set<string>()): Promise<Kept> {
+/**
+ * What still has to be read when `files` is what there is now and `kept` what
+ * was worked out before. The logs in `again` are worked out anew. `first` gets
+ * what is known before the stations of the CORS Network are fetched, once.
+ */
+export async function solveMore(
+  files: LogFile[],
+  kept: Kept,
+  work: (files: LogFile[], first?: (solved: SolvedLog[]) => void) => Promise<SolvedLog[]>,
+  again = new Set<string>(),
+  first?: (soFar: Kept) => void,
+): Promise<Kept> {
   const here = new Set(files.map((f) => f.id));
   const before = kept.logs.filter((l) => here.has(l.id) && !again.has(l.id));
   const fresh = files.filter((f) => !kept.files.includes(f.id) || again.has(f.id));
   const all = { files: files.map((f) => f.id) };
   if (!fresh.length) return { ...all, logs: before };
+  let told = !first;
+  const solve = (some: LogFile[]) =>
+    work(some, (solved) => {
+      if (told) return;
+      told = true;
+      first!({ ...all, logs: [...before, ...solved.filter((s) => !before.some((b) => b.id === s.id))] });
+    });
   if (!before.length) return { ...all, logs: await solve(files) };
   // One worked out again still goes with the orbits beside it.
   const logs = await solve([...fresh, ...files.filter((f) => again.size && ORBIT_FILE.test(f.name) && !fresh.includes(f))]);

@@ -68,7 +68,7 @@ import { formatArea, formatProp, latLonDms, unitOf, unitWords, type Prop, type P
 import { esc, formatBytes } from './util';
 import { isGnss, isPointsFile, isUnknownText, onMap, surveyText, unknownFile } from './open';
 import { logJob, saysOf, why } from './gnssjxl';
-import { isGnssFile, LOG_FILE } from './gnsslogs';
+import { isGnssFile, LOG_FILE, type SolvedLog } from './gnsslogs';
 import { solveTogether } from './gnsspool';
 import { noaa } from './cors';
 import { bundleShapefiles, isDrawing, NAMED_DRAWING, readAnyDrawing } from './drawings';
@@ -1161,31 +1161,69 @@ async function loadFile(file: File, size = file.size) {
  * GNSS logs, and the orbits that go with them: worked out together, as one
  * job with a point for each log. With `job`, another file dropped with them is
  * open, and they join it; its points may have the coordinates of a station.
+ * What the logs give by themselves is on the map at once, and gives way to what
+ * is measured from the CORS stations when those have been fetched.
  */
 async function loadLogs(files: File[], job = false) {
+  const turn = ++logsOpened;
   const logs = files.filter((f) => LOG_FILE.test(f.name));
   const name = logs.length === 1 ? logs[0].name : logs.length ? `${logs.length} GNSS logs` : files[0].name;
   const size = files.reduce((n, f) => n + f.size, 0);
-  const say = (done: number, of: number) => setStatus(`Working out where ${logs.length > 1 ? 'the receivers' : 'the receiver'} stood: ${Math.round((100 * done) / of)}%…`);
+  /** What is on the map of them so far. */
+  let shownText: string | undefined;
+  const say = (done: number, of: number) => {
+    if (shownText === undefined && turn === logsOpened) setStatus(`Working out where ${logs.length > 1 ? 'the receivers' : 'the receiver'} stood: ${Math.round((100 * done) / of)}%…`);
+  };
   say(0, 1);
-  try {
-    const solved = await solveTogether(files.map((f, i) => ({ id: String(i), name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) })), say, noaa);
-    const others = job && loaded && lead ? [{ name: loaded.name, doc: lead }] : [];
+  const beside = job ? loaded : undefined;
+  const others = beside && lead ? [{ name: beside.name, doc: lead }] : [];
+  const show = async (solved: SolvedLog[], more: boolean) => {
     const text = await logJob(solved, { jobName: name, projection: fieldBook.projection() ?? rw5Projection(), geoid: findGeoid, others });
-    if (!others.length) {
-      load(text, name, size);
-      statusNote.projected = logs.length === 1 && lead ? saysOf(lead) : '';
-      renderLoadStatus();
-    }
-    else {
-      setCompanions([{ id: 'logs', name, size, doc: onMap(parseJxl(text, {}), { align: alignToImagery, epoch: mapEpoch }) }], true);
-      refreshMap(true);
-    }
+    // Something else was opened since.
+    if (turn !== logsOpened || (others.length ? loaded?.text !== beside!.text : shownText !== undefined && loaded?.text !== shownText)) return;
+    const again = shownText !== undefined;
+    const same = text === shownText;
+    shownText = text;
+    if (others.length) {
+      if (!same) setCompanions([{ id: 'logs', name, size, doc: onMap(parseJxl(text, {}), { align: alignToImagery, epoch: mapEpoch }) }], true);
+      if (!again) refreshMap(true);
+    } else if (!again) load(text, name, size);
+    else if (!same) reloadInPlace(text, name, size);
+    if (!others.length) statusNote.projected = logs.length === 1 && lead ? saysOf(lead) : '';
+    statusNote.logs = more ? `Measuring ${logs.length > 1 ? 'them' : 'it'} from NOAA's CORS stations…` : '';
+    renderLoadStatus();
     const lost = solved.flatMap((s) => (why(s) ? [`${s.name}: ${why(s)}`] : []));
     if (lost.length) setStatus(lost.map(esc).join('<br>'), true);
+  };
+  let opening: Promise<void> | undefined;
+  try {
+    const read = files.map((f, i) => ({ id: String(i), name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) }));
+    // Where they give nothing by themselves, what comes of it in the end says why.
+    const solved = await solveTogether(read, say, noaa, (soFar) => (opening = show(soFar, true).catch(() => undefined)));
+    await opening;
+    await show(solved, false);
   } catch (e) {
+    statusNote.logs = '';
     setStatus(esc((e as Error).message), true);
   }
+}
+
+/** Counts the drops of logs: a later one takes the place of one still being worked on. */
+let logsOpened = 0;
+
+/** Open the same points again at better positions: the map, the tab and the point picked stay as they are. */
+function reloadInPlace(text: string, name: string, size: number) {
+  const picked = selected !== undefined && showingDetail ? pointKey(selected) : undefined;
+  const tab = document.querySelector<HTMLButtonElement>('#tabs button.active')?.dataset.tab;
+  holdView = true;
+  try {
+    load(text, name, size, appliedProjection);
+  } finally {
+    holdView = false;
+  }
+  const at = picked && findKey(picked);
+  if (at !== undefined) select(at, false);
+  if (tab) showTab(tab);
 }
 
 /** A digital level's file has no positions to draw: what it leveled is said, beside the open job's elevations of the same points. */
@@ -1511,7 +1549,7 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   applyStyle();
   // The geoid only matters to GNSS points: a total station job needs no reminder.
   const geoidNote = job.points.some((p) => p.type === 'GNSS') ? (nextJob?.note ?? (reloaded ? statusNote.geoid : '')) : '';
-  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote, drawing: drawing ? drawingNote : '' };
+  statusNote = { name, projected: projected ? `${projected} grid points placed using ${projectionLabel}.` : '', geoid: geoidNote, drawing: drawing ? drawingNote : '', logs: '' };
   planSystem = assumedJob || gridAssumed ? 'Assumed coordinates' : (projectionLabel ?? '');
   renderLoadStatus();
   exportBox.refresh();
@@ -1743,7 +1781,7 @@ function renderProjection() {
 }
 
 /** The open file and how its points got on the map, for the status line. */
-let statusNote = { name: '', projected: '', geoid: '', drawing: '' };
+let statusNote = { name: '', projected: '', geoid: '', drawing: '', logs: '' };
 /** What the open job's coordinates are, for the title strip of a plan. */
 let planSystem = '';
 
@@ -1765,6 +1803,7 @@ function renderLoadStatus() {
       (statusNote.projected ? `<br><span class="muted">${esc(statusNote.projected)}</span>` : '') +
       (statusNote.geoid ? `<br><span class="muted">${esc(statusNote.geoid)}</span>` : '') +
       (statusNote.drawing ? `<br><span class="muted">${esc(statusNote.drawing)}</span>` : '') +
+      (statusNote.logs ? `<br><span class="muted">${esc(statusNote.logs)}</span>` : '') +
       (placed ? `<br><span class="muted">${placed} points in assumed coordinates, placed by hand.</span>` : '') +
       (local ? `<br><span class="muted">${local} points shown in their own assumed coordinates.</span>` : ''),
   );
