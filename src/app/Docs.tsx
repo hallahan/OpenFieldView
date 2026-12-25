@@ -385,8 +385,8 @@ const SECTIONS: Section[] = [
         <p>
           A line runs from the first point shot on it to the last, and a line style with marks on one side puts them by that: guardrail posts, a tree
           line's scallops, the back of a curb. When the crew shot a line the other way, tap it and press <strong>Reverse</strong> under{' '}
-          <strong>Direction</strong>, or <strong>Reverse all</strong> for every line of that code. <strong>Features › Lines</strong> reverses every line
-          listed, or the ones the filter finds, and puts them back as measured. <strong>Layers › Linework › Arrows</strong> shows which way each line runs.
+          <strong>Direction</strong>; press it again to put it back as measured. Lines are turned round one at a time.{' '}
+          <strong>Features › Lines</strong> says how many are reversed, and <strong>Layers › Linework › Arrows</strong> shows which way each line runs.
         </p>
         <p>
           The map, the PDF plan and the DXF and DWG drawings all follow it, marks and offset lines included. The job file is never changed. In a field book

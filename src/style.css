@@ -300,16 +300,15 @@ tr.show-hint .hint { display: block; }
 .dir-ico { width: 18px; height: 18px; }
 .dir-mark { display: inline-flex; margin-left: 5px; vertical-align: -3px; color: var(--accent); }
 .dir-mark .dir-ico { width: 15px; height: 15px; }
-.dir-count { font: 500 13px var(--font-sans); }
+.dir-count { display: flex; align-items: center; gap: 5px; margin: 0; font: 500 13.5px var(--font-sans); }
+.dir-count .dir-ico { width: 16px; height: 16px; color: var(--accent); }
 .dir-kept p { margin: 6px 6px 0; font: 13.5px/1.45 var(--font-sans); }
 .dir-kept:empty { display: none; }
 .dir-unsaved button.primary { padding: 5px 12px; border-radius: 6px; font: 600 13.5px var(--font-sans); }
 .dir-unsaved button.link { font: 500 13.5px var(--font-sans); }
 .lines-tools { display: flex; flex-direction: column; }
 .lines-tools[hidden] { display: none; }
-.lines-tools .dir-actions { margin: 0; }
 .lines-tools .dir-kept p { margin: 6px 0 0; }
-.dir-note { margin: 6px 0 0; font: 13px/1.45 var(--font-sans); }
 
 /* Rows that open a point or a line. */
 tr.link-row { cursor: pointer; }
