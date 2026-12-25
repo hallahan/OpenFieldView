@@ -79,17 +79,17 @@ ${TEMPLATE_NAME}.dwt
   AutoCAD and Civil 3D say "Foreign DWG File" each time they open this
   file or a drawing begun from it, because OpenFieldView wrote it and not
   an Autodesk program, and saving the drawing there does not end that.
-  The drawings are sound: AUDIT finds nothing wrong. To have none of it,
-  make your template from ${TEMPLATE_NAME}.dxf instead: open the DXF
-  and save it as a drawing template (SAVEAS). That template and the
-  drawings begun from it are AutoCAD's own, with the same layers,
-  linetypes, blocks and sheets. Nor is a drawing foreign for having this
-  file brought into it with INSERT.
+  The drawings are sound: AUDIT finds nothing wrong. Both ways are here:
+  start from this file as it is, or, to have none of the message, open
+  ${TEMPLATE_NAME}.dxf and save it as a drawing template (SAVEAS).
+  That template and the drawings begun from it are AutoCAD's own, with the
+  same layers, linetypes, blocks and sheets. Nor is a drawing foreign for
+  having this file brought into it with INSERT.
 
 ${TEMPLATE_NAME}.dxf
   The same drawing as a DXF, for Carlson, BricsCAD and any other program:
-  open it and save it as that program's template. It is the one to make
-  an AutoCAD or Civil 3D template from as well (see above).
+  open it and save it as that program's template. In AutoCAD and Civil 3D
+  a template saved from it shows no "Foreign DWG File" message (see above).
 
 ${SHAPE_FILE}
   The marks of the linetypes: a fence's crosses, a guardrail's posts, a tree

@@ -326,6 +326,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 
 /* ---------------------------------------------------------------- feature library reference */
 .ofl .docs-body { max-width: 860px; }
+.docs-body .ofl-downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 24px; margin: 0 0 14px; }
+.docs-body .ofl-downloads p { margin: 8px 0 0; font-size: 15px; }
 .docs-body .ofl-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; font: 14.5px var(--font-sans); }
 .docs-body .ofl-facts li { margin: 0; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); }
 .ofl-facts strong { font: 600 16px var(--font-mono); }

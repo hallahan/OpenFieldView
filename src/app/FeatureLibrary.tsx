@@ -522,12 +522,28 @@ export function FeatureLibrary() {
             The same layers, line styles and symbols as a drawing template, so a drawing started in CAD looks like the plan OpenFieldView drafts. It is made from the
             library itself, and free under the same license.
           </p>
-          <p>
-            <a className="btn primary big" href="/templates/OpenFeatureLibrary.dwt" download>
-              <Icon name="plan" />
-              Download OpenFeatureLibrary.dwt
-            </a>
-          </p>
+          <div className="ofl-downloads">
+            <div>
+              <a className="btn primary big" href="/templates/OpenFeatureLibrary.dwt" download>
+                <Icon name="plan" />
+                OpenFeatureLibrary.dwt
+              </a>
+              <p>
+                A drawing template, ready to start a drawing from. AutoCAD and Civil 3D say “Foreign DWG File” when they open it or a drawing begun from it,
+                because OpenFieldView wrote it and not an Autodesk program.
+              </p>
+            </div>
+            <div>
+              <a className="btn primary big" href="/templates/OpenFeatureLibrary.dxf" download>
+                <Icon name="plan" />
+                OpenFeatureLibrary.dxf
+              </a>
+              <p>
+                The same drawing as a DXF, to open and save as your own template. Saved that way in AutoCAD or Civil 3D it is their own drawing, with no
+                message, and Carlson, BricsCAD and other programs open it too.
+              </p>
+            </div>
+          </div>
           <ul className="ofl-facts">
             <li>
               <strong>{LIB.layers.length}</strong> layers in the colors a plan draws them
@@ -561,13 +577,9 @@ export function FeatureLibrary() {
               plan, the corner record sheet is a PDF of exactly that box.
             </li>
             <li>
-              <strong>AutoCAD and Civil 3D:</strong> open{' '}
-              <a href="/templates/OpenFeatureLibrary.dxf" download>
-                OpenFeatureLibrary.dxf
-              </a>{' '}
-              and save it as a drawing template (SAVEAS), and keep that in your template folder. The .dwt above is the same drawing and opens as it is, but
-              AutoCAD says “Foreign DWG File” each time it opens the .dwt or a drawing begun from it, because OpenFieldView wrote it and not an Autodesk
-              program; a template saved from the .dxf is AutoCAD’s own. Put{' '}
+              <strong>AutoCAD and Civil 3D:</strong> either start drawings from the .dwt as it is, or open the .dxf, save it as a drawing template (SAVEAS)
+              and keep that in your template folder. The two hold the same drawing. The difference is the “Foreign DWG File” message, which AutoCAD shows
+              each time it opens the .dwt or a drawing begun from it, even after saving it, and never for a template it saved from the .dxf. Put{' '}
               <a href="/templates/OpenFeatureLibrary.shx" download>
                 OpenFeatureLibrary.shx
               </a>{' '}
