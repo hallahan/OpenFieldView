@@ -4,8 +4,9 @@
 // without the viewport: nothing is turned, scaled or re-oriented for a view.
 //
 // Civil 3D objects (surfaces, alignments, parcels, labels) are drawn from their display cache: what
-// Civil 3D last drew for them. A COGO point's cache holds its marker and then its label; the label is
-// left out unless asked for, because the app draws its own labels on the points it reads.
+// Civil 3D last drew for them. A COGO point's cache holds its marker and then its label, drawn as in
+// Civil 3D: its words where Civil 3D put them, and not the box of its background mask. The label is
+// left out when asked (cogoLabels: false).
 
 import { openDwg } from '../dwg.js';
 import * as D from './decode.js';
@@ -183,7 +184,7 @@ export function plainText(s) {
 }
 
 /**
- * modelSpace(drawing, { cogoLabels }) →
+ * modelSpace(drawing, { cogoLabels = true }) →
  *   { layers: [{ name, color, off }],
  *     prims:  [{ k: 'line', d: [[[x, y], ...], ...], closed, dashed, lw }
  *              | { k: 'fill', d: [ring, ...], pattern }
@@ -338,7 +339,7 @@ export function modelSpace(drawing, opts = {}) {
   const standIn = (o, prims) => !!o.className && prims.some((q) => q.k === 'text' && q.text.startsWith(o.className + ' ('));
 
   function drawProxy(o, prims, P, ctx) {
-    if (o.type === 'AECC_COGO_POINT' && !opts.cogoLabels) {
+    if (o.type === 'AECC_COGO_POINT' && opts.cogoLabels === false) {
       // the marker is everything drawn before the label's mask or first text
       const mask = prims.findIndex((q) => q.mask), text = prims.findIndex((q) => q.k === 'text');
       const start = mask >= 0 ? mask : text;

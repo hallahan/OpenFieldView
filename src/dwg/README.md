@@ -51,6 +51,7 @@ or "sample T" and "sample R" (two private test drawings), refer to them.
 | Finding | How sure |
 | --- | --- |
 | In a display cache, the Unicode text chunk (type 36) holds its height, width factor and oblique angle (three doubles, 72 bytes in) ahead of the text (96 bytes in), like the one-byte text chunk. `draw/proxy.js` read it text first before | Seen: all 5,383 such chunks in five public Civil 3D sample drawings |
+| A label's background mask is a box of two or four triangles drawn just before the label's text, which starts inside it. Its color is not always 7: in one drawing every point label's mask was color 250, and `draw/proxy.js`, which knew a mask by color 7, drew each as a gray box where the words should be. Masks are now known by shape and place | Seen: 277 of 402 point labels in that drawing; color 7 in the five public samples |
 | A drawing saved with `PROXYGRAPHICS` 0 keeps no picture of its Civil 3D objects: each one's display cache is a box and the object's class name as text, such as `AeccDbCogoPoint (AeccLand130)`. `draw/model.js` leaves these out and counts them as "saved without its picture" | Seen: the same five drawings |
 
 ## Tests

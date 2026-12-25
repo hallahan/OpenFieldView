@@ -129,7 +129,7 @@ describe("a drawing's model space", () => {
     expect(m.stats.drawn.INSERT).toBe(1);
   });
 
-  it('does not draw a COGO point\'s own marker and label: the app draws the points', () => {
+  it('draws nothing for a COGO point with no picture of it in the drawing: the app draws the points', () => {
     const m = modelSpace(madeUpDrawing({ points: [{ number: 1, easting: 10, northing: 20, elevation: 5, rawDescription: 'CP' }], entities: [{ type: 'line', a: [0, 0], b: [1, 1] }] }));
     expect(m.prims.map((p) => p.src)).toEqual(['LINE']);
   });

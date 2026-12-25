@@ -52,7 +52,13 @@ export interface LoadedDrawing {
   decode(o: unknown): unknown;
 }
 /** Everything in model space as lines, fills, text and points in the drawing's own coordinates. */
-export function modelSpace(drawing: Dwg | Uint8Array | ArrayBuffer | { dwg: Dwg } | LoadedDrawing, options?: { cogoLabels?: boolean }): Model;
+export function modelSpace(
+  drawing: Dwg | Uint8Array | ArrayBuffer | { dwg: Dwg } | LoadedDrawing,
+  options?: {
+    /** Draw each COGO point's label as Civil 3D last drew it, beside its marker. True unless false. */
+    cogoLabels?: boolean;
+  },
+): Model;
 /** MTEXT with its formatting codes taken out. */
 export function plainText(text: string): string;
 /** Points along an arc, counterclockwise from `sa` to `ea` in radians, or the other way when `ccw` is false. */
