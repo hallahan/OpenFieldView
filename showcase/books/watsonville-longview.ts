@@ -431,7 +431,7 @@ export async function build(): Promise<Book> {
     name: 'Longview Drive at Main Street, Watsonville: boundary and topographic survey',
     blurb: 'A strip of city land beside State Route 152: the monuments of a recorded map found and tied, then curbs, walks, utilities and trees for design.',
     about:
-      'A boundary and topographic survey of a strip of city land between Longview Drive and Main Street (State Route 152) in Watsonville, of the kind made before a sidewalk or small park is designed. The boundary is real: it is the one mapped on the Record of Survey filed in Volume 141 of Maps, page 40, Santa Cruz County Records, and the search positions and the record drawing in this book are worked up from that map and placed by eye on an aerial photo. Day one sets control by network RTK, tied to a published NGS mark and a county benchmark, and finds the centerline disks, right-of-way tags and corner pipes the map shows. Days two and three measure the curbs, walks, pavement, signal equipment, utilities and trees by total station, and tie the monuments a second time. The field measurements are simulated: nobody made this survey, and its coordinates are good to about a meter on the ground.',
+      'A boundary and topographic survey of a strip of city land between Longview Drive and Main Street (State Route 152) in Watsonville, of the kind made before a sidewalk or small park is designed. The boundary is real: it is the one mapped on the Record of Survey filed in Volume 141 of Maps, page 40, Santa Cruz County Records, and the search positions and the record drawing in this book are worked up from that map and placed by eye on an aerial photo.\n\nDay one sets control by network RTK, tied to a published NGS mark and a county benchmark, and finds the centerline disks, right-of-way tags and corner pipes the map shows. Days two and three measure the curbs, walks, pavement, signal equipment, utilities and trees by total station, and tie the monuments a second time.\n\nThe field measurements are simulated: nobody made this survey, and its positions are good to about a meter on the ground.',
     kind: 'Boundary and topographic survey',
     state: 'California',
     place: 'Watsonville, Santa Cruz County',
@@ -485,6 +485,9 @@ export async function build(): Promise<Book> {
     const mid = xy({ n: (R.conc.n + R.tagE.n) / 2, e: (R.conc.e + R.tagE.e) / 2 });
     dxf.text('REC-TEXT', [mid[0], mid[1] + 4], 3, 'PARCEL 1  141 M 40', -12.785, 1);
     dxf.text('REC-TEXT', [mid[0] - 1, mid[1] - 3], 2, 'RECORD BOUNDARY  22,120 SQ FT', -12.785, 1);
+    // The drawing says what it is, wherever the file ends up.
+    dxf.layer('REC-NOTE', 1);
+    dxf.text('REC-NOTE', [mid[0] - 3.5, mid[1] - 66], 2.2, 'DRAWN FROM 141 M 40 FOR A SIMULATED FIELD BOOK (OPENFIELDVIEW SHOWCASE). NOT A SURVEY.', -12.785, 1);
     book.add(day1, '141M40 RECORD.dxf', dxf.toString());
     book.add(day1, SEARCH_FILE, `${monuments.map((m) => `${m.name},${usft(R[m.key].n, 2)},${usft(R[m.key].e, 2)},,CALC ${m.what.replace(/^FD /, '')}`).join('\n')}\n`);
     book.add(day1, 'NGS datasheets.ds', await fetchDatasheets(['GU2250', 'GU2251', 'GU4019'], '2026-11-02'));

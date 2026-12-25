@@ -7,10 +7,17 @@
 // the work folder ({ "<url>": { "email": …, "password": … } }), which is
 // never in the repository. Which book on the site is which is kept in
 // seeded.json beside it, so a second run adds to the same books.
+//
+// Only an administrator can put a book on the showcase page. That sign-in
+// comes from OFV_ADMIN_EMAIL and OFV_ADMIN_PASSWORD or, for a server of your
+// own on this computer, from its server.json (OFV_SERVER_JSON says where,
+// when it isn't in the usual place). Without one the books are still made,
+// and a later run with one puts them on the page.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { BOOKS } from './books.ts';
 import { OUT, WORK } from './lib/fetch.ts';
 
 const args = process.argv.slice(2);
@@ -52,7 +59,7 @@ async function signIn() {
   let account = process.env.OFV_EMAIL && process.env.OFV_PASSWORD ? { email: process.env.OFV_EMAIL, password: process.env.OFV_PASSWORD } : accounts[url];
   if (!account && flag('signup')) {
     // An account for the showcase alone, on a copy of the site that is the builder's own.
-    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) throw new Error('--signup is for a local copy of the site only');
+    if (!LOCAL.test(url)) throw new Error('--signup is for a local copy of the site only');
     account = { email: 'showcase@openfieldview.local', password: randomBytes(18).toString('base64url') };
     await call('POST', '/api/signup', account);
     accounts[url] = account;
@@ -67,11 +74,44 @@ async function signIn() {
 interface Manifest {
   key: string;
   name: string;
+  blurb: string;
+  about: string;
+  kind: string;
+  state: string;
+  place: string;
+  sources: string[];
+  tour?: string[];
   crs: unknown;
   files: { day: string; name: string; bytes: number }[];
 }
 
-async function seedBook(dir: string) {
+const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/** The administrator's sign-in, when there is one to be had. */
+function adminAccount(): { email: string; password: string } | undefined {
+  if (process.env.OFV_ADMIN_EMAIL && process.env.OFV_ADMIN_PASSWORD) return { email: process.env.OFV_ADMIN_EMAIL, password: process.env.OFV_ADMIN_PASSWORD };
+  if (!LOCAL.test(url)) return undefined;
+  const path = process.env.OFV_SERVER_JSON ?? resolve(process.env.ProgramData ?? 'C:/ProgramData', 'OpenFieldView', 'server.json');
+  if (!existsSync(path)) return undefined;
+  const { adminEmail, adminPassword } = JSON.parse(readFileSync(path, 'utf8')) as { adminEmail?: string; adminPassword?: string };
+  return adminEmail && adminPassword ? { email: adminEmail, password: adminPassword } : undefined;
+}
+
+/** Put the books on the showcase page, with what the page says of each. */
+async function showOff(books: { id: string; m: Manifest }[]) {
+  const admin = adminAccount();
+  if (!admin) return console.log('Not put on the showcase page: that takes an administrator (see the top of showcase/seed.ts).');
+  cookie = '';
+  await call('POST', '/api/signin', admin);
+  const order = Object.keys(BOOKS);
+  for (const { id, m } of books) {
+    const showcase = { kind: m.kind, state: m.state, place: m.place, blurb: m.blurb, about: m.about, sources: m.sources, tour: m.tour ?? [], order: order.indexOf(m.key) };
+    await call('PATCH', `/api/books/${id}`, { showcase });
+  }
+  console.log(`On the showcase page: ${url}/showcase  (${books.length} ${books.length === 1 ? 'book' : 'books'})`);
+}
+
+async function seedBook(dir: string): Promise<{ id: string; m: Manifest }> {
   const m: Manifest = JSON.parse(readFileSync(resolve(dir, 'book.json'), 'utf8'));
   let id = seeded[url][m.key];
   const mine = (await call<{ books: { id: string; name: string }[] }>('GET', '/api/books')).books;
@@ -107,12 +147,15 @@ async function seedBook(dir: string) {
   // The showcase is for looking: nobody else adds files to it.
   await call('PATCH', `/api/books/${id}`, { crewUploads: false });
   console.log(`${m.key}: ${url}/b/${id}  (${sent} of ${m.files.length} files sent)`);
+  return { id, m };
 }
 
 await signIn();
+const done: { id: string; m: Manifest }[] = [];
 for (const key of readdirSync(OUT)) {
   const dir = resolve(OUT, key);
   if (!existsSync(resolve(dir, 'book.json'))) continue;
   if (only && !only.includes(key)) continue;
-  await seedBook(dir);
+  done.push(await seedBook(dir));
 }
+await showOff(done);

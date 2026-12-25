@@ -176,7 +176,7 @@ export async function build(): Promise<Book> {
     name: 'Highway 1 at Scott Creek: bridge site survey',
     blurb: 'Control, road, bridge and channel survey for a coastal highway bridge, over four field days.',
     about:
-      'A design survey for a highway bridge over a coastal lagoon in Santa Cruz County. Day one sets twelve control points along the shoulders and three at the water by network RTK, tied to a published NGS mark. Days two and three measure the road, its stripes, guardrail, the deck and the fill slopes by total station. Day four is in the water: the lagoon edge, the bed, wetland flags and high water marks by RTK, then the underside of the bridge from the beach.',
+      'A design survey for a highway bridge over a coastal lagoon in Santa Cruz County. The road, the creek and the ground are real, taken from public elevation data and aerial photos. The field measurements are simulated: nobody made this survey.\n\nDay one sets twelve control points along the shoulders and three at the water by network RTK, tied to a published NGS mark. Days two and three measure the road, its stripes, guardrail, the deck and the fill slopes by total station. Day four is in the water: the lagoon edge, the bed, wetland flags and high water marks by RTK, then the underside of the bridge from the beach.',
     kind: 'Bridge site survey',
     state: 'California',
     place: 'Scott Creek, Santa Cruz County',

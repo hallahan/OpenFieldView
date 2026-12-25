@@ -1,0 +1,7 @@
+// The showcase's field books, in the order the showcase page shows them.
+import type { Book } from './lib/book.ts';
+
+export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>> = {
+  'ca-scott-creek-bridge': () => import('./books/scott-creek.ts'),
+  'ca-watsonville-longview': () => import('./books/watsonville-longview.ts'),
+};

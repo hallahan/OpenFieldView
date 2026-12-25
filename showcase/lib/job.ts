@@ -8,6 +8,7 @@
 import { OPEN_FEATURE_LIBRARY, attributesOf, type AttrSrc, type FeatureSrc } from '../../src/ofl/index.ts';
 import { FT, RAD, angleDiff, azimuth, combinedScale, toEcef, toGeo, toGrid, wrap360, type Geo, type Grid, type Grid3, type Zone } from './geo.ts';
 import { Rng } from './rng.ts';
+import { SIMULATED } from './book.ts';
 
 const EARTH_RADIUS = 6_371_000;
 
@@ -283,7 +284,8 @@ export class Job {
       o.reference ? `<Reference>${esc(o.reference)}</Reference>` : '<Reference/>',
       o.description ? `<Description>${esc(o.description)}</Description>` : '<Description/>',
       o.operator ? `<Operator>${esc(o.operator)}</Operator>` : '<Operator/>',
-      o.note ? `<JobNote>${esc(o.note)}</JobNote>` : '<JobNote/>',
+      // Every job says what it is, wherever its file ends up.
+      `<JobNote>${esc([o.note, SIMULATED].filter(Boolean).join(' '))}</JobNote>`,
       '<TectonicPlate>Unknown</TectonicPlate>',
       '<ApplyJobPointNameRange>false</ApplyJobPointNameRange>',
       '<MinimumJobPointName/>',

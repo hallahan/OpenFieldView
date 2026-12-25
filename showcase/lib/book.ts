@@ -20,7 +20,7 @@ export interface BookInfo {
   name: string;
   /** One line for the showcase card. */
   blurb: string;
-  /** A paragraph or two for the showcase: what the job is and what to look at. */
+  /** A paragraph or two for the showcase, a blank line between them: what the job is, what in it is real and what is made up. */
   about: string;
   /** Kind of survey, for grouping. */
   kind: string;
@@ -33,6 +33,12 @@ export interface BookInfo {
   tour?: string[];
 }
 
+/** What every job file and drawing in a showcase book says of itself. */
+export const SIMULATED = 'SIMULATED DATA made for the OpenFieldView showcase. Not a survey.';
+
+/** The name of the note every book starts with. */
+const READ_ME = 'READ ME - SIMULATED DATA.txt';
+
 export class Book {
   readonly files: BookFile[] = [];
   constructor(readonly info: BookInfo) {}
@@ -43,10 +49,33 @@ export class Book {
     return this;
   }
 
+  /** A note that travels with the files, for whoever downloads them and never sees the page. */
+  private readMe(): string {
+    const i = this.info;
+    const wrap = (text: string) => text.replace(/(.{1,78})(\s+|$)/g, '$1\n').trimEnd();
+    return [
+      'SIMULATED DATA - NOT A SURVEY',
+      '',
+      wrap(`The files in this field book were made up to show what OpenFieldView does (https://openfieldview.org). No crew made these measurements. Do not use them for design, for staking, for locating a boundary or for anything else but looking.`),
+      '',
+      i.name,
+      `${i.kind}. ${i.place}, ${i.state}.`,
+      '',
+      ...i.about.split('\n\n').flatMap((p) => [wrap(p), '']),
+      'Built on:',
+      ...i.sources.map((s) => `  - ${s}`),
+      '',
+      wrap('The program that wrote these files is in the showcase folder of https://github.com/hallahan/OpenFieldView.'),
+      '',
+    ].join('\r\n');
+  }
+
   /** Write the book's files and its description under the output folder. */
   write(): string {
     const dir = resolve(OUT, this.info.key);
     rmSync(dir, { recursive: true, force: true });
+    const first = [...this.files].map((f) => f.day).sort()[0];
+    if (first && !this.files.some((f) => f.name === READ_ME)) this.files.unshift({ day: first, name: READ_ME, data: this.readMe() });
     for (const f of this.files) {
       const path = resolve(dir, f.day, f.name);
       mkdirSync(dirname(path), { recursive: true });

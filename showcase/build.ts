@@ -4,14 +4,9 @@
 // Each book is then read back with the app's own readers, as a check.
 import { JSDOM } from 'jsdom';
 import { parseJxl } from '../src/jxl';
-import type { Book } from './lib/book.ts';
+import { BOOKS } from './books.ts';
 
 (globalThis as { DOMParser?: unknown }).DOMParser = new JSDOM('').window.DOMParser;
-
-const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>> = {
-  'ca-scott-creek-bridge': () => import('./books/scott-creek.ts'),
-  'ca-watsonville-longview': () => import('./books/watsonville-longview.ts'),
-};
 
 const only = process.argv.slice(2).filter((a) => a !== '--');
 for (const [key, load] of Object.entries(BOOKS)) {
