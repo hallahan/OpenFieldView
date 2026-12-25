@@ -367,6 +367,18 @@ async function canView(c: Ctx, book: BookRow): Promise<boolean> {
 
 const owns = (c: Ctx, book: BookRow) => c.get('user')?.id === book.user_id;
 
+/**
+ * The account the files added to a book count for, its owner's, when this
+ * visitor may add some: whoever can open the book can, signed in or not. Its
+ * link is what a crew is given, and its password keeps out everyone else.
+ */
+async function mayAdd(c: Ctx, book: BookRow): Promise<UserRow | undefined> {
+  if (owns(c, book)) return c.get('user')!;
+  if (!(await canView(c, book))) return undefined;
+  const owner = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(book.user_id).first<UserRow>();
+  return owner && !owner.disabled ? owner : undefined;
+}
+
 function bookJson(b: BookRow) {
   let summary: unknown = null;
   try {
@@ -1155,7 +1167,7 @@ app.get('/api/books/:book', async (c) => {
   }
   if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
   const { results } = await c.env.DB.prepare('SELECT * FROM files WHERE book_id = ? AND ready = 1 ORDER BY day, stamp, id').bind(book.id).all<FileRow>();
-  const user = c.get('user');
+  const user = await mayAdd(c, book);
   const owner = owns(c, book);
   return c.json({
     // The password too: whoever got this far can open the book, and Share shows it to the crew.
@@ -1163,6 +1175,9 @@ app.get('/api/books/:book', async (c) => {
     files: results.map(fileJson),
     // What AI assistants added: kept apart from the files, and shown apart.
     aiLayers: await bookLayers(c.env.DB, book.id),
+    // Whether files can be added from here, and whether photos go in as they were taken.
+    canAdd: !!user,
+    keepOriginals: !!user?.keep_originals,
     usage: owner && user ? { usedBytes: await usedBytes(c.env.DB, user.id), limitBytes: await limitFor(c.env.DB, user), keepOriginals: !!user.keep_originals } : null,
   });
 });
@@ -1283,8 +1298,11 @@ async function latestVersions(db: D1Database, book: string): Promise<Existing[]>
 // new, and gives an id to send the bytes to.
 app.post('/api/books/:book/uploads', async (c) => {
   const book = await findBook(c);
-  const user = c.get('user');
-  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to add to.");
+  if (!book) return fail(c, 404, "That field book doesn't exist. It may have been deleted.");
+  if (!(await canView(c, book))) return fail(c, 401, 'This field book needs a password.', { locked: true });
+  const user = await mayAdd(c, book);
+  if (!user) return fail(c, 403, "Files can't be added to this field book now.");
+  const owner = owns(c, book);
   const b = await body(c);
   const day = validDay(b.day);
   if (!day) return fail(c, 400, "That isn't a date files can be filed under.");
@@ -1335,14 +1353,17 @@ app.post('/api/books/:book/uploads', async (c) => {
   if (tooBig) return fail(c, 413, `${tooBig.file.name} is over the ${MAX_FILE_BYTES / MB} MB a single file can be.`);
   const adding = incoming.reduce((n, p) => n + p.file.size, 0);
   const [used, limit] = [await usedBytes(db, user.id), await limitFor(db, user)];
+  // How full the owner's account is stays between them and the site.
+  if (used + adding > limit && !owner) return fail(c, 413, "There isn't room for that in this field book. Its owner can make room by deleting files, or ask for a bigger limit.");
   if (used + adding > limit) {
     return fail(c, 413, "That would go over your account's upload limit.", { quota: true, usedBytes: used, limitBytes: limit, addingBytes: adding });
   }
   if ((await siteBytes(db)) + adding > (await setting(db, 'site_cap_bytes'))) {
     return fail(c, 507, 'OpenFieldView is out of storage space for now. Your files are still on your device.', { siteFull: true });
   }
-  if (incoming.length && !(await allow(db, `files:${user.id}`, MAX_FILES_PER_DAY, 86_400, incoming.length))) {
-    return fail(c, 429, `An account can add ${MAX_FILES_PER_DAY} files in a day, and this would go over. Try again tomorrow.`);
+  // Counted apart, so nobody with a link can use up the owner's own day.
+  if (incoming.length && !(await allow(db, owner ? `files:${user.id}` : `crew:${book.id}`, MAX_FILES_PER_DAY, 86_400, incoming.length))) {
+    return fail(c, 429, `${owner ? 'An account can add' : 'The crew can add'} ${MAX_FILES_PER_DAY} files in a day, and this would go over. Try again tomorrow.`);
   }
 
   const created = now();
@@ -1374,8 +1395,7 @@ async function findFile(c: Ctx, book: BookRow): Promise<FileRow | null> {
 // Step two: the bytes of one planned file.
 app.put('/api/books/:book/files/:file', async (c) => {
   const book = await findBook(c);
-  const user = c.get('user');
-  if (!book || !user || !owns(c, book)) return fail(c, 404, "That field book isn't yours to add to.");
+  if (!book || !(await mayAdd(c, book))) return fail(c, 404, "That field book isn't open to add to.");
   const file = await findFile(c, book);
   if (!file) return fail(c, 404, "That upload wasn't planned, or it took too long. Try again.");
   if (file.ready) return c.json({ file: fileJson(file) });
@@ -1423,8 +1443,9 @@ app.get('/api/books/:book/files/:file', async (c) => {
 
 app.delete('/api/books/:book/files/:file', async (c) => {
   const book = await findBook(c);
-  if (!book || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
-  const file = await findFile(c, book);
+  const file = book && (await findFile(c, book));
+  // Whoever planned an upload can call it off before its bytes are sent. What is in the book is its owner's to delete.
+  if (!book || !(owns(c, book) || (file && !file.ready && c.req.query('versions') !== 'all' && (await mayAdd(c, book))))) return fail(c, 404, "That field book isn't yours to change.");
   if (!file) return fail(c, 404, "That file isn't in this field book.");
   // ?versions=all removes every version of the file, not only this one.
   const all = c.req.query('versions') === 'all';

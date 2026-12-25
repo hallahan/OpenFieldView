@@ -112,8 +112,8 @@ const SECTIONS: Section[] = [
         <h3>Sharing</h3>
         <p>
           A book's link, <code>openfieldview.org/b/</code> and six letters and digits, opens it for anyone who has it, on any device and without an account. Copy
-          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code, <strong>Open in Claude</strong> hands the book to an AI assistant (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>Password to view</strong> under{' '}
-          <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Only you, the owner, can add or remove files, save a sketch or change the settings.
+          it from <strong>Share</strong> in the top bar, or let someone standing by point their phone's camera at the big QR code it shows. Under the code, <strong>Open in Claude</strong> hands the book to an AI assistant (see <a href="#ai">Use with AI</a>). To keep a job to the crew, set a simple <strong>password</strong> under{' '}
+          <strong>Settings</strong> and tell them what it is; <strong>Share</strong> shows it under the link, so the crew can read everything they need off one screen. Anyone who can open the book can add files to it, from a data collector too, without signing in. Those files count toward your storage. Only you, the owner, can delete files, save a sketch or change the settings, and a file sent again becomes a new version, so nothing is overwritten.
         </p>
         <p>
           Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was, with or without a password.
@@ -125,7 +125,7 @@ const SECTIONS: Section[] = [
             <strong>Name</strong>: rename the book at any time; the link stays the same. You can also tap the book's name, or the pencil beside it, at the top of the map page and type a new one there.
           </li>
           <li>
-            <strong>Password to view</strong>: set, change or remove it.
+            <strong>Password to view and add files</strong>: set, change or remove it.
           </li>
           <li>
             <strong>Coordinate system</strong>: for files that don't say their own, such as Carlson RW5 and points files. Job files that carry a coordinate system
@@ -1030,7 +1030,7 @@ const STEPS: Step[] = [
     body: (
       <p>
         <strong>Share</strong> fills the screen with the book's whole link, to copy into a text or an email, and a big QR code of it that a phone's camera opens. In a text the link shows
-        a picture of the book's map with its name. Anyone with the link can open the book on a controller, a phone or a desktop. Set a
+        a picture of the book's map with its name. Anyone with the link can open the book on a controller, a phone or a desktop, and add files to it. Set a
         password under <strong>Settings</strong> if the job calls for one, and Share shows it too.
       </p>
     ),

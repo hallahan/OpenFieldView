@@ -104,6 +104,10 @@ export interface BookView {
   files: BookFile[];
   /** What AI assistants added to the book: kept, and shown, apart from its files. */
   aiLayers?: AiLayer[];
+  /** Whoever can open a book can add files to it, signed in or not. False when its owner's account is closed. */
+  canAdd: boolean;
+  /** The owner has photos kept as they were taken. */
+  keepOriginals: boolean;
   usage: { usedBytes: number; limitBytes: number; keepOriginals: boolean } | null;
 }
 

@@ -285,6 +285,8 @@ export function initFieldBook(host: FieldBookHost) {
   let popup: maplibregl.Popup | undefined;
 
   const owner = () => !!view?.book.owner;
+  /** Anyone who can open the book can add files to it. Only its owner can change or delete what is there. */
+  const canAdd = () => !!view?.canAdd;
   const latestDay = () => view?.files.reduce((d, f) => (f.day > d ? f.day : d), '') || undefined;
   /** The page shows the book as it stands now, not an earlier day. */
   const showingLatest = () => !at?.day || at.day >= (latestDay() ?? '');
@@ -330,10 +332,9 @@ export function initFieldBook(host: FieldBookHost) {
     sessionStorage.removeItem(FLASH);
     if (flash) $('#book-flash').innerHTML = flash;
     const closed = closedLastTime();
-    if (closed && owner()) tellClosed(closed.doing);
+    if (closed && canAdd()) tellClosed(closed.doing);
     render();
     if (owner()) void findShareOrigin();
-    else void offerSignIn();
     host.ai.onChange(() => {
       renderZip();
       renderSettings();
@@ -489,7 +490,8 @@ export function initFieldBook(host: FieldBookHost) {
       const saved = view!.files.filter((f) => f.name === BOOK_POSITIONS).sort(byAge).pop();
       const kept = saved ? parsePositions(await (await download(saved)).text()) : { files: [], logs: [] };
       const missing = files.filter((f) => !kept.files.includes(f.sha256));
-      if (!owner()) return (solved = kept);
+      // Someone who added files here sees their own logs placed, without waiting for the owner.
+      if (!owner() && !(canAdd() && pref(`book.${view!.book.id}.added`))) return (solved = kept);
       const late = waiting(kept);
       const again = late.size && (await noaa.stations().then(() => true, () => false)) ? late : new Set<string>();
       if (!missing.length && !again.size) return (solved = kept);
@@ -546,7 +548,7 @@ export function initFieldBook(host: FieldBookHost) {
   async function logText(f: BookFile): Promise<string> {
     const { logs } = await solveBook();
     const log = solvedLog(f);
-    if (!log) throw new Error("Its position hasn't been worked out yet. That's done when the owner of the field book opens it.");
+    if (!log) throw new Error("Its position hasn't been worked out yet. That's done when the owner of the field book, or whoever added it, opens the book.");
     const problem = why(log);
     if (problem) throw new Error(problem);
     const others: { name: string; doc: JxlDocument }[] = [];
@@ -1133,7 +1135,7 @@ export function initFieldBook(host: FieldBookHost) {
     const mapped = entries.filter((e) => e.shown.kind !== 'photo');
     const photos = entries.filter((e) => e.shown.kind === 'photo');
     $('#book-empty').hidden = entries.length > 0;
-    $('#book-empty').innerHTML = owner()
+    $('#book-empty').innerHTML = canAdd() && !(at?.day && view.files.length)
       ? '<strong>This field book is empty.</strong><span>Add the job\'s folder, or its files: jobs, points, drawings, map layers and photos all go in the same way.</span>'
       : at?.day && view.files.length
         ? `<strong>Nothing had been uploaded by ${esc(formatDay(day))}.</strong>`
@@ -1285,23 +1287,16 @@ export function initFieldBook(host: FieldBookHost) {
     </li>`;
   }
 
-  /** On a device where nobody is signed in, such as a data collector that scanned the book's code: the way to add files to it. */
-  async function offerSignIn() {
-    if (!view || owner()) return;
-    const session = await api.session().catch(() => undefined);
-    if (!session || session.user) return;
-    $<HTMLAnchorElement>('#book-signin a').href = `/signin?next=${encodeURIComponent(bookPath(view.book))}`;
-    $('#book-signin').hidden = false;
-  }
-
   function renderAdd() {
     const el = $('#book-add');
-    el.hidden = !owner();
-    if (!owner() || !view?.usage) return;
-    const { usedBytes, limitBytes } = view.usage;
-    const share = limitBytes ? Math.min(1, usedBytes / limitBytes) : 1;
-    $('#book-usage').innerHTML = `<span class="usage-bar${share >= 0.95 ? ' full' : share >= 0.8 ? ' high' : ''}"><span style="width:${Math.max(share * 100, usedBytes ? 2 : 0)}%"></span></span>
+    el.hidden = !canAdd();
+    if (!view || !canAdd()) return;
+    if (view.usage) {
+      const { usedBytes, limitBytes } = view.usage;
+      const share = limitBytes ? Math.min(1, usedBytes / limitBytes) : 1;
+      $('#book-usage').innerHTML = `<span class="usage-bar${share >= 0.95 ? ' full' : share >= 0.8 ? ' high' : ''}"><span style="width:${Math.max(share * 100, usedBytes ? 2 : 0)}%"></span></span>
       <span>${formatBytes(usedBytes)} of ${formatBytes(limitBytes)} used across your field books</span>`;
+    }
     $('#book-add-folder').hidden = !canPickFolder();
     const old = oldAndroidChrome();
     const update = $('#book-update-chrome');
@@ -1315,7 +1310,7 @@ export function initFieldBook(host: FieldBookHost) {
   /** "Add what's new from <folder>": shown once a folder has been picked for this book. */
   async function renderFolderButton() {
     const button = $<HTMLButtonElement>('#book-add-again');
-    const name = owner() && view ? await rememberedFolder(view.book.id) : undefined;
+    const name = canAdd() && view ? await rememberedFolder(view.book.id) : undefined;
     button.hidden = !name;
     if (name) button.textContent = `Add what's new from “${name}”`;
     $('#book-add-folder').textContent = name ? 'Add a different folder' : 'Add a folder';
@@ -1345,9 +1340,9 @@ export function initFieldBook(host: FieldBookHost) {
     // Share shows the crew all they need to open the book: the link, its QR code and the password.
     const password = book.hasPassword ? (book.viewPassword ?? null) : null;
     $('#book-share-text').innerHTML = book.hasPassword
-      ? 'Anyone with this link <strong>and the password</strong> can view this field book.'
-      : `Anyone with this link can view this field book.${book.owner ? ' Set a password under <strong>Settings</strong> to keep it to the crew.' : ''}`;
-    if (nearby) $('#book-share-text').innerHTML += ' It works for phones and data collectors on the same network as this computer. <strong>Sign in</strong> there to add files.';
+      ? 'Anyone with this link <strong>and the password</strong> can view this field book and add files to it.'
+      : `Anyone with this link can view this field book and add files to it.${book.owner ? ' Set a password under <strong>Settings</strong> to keep it to the crew.' : ''}`;
+    if (nearby) $('#book-share-text').innerHTML += ' It works for phones and data collectors on the same network as this computer.';
     // Where it wraps, it wraps before a slash of the path, never inside the site's name or the code.
     $('#book-link').innerHTML = esc(link).replace(/(?<!\/)\/(?!\/)/g, '<wbr>/');
     // A password set before passwords were kept can't be shown until the owner sets it again.
@@ -1412,7 +1407,7 @@ export function initFieldBook(host: FieldBookHost) {
    * uses are taken, and the person sees what will be sent before it goes.
    */
   async function addFiles(picked: PickedFile[], from?: { folder: string }) {
-    if (!view || !owner() || busy) return;
+    if (!view || !canAdd() || busy) return;
     busy = true;
     document.body.classList.add('book-busy');
     note('');
@@ -1442,7 +1437,7 @@ export function initFieldBook(host: FieldBookHost) {
       // A photo of the same name and size is the same photo: no need to read it
       // again. A photo that was shrunk is known by the size it had on the device.
       const known = new Set(view.files.map((f) => `${f.name.toLowerCase()}|${f.sourceSize ?? f.size}`));
-      const shrink = !view.usage?.keepOriginals;
+      const shrink = !view.keepOriginals;
       let shrunk = 0;
       const hashes = new Set(view.files.map((f) => f.sha256));
       let already = 0;
@@ -1528,6 +1523,7 @@ export function initFieldBook(host: FieldBookHost) {
         sent += s.file.size;
       }
       sessionStorage.setItem(FLASH, uploadSummary(sending.map((s) => s.plan), already));
+      setPref(`book.${book.id}.added`, '1');
       // Start again from what the server now has, on the book's latest day.
       location.assign(bookPath(book));
     } catch (e) {
@@ -1574,7 +1570,7 @@ export function initFieldBook(host: FieldBookHost) {
 
   /** Upload a file the page made into the book, on today's date unless told another, and read the book again. The file as it is now in the book, if it is. */
   async function saveIntoBook(file: File, on = localDay()): Promise<Entry | undefined> {
-    if (!view || !owner()) throw new Error('Only the owner of a field book can save into it.');
+    if (!view || !(owner() || (canAdd() && file.name === BOOK_POSITIONS))) throw new Error('Only the owner of a field book can save into it.');
     const book = view.book;
     try {
       const plan = await api.planUpload(book.id, on, [{ name: file.name, size: file.size, sha256: await sha256Hex(await file.arrayBuffer()) }]);
@@ -1915,7 +1911,7 @@ export function initFieldBook(host: FieldBookHost) {
       const password = $<HTMLInputElement>('#book-password').value;
       if (password) void change(() => api.updateBook(view!.book.id, { viewPassword: password }), 'Password set. Tell the crew: they need it to open this field book.');
     });
-    $('#book-password-remove').addEventListener('click', () => change(() => api.updateBook(view!.book.id, { viewPassword: null }), 'Password removed. Anyone with the link can view this field book.'));
+    $('#book-password-remove').addEventListener('click', () => change(() => api.updateBook(view!.book.id, { viewPassword: null }), 'Password removed. Anyone with the link can view this field book and add files to it.'));
     $('#book-crs-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = $<HTMLInputElement>('#book-crs').value.trim();
@@ -1943,8 +1939,8 @@ export function initFieldBook(host: FieldBookHost) {
     start,
     /** Whether the page is showing a field book rather than the plain viewer. */
     active: () => !!at,
-    /** Files dropped on the page go into the book when it's the owner's. */
-    canAdd: () => owner(),
+    /** Files dropped on the page go into the book. */
+    canAdd,
     /** `folder`: they all came from one dropped folder, so only a field book's kinds of file are taken. */
     addFiles: (files: PickedFile[], folder?: string) => addFiles(files, folder ? { folder } : undefined),
     /** The book's coordinate system, for a file that doesn't give its own. */

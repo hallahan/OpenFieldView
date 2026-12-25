@@ -80,7 +80,7 @@ A data collector on the same Wi-Fi as the server uploads straight to it. Nothing
 
 1. On the server's computer, open the field book and press **Share**. Its link and QR code have the computer's address on the network, such as `http://192.168.1.28:3210/b/k7m2xq`, also when you opened the book at `localhost`.
 2. On the data collector, point the camera at the code, or type the address in Chrome or Edge.
-3. Tap **Sign in** under the files. You are back in the field book when you have.
+3. If the book has a password, type it. Nobody has to sign in.
 4. Tap **Add a folder** and pick the job's folder, or **Add files** for some of it. On Trimble Access the jobs are in `Trimble Data/Projects`. Add the same folder again each day: only what's new is sent.
 
 Save the page as a bookmark on the collector. The computer's address can change when it joins another network or the router starts again; a reserved address in the router's settings keeps it the same. If the page doesn't open, see that both are on the same Wi-Fi, that Windows lets the server accept connections (it asks at the first start), and that the Wi-Fi doesn't keep its devices apart, as guest networks do.
