@@ -118,8 +118,9 @@ const COMMON = 30;
 const FAR = 80_000;
 /** The nearest few stations are enough. */
 const TIES = 2;
-/** Stations are out now and then: how many are asked for a day before giving up. */
-const TRIES = 5;
+/** Stations stop, and are out now and then: how many are asked for a day before giving up, and how many days are read. */
+const ASKED = 12;
+const READ = 5;
 /** A CORS station's file is named for the station, day and hour. */
 export const DAILY = /^[a-z0-9]{4}\d{3}[a-x0-9]\./i;
 /** The phase center of the usual choke ring antenna, above its reference point. */
@@ -264,14 +265,16 @@ class Network {
       .map((c) => ({ c, m: Math.hypot(...minus(c.at, s.alone!.at)) }))
       .filter(({ m }) => m < FAR)
       .sort((a, b) => a.m - b.m)
-      .slice(0, TRIES);
+      .slice(0, ASKED);
     let sure = 0;
+    let days = 0;
     const ties: TieTo[] = [];
     for (const { c, m } of near) {
-      if (sure === TIES) break;
+      if (sure === TIES || days === READ) break;
       const files = [...new Map([dayFile(c.id, log.start!), dayFile(c.id, log.end!)].map((f) => [f.name, f])).values()];
       const read = await Promise.all(files.map((f) => this.read(f).catch(() => void later(Date.now()))));
       const others = read.flatMap((r) => (r?.log ? [r.log] : []));
+      if (others.length) days++;
       // The aviation network's antennas are tall: NOAA's coordinates are of their foot, over a foot lower.
       if (!others.length || /WAAS/.test(others[0].antenna ?? '')) continue;
       const epochs = others.flatMap((o) => o.epochs).filter((e) => e.t > log.start! - 60 && e.t < log.end! + 60);

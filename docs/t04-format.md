@@ -143,7 +143,7 @@ the same, but its count isn't a whole number, so it is left free.
 didn't come with, from NOAA's public storage
 (`noaa-cors-pds.s3.amazonaws.com`): the nearest within 80 km that have a file
 of that day, going on to the next until two have had their counts settled, five
-at most. The files are compact RINEX (`src/hatanaka.ts`), an epoch every 30
+files at most. The files are compact RINEX (`src/hatanaka.ts`), an epoch every 30
 seconds. Only the station and the day are asked for.
 
 - NOAA's coordinates are of the antenna's reference point, in ITRF2020 at

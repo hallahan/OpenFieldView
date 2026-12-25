@@ -84,6 +84,15 @@ describe('a log placed from CORS stations', () => {
     expect(one.askAgain).toBeUndefined();
   });
 
+  it('looks past stations that have stopped', async () => {
+    // Nearer than the one that runs, and more of them than days are read.
+    const gone = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`OLD${i}`, { ...MARK, lat: MARK.lat + 0.005 * (i + 1) }]));
+    const { source, asked } = await pretend({ ...gone, TSTA: NEAR }, Object.keys(gone));
+    const [one] = await solveLogs([rover], undefined, undefined, source);
+    expect(asked).toHaveLength(7);
+    expect(one.ties.map((x) => x.cors?.id)).toEqual(['TSTA']);
+  });
+
   it("gets the satellites' orbits there when a RINEX file came without them", async () => {
     const { source, asked } = await pretend({ TSTA: NEAR });
     const [one] = await solveLogs([file('a.26o', text(toRinex(log, 3)))], undefined, undefined, source);
