@@ -8,6 +8,7 @@
 import { OPEN_FEATURE_LIBRARY, attributesOf, type AttrSrc, type FeatureSrc } from '../../src/ofl/index.ts';
 import { FT, RAD, angleDiff, azimuth, combinedScale, toEcef, toGeo, toGrid, wrap360, type Geo, type Grid, type Grid3, type Zone } from './geo.ts';
 import { Rng } from './rng.ts';
+import { applyCalibration, fitCalibration, type CalibrationPair, type Frame, type SiteCalibration } from './calibration.ts';
 import { SIMULATED } from './book.ts';
 
 const EARTH_RADIUS = 6_371_000;
@@ -91,6 +92,10 @@ export interface JobOptions {
   firstId?: number;
   /** Set false for a job made without a feature library. */
   library?: boolean;
+  /** Where the job's grid really is, when it is an older survey's grid and not the projection itself. */
+  frame?: Frame;
+  /** A site calibration the job starts with, copied from the job it was worked out in. */
+  calibration?: SiteCalibration;
 }
 
 export type Attrs = Record<string, string | number>;
@@ -135,6 +140,8 @@ export interface RtkOptions {
   design?: { name: string; code: string; pos: Grid3; method?: 'ToThePoint'; /** The design has a position only: a corner staked from a list with no elevations. */ noElevation?: boolean; /** Staked by station and offset from a road's centerline, not to a point. */ road?: RoadStake };
   /** Stored without elevation worth using. */
   deleted?: boolean;
+  /** What the receiver measured, where that was decided beforehand: a shot a calibration was planned on. */
+  measured?: Grid3;
 }
 
 export interface TsOptions {
@@ -206,6 +213,10 @@ export class Job {
   private sky = { gps: [] as number[], glo: [] as number[], gal: [] as number[], bds: [] as number[], at: 0 };
   private drift = { n: 0, e: 0, u: 0 };
   private surveying = false;
+  /** The site calibration every position in the file is on, and whether its records are written yet. */
+  private cal?: SiteCalibration;
+  private calInForce = false;
+  private planned = new Map<string, Grid3>();
 
   // Total station state
   private instrument?: Instrument;
@@ -220,6 +231,10 @@ export class Job {
     this.rng = opts.rng;
     this.nextId = opts.firstId ?? 2;
     this.clock = Date.parse(`${opts.created}Z`);
+    if (opts.calibration) {
+      this.cal = opts.calibration;
+      this.calInForce = true;
+    }
     this.header();
   }
 
@@ -287,8 +302,8 @@ export class Job {
     this.rec('DisplacementModelsRecord', displacementModels());
     this.rec('KinematicTransformationsRecord', kinematicTransformations());
     this.rec('ReferenceFrameTransformationsRecord', frameTransformations(z));
-    this.rec('HorizontalAdjustmentRecord', ['<Type>NoAdjustment</Type>']);
-    this.rec('VerticalAdjustmentRecord', verticalBody(z));
+    this.rec('HorizontalAdjustmentRecord', this.horizontalBody());
+    this.rec('VerticalAdjustmentRecord', this.verticalBody());
     this.rec('JobPropertiesRecord', [
       o.reference ? `<Reference>${esc(o.reference)}</Reference>` : '<Reference/>',
       o.description ? `<Description>${esc(o.description)}</Description>` : '<Description/>',
@@ -317,17 +332,17 @@ export class Job {
     this.endSurvey();
     this.rec('CorrectionsRecord', correctionsBody());
     this.rec('TimeZoneRecord', [`<ZoneName>${isDaylight(new Date(this.clock)) ? z.tz.daylight : z.tz.name}</ZoneName>`, `<HoursToUTC>${this.hoursToUtc()}</HoursToUTC>`]);
-    this.rec('VerticalAdjustmentRecord', verticalBody(z));
+    this.rec('VerticalAdjustmentRecord', this.verticalBody());
     this.rec('DatumRecord', datumBody(z, true));
     this.rec('DisplacementModelsRecord', displacementModels());
     this.rec('KinematicTransformationsRecord', kinematicTransformations());
     this.rec('ReferenceFrameTransformationsRecord', frameTransformations(z));
-    this.rec('VerticalAdjustmentRecord', verticalBody(z));
+    this.rec('VerticalAdjustmentRecord', this.verticalBody());
     this.rec('CoordinateSystemRecord', coordinateSystemBody(z));
-    this.rec('VerticalAdjustmentRecord', verticalBody(z), this.id(1));
-    this.rec('VerticalAdjustmentRecord', verticalBody(z));
+    this.rec('VerticalAdjustmentRecord', this.verticalBody(), this.id(1));
+    this.rec('VerticalAdjustmentRecord', this.verticalBody());
     this.wait(this.rng.int(1, 4));
-    this.rec('VerticalAdjustmentRecord', verticalBody(z), this.id(1));
+    this.rec('VerticalAdjustmentRecord', this.verticalBody(), this.id(1));
     // Layers are switched on and off on the map while the crew gets going.
     for (let i = this.rng.int(0, 2); i > 0; i--) {
       this.wait(this.rng.int(20, 240));
@@ -420,9 +435,142 @@ export class Job {
 
   // -------------------------------------------------------------- GNSS
 
+  /** A place on the scene's grid, on the projection: the same place unless the job's grid is an older survey's. */
+  private projected(pos: Grid3): Grid3 {
+    return this.opts.frame ? this.opts.frame.toProjection(pos) : pos;
+  }
+  /** A place GNSS measured, as the job holds it: through the projection, and the site calibration where there is one. */
+  private held(pos: Grid3): Grid3 {
+    if (!this.opts.frame) return pos;
+    return this.cal ? applyCalibration(this.cal, this.projected(pos)) : this.projected(pos);
+  }
   private geoOf(pos: Grid3): Geo & { h: number } {
-    const g = toGeo(this.zone, pos.n, pos.e);
-    return { ...g, h: pos.z + this.opts.geoidN(g.lat, g.lon) };
+    const on = this.projected(pos);
+    const g = toGeo(this.zone, on.n, on.e);
+    return { ...g, h: on.z + this.opts.geoidN(g.lat, g.lon) };
+  }
+
+  // -------------------------------------------------------------- site calibration
+
+  private horizontalBody(): string[] {
+    const a = this.calInForce ? this.cal?.horizontal : undefined;
+    if (!a) return ['<Type>NoAdjustment</Type>'];
+    return [
+      '<Type>PlaneAdjustment</Type>',
+      `<OriginNorth>${num(a.originNorth)}</OriginNorth>`,
+      `<OriginEast>${num(a.originEast)}</OriginEast>`,
+      `<TranslationNorth>${num(a.translationNorth)}</TranslationNorth>`,
+      `<TranslationEast>${num(a.translationEast)}</TranslationEast>`,
+      `<Rotation>${num(a.rotation)}</Rotation>`,
+      `<ScaleFactor>${num(a.scale)}</ScaleFactor>`,
+    ];
+  }
+  private verticalBody(): string[] {
+    const v = this.calInForce ? this.cal?.vertical : undefined;
+    const plain = verticalBody(this.zone);
+    if (!v) return plain;
+    return [
+      '<Type>GeoidModelAndInclinedPlane</Type>',
+      `<OriginNorth>${num(v.originNorth)}</OriginNorth>`,
+      `<OriginEast>${num(v.originEast)}</OriginEast>`,
+      `<SlopeNorthPerUnit>${num(v.slopeNorth)}</SlopeNorthPerUnit>`,
+      `<SlopeEastPerUnit>${num(v.slopeEast)}</SlopeEastPerUnit>`,
+      `<ConstantAdjustment>${num(v.constant)}</ConstantAdjustment>`,
+      ...plain.slice(1),
+    ];
+  }
+
+  /**
+   * Decide what this job's calibration will come to, before its control is
+   * measured. Trimble Access works every position in a job out again when
+   * the calibration changes, so the file a crew hands in has all of them on
+   * the final one, the shots before it too. Each pair names a control point
+   * the job already has, the name its GNSS measurement will get, and where
+   * the mark really is.
+   */
+  planCalibration(pairs: { grid: string; gnss: string; truth: Grid3; dimension?: CalibrationPair['dimension'] }[]): void {
+    if (!this.opts.frame) throw new Error('A job needs a frame to be calibrated in');
+    const rng = this.rng.fork(`calibration ${pairs.map((p) => p.gnss).join(' ')}`);
+    const fit = pairs.map((p) => {
+      const control = this.points.get(p.grid);
+      if (!control) throw new Error(`Calibration point ${p.grid} is not in the job`);
+      // Three minutes on a bipod: a few millimeters each way, and twice that up.
+      const measured = { n: p.truth.n + rng.normal(0, 0.004), e: p.truth.e + rng.normal(0, 0.004), z: p.truth.z + rng.normal(0, 0.008) };
+      this.planned.set(p.gnss, measured);
+      return { grid: p.grid, gnss: p.gnss, dimension: p.dimension, control, measured: this.projected(measured) };
+    });
+    this.cal = fitCalibration(fit);
+  }
+
+  /** What a shot of a planned calibration measures: pass it to rtk as `measured`. */
+  plannedShot(gnss: string): Grid3 {
+    const p = this.planned.get(gnss);
+    if (!p) throw new Error(`No calibration shot planned as ${gnss}`);
+    return p;
+  }
+
+  /**
+   * Compute the planned calibration in the job, once its pairs are measured:
+   * the pairs with what each is out by, then the two adjustments.
+   */
+  calibrate(): SiteCalibration {
+    const cal = this.cal;
+    if (!cal || !this.planned.size) throw new Error('Plan the calibration first');
+    for (const p of cal.pairs) if (!this.points.has(p.gnss)) throw new Error(`Calibration shot ${p.gnss} has not been measured`);
+    const stamp = this.time;
+    const part = (v: number, has: boolean) => (has ? num(v) : '');
+    for (const p of cal.pairs) {
+      const [flat, tall] = [p.dimension !== 'Vertical', p.dimension !== 'Horizontal'];
+      const h = Math.hypot(p.north, p.east);
+      this.rec(
+        'CalibrationPointRecord',
+        [
+          `<GridPointName>${esc(p.grid)}</GridPointName>`,
+          `<WGS84PointName>${esc(p.gnss)}</WGS84PointName>`,
+          `<Dimension>${p.dimension}</Dimension>`,
+          `<HorizontalResidual>${part(h, flat)}</HorizontalResidual>`,
+          // Computed less control: the other way round from the grid residual.
+          `<VerticalResidual>${part(-p.elevation, tall)}</VerticalResidual>`,
+          `<Residual3D>${part(Math.hypot(h, p.elevation), flat && tall)}</Residual3D>`,
+          '<GridResidual>',
+          `    <DeltaNorth>${part(p.north, flat)}</DeltaNorth>`,
+          `    <DeltaEast>${part(p.east, flat)}</DeltaEast>`,
+          `    <DeltaElevation>${part(p.elevation, tall)}</DeltaElevation>`,
+          '</GridResidual>',
+        ],
+        this.id(),
+        stamp,
+      );
+    }
+    this.calInForce = true;
+    this.rec('HorizontalAdjustmentRecord', this.horizontalBody(), this.id(), stamp);
+    this.rec('VerticalAdjustmentRecord', this.verticalBody(), this.id(), stamp);
+    return cal;
+  }
+
+  /**
+   * A point keyed in by latitude, longitude and height, such as a base
+   * position from a static session: a calibration does not move it. Give
+   * where the mark really is on the scene's grid.
+   */
+  keyInGlobal(p: { name: string; code: string; pos: Grid3; attrs?: Attrs }): StoredPoint {
+    const features = this.featuresXml(p.code, p.attrs);
+    const geo = this.geoOf(p.pos);
+    const held = this.held(p.pos);
+    const id = this.rec('PointRecord', [
+      `<Name>${esc(p.name)}</Name>`,
+      `<Code>${esc(p.code)}</Code>`,
+      '<Method>Coordinates</Method>',
+      '<SurveyMethod>KeyedIn</SurveyMethod>',
+      '<Classification>Control</Classification>',
+      '<Deleted>false</Deleted>',
+      ...features,
+      ...wgsXml('WGS84', geo),
+      '',
+      ...gridXml('ComputedGrid', held),
+    ]);
+    this.store({ ...held, name: p.name, code: p.code, id, surveyMethod: 'KeyedIn', classification: 'Control', features: features.join('\n'), geo, hasElevation: true }, false);
+    return this.points.get(p.name)!;
   }
 
   private surveyOptions(tag: 'RoverSurveyOptionsRecord' | 'BaseSurveyOptionsRecord', skip = 1) {
@@ -566,7 +714,7 @@ export class Job {
       '',
       ...wgsXml('WGS84', geo),
       '',
-      ...gridXml('ComputedGrid', off),
+      ...gridXml('ComputedGrid', this.held(off)),
     ]);
     const eq = this.equipment(undefined, 'AdV Null Antenna', '255', 'apc', 0);
     const ant = this.antenna(eq, 0, 0, false);
@@ -606,7 +754,7 @@ export class Job {
     this.surveyOptions('RoverSurveyOptionsRecord', this.rng.int(8, 16));
     this.rec('SurveyEventRecord', ['<Event>StartRoverSurvey</Event>']);
     this.wait(this.rng.int(10, 25));
-    const geo = this.geoOf(mark);
+    const geo = mark.geo ?? this.geoOf(mark);
     this.rec('PointRecord', [
       `<Name>${esc(o.basePoint)}</Name>`,
       `<Code>${esc(mark.code)}</Code>`,
@@ -710,8 +858,10 @@ export class Job {
     };
     // The pole is never quite plumb, and never quite on the mark.
     const plumb = kind === 'observed' ? 0.0015 : r.tilt === 'imu' ? 0.004 : 0.006;
-    const measured: Grid3 = { n: o.pos.n + err.n + this.rng.normal(0, plumb), e: o.pos.e + err.e + this.rng.normal(0, plumb), z: o.pos.z + err.u + this.rng.normal(0, 0.003) };
+    const measured: Grid3 = o.measured ?? { n: o.pos.n + err.n + this.rng.normal(0, plumb), e: o.pos.e + err.e + this.rng.normal(0, plumb), z: o.pos.z + err.u + this.rng.normal(0, 0.003) };
     const geo = this.geoOf(measured);
+    // The job's own coordinates of it, which a calibration puts a little off where the scene has it.
+    const held = this.held(measured);
 
     // The vector runs between the two antennas' phase centers.
     const reduced = this.roverPole + r.apc;
@@ -734,7 +884,7 @@ export class Job {
 
     // Covariance of the vector, east-north-up turned into the earth's axes.
     const vcv = enuToEcefCovariance(geo.lat, geo.lon, sn * sn, sn * sn * this.rng.uniform(0.8, 1.3), baseV * baseV, this.rng.uniform(-0.25, 0.25) * sn * sn);
-    const stakeout = o.design ? stakeoutXml(o.design, measured) : [];
+    const stakeout = o.design ? stakeoutXml(o.design, held) : [];
     const classification = o.classification ?? (o.design ? 'Stakeout' : kind === 'check' ? 'Check' : 'Normal');
     const features = this.featuresXml(o.code, o.attrs);
     const imu = r.tilt === 'imu';
@@ -784,7 +934,7 @@ export class Job {
       `<AntennaID>${this.roverAntennaId}</AntennaID>`,
       ...(imu && kind !== 'observed' ? tilt : []),
       '',
-      ...gridXml('ComputedGrid', measured),
+      ...gridXml('ComputedGrid', held),
       ...(!imu && kind !== 'observed' ? tilt : []),
       '<Precision>',
       `    <Horizontal>${num(baseH)}</Horizontal>`,
@@ -861,9 +1011,9 @@ export class Job {
       ...stakeout,
       ...notesXml([...(o.note ? [o.note] : []), ...(o.deleted ? [`Deleted ${this.noteTime()}`] : [])]),
     ]);
-    this.store({ ...measured, name: o.name, code: o.code, id, surveyMethod: network ? 'NetworkRTK' : 'RTK', classification, features: features.join('\n'), geo, hasElevation: true }, !!o.deleted || kind === 'check');
+    this.store({ ...held, name: o.name, code: o.code, id, surveyMethod: network ? 'NetworkRTK' : 'RTK', classification, features: features.join('\n'), geo, hasElevation: true }, !!o.deleted || kind === 'check');
     const stored = this.points.get(o.name);
-    return stored && stored.id === id ? stored : { ...measured, name: o.name, code: o.code, id, surveyMethod: 'RTK', classification, features: '', geo, hasElevation: true, time: this.time };
+    return stored && stored.id === id ? stored : { ...held, name: o.name, code: o.code, id, surveyMethod: 'RTK', classification, features: '', geo, hasElevation: true, time: this.time };
   }
 
   // -------------------------------------------------------------- total station
@@ -1187,10 +1337,10 @@ export class Job {
       ...frameTransformations(this.zone).map((l) => `                ${l}`),
       '            </ReferenceFrameTransformations>',
       '            <HorizontalAdjustment>',
-      '                <Type>NoAdjustment</Type>',
+      ...this.horizontalBody().map((l) => `                ${l}`),
       '            </HorizontalAdjustment>',
       '            <VerticalAdjustment>',
-      ...verticalBody(this.zone).map((l) => `                ${l}`),
+      ...this.verticalBody().map((l) => `                ${l}`),
       '            </VerticalAdjustment>',
       '            <CombinedScaleFactor>',
       '                <Location>',
