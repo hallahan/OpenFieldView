@@ -18,8 +18,8 @@ export function Home() {
 
 // ------------------------------------------------------------------ signed out
 
-/** The three makers most crews' files come from, each with what happens to them here. All three readers are new, so each says Experimental. */
-const MAKERS: { name: string; what: string; text: string; ext: string; topic: string; more: { to: string; text: string } }[] = [
+/** The three makers most crews' files come from, each with what happens to them here. The Carlson reader is marked Experimental: it was built without a real raw file to check it against. */
+const MAKERS: { name: string; what: string; text: string; ext: string; topic: string; more: { to: string; text: string }; experimental?: boolean }[] = [
   {
     name: 'Trimble',
     what: 'Access and Business Center',
@@ -42,12 +42,13 @@ const MAKERS: { name: string; what: string; text: string; ext: string; topic: st
     text: "The raw file itself, the crew's log of the day. Total station shots are worked out from the setups, rod heights, angles and distances in it, and GNSS shots keep the precision the receiver gave.",
     ext: '.rw5',
     topic: 'carlson',
+    experimental: true,
     more: { to: '/docs#files', text: 'What it reads of a raw file' },
   },
 ];
 
-/** What the Experimental badge on each maker means, when it's pointed at. The line under the three says it in full. */
-const EXPERIMENTAL = "New, and read without the maker's software: check anything that matters in it.";
+/** What the Experimental badge means, when it's pointed at. The line under the three says it in full. */
+const EXPERIMENTAL = 'New, and not yet checked against a real raw file: check anything that matters in SurvCE or SurvPC.';
 
 /** What else it reads, by the name a crew knows each file by. */
 const FORMATS: [string, string][] = [
@@ -180,9 +181,11 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
               <li key={m.name}>
                 <h3>
                   {m.name}
-                  <span className="badge experimental" title={EXPERIMENTAL}>
-                    Experimental
-                  </span>
+                  {m.experimental && (
+                    <span className="badge experimental" title={EXPERIMENTAL}>
+                      Experimental
+                    </span>
+                  )}
                 </h3>
                 <p className="maker-what">{m.what}</p>
                 <p>{m.text}</p>
@@ -200,7 +203,8 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
           })}
         </ul>
         <p className="maker-marks">
-          <strong>Experimental:</strong> these readers are new and work without the maker's software, so check anything that matters in it, and{' '}
+          <strong>Experimental:</strong> the Carlson reader was built from the format's published description and hasn't been checked against a crew's own raw file
+          yet, so check anything that matters in SurvCE or SurvPC, and{' '}
           <button type="button" className="linkish" onClick={() => void import('../report').then((m) => m.openReport())}>
             report a problem
           </button>{' '}
