@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, type User } from '../api';
 import { RequireUser, useSession } from './App';
-import { Meter, PlainFields, typed } from './parts';
+import { Meter, MoreSpace, PlainFields, SpaceNotice, typed } from './parts';
+import { nearlyFull, roundSize } from '../morespace';
 import { DEFAULT_UNITS, storedUnits, storeUnits, UNIT_CHOICES, type UnitChoice } from '../unitpref';
 
 export function Account() {
@@ -10,13 +11,19 @@ export function Account() {
 }
 
 function AccountPage({ user }: { user: User }) {
+  const { session } = useSession();
+  const free = session?.freeLimitBytes;
+  const holds = free === undefined || user.limitBytes === free ? `A free account holds ${roundSize(user.limitBytes)}.` : `Your account holds ${roundSize(user.limitBytes)}.`;
   return (
     <section className="narrow">
       <h1>Your account</h1>
       <div className="card">
         <p className="account-email">{user.email}</p>
         <Meter used={user.usedBytes} limit={user.limitBytes} />
-        <p className="muted small">The limit covers every file in all of your field books, with each version you've uploaded.</p>
+        <p className="muted small">
+          {holds} The limit covers every file in all of your field books, with each version you've uploaded.
+        </p>
+        {nearlyFull(user.usedBytes, user.limitBytes) ? <SpaceNotice user={user} to={session?.spaceEmail} /> : <MoreSpace user={user} to={session?.spaceEmail} />}
       </div>
       <Units user={user} />
       <Photos user={user} />

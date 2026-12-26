@@ -4,13 +4,14 @@ import { api, bookPath, formatDay, thumbUrl, type BookCard, type User } from '..
 import { formatBytes } from '../util';
 import { MapCredits, useSession } from './App';
 import { GitHubMark, GITHUB, Icon } from './icons';
-import { Meter } from './parts';
+import { Meter, SpaceNotice } from './parts';
+import { nearlyFull, roundSize } from '../morespace';
 import { COMING_SOON } from './formats';
 
 export function Home() {
   const { session, offline } = useSession();
   if (!session) return <p className="loading">Loading…</p>;
-  return session.user ? <Books user={session.user} /> : <Welcome offline={offline} />;
+  return session.user ? <Books user={session.user} /> : <Welcome offline={offline} free={session.freeLimitBytes} />;
 }
 
 // ------------------------------------------------------------------ signed out
@@ -62,7 +63,7 @@ const TOUR: { icon: string; title: string; text: string }[] = [
   { icon: 'collector', title: 'Made for the data collector', text: 'Big targets for the Trimble TSC710 and phones, so uploading and looking happen right on the controller. Files you open without an account never leave the device.' },
 ];
 
-function Welcome({ offline }: { offline: string }) {
+function Welcome({ offline, free }: { offline: string; free: number | undefined }) {
   return (
     <div className="welcome">
       <section className="hero">
@@ -198,8 +199,8 @@ function Welcome({ offline }: { offline: string }) {
         <div>
           <h2>Free, open source, no subscription</h2>
           <p>
-            OpenFieldView is free to use, and its code is on GitHub under the Apache 2.0 license, so it can't be taken away. Run your own copy, read how it works, or
-            help make it better.
+            OpenFieldView is free to use.{free ? ` A free account holds ${roundSize(free)} of field files, drawings and photos, and you can ask for more.` : ''} Its code
+            is on GitHub under the Apache 2.0 license, so it can't be taken away. Run your own copy, read how it works, or help make it better.
           </p>
           <div className="hero-actions">
             <a className="btn big" href={GITHUB}>
@@ -246,7 +247,7 @@ function matches(book: BookCard, words: string[]): boolean {
 }
 
 function Books({ user }: { user: User }) {
-  const { refresh } = useSession();
+  const { session, refresh } = useSession();
   const [books, setBooks] = useState<BookCard[]>();
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -287,6 +288,7 @@ function Books({ user }: { user: User }) {
           New field book
         </button>
       </div>
+      {nearlyFull(user.usedBytes, user.limitBytes) && <SpaceNotice user={user} to={session?.spaceEmail} />}
       {creating && <NewBook onCancel={() => setCreating(false)} />}
       {error && (
         <p className="error" role="alert">

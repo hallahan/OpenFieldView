@@ -89,11 +89,14 @@ function SiteSettings({ data, act }: { data: AdminOverview; act: Act }) {
   const { settings } = data;
   const [limit, setLimit] = useState(String(toMb(settings.defaultLimitBytes)));
   const [cap, setCap] = useState(String(toMb(settings.siteCapBytes)));
-  const changed = fromMb(Number(limit)) !== settings.defaultLimitBytes || fromMb(Number(cap)) !== settings.siteCapBytes;
+  const [ask, setAsk] = useState(settings.spaceEmail);
+  const changed =
+    fromMb(Number(limit)) !== settings.defaultLimitBytes || fromMb(Number(cap)) !== settings.siteCapBytes || ask.trim().toLowerCase() !== settings.spaceEmail;
+  const asked = settings.spaceEmail || data.adminMailbox;
 
   function save(e: FormEvent) {
     e.preventDefault();
-    void act(() => api.adminSettings({ defaultLimitBytes: fromMb(Number(limit)), siteCapBytes: fromMb(Number(cap)) }));
+    void act(() => api.adminSettings({ defaultLimitBytes: fromMb(Number(limit)), siteCapBytes: fromMb(Number(cap)), spaceEmail: ask.trim() }));
   }
 
   return (
@@ -125,10 +128,21 @@ function SiteSettings({ data, act }: { data: AdminOverview; act: Act }) {
           <span>Storage cap for the whole site (MB)</span>
           <input type="number" inputMode="decimal" min={0} step="any" required value={cap} onChange={(e) => setCap(e.target.value)} />
         </label>
+        <label className="space-email">
+          <span>Requests for more space go to</span>
+          <input type="email" autoComplete="off" spellCheck={false} value={ask} placeholder={data.adminMailbox ?? 'An email address'} onChange={(e) => setAsk(e.target.value)} />
+        </label>
         <button className="btn" disabled={!changed}>
           Save limits
         </button>
       </form>
+      <p className="muted small">
+        {!asked
+          ? 'Request more space is hidden until there is an address to write to.'
+          : settings.spaceEmail
+            ? `Request more space, on the Account page and once an account is 80% full, writes an email to ${asked}.${data.adminMailbox ? ` Leave it empty to use your own address, ${data.adminMailbox}.` : ''}`
+            : `Request more space, on the Account page and once an account is 80% full, writes an email to your own address, ${asked}, until another is typed here.`}
+      </p>
       {!data.turnstile && (
         <p className="warn">
           The robot check on the signup page is off, because the Turnstile keys aren't set{' '}

@@ -80,8 +80,10 @@ const SECTIONS: Section[] = [
             <strong>More</strong>, where a wrong guess can be put right.
           </li>
           <li>
-            Each account can hold 100 MB unless the site's admin says otherwise, and one file can be up to 95 MB. Photos are shrunk to 2000 pixels on the long side
-            before they're sent, keeping their time and GPS position; <strong>Keep original photos</strong> on your Account page turns that off.
+            A free account holds 100 MB, unless the site's admin has set another size, and one file can be up to 95 MB. For more, press{' '}
+            <strong>Request more space</strong> on your Account page: it writes an email to the admin, ready to send. The same button shows on your field books
+            and in a field book once your account is 80% full. Photos are shrunk to 2000 pixels on the long side before they're sent, keeping their time and GPS
+            position; <strong>Keep original photos</strong> on your Account page turns that off.
           </li>
         </ul>
         <h3>Days</h3>

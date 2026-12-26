@@ -2,6 +2,9 @@
 
 import { memo, useEffect, useRef } from 'react';
 import { formatBytes } from '../util';
+import type { User } from '../api';
+import { moreSpaceHref, NEARLY_FULL, roundSize } from '../morespace';
+import { Icon } from './icons';
 
 /** How much of a storage allowance is used. */
 export function Meter({ used, limit, label }: { used: number; limit: number; label?: string }) {
@@ -13,8 +16,50 @@ export function Meter({ used, limit, label }: { used: number; limit: number; lab
         <span style={{ width: `${Math.max(share * 100, used > 0 ? 2 : 0)}%` }} />
       </div>
       <span className="meter-text">
-        {formatBytes(used)} of {formatBytes(limit)} used
+        {formatBytes(used)} of {roundSize(limit)} used
       </span>
+    </div>
+  );
+}
+
+/**
+ * Request more space: an email to the site's admin, written by the person's
+ * own mail app. The address is shown too, for a device with no mail app.
+ * Nothing when the site gives no one to ask (the admin, or no address).
+ */
+export function MoreSpace({ user, to }: { user: User; to: string | null | undefined }) {
+  if (!to) return null;
+  return (
+    <div className="more-space">
+      <a className="btn" href={moreSpaceHref(to, user)}>
+        <Icon name="mail" />
+        Request more space
+      </a>
+      <span className="muted small">An email to {to}</span>
+    </div>
+  );
+}
+
+/** An account nearly full, or full: what to do about it. */
+export function SpaceLow({ user, to }: { user: User; to: string | null | undefined }) {
+  const full = user.usedBytes >= user.limitBytes;
+  // Rounded down, so nearly full never reads as 100%.
+  const share = user.limitBytes > 0 ? Math.min(99, Math.floor((user.usedBytes / user.limitBytes) * 100)) : 100;
+  const ask = to ? ', or ask for more space' : user.isAdmin ? ', or raise your own limit on the Admin page' : '';
+  return (
+    <p className="warn space-low">
+      {full ? "Your account is full, so new files can't be added." : `Your account is ${Math.max(share, NEARLY_FULL * 100)}% full.`} Delete files or old versions
+      you don't need{ask}.
+    </p>
+  );
+}
+
+/** Nearly full: how full, with the button to ask for more, in one box. */
+export function SpaceNotice({ user, to }: { user: User; to: string | null | undefined }) {
+  return (
+    <div className="space-notice" role="status">
+      <SpaceLow user={user} to={to} />
+      <MoreSpace user={user} to={to} />
     </div>
   );
 }
