@@ -63,7 +63,8 @@ export function proxyPrims(o) {
             for (let j = 0; j < Math.abs(c); j++) { f.push(d.getUint32(q, true)); q += 4; read++; }
             faces.push({ hole: c < 0, f });
           }
-          // a two-triangle shell drawn just before label text is Civil 3D's text mask (background fill)
+          // a two-triangle shell drawn just before label text is Civil 3D's text mask (background fill);
+          // one in another color is found by where it is, below (labelMasks)
           const mask = faces.length <= 8 && st.color === 7 && st.fill;
           out.push({ k: 'shell', v, faces, fill: st.fill || mask, mask, ...traits() });
           break;
@@ -117,7 +118,36 @@ export function proxyPrims(o) {
     } catch (e) { /* skip malformed chunk */ }
     p += size;
   }
+  labelMasks(out);
   return out;
+}
+
+/** Most triangles a label's mask is made of: two for its box in most labels, four in some. */
+const MASK_FACES = 8;
+
+/**
+ * Marks each label mask: a box of a few triangles drawn just before the label's text, with that text
+ * starting inside it. Its color is no sign of one: the five public Civil 3D samples paint it in
+ * color 7, another drawing in color 250. Drawn as a fill, it is a gray box where the label's words
+ * should be.
+ */
+function labelMasks(prims) {
+  for (let i = 0; i + 1 < prims.length; i++) {
+    const q = prims[i], t = prims[i + 1];
+    if (q.k !== 'shell' || q.mask || t.k !== 'text' || !q.faces.length || q.faces.length > MASK_FACES) continue;
+    if (q.faces.some((f) => f.f.length !== 3 || f.hole)) continue;
+    if (q.faces.some((f) => inTriangle(t.at, ...f.f.map((j) => q.v[j])))) q.mask = true;
+  }
+}
+
+/** Whether a point is in a triangle or on its edge, in plan. Worked out from a corner: squared, state plane coordinates would lose their last digits. */
+function inTriangle(p, a, b, c) {
+  if (!a || !b || !c) return false;
+  const P = { x: p.x - a.x, y: p.y - a.y }, B = { x: b.x - a.x, y: b.y - a.y }, C = { x: c.x - a.x, y: c.y - a.y };
+  const side = (u, v) => (v.x - u.x) * (P.y - u.y) - (v.y - u.y) * (P.x - u.x);
+  const d1 = side({ x: 0, y: 0 }, B), d2 = side(B, C), d3 = side(C, { x: 0, y: 0 });
+  const tol = 1e-9 * Math.max(B.x * B.x + B.y * B.y, C.x * C.x + C.y * C.y);
+  return !((d1 < -tol || d2 < -tol || d3 < -tol) && (d1 > tol || d2 > tol || d3 > tol));
 }
 
 function mul(a, b) {

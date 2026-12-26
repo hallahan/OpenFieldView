@@ -31,6 +31,23 @@ describe('DXF drawings', () => {
     expect(Math.min(...path.map(([, y]) => y))).toBeCloseTo(-5, 1);
   });
 
+  it('fills a polyline that has a width, as AutoCAD does', () => {
+    const [p] = read(entity('LWPOLYLINE', 'EP', 90, 2, 70, 0, 43, 1, 10, 0, 20, 0, 10, 10, 20, 0)).model().prims as Of<'fill'>[];
+    expect(p).toMatchObject({ k: 'fill', wide: true, src: 'LWPOLYLINE' });
+    expect(p.d[0]).toEqual([[0, 0.5], [10, 0.5], [10, -0.5], [0, -0.5]]);
+  });
+
+  it('draws a hatch’s pattern in its strokes, leaving the fill itself clear', () => {
+    // a 10 by 10 square, hatched with lines at 45°, one apart
+    const edges = [[0, 0, 10, 0], [10, 0, 10, 10], [10, 10, 0, 10], [0, 10, 0, 0]].flatMap(([x0, y0, x1, y1]) => [72, 1, 10, x0, 20, y0, 11, x1, 21, y1]);
+    const hatch = entity('HATCH', 'EP', 10, 0, 20, 0, 30, 0, 210, 0, 220, 0, 230, 1, 2, 'ANSI31', 70, 0, 71, 0, 91, 1, 92, 1, 93, 4, ...edges, 97, 0, 75, 0, 76, 1, 52, 0, 41, 8, 77, 0, 78, 1, 53, 45, 43, 0, 44, 0, 45, -0.7071067811865476, 46, 0.7071067811865476, 79, 0, 98, 0);
+    const prims = read(hatch).model().prims;
+    expect(prims.find((p) => p.k === 'fill')).toMatchObject({ pattern: true, stroked: true });
+    const strokes = prims.find((p) => p.k === 'line') as Of<'line'>;
+    expect(strokes).toMatchObject({ src: 'HATCH', dashed: false });
+    expect(strokes.d).toHaveLength(15);
+  });
+
   it('puts a block in its place, turned and scaled, with what its attributes say', () => {
     const file = dxf({
       HEADER,

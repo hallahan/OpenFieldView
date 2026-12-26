@@ -277,15 +277,19 @@ function entity(r: Raw, g: ReturnType<typeof groups>, followers: Raw[], layerKey
     case 'LWPOLYLINE': {
       const pts: P3[] = [];
       const bulges: number[] = [];
+      // the width at each vertex: where the stretch to the next one starts and ends
+      const widths: [number, number][] = [];
       for (let i = r.from; i < r.to; i++) {
         const [code, value] = [r.codes[i], Number(r.values[i])];
         if (code === 10) {
           pts.push({ x: value, y: 0, z: 0 });
           bulges.push(0);
+          widths.push([0, 0]);
         } else if (code === 20 && pts.length) pts[pts.length - 1].y = value;
         else if (code === 42 && pts.length) bulges[pts.length - 1] = value;
+        else if ((code === 40 || code === 41) && pts.length) widths[pts.length - 1][code - 40] = value;
       }
-      return one('LWPOLYLINE', { t: 'pline', pts, bulges, closed: !!(g.num(70) & 1), normal });
+      return one('LWPOLYLINE', { t: 'pline', pts, bulges, closed: !!(g.num(70) & 1), normal, width: g.num(43), widths });
     }
     case 'POLYLINE': {
       const flags = g.num(70);
@@ -417,7 +421,18 @@ function hatchShape(r: Raw, normal: P3) {
     }
     paths.push({ segs });
   }
-  return { t: 'hatch', paths, normal, solid: g.num(70) === 1, gradient: g.num(450) };
+  // A pattern's lines come after the edges, already scaled and turned: angle, base point, offset to the
+  // next line, and the dashes.
+  const lines = [];
+  const count78 = next(78);
+  for (let k = 0; k < count78 && i < r.to; k++) {
+    const angle = rad(next(53));
+    const base = { x: next(43), y: next(44) };
+    const off = { x: next(45), y: next(46) };
+    const dashes = Array.from({ length: next(79) || 0 }, () => next(49));
+    lines.push({ angle, base, off, dashes });
+  }
+  return { t: 'hatch', paths, normal, solid: g.num(70) === 1, gradient: g.num(450), ...(lines.length ? { lines } : {}) };
 }
 
 /** What the program that wrote the file attached to an entity that says something to a person: Business Center's own name for a line. */

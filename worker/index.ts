@@ -245,6 +245,30 @@ const putSetting = (db: D1Database, key: string, value: string | number) =>
     .bind(key, String(value))
     .run();
 
+/** Mail domains that can't take mail: a server of your own signs its admin in as admin@openfieldview.local. */
+const NO_MAIL = /\.(local|localhost|lan|internal|home\.arpa|test|invalid|example)$/i;
+
+/** The admin's own address from the Worker's secrets, when mail can reach it. */
+function adminMailbox(env: Env): string | null {
+  const email = env.ADMIN_EMAIL?.trim().toLowerCase();
+  return email && EMAIL.test(email) && !NO_MAIL.test(email) ? email : null;
+}
+
+/** The address typed on the Admin page for requests for more space; '' when none is. */
+async function typedSpaceEmail(db: D1Database): Promise<string> {
+  return (await db.prepare("SELECT value FROM settings WHERE key = 'space_email'").first<{ value: string }>())?.value ?? '';
+}
+
+/**
+ * Where someone's request for more space goes: the address on the Admin
+ * page, or else the admin's own. Null for the admin, who sets their own
+ * limit, and when there is nowhere to write to.
+ */
+async function spaceEmailFor(c: Ctx, user: UserRow): Promise<string | null> {
+  if (user.is_admin) return null;
+  return (await typedSpaceEmail(c.env.DB)) || adminMailbox(c.env);
+}
+
 /** The key that signs "this browser knows the book's password" cookies. */
 async function cookieSecret(db: D1Database): Promise<string> {
   const row = await db.prepare("SELECT value FROM settings WHERE key = 'cookie_secret'").first<{ value: string }>();
@@ -605,6 +629,10 @@ app.get('/api/session', async (c) => {
     signupsPaused: !!(await setting(c.env.DB, 'signups_paused')),
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
     reportsPaused: !!(await setting(c.env.DB, 'reports_paused')),
+    // What a new, free account holds, for the signup and account pages.
+    freeLimitBytes: await setting(c.env.DB, 'default_limit_bytes'),
+    // Only to someone signed in: the address stays off pages anyone can open.
+    spaceEmail: user ? await spaceEmailFor(c, user) : null,
   });
 });
 
@@ -800,7 +828,10 @@ app.get('/api/admin/overview', async (c) => {
       defaultLimitBytes: await setting(db, 'default_limit_bytes'),
       siteCapBytes: await setting(db, 'site_cap_bytes'),
       reportsPaused: !!(await setting(db, 'reports_paused')),
+      spaceEmail: await typedSpaceEmail(db),
     },
+    // Where requests for more space go while nothing is typed on the Admin page.
+    adminMailbox: adminMailbox(c.env),
     siteBytes: await siteBytes(db),
     turnstile: !!c.env.TURNSTILE_SECRET && !!c.env.TURNSTILE_SITE_KEY,
     libraries: (await db.prepare('SELECT * FROM libraries ORDER BY name').all<LibraryRow>()).results.map(libraryJson),
@@ -832,6 +863,16 @@ app.put('/api/admin/settings', async (c) => {
     const n = bytesSetting(b[field]);
     if (n === undefined) return fail(c, 400, 'Enter a size of zero or more.');
     await putSetting(db, key, n);
+  }
+  if (b.spaceEmail !== undefined) {
+    // Left empty: requests go to the admin's own address.
+    const typed = typeof b.spaceEmail === 'string' ? b.spaceEmail.trim() : undefined;
+    if (typed === '') await db.prepare("DELETE FROM settings WHERE key = 'space_email'").run();
+    else {
+      const email = cleanEmail(typed);
+      if (!email) return fail(c, 400, 'Enter a valid email address for requests for more space, or leave it empty.');
+      await putSetting(db, 'space_email', email);
+    }
   }
   return c.json({ ok: true });
 });
@@ -1297,7 +1338,17 @@ app.get('/api/books/:book', async (c) => {
     // Whether files can be added from here, and whether photos go in as they were taken.
     canAdd: !!user,
     keepOriginals: !!user?.keep_originals,
-    usage: owner && user ? { usedBytes: await usedBytes(c.env.DB, user.id), limitBytes: await limitFor(c.env.DB, user), keepOriginals: !!user.keep_originals } : null,
+    usage:
+      owner && user
+        ? {
+            usedBytes: await usedBytes(c.env.DB, user.id),
+            limitBytes: await limitFor(c.env.DB, user),
+            keepOriginals: !!user.keep_originals,
+            // For the owner's Request more space email.
+            email: user.email,
+            spaceEmail: await spaceEmailFor(c, user),
+          }
+        : null,
   });
 });
 

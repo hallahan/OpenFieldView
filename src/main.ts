@@ -398,6 +398,7 @@ const overlays = initOverlays({
   readPref,
   writePref,
   changed: listSoon,
+  uploaded: (name) => fieldBook.uploaded(name),
 });
 // The linework of AutoCAD and Civil 3D drawings, above the KML layers and under the job.
 const drawings = initDrawingLayers({
@@ -406,6 +407,7 @@ const drawings = initDrawingLayers({
   basemap: () => tone(),
   removed: () => settleDrawingView(),
   above: () => [...OBSERVATION_LAYERS, ...LINE_LAYERS, 'points-circle'],
+  uploaded: (name) => fieldBook.uploaded(name),
 });
 /** The page is a field book's, which keeps what is drawn on it. */
 const inBook = !!parseBookPath(location.pathname);
@@ -1052,6 +1054,8 @@ const tourCardOver = () => (isSheet() ? 0 : $('#tour-card').offsetHeight);
 function lookAsked(): boolean {
   const { at } = asked;
   if (!at) return false;
+  // The map tilts only in 3D, as with the 3D button.
+  if (at.pitch > 0) surfaceView.start3d();
   // The place asked for goes in the middle of what the tour's card leaves. A phone's map is narrow: from a little farther off it shows the same ground.
   map.easeTo({ center: [at.lon, at.lat], zoom: at.zoom - (isSheet() ? 1 : 0), pitch: at.pitch, bearing: at.bearing, offset: [0, -tourCardOver() / 2], duration: 0 });
   return true;
@@ -2920,6 +2924,7 @@ function renderPointDetail(el: HTMLElement, p: JxlPoint) {
   const from = linework?.figures[backLine() ?? -1];
   const fromPhoto = back && 'photo' in back;
   const groups: PropGroup[] = [
+    sourceGroup(partOf(parts, p.index)),
     coordinateGroup(p),
     ...featureGroups(p, library),
     linesAtPoint(p.index, linework, doc!.points, unit),
@@ -2966,7 +2971,7 @@ function renderLineDetail(el: HTMLElement, line: LineFigure) {
   const order = lineOrder(line.fid);
   const at = order.indexOf(line.fid);
   // Which way it runs, in a line, with the button that turns it round; then its shape and lengths, and what the library and the crew say of it.
-  const groups = lineGroups(line, linework!, doc!.points, library, unit, doc!.crs.scaleFactor);
+  const groups = [lineSource(line), ...lineGroups(line, linework!, doc!.points, library, unit, doc!.crs.scaleFactor)];
   el.innerHTML = `
     ${detailHead({
       back: from ? `‹ ${from.name}` : area ? '‹ Other' : '‹ Lines',
@@ -3022,14 +3027,39 @@ function propRow(prop: Prop, unit: Unit): string {
   return `<tr${classes ? ` class="${classes}"` : ''}${data}><th>${label}</th><td>${value}</td></tr>`;
 }
 
+/**
+ * Where a point or line on the map came from, first in its properties: the
+ * file, and in a field book the day it was uploaded and which version it is.
+ * With a field book's files shown together, a tap alone doesn't say which.
+ */
+function sourceGroup(part: Part | undefined, more: Prop[] = []): PropGroup {
+  const props: Prop[] = [];
+  if (part) {
+    props.push({ label: 'File', value: part.name });
+    const uploaded = fieldBook.uploaded(part.name);
+    if (uploaded) props.push({ label: 'Uploaded', value: uploaded.day });
+    if (uploaded?.version) props.push({ label: 'Version', value: uploaded.version });
+  }
+  return { title: 'Source', props: [...props, ...more] };
+}
+
+/** A line's file, and whether the office drew it or it was joined from the field codes. */
+function lineSource(line: LineFigure): PropGroup {
+  const part = partOf(parts, line.nodes[0]?.index ?? -1);
+  const made = line.offset
+    ? `Drawn by the feature library${library ? ` ${library.name}` : ''} beside ${linework?.figures[line.offset.of]?.code ?? 'another line'}`
+    : part?.source.linestrings?.length
+      ? 'Linework drawn in the office (Trimble Business Center)'
+      : `The codes of its points, joined ${library ? `by the feature library ${library.name}` : 'using the Caltrans control codes'}`;
+  return sourceGroup(part, [{ label: 'Made from', value: made }]);
+}
+
 function pointGroup(p: JxlPoint): PropGroup {
   const part = partOf(parts, p.index);
   const format = part?.source.format;
-  // With several files shown, which one the point is in.
-  const file: PropGroup['props'] = parts.length > 1 && part ? [{ label: 'File', value: part.name }] : [];
   // A drawing's point isn't a measurement: what the drawing says about it is in its own group.
-  if (format === 'dwg') return { title: 'Point', props: [...file, { label: 'From', value: 'A Civil 3D COGO point in the drawing' }] };
-  const props: PropGroup['props'] = [...file, { label: 'Measured by', value: p.type }];
+  if (format === 'dwg') return { title: 'Point', props: [{ label: 'From', value: 'A Civil 3D COGO point in the drawing' }] };
+  const props: PropGroup['props'] = [{ label: 'Measured by', value: p.type }];
   if (p.method) props.push({ label: 'Method', value: p.method });
   if (p.surveyMethod) props.push({ label: 'Survey method', value: p.surveyMethod });
   if (p.classification && p.classification !== 'Normal') props.push({ label: 'Classification', value: p.classification });

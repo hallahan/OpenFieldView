@@ -5,14 +5,15 @@ import { tourStops } from '../tourstops';
 import { formatBytes } from '../util';
 import { MapCredits, useSession } from './App';
 import { GitHubMark, GITHUB, Icon } from './icons';
-import { Meter } from './parts';
+import { Meter, SpaceNotice } from './parts';
+import { nearlyFull, roundSize } from '../morespace';
 import { COMING_SOON } from './formats';
 import { ShowcaseCard } from './ShowcaseCard';
 
 export function Home() {
   const { session, offline } = useSession();
   if (!session) return <p className="loading">Loading…</p>;
-  return session.user ? <Books user={session.user} /> : <Welcome offline={offline} />;
+  return session.user ? <Books user={session.user} /> : <Welcome offline={offline} free={session.freeLimitBytes} />;
 }
 
 // ------------------------------------------------------------------ signed out
@@ -81,7 +82,7 @@ const TOUR: { icon: string; title: string; text: string }[] = [
   { icon: 'measure', title: 'Measure', text: 'Bearing, grid and ground distance between any two points or places, with the combined scale factor worked out along the line.' },
   { icon: 'draw', title: 'Draw for the crew', text: "Mark tomorrow's work area or leave a note, by tapping or with typed CAD commands. It's saved in the field book." },
   { icon: 'plan', title: 'Draft a plan', text: "A PDF, DXF or DWG at an engineer's scale on letter, 11 × 17 or a record of survey sheet, in the job's own coordinates." },
-  { icon: 'surface', title: 'A surface and 3D', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines. Tilt the map to see it in 3D, with the land around it, or the land alone where there is no surface.' },
+  { icon: 'surface', title: 'A surface and 3D', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines. Press 3D to see it tilted, with the land around it, or the land alone where there is no surface.' },
   { icon: 'layers', title: 'Drawings and map layers', text: 'Civil 3D and AutoCAD drawings and Google Earth layers under the job, with their layers to switch on and off.' },
   { icon: 'collector', title: 'Made for the data collector', text: 'Big targets for the Trimble TSC710 and phones, so uploading and looking happen right on the controller. Files you open without an account never leave the device.' },
 ];
@@ -103,7 +104,7 @@ function useShowcase(wanted: boolean) {
   return { books, stops, picks };
 }
 
-function Welcome({ offline }: { offline: string }) {
+function Welcome({ offline, free }: { offline: string; free: number | undefined }) {
   const { books, stops, picks } = useShowcase(!offline);
   return (
     <div className="welcome">
@@ -313,8 +314,8 @@ function Welcome({ offline }: { offline: string }) {
         <div>
           <h2>Free, open source, no subscription</h2>
           <p>
-            OpenFieldView is free to use, and its code is on GitHub under the Apache 2.0 license, so it can't be taken away. Run your own copy, read how it works, or
-            help make it better.
+            OpenFieldView is free to use.{free ? ` A free account holds ${roundSize(free)} of field files, drawings and photos, and you can ask for more.` : ''} Its code
+            is on GitHub under the Apache 2.0 license, so it can't be taken away. Run your own copy, read how it works, or help make it better.
           </p>
           <div className="hero-actions">
             <a className="btn big" href={GITHUB}>
@@ -361,7 +362,7 @@ function matches(book: BookCard, words: string[]): boolean {
 }
 
 function Books({ user }: { user: User }) {
-  const { refresh } = useSession();
+  const { session, refresh } = useSession();
   const [books, setBooks] = useState<BookCard[]>();
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -402,6 +403,7 @@ function Books({ user }: { user: User }) {
           New field book
         </button>
       </div>
+      {nearlyFull(user.usedBytes, user.limitBytes) && <SpaceNotice user={user} to={session?.spaceEmail} />}
       {creating && <NewBook onCancel={() => setCreating(false)} />}
       {error && (
         <p className="error" role="alert">

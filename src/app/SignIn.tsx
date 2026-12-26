@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { api, ApiError } from '../api';
 import { useSession } from './App';
 import { PlainFields, typed } from './parts';
+import { roundSize } from '../morespace';
 
 /** After signing in, go back to the field book the person came from, if any. */
 function nextAddress(): string {
@@ -173,7 +174,9 @@ export function SignUp() {
   return (
     <section className="narrow card">
       <h1>Create your account</h1>
-      <p className="muted">Free. Your email and a password are all it takes.</p>
+      <p className="muted">
+        Free{session.freeLimitBytes ? `, with ${roundSize(session.freeLimitBytes)} for your field books` : ''}. Your email and a password are all it takes.
+      </p>
       <form onSubmit={submit}>
         <PlainFields html={SIGNUP_FIELDS} focus />
         {session.turnstileSiteKey && <Turnstile siteKey={session.turnstileSiteKey} onToken={setToken} />}

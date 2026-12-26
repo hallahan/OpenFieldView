@@ -100,6 +100,15 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 .meter.high .meter-bar span { background: #d97706; }
 .meter.full .meter-bar span { background: #b42318; }
 .meter-text { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Request more space (parts.tsx): the button, and the address for a device with no mail app. */
+.more-space { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
+.more-space .muted { overflow-wrap: anywhere; }
+/* Once an account is nearly full: how full, and the button, in one box (parts.tsx, SpaceNotice). */
+.space-notice { margin: 12px 0 0; padding: 12px 14px; border-radius: 8px; background: #fdf0c8; color: #6b4a00; border: 1px solid #ecd58a; }
+.books .space-notice { margin: -4px 0 18px; max-width: 680px; }
+.space-notice .warn { margin: 0; padding: 0; border: 0; background: none; color: inherit; }
+.space-notice .more-space { margin-top: 10px; }
+.space-notice .more-space .muted { color: inherit; opacity: .85; }
 
 /* ---------------------------------------------------------------- welcome */
 .lede { font-size: clamp(18px, 2.4vw, 21px); line-height: 1.45; }
@@ -516,6 +525,7 @@ label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; colo
   .open-band { flex-direction: column; align-items: flex-start; gap: 16px; padding: 22px 18px; }
   .big-gh { width: 56px; height: 56px; }
   .books-head > .btn { flex: 1 1 100%; }
+  .more-space .btn { flex: 1 1 100%; }
   .books-tools .search { flex-basis: 100%; max-width: none; }
   .books-tools .count { margin-left: 0; }
   .doc-table { display: block; overflow-x: auto; }
@@ -533,6 +543,7 @@ label.tick span { font-size: 16px; text-transform: none; letter-spacing: 0; colo
   .error { background: #4a1d17; color: #ffd5cd; border-color: #7c2d22; }
   .ok { background: #1d3a26; color: #c9ecd2; border-color: #2f5c3c; }
   .warn { background: #4a3a0c; color: #fbe7a6; border-color: #7a6016; }
+  .space-notice { background: #4a3a0c; color: #fbe7a6; border-color: #7a6016; }
   .btn.danger { color: #ff9c8f; border-color: #7c2d22; }
   .thumb { background: #2c3530; }
   .window-bar { background: #2c3530; }

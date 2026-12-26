@@ -347,7 +347,7 @@ export function initDtm(map: maplibregl.Map, options: DtmOptions) {
 
   /**
    * Whether the map's terrain is the surface's heights (and the land around
-   * it). The camera is left alone: tilting it is what asks for 3D.
+   * it). The camera is left alone: the 3D button tilts it (surfaceview.ts).
    */
   function set3d(on: boolean) {
     three = on;

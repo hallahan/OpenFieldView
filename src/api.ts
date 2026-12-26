@@ -20,6 +20,10 @@ export interface Session {
   turnstileSiteKey: string | null;
   /** The admin has switched the Report a problem form off. */
   reportsPaused?: boolean;
+  /** What a new, free account holds. */
+  freeLimitBytes?: number;
+  /** Where the person signed in can ask for more space (src/morespace.ts); null for the admin, or with nowhere to write to. */
+  spaceEmail?: string | null;
 }
 
 /** What the map page works out about a book, kept with it for its card. */
@@ -163,7 +167,16 @@ export interface BookView {
   canAdd: boolean;
   /** The owner has photos kept as they were taken. */
   keepOriginals: boolean;
-  usage: { usedBytes: number; limitBytes: number; keepOriginals: boolean } | null;
+  /** Only for the book's owner. */
+  usage: {
+    usedBytes: number;
+    limitBytes: number;
+    keepOriginals: boolean;
+    /** The owner's address, for the Request more space email. */
+    email?: string;
+    /** Where to ask for more space (src/morespace.ts); null for the admin, or with nowhere to write to. */
+    spaceEmail?: string | null;
+  } | null;
 }
 
 export interface PlannedUpload {
@@ -241,7 +254,16 @@ export type StorageChange = { kind: 'folder'; path: string } | { kind: 'r2'; acc
 
 export interface AdminOverview {
   users: AdminUser[];
-  settings: { signupsPaused: boolean; defaultLimitBytes: number; siteCapBytes: number; reportsPaused: boolean };
+  settings: {
+    signupsPaused: boolean;
+    defaultLimitBytes: number;
+    siteCapBytes: number;
+    reportsPaused: boolean;
+    /** The address typed for requests for more space; '' sends them to the admin's own. */
+    spaceEmail: string;
+  };
+  /** The admin's own address from the Worker's secrets, when mail can reach it. */
+  adminMailbox: string | null;
   siteBytes: number;
   turnstile: boolean;
   libraries: SharedLibrary[];

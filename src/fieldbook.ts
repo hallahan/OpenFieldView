@@ -58,6 +58,7 @@ import type { JxlPoint } from './jxl';
 import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import type { ShownFile } from './together';
 import { shrinkPhoto } from './photo';
+import { moreSpaceHref, nearlyFull, NEARLY_FULL, roundSize } from './morespace';
 import { photoKey } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes, linked } from './util';
@@ -1339,17 +1340,39 @@ export function initFieldBook(host: FieldBookHost) {
     $('#book-add-off').hidden = !view || canAdd();
     if (view && !canAdd()) $<HTMLAnchorElement>('#book-add-off a').href = `/signin?next=${encodeURIComponent(bookPath(view.book))}`;
     if (!view || !canAdd()) return;
+    const space = $('#book-space');
+    space.hidden = true;
     if (view.usage) {
       const { usedBytes, limitBytes } = view.usage;
       const share = limitBytes ? Math.min(1, usedBytes / limitBytes) : 1;
+      const close = nearlyFull(usedBytes, limitBytes);
       $('#book-usage').innerHTML = `<span class="usage-bar${share >= 0.95 ? ' full' : share >= 0.8 ? ' high' : ''}"><span style="width:${Math.max(share * 100, usedBytes ? 2 : 0)}%"></span></span>
-      <span>${formatBytes(usedBytes)} of ${formatBytes(limitBytes)} used across your field books</span>`;
+      <span>${formatBytes(usedBytes)} of ${roundSize(limitBytes)} used across your field books</span>${close ? moreSpaceButton() : ''}`;
+      // Nearly full: said where files go in, with the button to ask for more.
+      space.hidden = !close;
+      if (close) {
+        const full = usedBytes >= limitBytes;
+        const pct = Math.max(NEARLY_FULL * 100, Math.min(99, Math.floor(share * 100)));
+        const ask = moreSpaceButton();
+        space.innerHTML = `<p>${full ? "Your account is full, so new files can't be added." : `Your account is ${pct}% full: ${formatBytes(usedBytes)} of ${roundSize(limitBytes)}.`} Delete files or old versions you don't need${ask ? ', or ask for more space.' : '.'}</p>${ask}`;
+      }
     }
     $('#book-add-folder').hidden = !canPickFolder();
     const old = oldAndroidChrome();
     const update = $('#book-update-chrome');
     update.hidden = !old;
     if (old) update.textContent = `To add a whole folder, update Chrome from the Play Store. Chrome ${old} on Android closes when a folder is picked. Until then, use Add files and pick the files inside the job's folder.`;
+  }
+
+  /**
+   * Request more space: an email to the site's admin, written by the owner's
+   * own mail app (src/morespace.ts). '' when there is no one to ask.
+   */
+  function moreSpaceButton(): string {
+    const u = view?.usage;
+    if (!u?.spaceEmail || !u.email) return '';
+    const href = moreSpaceHref(u.spaceEmail, { email: u.email, usedBytes: u.usedBytes, limitBytes: u.limitBytes });
+    return `<p class="more-space"><a class="button" href="${esc(href)}">Request more space</a><span class="muted">An email to ${esc(u.spaceEmail)}</span></p>`;
   }
 
   /** Only the kinds of file a field book keeps are read from a folder. */
@@ -1580,7 +1603,8 @@ export function initFieldBook(host: FieldBookHost) {
       const err = e as ApiError;
       if (err instanceof ApiError && err.data.quota) {
         const { usedBytes, limitBytes, addingBytes } = err.data as { usedBytes: number; limitBytes: number; addingBytes: number };
-        note(`That's ${formatBytes(addingBytes)} of new files, but your account has ${formatBytes(Math.max(0, limitBytes - usedBytes))} left of its ${formatBytes(limitBytes)}. Delete files or old versions you don't need, or ask for a bigger limit.`, true);
+        const said = `That's ${formatBytes(addingBytes)} of new files, but your account has ${formatBytes(Math.max(0, limitBytes - usedBytes))} left of its ${formatBytes(limitBytes)}. Delete files or old versions you don't need, or ask for more space.`;
+        $('#book-flash').innerHTML = `<p class="error-text">${esc(said)}</p>${moreSpaceButton()}`;
       } else note(err.message, true);
     } finally {
       step(undefined);
@@ -2095,6 +2119,16 @@ export function initFieldBook(host: FieldBookHost) {
       if (!box) return false;
       if (box.checked !== on) box.click();
       return true;
+    },
+    /**
+     * When a file on the map was uploaded ("Thu, Dec 19"), and which of its
+     * versions it is ("2 of 3"), for the properties of what was tapped in it.
+     * Undefined outside a field book or for a file it doesn't hold.
+     */
+    uploaded(name: string): { day: string; version?: string } | undefined {
+      const e = at && view ? entries.find((x) => x.shown.name === name) : undefined;
+      if (!e) return undefined;
+      return { day: pickerDay(e.shown.day), ...(e.versions.length > 1 && { version: `${e.versions.indexOf(e.shown) + 1} of ${e.versions.length}` }) };
     },
     /** A photo in the book by its file name, as a job's attributes give it. */
     photo(name: string): { name: string; url: string } | undefined {
