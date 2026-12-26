@@ -94,6 +94,13 @@ body.book-owner #book-name { cursor: text; }
 .sim-warn { padding: 9px 11px; border-radius: 8px; background: #fef3c7; border: 1px solid #f0c36d; color: #5b3a06; font: 14.5px/1.4 var(--font-sans); }
 #simulated-about { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 1099px) { #simulated-open i { display: none; } }
+/* A showcase field book's way back to the others, beside the site's name: its word on a wide screen, its icon alone where the book's name and day need the room. */
+#showcase-link { flex-shrink: 0; color: inherit; text-decoration: none; }
+@media (max-width: 1099px) {
+  #showcase-link { width: 38px; height: 36px; padding: 0; }
+  #showcase-link > span { display: none; }
+}
+@media (max-width: 380px) { #showcase-link { width: 34px; } }
 /* A stop of the guided tour: over the foot of the map. On a phone it lies over the panel, so the map stays in view, and folds to a line above the map. */
 #tour-card {
   position: absolute; z-index: 4; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 32px); overflow-y: auto;
@@ -1020,6 +1027,8 @@ table.kml-from td { padding: 1px 0; color: var(--fg); overflow-wrap: anywhere; }
 /* The day shown, in the top bar after the field book's name. */
 #book-days { display: flex; align-items: center; gap: 4px; flex-shrink: 1; min-width: 0; }
 #book-days[hidden] { display: none; }
+/* In the top bar the day picker keeps its full words, and the book's name gives up the room instead (it ends in … and is in the tab's title). */
+#topbar > #book-days { flex-shrink: 0; }
 #book-days select { min-width: 0; max-width: 280px; padding: 5px 8px; border-color: #6c8073; background: #fffbf0; color: #1e1b4b; font: 600 14px var(--font-sans); }
 #book-days .icon-btn { font-size: 22px; line-height: 1; width: 32px; height: 32px; padding: 0; border: 1px solid #6c8073; background: #fffbf0; color: #1e1b4b; }
 #book-days .icon-btn:disabled { opacity: .4; }

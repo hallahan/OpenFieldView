@@ -18,7 +18,7 @@ export function Home() {
 
 // ------------------------------------------------------------------ signed out
 
-/** The three makers most crews' files come from, each with what happens to them here. */
+/** The three makers most crews' files come from, each with what happens to them here. All three readers are new, so each says Experimental. */
 const MAKERS: { name: string; what: string; text: string; ext: string; topic: string; more: { to: string; text: string } }[] = [
   {
     name: 'Trimble',
@@ -29,14 +29,6 @@ const MAKERS: { name: string; what: string; text: string; ext: string; topic: st
     more: { to: '/docs#files', text: 'What it reads of a job' },
   },
   {
-    name: 'Carlson',
-    what: 'SurvCE and SurvPC',
-    text: "The raw file itself, the crew's log of the day. Total station shots are worked out from the setups, rod heights, angles and distances in it, and GNSS shots keep the precision the receiver gave.",
-    ext: '.rw5',
-    topic: 'carlson',
-    more: { to: '/docs#files', text: 'What it reads of a raw file' },
-  },
-  {
     name: 'Civil 3D',
     what: 'Autodesk Civil 3D and AutoCAD',
     text: "The drawing itself, opened in a browser or on a phone with no Autodesk software. Its COGO points become a list to search and tap. Surfaces, alignments, parcels and pipe networks are drawn with their labels, layer by layer. The day's shots go back to the office as a DWG.",
@@ -44,7 +36,18 @@ const MAKERS: { name: string; what: string; text: string; ext: string; topic: st
     topic: 'civil3d',
     more: { to: '/docs/feature-library', text: 'Set Civil 3D up with the same codes' },
   },
+  {
+    name: 'Carlson',
+    what: 'SurvCE and SurvPC',
+    text: "The raw file itself, the crew's log of the day. Total station shots are worked out from the setups, rod heights, angles and distances in it, and GNSS shots keep the precision the receiver gave.",
+    ext: '.rw5',
+    topic: 'carlson',
+    more: { to: '/docs#files', text: 'What it reads of a raw file' },
+  },
 ];
+
+/** What the Experimental badge on each maker means, when it's pointed at. The line under the three says it in full. */
+const EXPERIMENTAL = "New, and read without the maker's software: check anything that matters in it.";
 
 /** What else it reads, by the name a crew knows each file by. */
 const FORMATS: [string, string][] = [
@@ -61,7 +64,7 @@ const FORMATS: [string, string][] = [
 const STEPS: { icon: string; title: string; text: string }[] = [
   {
     icon: 'books',
-    title: 'Package for the field',
+    title: 'Provision for the field',
     text: 'In the office, make a field book for the job and drop in what the crew needs: JobXML, points files, drawings. Download them all as a zip and unzip it on the data collector.',
   },
   {
@@ -111,13 +114,13 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
       <section className="hero">
         <div className="hero-text">
           <p className="kicker">Free and open source, for land surveyors</p>
-          <h1>Package for the field. See the data anywhere.</h1>
+          <h1>Provision for the field. See the data anywhere.</h1>
           <p className="lede">
             Drop the job's files into a field book and download them as one zip for the data collector. At the end of the day, add the job's folder from the
-            controller, right where you are, and every shot is on a map for the office a moment later. No sync service, no cables, no subscription.
+            controller, right where you are, and every shot is on a map for the office a moment later. No sync service, no cables, free and open source.
           </p>
           <p className="hero-sub">
-            <Icon name="books" />A field book for every job keeps its Trimble, Carlson and Civil 3D files together, day by day, behind one link.
+            <Icon name="books" />A field book for every job keeps its Trimble, Civil 3D and Carlson files together, day by day, behind one link.
           </p>
           <div className="hero-actions">
             {!offline && (
@@ -147,7 +150,7 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
             <img src="/home/desktop.jpg" width="1200" height="750" alt="A land title survey in a field book: its files day by day, the lot lines, buildings and utilities on the map, and the details of one corner" />
           </div>
           <img className="phone-shot" src="/home/phone.jpg" width="390" height="844" alt="The same field book on a phone" />
-          <figcaption>Simulated data, from the showcase. Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.</figcaption>
+          <figcaption>Simulated data</figcaption>
         </figure>
       </section>
 
@@ -168,14 +171,19 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
         </div>
       </section>
 
-      <section className="makers" aria-label="Trimble, Carlson and Civil 3D">
-        <h2>Trimble, Carlson and Civil 3D, on one map</h2>
+      <section className="makers" aria-label="Trimble, Civil 3D and Carlson">
+        <h2>Trimble, Civil 3D and Carlson, on one map</h2>
         <ul>
           {MAKERS.map((m) => {
             const stop = stops.find((s) => s.stop.topic === m.topic);
             return (
               <li key={m.name}>
-                <h3>{m.name}</h3>
+                <h3>
+                  {m.name}
+                  <span className="badge experimental" title={EXPERIMENTAL}>
+                    Experimental
+                  </span>
+                </h3>
                 <p className="maker-what">{m.what}</p>
                 <p>{m.text}</p>
                 <code>{m.ext}</code>
@@ -192,7 +200,12 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
           })}
         </ul>
         <p className="maker-marks">
-          Trimble, Carlson, Autodesk, AutoCAD and Civil 3D are trademarks of their owners. OpenFieldView is not made or endorsed by any of them.
+          <strong>Experimental:</strong> these readers are new and work without the maker's software, so check anything that matters in it, and{' '}
+          <button type="button" className="linkish" onClick={() => void import('../report').then((m) => m.openReport())}>
+            report a problem
+          </button>{' '}
+          when something looks wrong. Trimble, Autodesk, AutoCAD, Civil 3D and Carlson are trademarks of their owners. OpenFieldView is not made or endorsed by any
+          of them.
         </p>
       </section>
 
@@ -312,10 +325,10 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
       <section className="open-band" id="free">
         <GitHubMark className="big-gh" />
         <div>
-          <h2>Free, open source, no subscription</h2>
+          <h2>Free and open source</h2>
           <p>
             OpenFieldView is free to use.{free ? ` A free account holds ${roundSize(free)} of field files, drawings and photos, and you can ask for more.` : ''} Its code
-            is on GitHub under the Apache 2.0 license, so it can't be taken away. Run your own copy, read how it works, or help make it better.
+            is on GitHub under the Apache 2.0 license: run your own copy, read how it works, or help make it better.
           </p>
           <div className="hero-actions">
             <a className="btn big" href={GITHUB}>

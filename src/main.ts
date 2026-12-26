@@ -2489,7 +2489,8 @@ function placeForScreen() {
     $('#book-head').append(title, days);
     $('#heights-row').append(heights);
   } else {
-    $('#brand').after(title);
+    // After the way back to the showcase, when a showcase book shows one.
+    $('#showcase-link').after(title);
     title.after(days);
     $('#view-3d').append(heights);
   }

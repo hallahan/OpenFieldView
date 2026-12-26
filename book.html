@@ -24,6 +24,10 @@
     <div id="app">
       <header id="topbar">
         <a id="brand" href="/" title="Your field books" aria-label="OpenFieldView"><img class="logo" src="/binoculars.svg" alt="" /><span class="brand-name">OpenFieldView</span></a>
+        <!-- A showcase field book: the way back to the others, to open another (src/fieldbook.ts, showSimulated). -->
+        <a id="showcase-link" class="top-btn" href="/showcase" aria-label="Showcase" title="The showcase: more field books to open" hidden>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" /></svg><span>Showcase</span>
+        </a>
         <div id="top-title">
           <h1 id="book-name"></h1>
           <!-- The owner renames the book where its name is: the pencil, or a tap on the name, turns it into a box. -->
