@@ -17,6 +17,7 @@
 import { Book, SIMULATED } from '../lib/book.ts';
 import { Crew, ft, type LineWork } from '../lib/crew.ts';
 import { Dxf, type Xy } from '../lib/dxf.ts';
+import { cachedBytes } from '../lib/fetch.ts';
 import { FT, ZONES, azimuth, bearing, dist, polar, type Grid, type Grid3 } from '../lib/geo.ts';
 import { INSTRUMENTS, Job, RECEIVERS, type Attrs, type StoredPoint, type Target } from '../lib/job.ts';
 import { along, offset, part, project } from '../lib/poly.ts';
@@ -25,6 +26,9 @@ import { Site } from '../lib/site.ts';
 
 const COUNTY_COPY = 'https://sczftp.co.santa-cruz.ca.us/public/folder/5etncsud4kkl6exxtlr6ca/Record%20of%20Surveys/VOL136/136M19.pdf';
 const MAP = '136 M 19';
+/** The county's scan as the book files it, the one thing in it that isn't simulated. It is downloaded when the book is built, not kept in the repository. */
+const SCAN = '136M19 RECORDED MAP - COUNTY SCAN.pdf';
+const RECORDED = '2022-12-09';
 
 /** A bearing as the map prints it, as a grid azimuth: S 89°58'23" E is B('S', 89, 58, 23, 'E'). */
 const B = (ns: 'N' | 'S', d: number, m: number, s: number, ew: 'E' | 'W'): number => {
@@ -286,7 +290,7 @@ export async function build(): Promise<Book> {
     about:
       'A recorded map, turned back into field work that could have made it. Record of Survey 136 Maps 19, filed in Santa Cruz County in 2022, retraced part of the boundary of Big Basin Redwoods State Park in sections 13 and 24, Township 9 South, Range 4 West: section corners of 1889 and 1914, brass caps from a later survey that the map does not accept, pipes tagged by a surveyor of the 1970s and 1980s, and witness trees and posts that it found charred.\n\n' +
       'In this simulation a crew makes that survey. Five days in March 2022 go to the search: sixteen old monuments and a mound of rock are found and tied, and the post of 1914 at the north-west corner and the brass cap at the south quarter corner are looked for and not found. The base moves between six places because no one radio reaches across the canyons, and where the redwoods in the creek bottom leave no sky a total station is carried down from two points on an old track. Then the office draws the boundary, and three days in April go to staking and setting the thirteen monuments the map shows as set. Each monument is described as the map describes it.\n\n' +
-      `The map is real and public, and the county keeps it at ${COUNTY_COPY}. Every corner, description, bearing and distance here was read off it, and the positions were worked out from its figures, which close on themselves to two hundredths of a foot. The field work is made up: its days, crew, equipment, control and every measurement. It is not the work of the surveyor who made the map, who had no part in this and is not named, and nothing here says where the boundary is.`,
+      `The map is real and public. The county's own scan of it is filed here on the day it was recorded, December 9, 2022, as ${SCAN}, and the county keeps it at ${COUNTY_COPY}. Every corner, description, bearing and distance here was read off it, and the positions were worked out from its figures, which close on themselves to two hundredths of a foot. The field work is made up: its days, crew, equipment, control and every measurement. It is not the work of the surveyor who made and signed the map, who had no part in this, and nothing here says where the boundary is.`,
     kind: 'Boundary retracement and record of survey',
     state: 'California',
     place: 'Santa Cruz County, Big Basin Redwoods State Park',
@@ -303,6 +307,7 @@ export async function build(): Promise<Book> {
       'Open S21, or any S point: a monument set in April, with how far the finished pipe is from the place staked',
       'Open C5: the north-east corner falls in a dirt road, so nothing is set there. S31 and S30 beside it are the witness corner and the nail in the fir',
       'Open BB 0413 TS: the quarter corner S2 was set by total station from two points an RTK rover put on the old track in March',
+      `Download ${SCAN}, the county's scan of the real map, and find the same corners on it`,
       'Open the drawing under Layers to see the map redrawn from its own bearings and distances, and BB MEASURED AND 136M19.txt for how each monument compares',
     ],
   });
@@ -913,6 +918,10 @@ export async function build(): Promise<Book> {
       lines.push(`${nameOf(id).padEnd(4)} ${Number(id) <= 19 ? `(${id})`.padEnd(5) : '     '} N ${usft(rec(id).n, 2)}   E ${usft(rec(id).e, 2)}`, wrap(m ? `${m.what}. ${m.says}` : says.get(id)!, '    '), '');
     }
     book.add(WRITTEN, '136M19 WHAT THE MAP SHOWS.txt', lines.join('\n').replace(/\n/g, '\r\n'));
+    const scan = await cachedBytes(COUNTY_COPY, 'pdf', undefined, (bytes) => {
+      if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error("The county's copy of the map is not a PDF");
+    });
+    book.add(RECORDED, SCAN, scan);
   }
   {
     const xy = (p: Grid): Xy => [p.e / FT, p.n / FT];
