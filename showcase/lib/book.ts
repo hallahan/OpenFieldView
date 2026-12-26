@@ -1,6 +1,7 @@
 // A simulated field book: the files a crew would have sent in, each under
 // the day it came from, and what the showcase says about it.
 
+import { isPointCsv } from '../../src/csv.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { OUT } from './fetch.ts';
@@ -45,6 +46,8 @@ export class Book {
 
   add(day: string, name: string, data: string | Uint8Array): this {
     if (this.files.some((f) => f.day === day && f.name.toLowerCase() === name.toLowerCase())) throw new Error(`${this.info.key}: two files named ${name} on ${day}`);
+    // A sheet with a number and two more on most lines would be put on the map as points.
+    if (/\.txt$/i.test(name) && typeof data === 'string' && isPointCsv(name, data)) throw new Error(`${this.info.key}: the app would read ${name} as a list of points`);
     this.files.push({ day, name, data });
     return this;
   }

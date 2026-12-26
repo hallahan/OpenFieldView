@@ -13,6 +13,7 @@ export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>
   'nv-sparks-transit-alta': () => import('./books/nv-sparks-transit-alta.ts'),
   'nv-section-claims': () => import('./books/nv-section-claims.ts'),
   'nv-ten-mile-crossing': () => import('./books/nv-ten-mile-crossing.ts'),
+  'nv-shadscale-bench': () => import('./books/nv-shadscale-bench.ts'),
   'ak-kings-river-pit': () => import('./books/ak-kings-river-pit.ts'),
   'ak-hourglass-lake-lots': () => import('./books/ak-hourglass-lake-lots.ts'),
   'me-gordons-wharf': () => import('./books/me-gordons-wharf.ts'),

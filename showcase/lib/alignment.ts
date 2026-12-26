@@ -83,7 +83,7 @@ export class Alignment {
   label(s: number, places = 2): string {
     const feet = this.station(s) / FT;
     const whole = Math.floor(feet / 100 + 1e-9);
-    return `${whole}+${(feet - whole * 100).toFixed(places).padStart(places ? places + 3 : 2, '0')}`;
+    return `${whole}+${Math.max(0, feet - whole * 100).toFixed(places).padStart(places ? places + 3 : 2, '0')}`;
   }
 
   private pieceAt(s: number): Piece {
@@ -159,7 +159,7 @@ export class Alignment {
   }
 
   /** The file a designer sends: LandXML 1.2 in US survey feet, with the profile and any figures beside the line. */
-  toLandXml(o: { project: string; profileName?: string; figures?: { name: string; line: Grid[]; closed?: boolean }[]; desc?: string }): string {
+  toLandXml(o: { project: string; profileName?: string; figures?: { name: string; line: Grid[]; closed?: boolean }[]; desc?: string; /** More of the file, as lines of XML: lots, pipes. */ more?: string[] }): string {
     const f = (m: number, places = 4) => (m / FT).toFixed(places);
     const ne = (p: Grid) => `${f(p.n)} ${f(p.e)}`;
     const dir = (az: number) => wrap360(az).toFixed(6);
@@ -195,6 +195,7 @@ export class Alignment {
       '    </Alignment>',
       '  </Alignments>',
       ...(figures.length ? ['  <PlanFeatures>', ...figures, '  </PlanFeatures>'] : []),
+      ...(o.more ?? []),
       '</LandXML>',
       '',
     ].join('\n');
