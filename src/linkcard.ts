@@ -44,6 +44,8 @@ const ICONS = {
   calendar: `${box(3.5, 5, 17, 15.5, 2)} M3.5 10h17M8 3v4M16 3v4`,
   collector: `${box(5.5, 2.5, 13, 19, 2)} ${box(8, 5, 8, 6.5, 0.5)} M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 17.5h.01M12 17.5h.01M15 17.5h.01`,
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  /** Code brackets, for "free and open source" on the site's own card. */
+  code: 'M9 7 4 12l5 5 M15 7l5 5-5 5 M13.5 4.5l-3 15',
 } as const;
 export type CardIcon = keyof typeof ICONS;
 

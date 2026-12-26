@@ -1070,6 +1070,7 @@ export function initFieldBook(host: FieldBookHost) {
     const { book } = view;
     const showcase = book.showcase;
     $('#simulated-open').hidden = !showcase;
+    $('#showcase-link').hidden = !showcase;
     if (!showcase) return;
     const items = (list: string[]) => list.map((text) => `<li>${esc(text)}</li>`).join('');
     $('#simulated-about').innerHTML = showcase.about
