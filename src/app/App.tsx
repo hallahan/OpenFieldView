@@ -4,7 +4,7 @@ import { api, ApiError, type Session, type User } from '../api';
 import { Account } from './Account';
 import { Admin } from './Admin';
 import { Home } from './Home';
-import { GitHubMark, GITHUB, Icon } from './icons';
+import { CONTACT, GitHubMark, GITHUB, Icon } from './icons';
 import { SignIn, SignUp } from './SignIn';
 
 interface SessionState {
@@ -178,6 +178,7 @@ function Footer() {
       <button type="button" className="report-link" onClick={() => void import('../report').then((m) => m.openReport())}>
         Report a problem
       </button>
+      <a href={CONTACT}>Contact me</a>
     </footer>
   );
 }
