@@ -153,12 +153,11 @@ input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:f
 .makers ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; }
 .makers li { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; border: 1px solid var(--border); border-top: 5px solid var(--accent); border-radius: 12px; background: var(--panel); }
 .makers h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 30px; line-height: 1.1; }
-/* All three readers are new: a small amber mark beside each maker's name, with what it means under the three. */
+/* A reader not yet checked against real files (Carlson): a small amber mark beside the maker's name, its tooltip saying why. */
 .badge.experimental { padding: 3px 9px; border: 1px solid #b45309; background: #fef3c7; color: #7a3d06; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; cursor: help; }
 .makers .maker-what { margin-top: -6px; font: 600 14.5px var(--font-sans); color: var(--muted); }
 .makers li > p { font-size: 16.5px; line-height: 1.5; }
 .makers code { margin-top: auto; padding-top: 4px; font: 600 15px/1.4 var(--font-mono); color: var(--accent); }
-.makers .maker-marks { margin: 14px 0 0; font: 13.5px/1.45 var(--font-sans); color: var(--muted); }
 .makers .maker-more { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 600 15px var(--font-sans); }
 .maker-more a { display: inline-flex; align-items: center; gap: 5px; }
 .maker-more .ico { width: 15px; height: 15px; }
