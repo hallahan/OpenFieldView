@@ -2,6 +2,10 @@
 // same calls its own pages make:
 //
 //   npx vite-node showcase/seed.ts -- --url http://localhost:3210 [--only key,key] [--replace] [--signup]
+//   npx vite-node showcase/seed.ts -- --url http://localhost:3210 --words [--only key,key]
+//
+// --words leaves the files alone and only says again what the showcase page
+// and the guided tour (tour.ts) say of the books that are already there.
 //
 // Every showcase book is under one account, showcase@openfieldview.org, on
 // any copy of the site. Its password comes from OFV_PASSWORD, or from
@@ -22,6 +26,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BOOKS } from './books.ts';
+import { TOUR } from './tour.ts';
 import { OUT, WORK } from './lib/fetch.ts';
 
 const args = process.argv.slice(2);
@@ -123,7 +128,8 @@ async function showOff(books: { id: string; m: Manifest }[]) {
   await call('POST', '/api/signin', admin);
   const order = Object.keys(BOOKS);
   for (const { id, m } of books) {
-    const showcase = { kind: m.kind, state: m.state, place: m.place, blurb: m.blurb, about: m.about, sources: m.sources, tour: m.tour ?? [], order: order.indexOf(m.key) };
+    const stops = TOUR.filter((s) => s.book === m.key).map(({ book: _, ...stop }) => stop);
+    const showcase = { kind: m.kind, state: m.state, place: m.place, blurb: m.blurb, about: m.about, sources: m.sources, tour: m.tour ?? [], stops, order: order.indexOf(m.key) };
     await call('PATCH', `/api/books/${id}`, { showcase });
   }
   console.log(`On the showcase page: ${url}/showcase  (${books.length} ${books.length === 1 ? 'book' : 'books'})`);
@@ -132,6 +138,10 @@ async function showOff(books: { id: string; m: Manifest }[]) {
 async function seedBook(dir: string): Promise<{ id: string; m: Manifest }> {
   const m: Manifest = JSON.parse(readFileSync(resolve(dir, 'book.json'), 'utf8'));
   let id = seeded[url][m.key];
+  if (flag('words')) {
+    if (!id) throw new Error(`${m.key} is not on ${url} yet`);
+    return { id, m };
+  }
   const mine = (await call<{ books: { id: string; name: string }[] }>('GET', '/api/books')).books;
   if (id && !mine.some((b) => b.id === id)) id = '';
   if (id && flag('replace')) {

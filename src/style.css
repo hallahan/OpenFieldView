@@ -94,6 +94,49 @@ body.book-owner #book-name { cursor: text; }
 .sim-warn { padding: 9px 11px; border-radius: 8px; background: #fef3c7; border: 1px solid #f0c36d; color: #5b3a06; font: 14.5px/1.4 var(--font-sans); }
 #simulated-about { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 1099px) { #simulated-open i { display: none; } }
+/* A stop of the guided tour: over the foot of the map. On a phone it lies over the panel, so the map stays in view, and folds to a line above the map. */
+#tour-card {
+  position: absolute; z-index: 4; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 32px); overflow-y: auto;
+  box-sizing: border-box; padding: 12px 16px 14px; border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: 12px; background: var(--bg); color: var(--fg);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28); font: 16px/1.5 var(--font-serif);
+}
+#tour-card p { margin: 0; }
+#tour-card h2 { margin: 0; font-size: 24px; line-height: 1.2; }
+.tour-body { display: flex; flex-direction: column; gap: 8px; }
+.tour-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font: 13.5px/1.3 var(--font-sans); color: var(--muted); }
+.tour-count { flex: 1; white-space: nowrap; }
+.tour-count b { color: var(--accent); }
+.tour-bar .icon-btn { display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
+#tour-card .tour-bar button { padding: 4px 10px; font-size: 13px; }
+.tour-try { padding: 8px 11px; border-radius: 8px; background: var(--panel); }
+.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.tour-sim { flex: 1; font: 13px/1.3 var(--font-sans); color: var(--muted); }
+#tour-card .button, #tour-card .tour-bar button { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--fg); font: 600 14px var(--font-sans); }
+#tour-card .button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; text-decoration: none; white-space: nowrap; }
+#tour-card .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#tour-card .button .ico { width: 16px; height: 16px; }
+#tour-card.folded { width: auto; min-width: min(420px, calc(100% - 24px)); padding: 7px 12px; }
+#tour-card.folded .tour-bar { margin: 0; }
+#tour-card.folded .tour-count { flex: none; }
+.tour-short { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+/* What the stop points at, until it's pressed. */
+.tour-mark { position: relative; outline: 3px solid var(--accent); outline-offset: 1px; border-radius: 6px; animation: tour-mark 1.4s ease-in-out infinite; }
+@keyframes tour-mark { 50% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .tour-mark { animation: none; } }
+@media (max-width: 760px) {
+  #tour-card, #tour-card.folded { transform: none; width: auto; min-width: 0; padding: 7px 12px 9px; border-width: 3px 0 0; border-radius: 0; box-shadow: none; font-size: 15.5px; line-height: 1.4; }
+  #tour-card.folded { position: static; flex: 0 0 auto; border-bottom-width: 1px; }
+  #tour-card:not(.folded) {
+    position: fixed; z-index: 6; left: 0; right: 0; bottom: var(--dock-h); display: flex; flex-direction: column;
+    min-height: var(--sheet-height, 45dvh); max-height: calc(100dvh - var(--top-h) - var(--tools-h) - var(--dock-h) - 120px);
+  }
+  #tour-card:not(.folded)[hidden] { display: none; }
+  #tour-card h2 { font-size: 21px; }
+  .tour-body { flex: 1; }
+  .tour-foot { flex-wrap: wrap; justify-content: flex-end; margin-top: auto; }
+  .tour-sim { flex: 1 1 100%; }
+  .folded .tour-count b { display: none; }
+}
 @media (max-width: 760px) { body.simulated-book #brand .brand-name { display: none; } }
 /* Cards the top bar's buttons open, under it at the right. */
 .pop {

@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, bookPath, formatDay, thumbUrl, type BookCard, type User } from '../api';
+import { api, bookPath, formatDay, thumbUrl, type BookCard, type ShowcaseBook, type User } from '../api';
+import { tourStops } from '../tourstops';
 import { formatBytes } from '../util';
 import { MapCredits, useSession } from './App';
 import { GitHubMark, GITHUB, Icon } from './icons';
 import { Meter } from './parts';
 import { COMING_SOON } from './formats';
+import { ShowcaseCard } from './ShowcaseCard';
 
 export function Home() {
   const { session, offline } = useSession();
@@ -15,21 +17,43 @@ export function Home() {
 
 // ------------------------------------------------------------------ signed out
 
-/** What it reads, by the name a crew knows each file by. */
+/** The three makers most crews' files come from, each with what happens to them here. */
+const MAKERS: { name: string; what: string; text: string; ext: string; topic: string; more: { to: string; text: string } }[] = [
+  {
+    name: 'Trimble',
+    what: 'Access and Business Center',
+    text: 'The job straight off the controller, with nothing to export first: GNSS and total station shots, setups, site calibrations, stakeout with its cuts and fills, attributes and photos. A Business Center project opens too.',
+    ext: '.job .jxl .vce .vcl .asc .rxl .fxl .t04',
+    topic: 'trimble',
+    more: { to: '/docs#files', text: 'What it reads of a job' },
+  },
+  {
+    name: 'Carlson',
+    what: 'SurvCE and SurvPC',
+    text: "The raw file itself, the crew's log of the day. Total station shots are worked out from the setups, rod heights, angles and distances in it, and GNSS shots keep the precision the receiver gave.",
+    ext: '.rw5',
+    topic: 'carlson',
+    more: { to: '/docs#files', text: 'What it reads of a raw file' },
+  },
+  {
+    name: 'Civil 3D',
+    what: 'Autodesk Civil 3D and AutoCAD',
+    text: "The drawing itself, opened in a browser or on a phone with no Autodesk software. Its COGO points become a list to search and tap. Surfaces, alignments, parcels and pipe networks are drawn with their labels, layer by layer. The day's shots go back to the office as a DWG.",
+    ext: '.dwg .dxf LandXML',
+    topic: 'civil3d',
+    more: { to: '/docs/feature-library', text: 'Set Civil 3D up with the same codes' },
+  },
+];
+
+/** What else it reads, by the name a crew knows each file by. */
 const FORMATS: [string, string][] = [
-  ['Trimble Access jobs', '.job .jxl'],
-  ['Trimble Business Center', '.vce .vcl .asc'],
-  ['Carlson SurvCE / SurvPC', '.rw5'],
   ['Points files', '.csv .txt .xlsx'],
-  ['AutoCAD and Civil 3D', '.dwg .dxf'],
   ['MicroStation', '.dgn'],
-  ['Road alignments', 'LandXML .rxl'],
   ['Esri shapefiles', '.shp'],
   ['Google Earth, GeoJSON', '.kml .kmz .geojson'],
-  ['GNSS logs', 'RINEX .t04'],
+  ['GNSS logs', 'RINEX'],
   ['Digital levels', '.dat'],
   ['NGS datasheets', '.ds'],
-  ['Feature libraries', '.fxl'],
   ['Photos', '.jpg .png'],
 ];
 
@@ -56,13 +80,31 @@ const TOUR: { icon: string; title: string; text: string }[] = [
   { icon: 'changes', title: 'What changed since yesterday', text: 'Each day has its own page. The map rings what was added, moved or recoded, and marks what was removed.' },
   { icon: 'measure', title: 'Measure', text: 'Bearing, grid and ground distance between any two points or places, with the combined scale factor worked out along the line.' },
   { icon: 'draw', title: 'Draw for the crew', text: "Mark tomorrow's work area or leave a note, by tapping or with typed CAD commands. It's saved in the field book." },
-  { icon: 'plan', title: 'Draft a plan', text: "A PDF or DXF at an engineer's scale on letter, 11 × 17 or a record of survey sheet, in the job's own coordinates." },
+  { icon: 'plan', title: 'Draft a plan', text: "A PDF, DXF or DWG at an engineer's scale on letter, 11 × 17 or a record of survey sheet, in the job's own coordinates." },
   { icon: 'surface', title: 'A surface and 3D', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines. Tilt the map to see it in 3D, with the land around it, or the land alone where there is no surface.' },
   { icon: 'layers', title: 'Drawings and map layers', text: 'Civil 3D and AutoCAD drawings and Google Earth layers under the job, with their layers to switch on and off.' },
   { icon: 'collector', title: 'Made for the data collector', text: 'Big targets for the Trimble TSC710 and phones, so uploading and looking happen right on the controller. Files you open without an account never leave the device.' },
 ];
 
+/** The showcase books and the guided tour through them, once they have come. A copy of the site may have none. */
+function useShowcase(wanted: boolean) {
+  const [books, setBooks] = useState<ShowcaseBook[]>([]);
+  useEffect(() => {
+    if (!wanted) return;
+    api
+      .showcase()
+      .then((r) => setBooks(r.books))
+      // The page says all it has to say without them.
+      .catch(() => {});
+  }, [wanted]);
+  const stops = useMemo(() => tourStops(books), [books]);
+  // One from each state, in the showcase's own order.
+  const picks = useMemo(() => books.filter((b, i) => books.findIndex((x) => x.showcase.state === b.showcase.state) === i).slice(0, 4), [books]);
+  return { books, stops, picks };
+}
+
 function Welcome({ offline }: { offline: string }) {
+  const { books, stops, picks } = useShowcase(!offline);
   return (
     <div className="welcome">
       <section className="hero">
@@ -74,7 +116,7 @@ function Welcome({ offline }: { offline: string }) {
             controller, right where you are, and every shot is on a map for the office a moment later. No sync service, no cables, no subscription.
           </p>
           <p className="hero-sub">
-            <Icon name="books" />A field book for every job keeps its Trimble and Carlson files together, day by day, behind one link.
+            <Icon name="books" />A field book for every job keeps its Trimble, Carlson and Civil 3D files together, day by day, behind one link.
           </p>
           <div className="hero-actions">
             {!offline && (
@@ -82,16 +124,16 @@ function Welcome({ offline }: { offline: string }) {
                 Create a free account
               </Link>
             )}
-            <a className="btn big" href="/viewer">
+            <Link className="btn big" to={stops.length ? '/tour' : '/docs/getting-started'}>
               <Icon name="map" />
-              Open a file, no account needed
-            </a>
+              Take the guided tour
+            </Link>
           </div>
           {offline && <p className="muted">{offline}</p>}
           <p className="hero-more">
-            <Link to="/docs/getting-started">
-              New here? Take the five-minute tour <Icon name="arrow" />
-            </Link>
+            <a href="/viewer">
+              Or open a file of your own, no account needed <Icon name="arrow" />
+            </a>
           </p>
         </div>
         <figure className="hero-shot">
@@ -101,15 +143,60 @@ function Welcome({ offline }: { offline: string }) {
               <i />
               <i />
             </div>
-            <img src="/home/desktop.jpg" width="1200" height="750" alt="A field book on the map: its points, contours, a sketch for the crew and the details of one point" />
+            <img src="/home/desktop.jpg" width="1200" height="750" alt="A land title survey in a field book: its files day by day, the lot lines, buildings and utilities on the map, and the details of one corner" />
           </div>
           <img className="phone-shot" src="/home/phone.jpg" width="390" height="844" alt="The same field book on a phone" />
-          <figcaption>Sample data. Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.</figcaption>
+          <figcaption>Simulated data, from the showcase. Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.</figcaption>
         </figure>
       </section>
 
-      <section className="formats" aria-label="What it reads">
-        <h2>Reads the files your crew already use</h2>
+      <section className="about-band">
+        <h2>The day's field work, where the whole job can see it</h2>
+        <div>
+          <p>
+            A crew comes home with files that mostly need the maker's own software to open. OpenFieldView reads those files in the browser and puts the job on a map: every
+            shot and what the crew noted about it, the linework, the setups and checks, the stakes with their cuts and fills, the drawings and the photos.
+          </p>
+          <p>
+            Each job has a field book, one web address its files go into day by day. The office sees today's work tonight, the crew has yesterday's in the
+            truck, and the client can look without installing anything.
+          </p>
+          <p>
+            Adjustments, design and the map you sign stay in your office software. This gets the field data to it, and to everyone else.
+          </p>
+        </div>
+      </section>
+
+      <section className="makers" aria-label="Trimble, Carlson and Civil 3D">
+        <h2>Trimble, Carlson and Civil 3D, on one map</h2>
+        <ul>
+          {MAKERS.map((m) => {
+            const stop = stops.find((s) => s.stop.topic === m.topic);
+            return (
+              <li key={m.name}>
+                <h3>{m.name}</h3>
+                <p className="maker-what">{m.what}</p>
+                <p>{m.text}</p>
+                <code>{m.ext}</code>
+                <p className="maker-more">
+                  {stop && (
+                    <a href={stop.href}>
+                      See one on the map <Icon name="arrow" />
+                    </a>
+                  )}
+                  <Link to={m.more.to}>{m.more.text}</Link>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="maker-marks">
+          Trimble, Carlson, Autodesk, AutoCAD and Civil 3D are trademarks of their owners. OpenFieldView is not made or endorsed by any of them.
+        </p>
+      </section>
+
+      <section className="formats" aria-label="What else it reads">
+        <h2>And the rest of what a job collects</h2>
         <ul>
           {FORMATS.map(([name, ext]) => (
             <li key={name}>
@@ -142,6 +229,33 @@ function Welcome({ offline }: { offline: string }) {
           ))}
         </ol>
       </section>
+
+      {picks.length > 0 && (
+        <section className="home-showcase">
+          <h2>Open a whole survey and look around</h2>
+          <p className="lede">
+            {books.length} field books of simulated surveys on real ground, from boundary retracements to mines, highways and subdivisions. Everything in them works, with no
+            account.
+          </p>
+          <ul className="cards showcase-cards">
+            {picks.map((b) => (
+              <ShowcaseCard key={b.id} book={b} />
+            ))}
+          </ul>
+          <div className="hero-actions">
+            {stops.length > 0 && (
+              <Link className="btn primary big" to="/tour">
+                Take the guided tour
+                <Icon name="arrow" />
+              </Link>
+            )}
+            <Link className="btn big" to="/showcase">
+              <Icon name="showcase" />
+              All {books.length} field books
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section className="tour">
         <h2>On the map</h2>
@@ -193,7 +307,7 @@ function Welcome({ offline }: { offline: string }) {
         </figure>
       </section>
 
-      <section className="open-band">
+      <section className="open-band" id="free">
         <GitHubMark className="big-gh" />
         <div>
           <h2>Free, open source, no subscription</h2>

@@ -61,6 +61,8 @@ import { shrinkPhoto } from './photo';
 import { photoKey } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
 import { esc, formatBytes, linked } from './util';
+import { pageLink } from './pagelink';
+import { showTourCard } from './tourcard';
 import { latestVersions, planBookZip, safeName, STORED } from './bookzip';
 import type { AiOpen } from './ailayers';
 import type { AiLayer } from './aigeo';
@@ -71,6 +73,17 @@ import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcar
 import { pictureOfMap } from './mappicture';
 import { byNameOnly, kindOf, packSignature } from '../worker/versions';
 import { sha256Hex } from './sha256';
+
+/** The stop of the guided tour the page's address names. */
+const tourAt = pageLink(location.search).tour;
+
+/** The address of a day of the open book. On the guided tour the stop's card and its basemap come along. */
+function dayPath(book: { id: string }, day?: string): string {
+  const now = new URLSearchParams(location.search);
+  const keep = new URLSearchParams();
+  if (tourAt !== undefined) for (const key of ['tour', 'basemap']) if (now.has(key)) keep.set(key, now.get(key)!);
+  return `${bookPath(book, day)}${keep.size ? `?${keep}` : ''}`;
+}
 
 export interface FieldBookHost {
   map: maplibregl.Map;
@@ -1068,6 +1081,9 @@ export function initFieldBook(host: FieldBookHost) {
     $('#simulated-tour-head').hidden = $('#simulated-tour').hidden = !showcase.tour.length;
     $('#simulated-sources').innerHTML = showcase.sources.map((text) => `<li>${linked(text)}</li>`).join('');
     $('#simulated-sources-head').hidden = $('#simulated-sources').hidden = !showcase.sources.length;
+    // On the guided tour the stop's own card says so, and nothing lies over what it shows.
+    const stop = showcase.stops?.find((s) => s.n === tourAt);
+    if (stop) return showTourCard(stop);
     const seen = `simulated-seen.${book.id}`;
     if (book.owner || pref(seen) || !$('#simulated-pop').hidden) return;
     setPref(seen, '1');
@@ -1804,11 +1820,11 @@ export function initFieldBook(host: FieldBookHost) {
   function wire() {
     $('#book-days').addEventListener('change', (e) => {
       const select = e.target as HTMLSelectElement;
-      if (select.id === 'book-day' && view) location.assign(bookPath(view.book, select.value || undefined));
+      if (select.id === 'book-day' && view) location.assign(dayPath(view.book, select.value || undefined));
     });
     $('#book-days').addEventListener('click', (e) => {
       const d = (e.target as HTMLElement).closest<HTMLElement>('[data-day]')?.dataset.day;
-      if (d && view) location.assign(bookPath(view.book, d >= (latestDay() ?? '') ? undefined : d));
+      if (d && view) location.assign(dayPath(view.book, d >= (latestDay() ?? '') ? undefined : d));
     });
     $('#book-changes').addEventListener('change', (e) => {
       const target = e.target as HTMLInputElement | HTMLSelectElement;

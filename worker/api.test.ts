@@ -436,6 +436,7 @@ describe('admin', () => {
       about: 'Simulated field data.  Nobody made\nthis survey.\n\n\n The ground is real. ',
       sources: ['USGS 3D Elevation Program'],
       tour: ['Open a point'],
+      stops: [{ n: 3, title: 'Tap a point', text: 'Everything  about it.', day: '2026-12-19', link: 'point=101&basemap=satellite', mark: 'measure' }],
       order: 2,
     };
     // An account's own book is not theirs to show off, and nothing else in the change is made either.
@@ -445,11 +446,15 @@ describe('admin', () => {
     const shown = (await admin.post('/books', { name: 'Simulated road job' })).data.book.id;
     expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, about: ' \n\n ' } })).status).toBe(400);
     expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, tour: 'Open a point' } })).status).toBe(400);
+    for (const wrong of [{ n: 0 }, { title: '' }, { text: undefined }, { link: 'point=1" onclick="x' }, { mark: 'a b' }, { day: 'today' }]) {
+      expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, stops: [{ ...details.stops[0], ...wrong }] } })).status).toBe(400);
+    }
     const set = await admin.patch(`/books/${shown}`, { showcase: details, crewUploads: false });
     expect(set.data.book.showcase).toMatchObject({ kind: 'Topographic survey', about: 'Simulated field data. Nobody made this survey.\n\nThe ground is real.' });
     const list = (await client().get('/showcase')).data.books;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: shown, name: 'Simulated road job', crewUploads: false, files: 0, days: 0, showcase: { state: 'California', tour: ['Open a point'] } });
+    expect(list[0].showcase.stops).toEqual([{ ...details.stops[0], text: 'Everything about it.' }]);
     // The book's own page learns that its data is simulated, and so does whoever reads the page or a link to it.
     expect((await client().get(`/books/${shown}`)).data.book.showcase.blurb).toBe('A made-up road job.');
     const page = await (await worker.fetch(`${ORIGIN}/b/${shown}`)).text();

@@ -402,8 +402,28 @@ interface Showcase {
   sources: string[];
   /** Things worth trying in it. */
   tour: string[];
+  /** What the guided tour shows in this book. */
+  stops: TourStop[];
   /** Where it comes among the others: lowest first. */
   order: number;
+}
+
+/** A stop of the guided tour (/tour): the book opened at one thing worth seeing. */
+interface TourStop {
+  /** Where it comes among the stops of every book: lowest first. */
+  n: number;
+  title: string;
+  text: string;
+  /** One thing to do there. */
+  try?: string;
+  /** The day of the book it opens on, 2026-09-15; the latest without one. */
+  day?: string;
+  /** What its address asks of the book's page: point=101&basemap=satellite. */
+  link?: string;
+  /** The control it points at, by the page's own name for it. */
+  mark?: string;
+  /** What it is an example of, for the home page to link to: civil3d. */
+  topic?: string;
 }
 
 /** Showcase details as sent by an administrator, tidied; undefined when they can't be used. */
@@ -427,10 +447,28 @@ function showcaseOf(v: unknown): Showcase | undefined {
           .filter(Boolean)
           .join('\n\n')
       : '';
-  const [sources, tour] = [list(o.sources, 12, 200), list(o.tour, 8, 300)];
+  const [sources, tour, stops] = [list(o.sources, 12, 200), list(o.tour, 8, 300), stopsOf(o.stops)];
   const order = o.order === undefined ? 0 : o.order;
-  if (!kind || !state || !place || !blurb || !about || !sources || !tour || typeof order !== 'number' || !Number.isFinite(order)) return undefined;
-  return { kind, state, place, blurb, about, sources, tour, order };
+  if (!kind || !state || !place || !blurb || !about || !sources || !tour || !stops || typeof order !== 'number' || !Number.isFinite(order)) return undefined;
+  return { kind, state, place, blurb, about, sources, tour, stops, order };
+}
+
+/** The guided tour's stops in a book, tidied; undefined when one can't be used. */
+function stopsOf(v: unknown): TourStop[] | undefined {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 6) return undefined;
+  const out = v.map((item): TourStop | undefined => {
+    const o = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const { n } = o;
+    const text = (x: unknown, max: number, form = /\S/) => (typeof x === 'string' && x.length <= max && form.test(x) ? x.replace(/\s+/g, ' ').trim() : undefined);
+    const [title, words] = [text(o.title, 80), text(o.text, 600)];
+    const more = { try: text(o.try, 300), day: text(o.day, 10, /^\d{4}-\d{2}-\d{2}$/), link: text(o.link, 200, /^[\w.,:+%=&-]+$/), mark: text(o.mark, 20, /^[\w-]+$/), topic: text(o.topic, 20, /^[\w-]+$/) };
+    // What was sent and can't be used is a mistake worth hearing of.
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 99 || !title || !words) return undefined;
+    for (const [key, value] of Object.entries(more)) if (o[key] !== undefined && value === undefined) return undefined;
+    return { n, title, text: words, ...Object.fromEntries(Object.entries(more).filter(([, value]) => value !== undefined)) };
+  });
+  return out.every((s): s is TourStop => !!s) ? out : undefined;
 }
 
 function parsed(json: string | null): unknown {
@@ -1290,7 +1328,7 @@ app.patch('/api/books/:book', async (c) => {
   if (b.showcase !== undefined && !admin) return fail(c, 403, 'Only an administrator can put a field book in the showcase.');
   const showcase = b.showcase === undefined ? undefined : b.showcase === null ? null : showcaseOf(b.showcase);
   if (b.showcase !== undefined && showcase === undefined) {
-    return fail(c, 400, 'The showcase needs a kind, a state, a place, a blurb and an about text, with lists of sources and things to try.');
+    return fail(c, 400, 'The showcase needs a kind, a state, a place, a blurb and an about text, with lists of sources, things to try and stops of the tour.');
   }
   if (b.name !== undefined) {
     const name = bookName(b.name);

@@ -5,11 +5,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { api, bookPath, thumbUrl, type ShowcaseBook } from '../api';
+import { api, type ShowcaseBook } from '../api';
 import { Icon } from './icons';
 import { useTitle } from './pagehooks';
-
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+import { ShowcaseCard } from './ShowcaseCard';
 
 export function Showcase() {
   useTitle('Showcase · OpenFieldView');
@@ -37,6 +36,13 @@ export function Showcase() {
           These are whole field books, the way a crew leaves them: job files from the data collector day by day, control, record drawings and notes. Open one
           and everything works, with no account.
         </p>
+        {books?.some((b) => b.showcase.stops?.length) && (
+          <p className="hero-more">
+            <Link to="/tour">
+              Or take the guided tour through them <Icon name="arrow" />
+            </Link>
+          </p>
+        )}
         <p className="simulated-note">
           <Icon name="help" />
           <span>
@@ -76,47 +82,5 @@ export function Showcase() {
         </p>
       )}
     </div>
-  );
-}
-
-function ShowcaseCard({ book }: { book: ShowcaseBook }) {
-  const points = book.summary?.points;
-  const facts: [string, string][] = [];
-  if (points) facts.push(['points', plural(points, 'point')]);
-  if (book.files) facts.push(['file', plural(book.files, 'file')]);
-  if (book.days > 1) facts.push(['calendar', plural(book.days, 'day')]);
-  return (
-    <li>
-      {/* The map page is its own page, so this is a plain link. */}
-      <a className="book-card" href={bookPath(book)}>
-        <div className="thumb">
-          {book.hasThumb ? (
-            <img src={thumbUrl(book)} alt="" loading="lazy" />
-          ) : (
-            <div className="thumb-empty">
-              <img src="/field-book.svg" alt="" width="48" height="48" />
-            </div>
-          )}
-          <span className="badge simulated">Simulated</span>
-        </div>
-        <div className="book-text">
-          <p className="showcase-kind">
-            {book.showcase.kind} · {book.showcase.place}
-          </p>
-          <h2>{book.name}</h2>
-          <p className="showcase-blurb">{book.showcase.blurb}</p>
-          {facts.length > 0 && (
-            <ul className="facts">
-              {facts.map(([icon, text]) => (
-                <li key={icon}>
-                  <Icon name={icon} />
-                  {text}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </a>
-    </li>
   );
 }

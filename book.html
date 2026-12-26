@@ -187,7 +187,7 @@
           <ol id="simulated-tour"></ol>
           <h3 id="simulated-sources-head">Built on</h3>
           <ul id="simulated-sources"></ul>
-          <p><a href="/showcase">More showcase field books</a></p>
+          <p><a href="/showcase">More showcase field books</a> · <a href="/tour">Guided tour</a></p>
         </section>
         <section id="help-pop" class="pop" aria-label="Help" hidden>
           <!-- For people, and for an assistant reading the page: where its tools are (src/agent.ts). -->
@@ -452,6 +452,8 @@
       </div>
 
       <main>
+        <!-- A stop of the guided tour, when the address names one (?tour=3). Filled in by src/tourcard.ts. -->
+        <section id="tour-card" aria-label="Guided tour" hidden></section>
         <div id="map"></div>
 
         <section id="basemap-panel" aria-label="Basemap" hidden>

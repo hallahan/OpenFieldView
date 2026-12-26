@@ -24,6 +24,7 @@ const Tour = lazy(() => import('./Docs').then((m) => ({ default: m.Tour })));
 // The feature library's reference carries every code and drawing: also fetched only when opened.
 const FeatureLibrary = lazy(() => import('./FeatureLibrary').then((m) => ({ default: m.FeatureLibrary })));
 // The showcase: field books of simulated surveys, for anyone to open.
+const GuidedTour = lazy(() => import('./GuidedTour').then((m) => ({ default: m.GuidedTour })));
 const Showcase = lazy(() => import('./Showcase').then((m) => ({ default: m.Showcase })));
 const later = (page: ReactNode) => <Suspense fallback={<p className="loading">Loading…</p>}>{page}</Suspense>;
 
@@ -61,6 +62,7 @@ export function App() {
           <Route path="/account" element={<Account />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/showcase" element={later(<Showcase />)} />
+          <Route path="/tour" element={later(<GuidedTour />)} />
           <Route path="/ai" element={later(<Ai />)} />
           <Route path="/docs" element={later(<Docs />)} />
           <Route path="/docs/getting-started" element={later(<Tour />)} />

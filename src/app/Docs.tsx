@@ -48,7 +48,8 @@ const SECTIONS: Section[] = [
           </li>
         </ul>
         <p>
-          New to it? The <Link to="/docs/getting-started">Getting Started tour</Link> walks through a job from the first file to a plan, in about five minutes.
+          New to it? The <Link to="/tour">guided tour</Link> opens finished field books at one thing worth seeing after another, with nothing to set up. Then{' '}
+          <Link to="/docs/getting-started">Getting Started</Link> walks through a job of your own from the first file to a plan, in about five minutes.
         </p>
       </>
     ),
@@ -99,6 +100,13 @@ const SECTIONS: Section[] = [
         <p>
           Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was, with or without a password.
           Your page draws that picture again whenever you open the book after its files, name or coordinate system have changed, from the basemap you have on.
+        </p>
+        <p>
+          A link can also open the book on one thing. Put a question mark after its address, then any of these with <code>&amp;</code> between them:{' '}
+          <code>point=101</code> for a point, <code>since=2026-12-14</code> for what changed since a day, <code>basemap=satellite</code> (or <code>streets</code>,{' '}
+          <code>topo</code>, <code>grid</code>), <code>show=calibration</code> (or <code>files</code>, <code>layers</code>, <code>points</code>, <code>lines</code>,{' '}
+          <code>info</code>) for a tab, <code>plan=1</code> for Draft a plan, and <code>at=36.95950,-122.03825,18.3</code> for a place on the map: latitude,
+          longitude and zoom, then a tilt and a turn if you want them.
         </p>
         <h3>Settings</h3>
         <ul>

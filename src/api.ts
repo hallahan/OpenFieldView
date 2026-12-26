@@ -47,6 +47,24 @@ export interface BookSummary {
  * administrator can give a book this. A book that has it is listed on the
  * showcase page, and its own page says that its data is made up.
  */
+/** A stop of the guided tour (/tour): a showcase book opened at one thing worth seeing. */
+export interface TourStop {
+  /** Where it comes among the stops of every book: lowest first. */
+  n: number;
+  title: string;
+  text: string;
+  /** One thing to do there. */
+  try?: string;
+  /** The day of the book it opens on, 2026-09-15; the latest without one. */
+  day?: string;
+  /** What its address asks of the book's page (src/pagelink.ts): point=101&basemap=satellite. */
+  link?: string;
+  /** The control it points at (src/tourcard.ts). */
+  mark?: string;
+  /** What it is an example of, for the home page to link to: civil3d. */
+  topic?: string;
+}
+
 export interface Showcase {
   /** The kind of survey: Boundary and topographic survey. */
   kind: string;
@@ -60,6 +78,8 @@ export interface Showcase {
   sources: string[];
   /** Things worth trying in it. */
   tour: string[];
+  /** What the guided tour shows in this book (src/tourstops.ts). */
+  stops?: TourStop[];
   /** Where it comes among the others: lowest first. */
   order: number;
 }
