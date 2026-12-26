@@ -159,13 +159,13 @@ export function drawingFeatures(model: Model, placing: { toMap: ToMap; meters: n
     const base = { fid, color, layer: p.layer, src: p.src ?? '' };
     if (p.k === 'line') {
       const coordinates = p.d.map((s) => path(s, p.closed)).filter((s): s is Position[] => !!s && s.length >= 2);
-      if (coordinates.length) lines.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates }, properties: { ...base, kind: 'line', w: widthOf(p.lw), dashed: p.dashed } });
+      if (coordinates.length) lines.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates }, properties: { ...base, kind: 'line', w: widthOf(p.lw), dashed: p.dashed, ...(p.src === 'HATCH' ? { bare: true } : {}) } });
     } else if (p.k === 'fill') {
       const rings = p.d.map((s) => path(s, true)).filter((s): s is Position[] => !!s && s.length >= 4);
       if (!rings.length) return;
       // A hatch's loops, or an area's, are an outline and the islands in it; anything else is separate faces.
       const coordinates = p.src === 'HATCH' || p.src === 'POLYGON' ? [[...rings].sort((a, b) => ringArea(b) - ringArea(a))] : rings.map((r) => [r]);
-      fills.push({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates }, properties: { ...base, kind: 'fill', opacity: p.pattern ? 0.16 : ARROWED.test(p.src ?? '') ? 1 : 0.45 } });
+      fills.push({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates }, properties: { ...base, kind: 'fill', opacity: p.stroked ? 0 : p.pattern ? 0.16 : p.wide || ARROWED.test(p.src ?? '') ? 1 : 0.45 } });
     } else if (p.k === 'point') {
       const q = at(p.at);
       if (q) texts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: q }, properties: { ...base, kind: 'point' } });
@@ -294,7 +294,8 @@ export function drawingStyleLayers(id: string, basemap: string, visible: boolean
     id: `${id}-${name}`,
     type: 'line',
     source: `${id}-line`,
-    filter: ['==', ['get', 'dashed'], dashed],
+    // a hatch's strokes go without the halo: thousands of them would make the pattern a smear
+    filter: casing ? ['all', ['==', ['get', 'dashed'], dashed], ['!=', ['get', 'bare'], true]] : ['==', ['get', 'dashed'], dashed],
     layout: { visibility, 'line-join': 'round', 'line-cap': casing || !dashed ? 'round' : 'butt' },
     paint: casing
       ? { 'line-color': halo, 'line-width': ['+', ['get', 'w'], 1.6], 'line-opacity': 0.55 }
