@@ -11,7 +11,7 @@
 import { Alignment, RoadDesign, type Pvi, type RoadSection } from '../lib/alignment.ts';
 import { Book, SIMULATED } from '../lib/book.ts';
 import { Crew, type LineWork, type PointWork } from '../lib/crew.ts';
-import { Dxf, type Xy } from '../lib/dxf.ts';
+import { Base } from '../civil3d/base.ts';
 import { FT, ZONES, bearing, dms, type Grid, type Grid3 } from '../lib/geo.ts';
 import { Job, RECEIVERS, type Attrs, type StoredPoint } from '../lib/job.ts';
 import { Rng } from '../lib/rng.ts';
@@ -149,7 +149,7 @@ export async function build(): Promise<Book> {
     name: 'State Route 198 in Priest Valley: shoulder widening staked from an alignment',
     blurb: 'A two-lane highway in the Monterey County hills: slope stakes, right of way and a fence limit set by station and offset, then the finished shoulders checked.',
     about:
-      'Construction staking for a shoulder widening on a two-lane state highway, from station 418+00 on a banked curve to 432+00 on the tangent beyond it. The crew is handed the designer\'s alignment as a LandXML file and a list of slope stakes, and works by base and rover RTK from four control points.\n\n' +
+      'Construction staking for a shoulder widening on a two-lane state highway, from station 418+00 on a banked curve to 432+00 on the tangent beyond it. The crew is handed the designer\'s alignment as a LandXML file, the Civil 3D base drawing and a list of slope stakes, and works by base and rover RTK from four control points.\n\n' +
       'Day one checks the control and picks up what is there: pavement edges, ditches, fences and a culvert. Day two sets 58 slope stakes, each stored with its station, its offset and how far the stake is from its design, then stakes the right of way and the limit of a fenced-off area. Three weeks later the finished shoulders are checked against the design.\n\n' +
       'The highway and the ground are real: the centerline was fitted to the road bed in the public lidar ground model. The stationing, the profile, the wider section, the right of way and the fenced area are made up, and there is no such project. Nobody staked it.',
     kind: 'Construction staking from a road alignment',
@@ -159,6 +159,7 @@ export async function build(): Promise<Book> {
     sources: ['USGS 3D Elevation Program (lidar ground model)', 'OpenStreetMap', 'Esri World Imagery'],
     tour: [
       'Open the alignment under Layers: the curve, its stations and the profile the crew staked from',
+      'Under Layers, open the layers of 198 BASE, a drawing made in Civil 3D: its surface, its alignment and the right of way. Its COGO points, 9001 and up, are in the points list',
       'Open any stake set on the second day and read its station, offset and cut or fill',
       'Compare a slope stake on the inside of the curve with one on the outside: the road is banked there',
       'Open the last day and see how close the finished shoulder came to its design elevation',
@@ -252,7 +253,6 @@ export async function build(): Promise<Book> {
   }
 
   // ============================================================ what the office sends: the line, a drawing, the stake list
-  const xy = (p: Grid): Xy => [p.e / FT, p.n / FT];
   {
     const rw = (side: -1 | 1) => line.line(sOf(BEGIN - 200), sOf(END + 200), 10, side * RW);
     book.add(
@@ -261,23 +261,27 @@ export async function build(): Promise<Book> {
       line.toLandXml({ project: 'State Route 198 shoulder widening', profileName: 'A PG', desc: 'Centerline of State Route 198, stations in feet', figures: [{ name: 'RW LT', line: rw(-1) }, { name: 'RW RT', line: rw(1) }] }),
     );
 
-    const dxf = new Dxf().layer('CL', 1, 'CENTER').layer('CL-TEXT', 1).layer('ETW', 7).layer('ES', 4).layer('SLOPE-LIMIT', 3, 'DASHED').layer('RW', 6, 'PHANTOM').layer('ESA', 30).layer('NOTE', 2);
+    // The design drawing is a Civil 3D drawing: the designer's ground as a surface, the line as an alignment,
+    // the points that go with it as COGO points, and the design's edges around them.
+    const base = new Base({ name: '198 BASE', scale: 50, crs: 'CA83-IVF', title: `State Route 198 shoulder widening. ${SIMULATED}` });
+    base.layer('C-ROAD-CNTR', 1, 'CENTER').layer('C-ROAD-ETW', 7).layer('C-ROAD-SHLD', 4).layer('C-ROAD-SLOPE', 3, 'DASHED').layer('C-ROAD-RW', 6, 'PHANTOM').layer('C-ESA', 30).layer('C-NOTE', 2);
     const [from, to] = [sOf(BEGIN - 200), sOf(END + 200)];
-    dxf.polyline('CL', line.line(from, to, 5).map(xy));
-    for (let feet = BEGIN - 200; feet <= END + 200; feet += 100) {
-      const s = sOf(feet);
-      dxf.line('CL', xy(line.pt(s, -1.5)), xy(line.pt(s, 1.5)));
-      const az = line.at(s).az;
-      dxf.text('CL-TEXT', xy(line.pt(s, 3)), 6, line.label(s, 0), 90 - (az + 90));
-    }
+    const surface: Grid3[] = [];
+    for (let s = sOf(BEGIN - 100); s <= sOf(END + 100); s += 3) for (let o = -42; o <= 42; o += 3) surface.push({ ...line.pt(s, o), z: designGround(line.pt(s, o)) });
+    base.surface('EG', "Contours 1' and 5' (Background)", surface);
+    base.alignment({ name: 'A', style: 'Proposed', labels: 'Major Minor and Geometry Points', station: START, radius: curve.radius!, corners: pis.map((q) => q.p) });
+    let number = 9001;
+    for (const side of [-1, 1]) for (const s of rwStations) base.point(number++, on(line.pt(s, side * RW)), 'RW');
+    base.point(9101, on(line.pt(PT, 0)), 'EC');
+    base.point(9201, on(culvert.inlet), 'CULV').point(9202, on(culvert.outlet), 'CULV');
     for (const side of [-1, 1]) {
-      dxf.polyline('ETW', line.line(sOf(BEGIN), sOf(END), 5, side * section.lane).map(xy));
-      dxf.polyline('ES', line.line(sOf(BEGIN), sOf(END), 5, side * HINGE).map(xy));
-      dxf.polyline('SLOPE-LIMIT', slopeStakes.filter((k) => k.side === side).map((k) => xy(line.pt(k.s, k.right))));
-      dxf.polyline('RW', line.line(from, to, 5, side * RW).map(xy));
+      base.polyline('C-ROAD-ETW', line.line(sOf(BEGIN), sOf(END), 5, side * section.lane));
+      base.polyline('C-ROAD-SHLD', line.line(sOf(BEGIN), sOf(END), 5, side * HINGE));
+      base.polyline('C-ROAD-SLOPE', slopeStakes.filter((k) => k.side === side).map((k) => line.pt(k.s, k.right)));
+      base.polyline('C-ROAD-RW', line.line(from, to, 5, side * RW));
     }
-    dxf.polyline('ESA', [...esa.map((p) => p.pos), line.pt(sOf(42015), -62 * FT), line.pt(sOf(41840), -62 * FT)].map(xy), true);
-    dxf.text('ESA', xy(line.pt(sOf(41930), -52 * FT)), 5, 'ESA', 90 - line.at(sOf(41930)).az);
+    base.polyline('C-ESA', [...esa.map((p) => p.pos), line.pt(sOf(42015), -62 * FT), line.pt(sOf(41840), -62 * FT)], true);
+    base.text('C-ESA', line.pt(sOf(41930), -52 * FT), 5, 'ESA', 90 - line.at(sOf(41930)).az);
     const delta = (curve.length / curve.radius!) * (180 / Math.PI);
     const tangent = curve.radius! * Math.tan((delta * Math.PI) / 360);
     const data = [
@@ -290,8 +294,8 @@ export async function build(): Promise<Book> {
     ];
     // North-east of the road, where a line of text runs away from it.
     const noteAt = line.pt(sOf(42350), -170 * FT);
-    for (const [i, text] of data.entries()) dxf.text('NOTE', [noteAt.e / FT, noteAt.n / FT - i * 14], 8, text);
-    book.add(days[0], '198 DESIGN.dxf', dxf.toString());
+    for (const [i, text] of data.entries()) base.text('C-NOTE', { e: noteAt.e, n: noteAt.n - i * 14 * FT }, 8, text);
+    book.add(days[0], '198 BASE.dwg', base.drawing());
 
     book.add(
       days[1],
