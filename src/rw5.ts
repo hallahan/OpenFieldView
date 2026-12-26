@@ -11,7 +11,8 @@
 // coordinate system its grid is in; the caller picks one.
 //
 // Records handled: JB MO OC BK LS SS TR BD BR FD FR SP GPS G0-G4, the --GS
-// (local grid of a GPS point) and --HRMS quality notes, and plain -- notes.
+// (local grid of a GPS point), --GT (when it was occupied), readings and
+// --HRMS quality notes, and plain -- notes.
 
 import proj4 from 'proj4';
 import { PRESETS, type CrsInfo } from './crs';
@@ -98,6 +99,9 @@ const EARTH_RADIUS_M = 6371000;
 /** Coefficient of refraction used with the curvature correction. */
 const REFRACTION = 0.14;
 
+/** Notes the collector writes itself about the job and its settings, which are not about the point before them. */
+const COLLECTOR_NOTE = /^(SurvCE Version|SurvPC Version|CRD:|Equipment:|Antenna Type:|RTK Method:|Base Configuration|Base Rod Hgt:|BP,|Localization |Number of Localization|Geoid Separation|GPS Scale|Grid Adjustment|Scale Point|DT\d|TM\d)/i;
+
 export class Rw5ParseError extends Error {}
 
 export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
@@ -124,6 +128,8 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
   };
   let hi = 0;
   let hr = 0;
+  /** Rod height as the crew typed it; LS adds the antenna's own height for GPS. */
+  let entered: number | undefined;
   let date = '';
   /** Point that following notes and G0-G4 lines belong to. */
   let last: Draft | undefined;
@@ -307,7 +313,7 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
         d.lat = parseAngle(f('LA'), false);
         d.lon = parseAngle(f('LN'), false);
         d.height = n('EL');
-        d.observation = [{ title: 'GNSS', props: [] }];
+        d.observation = [{ title: 'GNSS', props: entered === undefined ? [] : [{ label: 'Rod height', value: entered * meters(), kind: 'length' }] }];
         drafts.push(d);
         last = d;
         break;
@@ -340,6 +346,17 @@ export function parseRw5(text: string, options: Rw5Options = {}): JxlDocument {
         if (last?.type === 'GNSS' && /^(HRMS|VRMS|STATUS|SATS|PDOP)\b/i.test(note)) {
           gnssQualityNote(last, note);
           last.lines.push(l);
+          break;
+        }
+        if (last?.type === 'GNSS' && gnssReadingsNote(last, note, meters())) {
+          last.lines.push(l);
+          break;
+        }
+        const rod = note.match(/^Entered HR:\s*([\d.]+)/i);
+        if (rod) entered = num(rod[1]);
+        if (rod || COLLECTOR_NOTE.test(note)) {
+          if (!rod && !/^(DT|TM)\d/.test(note) && !jobNotes.includes(note)) jobNotes.push(note);
+          last = undefined;
           break;
         }
         if (last) last.notes.push(note);
@@ -496,10 +513,14 @@ function gnssLine(d: Draft, l: Line) {
   const group = d.observation[0];
   const f = (tag: string) => l.fields.get(tag);
   switch (l.rec) {
-    case 'G0':
+    case 'G0': {
       // "G0,07/28/2011 11:55:10,(Average) - Base ID read at rover: 0000"
-      group.props.push({ label: 'Solution', value: l.raw.slice(3).replace(/^'/, '') });
+      const text = l.raw.slice(3).replace(/^'/, '');
+      group.props.push({ label: 'Solution', value: text });
+      const at = text.match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2}:\d{2})/);
+      if (at) d.stored = `${at[3]}-${at[1]}-${at[2]}T${at[4]}`;
       break;
+    }
     case 'G1':
       if (f('BP')) group.props.push({ label: 'Base point', value: f('BP')! });
       for (const k of ['DX', 'DY', 'DZ']) if (num(f(k)) !== undefined) group.props.push({ label: `Vector ${k}`, value: num(f(k))!, kind: 'length' });
@@ -508,6 +529,32 @@ function gnssLine(d: Draft, l: Line) {
       for (const [k, v] of l.fields) group.props.push({ label: `${l.rec} ${k}`, value: v });
   }
   for (const [k, v] of l.fields) d.attributes[`${l.rec}.${k}`] = v;
+}
+
+/** When a GPS point was occupied and how its readings agreed. True when the note was one of these. */
+function gnssReadingsNote(d: Draft, note: string, meters: number): boolean {
+  const props = d.observation[0].props;
+  if (/^GT,/.test(note)) {
+    // GPS week and milliseconds of the week, at the start and at the end.
+    const f = splitLine(note, 0)!.fields;
+    const at = (week: string, ms: string) => (num(f.get(week)) ?? NaN) * 604800 + (num(f.get(ms)) ?? NaN) / 1000;
+    const seconds = at('EW', 'ET') - at('SW', 'ST');
+    if (seconds > 0) props.push({ label: 'Occupied', value: `${Math.round(seconds)} s` });
+    return true;
+  }
+  const readings = note.match(/^(Valid|Fixed) Readings:\s*(\d+ of \d+)/i);
+  if (readings) {
+    props.push({ label: `${readings[1]} readings`, value: readings[2] });
+    return true;
+  }
+  const spread = note.match(/^(Nor|Eas|Elv) Avg:.*\bSD:\s*([\d.]+)/i);
+  if (spread) {
+    const what = { nor: 'Northing', eas: 'Easting', elv: 'Elevation' }[spread[1].toLowerCase()]!;
+    props.push({ label: `${what} spread (standard deviation)`, value: Number(spread[2]) * meters, kind: 'length' });
+    return true;
+  }
+  // The rest of an average's summary stays with the raw lines.
+  return /^((Nor|Eas|Elv) Min:|(HRMS|VRMS|PDOP|HDOP|VDOP) Avg:|Number of Satellites Avg:)/i.test(note);
 }
 
 function gnssQualityNote(d: Draft, note: string) {

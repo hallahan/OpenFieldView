@@ -48,7 +48,8 @@ const SECTIONS: Section[] = [
           </li>
         </ul>
         <p>
-          New to it? The <Link to="/docs/getting-started">Getting Started tour</Link> walks through a job from the first file to a plan, in about five minutes.
+          New to it? The <Link to="/tour">guided tour</Link> opens finished field books at one thing worth seeing after another, with nothing to set up. Then{' '}
+          <Link to="/docs/getting-started">Getting Started</Link> walks through a job of your own from the first file to a plan, in about five minutes.
         </p>
       </>
     ),
@@ -101,6 +102,13 @@ const SECTIONS: Section[] = [
         <p>
           Texted or posted, the link shows a picture of the book's map with its name, how many points and files it holds and when the last upload was, with or without a password.
           Your page draws that picture again whenever you open the book after its files, name or coordinate system have changed, from the basemap you have on.
+        </p>
+        <p>
+          A link can also open the book on one thing. Put a question mark after its address, then any of these with <code>&amp;</code> between them:{' '}
+          <code>point=101</code> for a point, <code>since=2026-12-14</code> for what changed since a day, <code>basemap=satellite</code> (or <code>streets</code>,{' '}
+          <code>topo</code>, <code>grid</code>), <code>show=calibration</code> (or <code>files</code>, <code>layers</code>, <code>points</code>, <code>lines</code>,{' '}
+          <code>info</code>) for a tab, <code>plan=1</code> for Draft a plan, and <code>at=36.95950,-122.03825,18.3</code> for a place on the map: latitude,
+          longitude and zoom, then a tilt and a turn if you want them.
         </p>
         <h3>Settings</h3>
         <ul>
@@ -943,14 +951,15 @@ interface Step {
 
 const STEPS: Step[] = [
   {
-    title: 'Look around with the sample job',
+    title: 'Open a job in the Viewer',
     body: (
       <p>
-        No account needed. Open the <a href="/viewer">Viewer</a> and press <strong>Look around with a sample job</strong>: a small topo survey in Walnut Creek,
-        with GNSS and total station shots. Or press <strong>Open files</strong> and pick a job of your own; it's read on your device and goes nowhere.
+        No account needed. Open the <a href="/viewer">Viewer</a>, press <strong>Open files</strong> and pick a job; it's read on your device and goes
+        nowhere. No job at hand? Press <strong>Look around with a sample job</strong> for a small topo survey, or open a field book in the{' '}
+        <Link to="/showcase">showcase</Link>.
       </p>
     ),
-    shot: { src: '/docs/tour-viewer.jpg', alt: 'The Viewer with the sample job open: points on the street map, the point list on the right' },
+    shot: { src: '/docs/tour-viewer.jpg', alt: 'The Viewer with a job of a wharf in Maine open: points and lines on the street map, the point list on the right' },
   },
   {
     title: 'Make an account and a field book',
@@ -980,7 +989,7 @@ const STEPS: Step[] = [
         the crew's attributes and photos, and links to drive there in Google, Apple or Organic Maps.
       </p>
     ),
-    shot: { src: '/docs/tour-point.jpg', alt: "A point's details in the Features panel" },
+    shot: { src: '/docs/tour-point.jpg', alt: "A tree tapped on the aerial photo, and its details in the Features panel: the file it came from, coordinates, scale factor and map links" },
   },
   {
     title: 'Switch what is shown',
@@ -990,7 +999,7 @@ const STEPS: Step[] = [
         <strong>Basemap</strong> picks streets, satellite, topo or a blank sheet with grid lines, and how strongly it shows.
       </p>
     ),
-    shot: { src: '/docs/tour-layers.jpg', alt: 'The Layers tab with a surface made, contours on the map, and the Basemap card open' },
+    shot: { src: '/docs/tour-layers.jpg', alt: 'The Layers tab with a surface made, its contours and elevation colors over the aerial photo, and the Basemap card open' },
   },
   {
     title: 'Measure',
@@ -1005,12 +1014,12 @@ const STEPS: Step[] = [
     title: 'Draw for the crew',
     body: (
       <p>
-        Press <strong>Draw</strong> to mark tomorrow's work: a rectangle around it, a note, a <strong>Pin</strong> where to park. Tap the map, or type a
+        Press <strong>Draw</strong> to mark tomorrow's work: a shape around it, a note, a <strong>Pin</strong> where to park. Tap the map, or type a
         command such as <K>REC 101 @100,60</K>. Press <strong>Save to the field book</strong> and the crew sees it too: a tap on the pin opens it in
         Google Maps, Apple Maps or Organic Maps.
       </p>
     ),
-    shot: { src: '/docs/tour-draw.jpg', alt: 'A work area, a note and a pin where to park drawn on the map, with the drawing tools' },
+    shot: { src: '/docs/tour-draw.jpg', alt: 'A work area along the riprap, a note with the time of low tide and a pin where to park drawn on the map, with the drawing tools' },
   },
   {
     title: 'Draft a plan',
@@ -1043,7 +1052,7 @@ const STEPS: Step[] = [
         mark, kept apart from the field files. An assistant can never change the survey data.
       </p>
     ),
-    shot: { src: '/docs/tour-ai.jpg', alt: 'The AI tab: a record map placed on the ground, search marks and an AI copy of the points, each with the AI mark' },
+    shot: { src: '/docs/tour-ai.jpg', alt: 'The AI tab: a subdivision map placed on the ground, marks where to search for corners and an AI copy of the points, each with the AI mark' },
   },
   {
     title: 'In the field, on a phone',
@@ -1085,7 +1094,7 @@ export function Tour() {
         That's the tour. <Link to="/docs">The docs</Link> go through every part of OpenFieldView, and <Link to="/ai">Use with AI</Link> shows how to hand a field
         book to an assistant.
       </p>
-      <p className="map-credits">Maps in these pictures: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Sample data.</p>
+      <p className="map-credits">The jobs in these pictures are simulated. Maps: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Imagery © Esri, Maxar, Earthstar Geographics.</p>
     </div>
   );
 }

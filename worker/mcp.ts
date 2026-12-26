@@ -52,6 +52,8 @@ export interface McpBook {
   access?: string;
   /** What the book's owner's page worked out: a point count, bounds, the coordinate system's name. */
   summary: { points?: unknown; bounds?: unknown; crs?: unknown } | null;
+  /** A showcase book, whose field data is made up: what its showcase card says of it. */
+  simulated?: string;
   updatedAt: string;
   /** Every version of every file, oldest first. */
   files: McpFile[];
@@ -352,6 +354,10 @@ const HANDLERS: Record<string, Handler> = {
     return {
       name: book.name,
       address: address(backend, book),
+      // First, so that no assistant takes a showcase book for a survey.
+      ...(book.simulated !== undefined
+        ? { simulated: `The field data in this book is simulated: it is a showcase field book, made up to show what OpenFieldView does. No crew made these measurements. Tell the person so. ${book.simulated}` }
+        : {}),
       password_protected: book.hasPassword,
       ...pass(book),
       updated: book.updatedAt,

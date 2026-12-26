@@ -166,6 +166,18 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     $('#dtm-exaggeration').hidden = !on3d;
   }
 
+  /**
+   * Stand the camera on the ground again. The map keeps it at the height the
+   * land had when a tilt or a flight began, so heights that come in after the
+   * end of it leave the camera where it was: under the ground on high land,
+   * with nothing on the map at all.
+   */
+  function stand() {
+    if (!map.getTerrain() || map.isMoving()) return;
+    const ground = map.queryTerrainElevation(map.getCenter());
+    if (ground !== null && Math.abs(ground - map.getCenterElevation()) > 0.5) map.jumpTo({ center: map.getCenter() });
+  }
+
   function render(job: Job | null) {
     const row = $('#dtm-row');
     row.hidden = !job;
@@ -295,11 +307,21 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     if (map.getTerrain()?.source === WORLD_DEM) map.setTerrain({ source: WORLD_DEM, exaggeration: x });
   });
   map.on('pitch', terrain);
+  map.on('idle', stand);
+  map.on('sourcedata', (e) => {
+    if (e.tile && e.sourceId === map.getTerrain()?.source) stand();
+  });
   // The map starts in 2D, looking straight down.
   map.setMaxPitch(0);
 
   return {
     update,
+    /** 3D from the start, for a page link that asks for a tilt. Who asks moves the map: the land rises as it tilts. */
+    start3d() {
+      if (on3d) return;
+      on3d = true;
+      map.setMaxPitch(MAX_PITCH);
+    },
     /** A different job is open: its surface waits to be asked for. */
     newJob() {
       wanted = false;

@@ -69,6 +69,17 @@ describe('DXF drawings', () => {
     expect(spot).toMatchObject({ at: [7, 8], props: { Elevation: '101.250' } });
   });
 
+  it('reads the codes for a degree sign and the like in a bearing or a note', () => {
+    const [bearing, pipe, tolerance] = read(
+      entity('TEXT', 'BNDY', 10, 1, 20, 1, 40, 2, 1, 'N 12%%d34\'56" E  %%u150.00\'%%u'),
+      entity('TEXT', 'BNDY', 10, 1, 20, 4, 40, 2, 1, '%%c18" RCP, 50%%% FULL'),
+      entity('TEXT', 'BNDY', 10, 1, 20, 7, 40, 2, 1, '%%p0.02\' AT 68%%176F'),
+    ).model().prims as Of<'text'>[];
+    expect(bearing.text).toBe('N 12°34\'56" E  150.00\'');
+    expect(pipe.text).toBe('⌀18" RCP, 50% FULL');
+    expect(tolerance.text).toBe('±0.02\' AT 68°F');
+  });
+
   it('counts what it can’t draw', () => {
     expect(read(entity('3DSOLID', 'EP', 70, 1)).model().stats.skipped).toEqual({ '3DSOLID': 1 });
   });

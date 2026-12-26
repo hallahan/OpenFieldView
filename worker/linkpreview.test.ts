@@ -27,6 +27,10 @@ describe('link previews', () => {
     expect(longDay('2026-12-19')).toBe('Dec 19, 2026');
     expect(describeBook(book())).toBe('1,240 points, 4 files, 3 days, last upload Dec 19, 2026. California Zone 3 · NAD83(2011).');
     expect(describeBook(book({ summary: null, files: 1, days: 1 }))).toBe('1 file, last upload Dec 19, 2026.');
+    // A showcase book says first that nobody surveyed it.
+    expect(describeBook(book({ summary: null, files: 1, days: 1, simulated: true }))).toBe(
+      'Simulated survey data, made up to show what OpenFieldView does. No crew made these measurements. 1 file, last upload Dec 19, 2026.',
+    );
     expect(describeBook(book({ summary: '{not json', files: 0, days: 0, lastDay: null }))).toBe('A field book on OpenFieldView. Nothing has been uploaded yet.');
   });
 

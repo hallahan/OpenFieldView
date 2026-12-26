@@ -39,6 +39,10 @@
         <div id="book-days" hidden></div>
         <span class="top-gap"></span>
         <div id="top-actions">
+          <!-- A showcase field book: its data is made up, and the page says so where it can't be missed (src/fieldbook.ts, showSimulated). -->
+          <button id="simulated-open" class="top-btn" type="button" aria-controls="simulated-pop" aria-expanded="false" title="About this simulated field book" hidden>
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z" /><path d="M12 10v5M12 17.5h.01" /></svg><b>Simulated<i> data</i></b>
+          </button>
           <button id="plan-open" class="top-btn" type="button" aria-controls="plan-pop" aria-expanded="false" title="Draft the job as a plan: a PDF to print, or a DXF for CAD" hidden>
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11a2 2 0 0 1 0 4h-1v10a2 2 0 0 1-2 2H5a2 2 0 0 1 0-4h1V6a2 2 0 0 1 2-2Z" /><path d="M5 16h11v2a2 2 0 0 0 2 2M18 8V6a2 2 0 0 0-2-2M10 9h5M10 12h5" /></svg><span>Draft a plan</span>
           </button>
@@ -174,6 +178,16 @@
             <datalist id="book-crs-presets"></datalist>
           </form>
           <button type="button" id="book-delete" class="link danger">Delete this field book…</button>
+        </section>
+        <section id="simulated-pop" class="pop" aria-label="About this simulated field book" hidden>
+          <div class="pop-head"><h2>This field data is simulated</h2></div>
+          <p class="sim-warn">No crew made these measurements and no surveyor signed or certified them. The job was made up to show what OpenFieldView does. It is not a land survey, and it says nothing about where a real corner, line or structure is. Don't use it for anything but looking.</p>
+          <div id="simulated-about"></div>
+          <h3 id="simulated-tour-head">Things to try</h3>
+          <ol id="simulated-tour"></ol>
+          <h3 id="simulated-sources-head">Built on</h3>
+          <ul id="simulated-sources"></ul>
+          <p><a href="/showcase">More showcase field books</a> · <a href="/tour">Guided tour</a></p>
         </section>
         <section id="help-pop" class="pop" aria-label="Help" hidden>
           <!-- For people, and for an assistant reading the page: where its tools are (src/agent.ts). -->
@@ -440,6 +454,8 @@
       </div>
 
       <main>
+        <!-- A stop of the guided tour, when the address names one (?tour=3). Filled in by src/tourcard.ts. -->
+        <section id="tour-card" aria-label="Guided tour" hidden></section>
         <div id="map"></div>
 
         <section id="basemap-panel" aria-label="Basemap" hidden>

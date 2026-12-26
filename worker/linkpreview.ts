@@ -23,7 +23,12 @@ export interface PreviewBook {
   files: number;
   days: number;
   lastDay: string | null;
+  /** A showcase book: its field data is made up, and what a link to it shows says so first. */
+  simulated?: boolean;
 }
+
+/** What every description of a showcase book starts with, wherever it is read. */
+export const SIMULATED = 'Simulated survey data, made up to show what OpenFieldView does. No crew made these measurements.';
 
 /** The site's own card (public/cards/), for a book with no picture yet. */
 export const SITE_CARD = '/cards/openfieldview.jpg';
@@ -57,6 +62,10 @@ function summaryOf(book: PreviewBook): { points?: number; crs?: string } {
 
 /** One or two sentences on what the book holds, for under the title. */
 export function describeBook(book: PreviewBook): string {
+  return book.simulated ? `${SIMULATED} ${holds(book)}` : holds(book);
+}
+
+function holds(book: PreviewBook): string {
   const { points, crs } = summaryOf(book);
   const facts = [points ? plural(points, 'point') : '', book.files ? plural(book.files, 'file') : '', book.days > 1 ? plural(book.days, 'day') : ''].filter(Boolean);
   if (!facts.length && !book.lastDay) return 'A field book on OpenFieldView. Nothing has been uploaded yet.';

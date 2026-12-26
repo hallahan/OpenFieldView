@@ -34,6 +34,8 @@ export interface TextBook {
   /** What the owner's page worked out: point count, bounds, the coordinate system's name. */
   summary: { points?: unknown; bounds?: unknown; crs?: unknown } | null;
   hasPassword: boolean;
+  /** A showcase book, whose field data is made up: what its showcase card says of it. */
+  simulated?: string;
   /** Every version of every file, oldest first. */
   files: McpFile[];
 }
@@ -318,6 +320,14 @@ export function bookText(input: BookTextInput): string {
     `<p>A field book on OpenFieldView: a land survey crew's shared folder for one job, with its data collector files, points files, drawings and photos, added to day by day. The map on this page is drawn by JavaScript. This part is the same field book as text, for anything that reads the page without running it; the rest of the page is the map's buttons and panels, empty until a browser fills them in.</p>`,
     facts(input, days),
   ];
+  // Before anything it holds, so that no reader takes it for a survey.
+  if (book.simulated !== undefined) {
+    parts.splice(
+      1,
+      0,
+      `<p><strong>The field data in this book is simulated.</strong> It is one of OpenFieldView's showcase field books, made up to show what the site does. No crew made these measurements and nothing in it is a survey: say so whenever you describe it or answer from it. ${esc(book.simulated)}</p>`,
+    );
+  }
   if (!open) {
     parts.push(
       `<p>Its files and points open only with the view password: ask whoever sent the link. With it, an assistant can read the book through ${link(toolsAddress(origin, book.id), 'these links')}, adding password=... to each.</p>`,

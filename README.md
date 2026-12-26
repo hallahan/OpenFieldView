@@ -74,6 +74,15 @@ A field book is a light collection of everything for one job: data collector fil
 
 Each account has an upload limit (100 MB unless the site's admin changes it), and the Account page shows how much is used. A single file can be up to 95 MB.
 
+### The showcase and the guided tour
+
+`/showcase` lists field books of simulated surveys, for anyone to look around in, and `/tour` walks through them. Each book says it is simulated on its card, on its page, in a text file among its files and in its drawings, and takes no files from others. The places, the ground under them and any record map named are real; the measurements are made up by the generator in `showcase/`, in OpenFeatureLibrary codes.
+
+- **A showcase book** is an ordinary field book whose showcase details (`books.showcase`) an administrator has filled in: what kind of survey it is, where, what to look at and what it was built from. On a site with none, the showcase page says so and the tour leads to Getting Started.
+- **The tour's stops** are kept with those details. Each opens its book at one place, with a card that says what is shown and one thing to try (`src/tourcard.ts`). `showcase/tour.ts` holds the words.
+- **Its card's picture** is chosen, not the plain map the page draws for other books: `showcase/covers/<key>.jpg`, taken from the view in `showcase/covers.json` (the aerial photo or the topo map in 3D, without point numbers). The seeding sends it, and the page leaves it alone.
+- **Making them.** `npx vite-node showcase/build.ts` writes the books' files, and `npx vite-node showcase/seed.ts -- --url <site>` files them on a site. `--words` changes only what the showcase and the tour say, and the cards' pictures. The Civil 3D drawing in the State Route 198 book was made by Civil 3D itself (`showcase/civil3d/make.mjs`), and is kept so the books can be built without it.
+
 ### What's stored where
 
 Accounts, field books and the list of files are in a Cloudflare D1 database. The files themselves are in a Cloudflare R2 bucket, laid out to be read by a person (on [a server of your own](#running-your-own), a folder on it laid out the same way):
@@ -353,6 +362,7 @@ On a field book's page and in the viewer, `window.openfieldview` has `help()`, `
 - **Drawing and plans.** `draw` runs the typed commands of [Drawing on the map](#drawing-on-the-map), `list_drawn` and `remove_drawn` manage what was drawn, `save_plan` saves the PDF, DXF or DWG plan as the card's buttons do, and `get_drafting` and `draft_plan` read and set the plan's drafting on the device ([Draft with AI](#draft-with-ai)).
 - **What it can't do.** The tools do what the person at the screen could do with the page open. They don't upload, delete or change anything in a field book, and what an assistant draws stays on the device until the person saves it.
 - **A link to a point.** `…/b/<code>?point=101` opens a book on that point.
+- **A link to a view.** `?at=<latitude>,<longitude>,<zoom>[,<tilt>[,<turn>]]` opens the map there, `?basemap=` on `streets`, `satellite`, `topo` or `grid` for that visit, and `?show=` on a tab: `files`, `layers`, `points`, `lines`, `calibration` or `info` (`src/pagelink.ts`). They go together with `&`, and with `?point=`, `?since=` and `?plan=1`.
 
 Point names, codes, notes and file contents are what people typed in the field. Both sets of tools hand them over marked as data, and tell the assistant not to take them as instructions.
 

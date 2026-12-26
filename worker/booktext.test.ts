@@ -53,6 +53,14 @@ const input = (extra: Partial<BookTextInput> = {}): BookTextInput => ({ origin: 
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, c) => String.fromCharCode(Number(c))).replace(/\s+/g, ' ');
 
 describe('a field book as text in its page', () => {
+  it('says that a showcase book is simulated before anything it holds', () => {
+    const text = words(bookText(input({ book: book({ simulated: 'A made-up road job.' }) })));
+    expect(text).toContain('The field data in this book is simulated.');
+    expect(text).toContain('A made-up road job.');
+    expect(text.indexOf('simulated')).toBeLessThan(text.indexOf('Coordinate system'));
+    expect(words(bookText(input()))).not.toContain('simulated');
+  });
+
   it('says what the book is, where, and what it holds', () => {
     const html = bookText(input());
     expect(html).toMatch(/^<section id="book-text" class="book-text" aria-label="This field book as text">/);

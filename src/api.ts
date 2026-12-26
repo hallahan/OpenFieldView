@@ -46,6 +46,50 @@ export interface BookSummary {
   timeZone?: string;
 }
 
+/**
+ * What the showcase page says about a field book of simulated data. Only an
+ * administrator can give a book this. A book that has it is listed on the
+ * showcase page, and its own page says that its data is made up.
+ */
+/** A stop of the guided tour (/tour): a showcase book opened at one thing worth seeing. */
+export interface TourStop {
+  /** Where it comes among the stops of every book: lowest first. */
+  n: number;
+  title: string;
+  text: string;
+  /** One thing to do there. */
+  try?: string;
+  /** The day of the book it opens on, 2026-09-15; the latest without one. */
+  day?: string;
+  /** What its address asks of the book's page (src/pagelink.ts): point=101&basemap=satellite. */
+  link?: string;
+  /** The control it points at (src/tourcard.ts). */
+  mark?: string;
+  /** What it is an example of, for the home page to link to: civil3d. */
+  topic?: string;
+}
+
+export interface Showcase {
+  /** The kind of survey: Boundary and topographic survey. */
+  kind: string;
+  state: string;
+  place: string;
+  /** One line for its card. */
+  blurb: string;
+  /** A paragraph or two, a blank line between them: what the job is, what in it is real and what is made up. */
+  about: string;
+  /** The public data it was built on. */
+  sources: string[];
+  /** Things worth trying in it. */
+  tour: string[];
+  /** What the guided tour shows in this book (src/tourstops.ts). */
+  stops?: TourStop[];
+  /** Where it comes among the others: lowest first. */
+  order: number;
+  /** Set when its card shows a picture chosen for it (showcase/covers): the page draws no other over it. */
+  cover?: string;
+}
+
 export interface Book {
   id: string;
   name: string;
@@ -64,8 +108,17 @@ export interface Book {
   hasThumb: boolean;
   /** Its link card has been drawn: the picture a link to it shows when it's texted or posted (src/linkcard.ts). */
   hasLinkCard?: boolean;
+  /** Set for a book of simulated data that is in the showcase. */
+  showcase?: Showcase | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A field book as the showcase page lists it. */
+export interface ShowcaseBook extends Book {
+  showcase: Showcase;
+  files: number;
+  days: number;
 }
 
 export interface BookCard extends Book {
@@ -274,7 +327,12 @@ export const api = {
   createBook: (name: string) => call<{ book: Book }>('POST', '/books', { name }),
   book: (id: string) => call<BookView>('GET', `/books/${id}`),
   unlockBook: (id: string, password: string) => call<{ ok: true }>('POST', `/books/${id}/unlock`, { password }),
-  updateBook: (id: string, change: { name?: string; viewPassword?: string | null; crewUploads?: boolean; crs?: string | null; summary?: BookSummary }) =>
+  /** The showcase's field books of simulated data, in the order to show them. Needs no account. */
+  showcase: () => call<{ books: ShowcaseBook[] }>('GET', '/showcase'),
+  updateBook: (
+    id: string,
+    change: { name?: string; viewPassword?: string | null; crewUploads?: boolean; crs?: string | null; summary?: BookSummary; showcase?: Showcase | null },
+  ) =>
     call<{ book: Book & { owner: boolean } }>('PATCH', `/books/${id}`, change),
   deleteBook: (id: string) => call<{ ok: true }>('DELETE', `/books/${id}`),
   /** Up to PLAN_SIZE files at a time. `stamp` puts a later call's files in the first call's folder. */

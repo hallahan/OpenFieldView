@@ -76,6 +76,7 @@ import { isLevelRun, levelSummary, readLevelRun, type LevelRun } from './level';
 import { mergeCredits } from './credits';
 import { DEFAULT_UNITS, shownFor, shownUnit, storedUnits, storeUnits, unitChoice, type UnitChoice } from './unitpref';
 import { openReport } from './report';
+import { pageLink } from './pagelink';
 import type { ReportKind } from './reportfacts';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -175,8 +176,10 @@ let showShots = readPref('showShots') === 'true';
 let showBaselines = readPref('showBaselines') === 'true';
 // The basemap chosen last on this device.
 const savedBasemap = readPref('basemap');
+/** What the page's address asks to open on, beside a point: a basemap for the visit, a view, a tab. */
+const asked = pageLink(location.search);
 // USGS was a choice once; it is no longer, and a device that had it gets the streets.
-let basemap = savedBasemap === 'satellite' || savedBasemap === 'topo' || savedBasemap === 'grid' ? savedBasemap : 'streets';
+let basemap: string = asked.basemap ?? (savedBasemap === 'satellite' || savedBasemap === 'topo' || savedBasemap === 'grid' ? savedBasemap : 'streets');
 /** How strongly a basemap shows, from a tenth to all of it: each basemap its own, kept on the device. */
 function readOpacity(key: string): number {
   const v = Number(readPref(key));
@@ -1031,6 +1034,7 @@ function framedPoints(): JxlPoint[] {
  * world until the job had downloaded and been read.
  */
 function startAt(frame: [number, number, number, number]) {
+  if (lookAsked()) return;
   const [west, south, east, north] = frame;
   if (![west, south, east, north].every(Number.isFinite) || west > east || south > north || south < -90 || north > 90) return;
   const pad = isSheet() ? 30 : 60;
@@ -1039,9 +1043,26 @@ function startAt(frame: [number, number, number, number]) {
       [west, south],
       [east, north],
     ],
-    { padding: pad, maxZoom: 18, duration: 0 },
+    { padding: { top: pad, bottom: pad + tourCardOver(), left: pad, right: pad }, maxZoom: 18, duration: 0 },
   );
 }
+
+/** How much of the foot of the map the guided tour's card lies over: on a phone it is above the map. */
+const tourCardOver = () => (isSheet() ? 0 : $('#tour-card').offsetHeight);
+
+/** Go to the view the page's address asks for, in place of framing the job, until the person moves the map. */
+function lookAsked(): boolean {
+  const { at } = asked;
+  if (!at) return false;
+  // The map tilts only in 3D, as with the 3D button.
+  if (at.pitch > 0) surfaceView.start3d();
+  // The place asked for goes in the middle of what the tour's card leaves. A phone's map is narrow: from a little farther off it shows the same ground.
+  map.easeTo({ center: [at.lon, at.lat], zoom: at.zoom - (isSheet() ? 1 : 0), pitch: at.pitch, bearing: at.bearing, offset: [0, -tourCardOver() / 2], duration: 0 });
+  return true;
+}
+map.on('movestart', (e) => {
+  if (e.originalEvent) asked.at = undefined;
+});
 
 function refreshMap(fit: boolean) {
   (map.getSource('points') as GeoJSONSource | undefined)?.setData(toGeoJSON());
@@ -1053,11 +1074,12 @@ function refreshMap(fit: boolean) {
   for (const p of framed) bounds.extend([p.coords.mapLon!, p.coords.mapLat!]);
   // The panels may have just taken their room: a map still its old size would frame the job off center.
   fitMap();
+  if (lookAsked()) return;
   const pad = isSheet() ? 30 : 60;
   // Keep the job clear of the placing bar over the top of the map.
   const bar = $('#place-bar');
   const top = bar.hidden ? pad : bar.getBoundingClientRect().bottom - map.getContainer().getBoundingClientRect().top + 50;
-  map.fitBounds(bounds, { padding: { top, bottom: pad, left: pad, right: pad }, maxZoom: 18, duration: 600 });
+  map.fitBounds(bounds, { padding: { top, bottom: pad + tourCardOver(), left: pad, right: pad }, maxZoom: 18, duration: 600 });
 }
 
 /** The shot lines and baselines between the points as they now sit on the map, and their switches. */
@@ -1560,6 +1582,18 @@ function load(text: string, name: string, size: number, gridDef?: { input: strin
   libraryReady.then(() => matchJobLibrary(text));
   if (projectionError) setStatus(projectionError, true, 'coordinates');
   showAskedPoint();
+  showAskedTab();
+}
+
+/** Open the tab a link asks for (…?show=calibration), once. */
+function showAskedTab() {
+  const { show } = asked;
+  asked.show = undefined;
+  if (!show) return;
+  if (show === 'files' || show === 'layers') return setPane(show);
+  setPane('features');
+  if (show === 'points' || show === 'lines') setFeatureKind(show);
+  else document.querySelector<HTMLButtonElement>(`#tabs [data-tab="${show === 'info' ? 'metadata' : show}"]`)?.click();
 }
 
 /**
@@ -2471,6 +2505,7 @@ const POPS: [string, string][] = [
   ['#plan-open', '#plan-pop'],
   ['#book-share', '#book-share-panel'],
   ['#book-settings-btn', '#book-settings'],
+  ['#simulated-open', '#simulated-pop'],
   ['#help-open', '#help-pop'],
   ['#you-open', '#you-pop'],
   ['#basemap-open', '#basemap-panel'],

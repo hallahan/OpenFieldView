@@ -61,7 +61,9 @@ import { shrinkPhoto } from './photo';
 import { moreSpaceHref, nearlyFull, NEARLY_FULL, roundSize } from './morespace';
 import { photoKey } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
-import { esc, formatBytes } from './util';
+import { esc, formatBytes, linked } from './util';
+import { pageLink } from './pagelink';
+import { showTourCard } from './tourcard';
 import { latestVersions, planBookZip, safeName, STORED } from './bookzip';
 import type { AiOpen } from './ailayers';
 import type { AiLayer } from './aigeo';
@@ -72,6 +74,17 @@ import { bookCardText, CARD, CARD_DESIGN, cardJpeg, renderCard } from './linkcar
 import { pictureOfMap } from './mappicture';
 import { byNameOnly, kindOf, packSignature } from '../worker/versions';
 import { sha256Hex } from './sha256';
+
+/** The stop of the guided tour the page's address names. */
+const tourAt = pageLink(location.search).tour;
+
+/** The address of a day of the open book. On the guided tour the stop's card and its basemap come along. */
+function dayPath(book: { id: string }, day?: string): string {
+  const now = new URLSearchParams(location.search);
+  const keep = new URLSearchParams();
+  if (tourAt !== undefined) for (const key of ['tour', 'basemap']) if (now.has(key)) keep.set(key, now.get(key)!);
+  return `${bookPath(book, day)}${keep.size ? `?${keep}` : ''}`;
+}
 
 export interface FieldBookHost {
   map: maplibregl.Map;
@@ -1046,9 +1059,42 @@ export function initFieldBook(host: FieldBookHost) {
     );
   }
 
+  /**
+   * A showcase field book says that its data is made up: a marked button in
+   * the bar, and a card with what the job is, what to try in it and the
+   * public data it was built on. The card opens by itself the first time a
+   * visitor opens the book, so nobody takes the survey for a real one.
+   */
+  function showSimulated() {
+    if (!view) return;
+    const { book } = view;
+    const showcase = book.showcase;
+    $('#simulated-open').hidden = !showcase;
+    if (!showcase) return;
+    const items = (list: string[]) => list.map((text) => `<li>${esc(text)}</li>`).join('');
+    $('#simulated-about').innerHTML = showcase.about
+      .split('\n\n')
+      .map((p) => `<p>${linked(p)}</p>`)
+      .join('');
+    // On a phone the bar has no room for the site's name beside the button.
+    document.body.classList.add('simulated-book');
+    $('#simulated-tour').innerHTML = items(showcase.tour);
+    $('#simulated-tour-head').hidden = $('#simulated-tour').hidden = !showcase.tour.length;
+    $('#simulated-sources').innerHTML = showcase.sources.map((text) => `<li>${linked(text)}</li>`).join('');
+    $('#simulated-sources-head').hidden = $('#simulated-sources').hidden = !showcase.sources.length;
+    // On the guided tour the stop's own card says so, and nothing lies over what it shows.
+    const stop = showcase.stops?.find((s) => s.n === tourAt);
+    if (stop) return showTourCard(stop);
+    const seen = `simulated-seen.${book.id}`;
+    if (book.owner || pref(seen) || !$('#simulated-pop').hidden) return;
+    setPref(seen, '1');
+    $('#simulated-open').click();
+  }
+
   function render() {
     if (!view) return;
     showName();
+    showSimulated();
     renderDays();
     // Offered at once; what changed is filled in when the files have been read.
     renderChanges();
@@ -1685,7 +1731,8 @@ export function initFieldBook(host: FieldBookHost) {
       const summary = host.summary();
       // The map shows every job file switched on, so the card counts all their points.
       if (summary) await api.updateBook(book.id, { summary: { ...summary, timeZone: timeZone() } }).catch(() => {});
-      const jpeg = await snapshot();
+      // A showcase book's card may have a picture chosen for it, which stays.
+      const jpeg = book.showcase?.cover && book.hasThumb ? null : await snapshot();
       if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
       setPref(`book.${book.id}.card`, state);
     }
@@ -1798,11 +1845,11 @@ export function initFieldBook(host: FieldBookHost) {
   function wire() {
     $('#book-days').addEventListener('change', (e) => {
       const select = e.target as HTMLSelectElement;
-      if (select.id === 'book-day' && view) location.assign(bookPath(view.book, select.value || undefined));
+      if (select.id === 'book-day' && view) location.assign(dayPath(view.book, select.value || undefined));
     });
     $('#book-days').addEventListener('click', (e) => {
       const d = (e.target as HTMLElement).closest<HTMLElement>('[data-day]')?.dataset.day;
-      if (d && view) location.assign(bookPath(view.book, d >= (latestDay() ?? '') ? undefined : d));
+      if (d && view) location.assign(dayPath(view.book, d >= (latestDay() ?? '') ? undefined : d));
     });
     $('#book-changes').addEventListener('change', (e) => {
       const target = e.target as HTMLInputElement | HTMLSelectElement;

@@ -80,6 +80,8 @@ interface BookRow {
   link_card_at: string | null;
   /** 1: whoever can open the book can add files to it. 0: only its owner. */
   crew_uploads: number;
+  /** What the showcase page says about the book, as JSON; null for a book that isn't in the showcase. */
+  showcase: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -406,13 +408,108 @@ async function mayAdd(c: Ctx, book: BookRow): Promise<UserRow | undefined> {
   return owner && !owner.disabled ? owner : undefined;
 }
 
-function bookJson(b: BookRow) {
-  let summary: unknown = null;
+/**
+ * What the showcase page says about a book of simulated data. Every book in
+ * the showcase is made up, so having this is also what makes a book's own
+ * page say so.
+ */
+interface Showcase {
+  /** The kind of survey: Boundary and topographic survey. */
+  kind: string;
+  state: string;
+  place: string;
+  /** One line for its card. */
+  blurb: string;
+  /** A paragraph or two, a blank line between them: what the job is, what is real in it and what is made up. */
+  about: string;
+  /** The public data it was built on. */
+  sources: string[];
+  /** Things worth trying in it. */
+  tour: string[];
+  /** What the guided tour shows in this book. */
+  stops: TourStop[];
+  /** Where it comes among the others: lowest first. */
+  order: number;
+  /** Set when its card shows a picture chosen for it, by the picture's checksum: the owner's page then draws no other over it. */
+  cover?: string;
+}
+
+/** A stop of the guided tour (/tour): the book opened at one thing worth seeing. */
+interface TourStop {
+  /** Where it comes among the stops of every book: lowest first. */
+  n: number;
+  title: string;
+  text: string;
+  /** One thing to do there. */
+  try?: string;
+  /** The day of the book it opens on, 2026-09-15; the latest without one. */
+  day?: string;
+  /** What its address asks of the book's page: point=101&basemap=satellite. */
+  link?: string;
+  /** The control it points at, by the page's own name for it. */
+  mark?: string;
+  /** What it is an example of, for the home page to link to: civil3d. */
+  topic?: string;
+}
+
+/** Showcase details as sent by an administrator, tidied; undefined when they can't be used. */
+function showcaseOf(v: unknown): Showcase | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const text = (x: unknown, max: number) => (typeof x === 'string' && x.trim() && x.length <= max ? x.replace(/\s+/g, ' ').trim() : undefined);
+  const list = (x: unknown, most: number, max: number) => {
+    if (x === undefined) return [];
+    if (!Array.isArray(x) || x.length > most) return undefined;
+    const out = x.map((item) => text(item, max));
+    return out.every((item): item is string => !!item) ? out : undefined;
+  };
+  const [kind, state, place, blurb] = [text(o.kind, 80), text(o.state, 40), text(o.place, 120), text(o.blurb, 300)];
+  // The about text keeps its paragraphs: a blank line between them.
+  const about =
+    typeof o.about === 'string' && o.about.length <= 4000
+      ? o.about
+          .split(/\n\s*\n/)
+          .map((p) => p.replace(/\s+/g, ' ').trim())
+          .filter(Boolean)
+          .join('\n\n')
+      : '';
+  const [sources, tour, stops] = [list(o.sources, 12, 200), list(o.tour, 8, 300), stopsOf(o.stops)];
+  const order = o.order === undefined ? 0 : o.order;
+  const cover = text(o.cover, 64);
+  if (o.cover !== undefined && (!cover || !/^[0-9a-f]+$/.test(cover))) return undefined;
+  if (!kind || !state || !place || !blurb || !about || !sources || !tour || !stops || typeof order !== 'number' || !Number.isFinite(order)) return undefined;
+  return { kind, state, place, blurb, about, sources, tour, stops, order, ...(cover ? { cover } : {}) };
+}
+
+/** The guided tour's stops in a book, tidied; undefined when one can't be used. */
+function stopsOf(v: unknown): TourStop[] | undefined {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 6) return undefined;
+  const out = v.map((item): TourStop | undefined => {
+    const o = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const { n } = o;
+    const text = (x: unknown, max: number, form = /\S/) => (typeof x === 'string' && x.length <= max && form.test(x) ? x.replace(/\s+/g, ' ').trim() : undefined);
+    const [title, words] = [text(o.title, 80), text(o.text, 600)];
+    const more = { try: text(o.try, 300), day: text(o.day, 10, /^\d{4}-\d{2}-\d{2}$/), link: text(o.link, 200, /^[\w.,:+%=&-]+$/), mark: text(o.mark, 20, /^[\w-]+$/), topic: text(o.topic, 20, /^[\w-]+$/) };
+    // What was sent and can't be used is a mistake worth hearing of.
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 99 || !title || !words) return undefined;
+    for (const [key, value] of Object.entries(more)) if (o[key] !== undefined && value === undefined) return undefined;
+    return { n, title, text: words, ...Object.fromEntries(Object.entries(more).filter(([, value]) => value !== undefined)) };
+  });
+  return out.every((s): s is TourStop => !!s) ? out : undefined;
+}
+
+function parsed(json: string | null): unknown {
   try {
-    summary = b.summary ? JSON.parse(b.summary) : null;
+    return json ? JSON.parse(json) : null;
   } catch {
-    // Leave a summary that doesn't parse out.
+    // Leave out what doesn't parse.
+    return null;
   }
+}
+
+function bookJson(b: BookRow) {
+  const summary = parsed(b.summary);
   return {
     id: b.id,
     name: b.name,
@@ -422,6 +519,7 @@ function bookJson(b: BookRow) {
     crewUploads: !!b.crew_uploads,
     hasThumb: !!b.has_thumb,
     hasLinkCard: !!b.link_card_at,
+    showcase: parsed(b.showcase) as Showcase | null,
     createdAt: b.created_at,
     updatedAt: b.updated_at,
   };
@@ -1179,6 +1277,23 @@ app.get('/api/books', async (c) => {
   });
 });
 
+// The showcase: field books of simulated data that anyone can open, to see
+// what the site does without an account or a job of their own. A book with
+// a password is left out, since a visitor could not open it.
+app.get('/api/showcase', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT b.*,
+       (SELECT COUNT(DISTINCT f.logical_id) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS file_count,
+       (SELECT COUNT(DISTINCT f.day) FROM files f WHERE f.book_id = b.id AND f.ready = 1) AS day_count
+     FROM books b WHERE b.showcase IS NOT NULL AND b.view_pass_hash IS NULL`,
+  ).all<BookRow & { file_count: number; day_count: number }>();
+  const books = results
+    .map((b) => ({ ...bookJson(b), files: b.file_count, days: b.day_count }))
+    .filter((b) => b.showcase)
+    .sort((a, b) => a.showcase!.order - b.showcase!.order || a.name.localeCompare(b.name));
+  return c.json({ books });
+});
+
 const bookName = (v: unknown) => str(v, 120)?.replace(/\s+/g, ' ').trim() || undefined;
 
 app.post('/api/books', async (c) => {
@@ -1256,9 +1371,20 @@ app.post('/api/books/:book/unlock', async (c) => {
 
 app.patch('/api/books/:book', async (c) => {
   const book = await findBook(c);
-  if (!book || !owns(c, book)) return fail(c, 404, "That field book isn't yours to change.");
   const b = await body(c);
   const db = c.env.DB;
+  const admin = !!c.get('user')?.is_admin;
+  // The showcase is the site's own shop window: what goes in it is the
+  // administrator's choice, whoever the book belongs to. That is all an
+  // administrator can change in someone else's book.
+  const showcaseAlone = admin && b.showcase !== undefined && Object.keys(b).length === 1;
+  if (!book || !(owns(c, book) || showcaseAlone)) return fail(c, 404, "That field book isn't yours to change.");
+  // Checked before anything is changed.
+  if (b.showcase !== undefined && !admin) return fail(c, 403, 'Only an administrator can put a field book in the showcase.');
+  const showcase = b.showcase === undefined ? undefined : b.showcase === null ? null : showcaseOf(b.showcase);
+  if (b.showcase !== undefined && showcase === undefined) {
+    return fail(c, 400, 'The showcase needs a kind, a state, a place, a blurb and an about text, with lists of sources, things to try and stops of the tour.');
+  }
   if (b.name !== undefined) {
     const name = bookName(b.name);
     if (!name) return fail(c, 400, 'Give the field book a name.');
@@ -1293,9 +1419,10 @@ app.patch('/api/books/:book', async (c) => {
     if (summary.length > 4000) return fail(c, 400, 'That summary is too long.');
     await db.prepare('UPDATE books SET summary = ? WHERE id = ?').bind(summary, book.id).run();
   }
+  if (showcase !== undefined) await db.prepare('UPDATE books SET showcase = ? WHERE id = ?').bind(showcase && JSON.stringify(showcase), book.id).run();
   await db.prepare('UPDATE books SET updated_at = ? WHERE id = ?').bind(now(), book.id).run();
   const updated = await db.prepare('SELECT * FROM books WHERE id = ?').bind(book.id).first<BookRow>();
-  return c.json({ book: { ...bookJson(updated!), owner: true, viewPassword: updated!.view_pass ?? null } });
+  return c.json({ book: { ...bookJson(updated!), owner: owns(c, book), viewPassword: updated!.view_pass ?? null } });
 });
 
 /** The email of the account a book belongs to: the top folder of its files. */
@@ -1634,6 +1761,7 @@ function mcpBackend(c: Ctx): McpBackend {
         hasPassword: !!book.view_pass_hash,
         ...(access ? { access } : {}),
         summary: shown.summary && typeof shown.summary === 'object' ? (shown.summary as Record<string, unknown>) : null,
+        ...(shown.showcase ? { simulated: shown.showcase.blurb } : {}),
         updatedAt: book.updated_at,
         files: results.map(mcpFile),
       };
@@ -1804,6 +1932,7 @@ function previewOf(row: BookRow, files: FileRow[]): PreviewBook {
     files: new Set(files.map((f) => f.logical_id)).size,
     days: days.length,
     lastDay: days[days.length - 1] ?? null,
+    simulated: !!row.showcase,
   };
 }
 
@@ -1872,8 +2001,15 @@ async function bookPage(c: Ctx): Promise<Response> {
     try {
       const open = await canView(c, row);
       const shown = rows.map(mcpFile);
-      const summary = bookJson(row).summary;
-      const book = { id: row.id, name: row.name, summary: summary && typeof summary === 'object' ? (summary as Record<string, unknown>) : null, hasPassword: !!row.view_pass_hash, files: shown };
+      const { summary, showcase } = bookJson(row);
+      const book = {
+        id: row.id,
+        name: row.name,
+        summary: summary && typeof summary === 'object' ? (summary as Record<string, unknown>) : null,
+        hasPassword: !!row.view_pass_hash,
+        ...(showcase ? { simulated: showcase.blurb } : {}),
+        files: shown,
+      };
       const tables = open && hasStorage(c.env) ? await pageTables(files(c), rows, tablesToRead(book, at[2])) : [];
       const aiLayers = open ? (await bookLayers(c.env.DB, row.id)).filter((l) => l.ready) : [];
       text = bookText({ origin, book, open, day: at[2], tables, aiLayers });

@@ -98,6 +98,44 @@ describe('parseRw5', () => {
     expect(quality).toContainEqual({ label: 'Base point', value: 'BASE1' });
   });
 
+  it('keeps what the collector logs about itself out of the notes on points', () => {
+    const doc = parseRw5(
+      [
+        'JB,NMAveraged,DT09-14-2026,TM08:12:40',
+        'MO,AD0,UN2,SF0.99990000,EC1,EO0.0,AU0',
+        '--SurvCE Version 6.12',
+        '--Crew: two, fog until nine',
+        '--Entered HR: 6.5617, Vertical',
+        'LS,HR6.8780',
+        'GPS,PN7,LA61.332480000000,LN-149.581900000000,EL56.900000,--CP',
+        '--GS,PN7,N 2760985.1000,E 1645310.2000,EL161.2000,--CP',
+        'G0,09/14/2026 09:24:31,(Average) - Base ID read at rover: 0001',
+        'G1,BP1,PN7,DX12.1000,DY-4.2000,DZ3.3000',
+        '--GT,PN7,SW2436,ST149054000,EW2436,ET149233000',
+        '--Valid Readings: 180 of 180',
+        '--Fixed Readings: 179 of 180',
+        '--Nor Min: 2760985.0700 Max: 2760985.1400',
+        '--Nor Avg: 2760985.1000 SD: 0.0120',
+        '--HRMS Avg: 0.0110 SD: 0.0020 Min: 0.0080 Max: 0.0160',
+        '--HRMS:0.011, VRMS:0.019, STATUS:FIXED, SATS:21, PDOP:1.310, HDOP:0.710, VDOP:1.100',
+        '--On the high ground by the lone spruce',
+        '--Entered HR: 5.0000, Vertical',
+        '--RTK Method: RTCM V3.2, Device: Internal UHF',
+      ].join('\n'),
+    );
+    const p = doc.points[0];
+    const props = Object.fromEntries(p.observation.find((g) => g.title === 'GNSS')!.props.map((x) => [x.label, x.value]));
+    expect(p.stored).toBe('2026-09-14T09:24:31');
+    expect(props.Occupied).toBe('179 s');
+    expect(props['Fixed readings']).toBe('179 of 180');
+    expect(props['Rod height']).toBeCloseTo(2, 4);
+    expect(props['Northing spread (standard deviation)']).toBeCloseTo(0.003658, 5);
+    expect(p.observation.find((g) => g.title === 'Notes')!.props.map((x) => x.value)).toEqual(['On the high ground by the lone spruce']);
+    expect(p.observation.find((g) => g.title === 'Raw data')!.props).toHaveLength(11);
+    const notes = doc.metadata.find((m) => m.title === 'Notes')!.entries.map(([, v]) => v);
+    expect(notes).toEqual(['SurvCE Version 6.12', 'Crew: two, fog until nine', 'RTK Method: RTCM V3.2, Device: Internal UHF']);
+  });
+
   it('places total station shots on a localized grid through the GPS points', () => {
     const doc = parseRw5(localized);
     expect(doc.gridOnlyCount).toBe(0);
