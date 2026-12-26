@@ -64,7 +64,7 @@ const FORMATS: [string, string][] = [
 const STEPS: { icon: string; title: string; text: string }[] = [
   {
     icon: 'books',
-    title: 'Package for the field',
+    title: 'Provision for the field',
     text: 'In the office, make a field book for the job and drop in what the crew needs: JobXML, points files, drawings. Download them all as a zip and unzip it on the data collector.',
   },
   {
@@ -114,7 +114,7 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
       <section className="hero">
         <div className="hero-text">
           <p className="kicker">Free and open source, for land surveyors</p>
-          <h1>Package for the field. See the data anywhere.</h1>
+          <h1>Provision for the field. See the data anywhere.</h1>
           <p className="lede">
             Drop the job's files into a field book and download them as one zip for the data collector. At the end of the day, add the job's folder from the
             controller, right where you are, and every shot is on a map for the office a moment later. No sync service, no cables, free and open source.
