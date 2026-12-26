@@ -9,6 +9,7 @@ export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>
   'ca-big-basin-boundary': () => import('./books/ca-big-basin-boundary.ts'),
   'ca-errett-circle-tract': () => import('./books/ca-errett-circle-tract.ts'),
   'ca-quail-hollow-lots': () => import('./books/ca-quail-hollow-lots.ts'),
+  'ca-mount-hermon-monuments': () => import('./books/ca-mount-hermon-monuments.ts'),
   'nv-sparks-transit-alta': () => import('./books/nv-sparks-transit-alta.ts'),
   'nv-section-claims': () => import('./books/nv-section-claims.ts'),
   'nv-ten-mile-crossing': () => import('./books/nv-ten-mile-crossing.ts'),

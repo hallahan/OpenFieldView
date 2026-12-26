@@ -1538,7 +1538,7 @@ export class Job {
    * JobXML has each one as a shot on its face, and then a mean turned angle
    * for each point.
    */
-  turnSets(o: { backsight: { target: Target; truth?: Grid3 }; to: { name: string; code: string; pos: Grid3; target: Target; note?: string }[]; sets?: number }): StoredPoint[] {
+  turnSets(o: { backsight: { target: Target; truth?: Grid3 }; to: { name: string; code: string; pos: Grid3; target: Target; note?: string; attrs?: Attrs }[]; sets?: number }): StoredPoint[] {
     const s = this.setup;
     const i = this.instrument;
     if (!s || !i) throw new Error('Set up the instrument first');
@@ -1622,6 +1622,7 @@ export class Job {
       const [zenith, edm] = [mean('zenith'), mean('edm')];
       const error = (d: number[]) => Math.sqrt(d.reduce((x, y) => x + y * y, 0) / Math.max(1, d.length - 1) / d.length);
       const pos = this.reduce(wrap360(s.bsAzimuth + right), zenith, edm, t.target);
+      const features = t.attrs ? this.featuresXml(t.code, t.attrs) : [];
       const id = this.rec('PointRecord', [
         `<Name>${esc(t.name)}</Name>`,
         `<Code>${esc(t.code)}</Code>`,
@@ -1629,7 +1630,7 @@ export class Job {
         '<SurveyMethod>Fix</SurveyMethod>',
         '<Classification>MTA</Classification>',
         '<Deleted>false</Deleted>',
-        '',
+        ...(features.length ? features : ['']),
         '<MTA>',
         `    <HorizontalCircle>${num(wrap360(right))}</HorizontalCircle>`,
         `    <VerticalCircle>${num(zenith)}</VerticalCircle>`,
@@ -1648,7 +1649,7 @@ export class Job {
         ...gridXml('ComputedGrid', pos),
         ...(t.note ? notesXml([t.note]) : []),
       ]);
-      this.store({ ...pos, name: t.name, code: t.code, id, surveyMethod: 'Fix', classification: 'MTA', features: '', hasElevation: true }, false);
+      this.store({ ...pos, name: t.name, code: t.code, id, surveyMethod: 'Fix', classification: 'MTA', features: features.join('\n'), hasElevation: true }, false);
       return this.points.get(t.name)!;
     });
   }
