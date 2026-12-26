@@ -57,7 +57,7 @@ const TOUR: { icon: string; title: string; text: string }[] = [
   { icon: 'measure', title: 'Measure', text: 'Bearing, grid and ground distance between any two points or places, with the combined scale factor worked out along the line.' },
   { icon: 'draw', title: 'Draw for the crew', text: "Mark tomorrow's work area or leave a note, by tapping or with typed CAD commands. It's saved in the field book." },
   { icon: 'plan', title: 'Draft a plan', text: "A PDF or DXF at an engineer's scale on letter, 11 × 17 or a record of survey sheet, in the job's own coordinates." },
-  { icon: 'surface', title: 'A surface and 3D', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines. Tilt the map to see it in 3D, with the land around it, or the land alone where there is no surface.' },
+  { icon: 'surface', title: 'A surface and 3D', text: 'Contours, elevation colors and hillshade from the ground shots and breaklines. Press 3D to see it tilted, with the land around it, or the land alone where there is no surface.' },
   { icon: 'layers', title: 'Drawings and map layers', text: 'Civil 3D and AutoCAD drawings and Google Earth layers under the job, with their layers to switch on and off.' },
   { icon: 'collector', title: 'Made for the data collector', text: 'Big targets for the Trimble TSC710 and phones, so uploading and looking happen right on the controller. Files you open without an account never leave the device.' },
 ];
