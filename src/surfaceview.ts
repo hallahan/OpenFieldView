@@ -149,6 +149,18 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     $('#dtm-exaggeration').hidden = !tilted;
   }
 
+  /**
+   * Stand the camera on the ground again. The map keeps it at the height the
+   * land had when a tilt or a flight began, so heights that come in after the
+   * end of it leave the camera where it was: under the ground on high land,
+   * with nothing on the map at all.
+   */
+  function stand() {
+    if (!map.getTerrain() || map.isMoving()) return;
+    const ground = map.queryTerrainElevation(map.getCenter());
+    if (ground !== null && Math.abs(ground - map.getCenterElevation()) > 0.5) map.jumpTo({ center: map.getCenter() });
+  }
+
   function render(job: Job | null) {
     const row = $('#dtm-row');
     row.hidden = !job;
@@ -248,6 +260,10 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     if (map.getTerrain()?.source === WORLD_DEM) map.setTerrain({ source: WORLD_DEM, exaggeration: x });
   });
   map.on('pitch', terrain);
+  map.on('idle', stand);
+  map.on('sourcedata', (e) => {
+    if (e.tile && e.sourceId === map.getTerrain()?.source) stand();
+  });
   // Steep enough to look along a hillside. Set once: changing it while the camera moves stops the move.
   map.setMaxPitch(85);
 
