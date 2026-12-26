@@ -60,7 +60,7 @@ import type { ShownFile } from './together';
 import { shrinkPhoto } from './photo';
 import { photoKey } from './photolinks';
 import { gridFitsProjection, resolveProjection } from './projection';
-import { esc, formatBytes } from './util';
+import { esc, formatBytes, linked } from './util';
 import { latestVersions, planBookZip, safeName, STORED } from './bookzip';
 import type { AiOpen } from './ailayers';
 import type { AiLayer } from './aigeo';
@@ -1060,13 +1060,13 @@ export function initFieldBook(host: FieldBookHost) {
     const items = (list: string[]) => list.map((text) => `<li>${esc(text)}</li>`).join('');
     $('#simulated-about').innerHTML = showcase.about
       .split('\n\n')
-      .map((p) => `<p>${esc(p)}</p>`)
+      .map((p) => `<p>${linked(p)}</p>`)
       .join('');
     // On a phone the bar has no room for the site's name beside the button.
     document.body.classList.add('simulated-book');
     $('#simulated-tour').innerHTML = items(showcase.tour);
     $('#simulated-tour-head').hidden = $('#simulated-tour').hidden = !showcase.tour.length;
-    $('#simulated-sources').innerHTML = items(showcase.sources);
+    $('#simulated-sources').innerHTML = showcase.sources.map((text) => `<li>${linked(text)}</li>`).join('');
     $('#simulated-sources-head').hidden = $('#simulated-sources').hidden = !showcase.sources.length;
     const seen = `simulated-seen.${book.id}`;
     if (book.owner || pref(seen) || !$('#simulated-pop').hidden) return;

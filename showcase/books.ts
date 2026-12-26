@@ -6,6 +6,7 @@ export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>
   'ca-watsonville-longview': () => import('./books/watsonville-longview.ts'),
   'ca-sr198-widening': () => import('./books/ca-sr198-widening.ts'),
   'ca-boulder-creek-ramps': () => import('./books/ca-boulder-creek-ramps.ts'),
+  'ca-big-basin-boundary': () => import('./books/ca-big-basin-boundary.ts'),
   'nv-section-claims': () => import('./books/nv-section-claims.ts'),
   'ak-kings-river-pit': () => import('./books/ak-kings-river-pit.ts'),
   'me-stetson-town-forest': () => import('./books/me-stetson-town-forest.ts'),

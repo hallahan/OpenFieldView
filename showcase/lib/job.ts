@@ -128,6 +128,8 @@ export interface RtkOptions {
   /** Where the tip of the pole really is. */
   pos: Grid3;
   attrs?: Attrs;
+  /** Seconds to occupy, where the survey style asks for longer than the kind's own: a monument stored as staked, for one. */
+  epochs?: number;
   /** topo: a few seconds. observed: three minutes on control. rapid: one epoch. */
   kind?: 'topo' | 'observed' | 'rapid' | 'check' | 'stake';
   /** 0 open sky to 1 heavy canopy or a wall beside the pole. */
@@ -845,7 +847,7 @@ export class Job {
     this.turnSky();
     const sky = Math.min(1, Math.max(0, o.sky ?? 0));
     const kind = o.kind ?? 'topo';
-    const epochs = kind === 'observed' ? 180 + this.rng.weighted([[0, 3], [1, 3], [2, 4], [3, 6], [4, 5], [5, 2], [7, 2]]) : kind === 'rapid' ? 1 : this.rng.weighted([[2, 1], [3, 10], [4, 10], [5, 2], [6, 1]]);
+    const epochs = o.epochs ?? (kind === 'observed' ? 180 + this.rng.weighted([[0, 3], [1, 3], [2, 4], [3, 6], [4, 5], [5, 2], [7, 2]]) : kind === 'rapid' ? 1 : this.rng.weighted([[2, 1], [3, 10], [4, 10], [5, 2], [6, 1]]));
 
     if (!this.roverAntennaId) {
       const eq = this.equipment(r, r.antennaType, r.antennaNumber, 'quick', r.apc);
