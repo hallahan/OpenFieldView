@@ -236,7 +236,6 @@ export class Job {
   /** Everything done, for writers of other formats. */
   readonly log: JobEvent[] = [];
   /** Something was measured that this file's format has no record for here. */
-  private notInJxl?: string;
 
   // GNSS state
   private rover?: Receiver;
@@ -1326,15 +1325,15 @@ export class Job {
 
   /**
    * Angles turned in sets from the backsight to one or more foresights, on
-   * both faces: a traverse leg. The mean of the sets is what is stored. A
-   * Carlson raw file keeps every pointing; JobXML has other records for
-   * rounds, which are not written yet.
+   * both faces: a traverse leg, or a round of monitoring points. The mean of
+   * the sets is what is stored. A Carlson raw file keeps every pointing;
+   * JobXML has each one as a shot on its face, and then a mean turned angle
+   * for each point.
    */
-  turnSets(o: { backsight: { target: Target; truth?: Grid3 }; to: { name: string; code: string; pos: Grid3; target: Target }[]; sets?: number }): StoredPoint[] {
+  turnSets(o: { backsight: { target: Target; truth?: Grid3 }; to: { name: string; code: string; pos: Grid3; target: Target; note?: string }[]; sets?: number }): StoredPoint[] {
     const s = this.setup;
     const i = this.instrument;
     if (!s || !i) throw new Error('Set up the instrument first');
-    this.notInJxl = 'rounds of angles';
     const back = this.log.findLast((e) => e.kind === 'setup');
     if (back?.kind !== 'setup') throw new Error('No setup to turn sets from');
     const backName = back.backsight;
@@ -1343,27 +1342,55 @@ export class Job {
     // What is left of the instrument's collimation, which the two faces cancel.
     const c = this.rng.normal(0, 1.5 / 3600);
     const v = this.rng.normal(0, 1.5 / 3600);
-    const aim = (pos: Grid3, target: Target, face2: boolean, trueRight: number) => {
+    const aim = (name: string, code: string, pos: Grid3, target: Target, face2: boolean, trueRight: number) => {
       const obs = this.observe(s.trueStation, s.hi, pos, target, s.ppm);
       const reach = Math.hypot(pos.n - s.trueStation.n, pos.e - s.trueStation.e);
       const right = wrap360(trueRight + (face2 ? 180 - c : c) + this.rng.normal(0, i.angle));
       const zenith = obs.zenith + (face2 ? -v : v) + this.rng.normal(0, i.angle);
       const edm = obs.edm + this.rng.normal(0, (i.edm + i.ppm * 1e-6 * reach) * 0.6);
       const slope = (edm + target.constant) * (1 + s.ppm * 1e-6);
+      const circle = wrap360(s.bsCircle + right);
+      if (name === backName && face2) this.face2Backsight(s.backBearingId, circle);
+      this.rec('PointRecord', [
+        `<Name>${esc(name)}</Name>`,
+        `<Code>${esc(code)}</Code>`,
+        '<Method>DirectReading</Method>',
+        '<SurveyMethod>Fix</SurveyMethod>',
+        `<Classification>${name === backName ? 'BackSight' : 'Normal'}</Classification>`,
+        '<Deleted>false</Deleted>',
+        '',
+        '<Circle>',
+        `    <HorizontalCircle>${num(circle)}</HorizontalCircle>`,
+        `    <VerticalCircle>${num(face2 ? 360 - zenith : zenith)}</VerticalCircle>`,
+        `    <EDMDistance>${num(edm)}</EDMDistance>`,
+        `    <Face>Face${face2 ? 2 : 1}</Face>`,
+        `    <HorizontalCircleStandardError>${num(i.angle)}</HorizontalCircleStandardError>`,
+        `    <VerticalCircleStandardError>${num(i.angle)}</VerticalCircleStandardError>`,
+        `    <EDMDistanceStandardError>${num(i.edm + i.ppm * 1e-6 * edm)}</EDMDistanceStandardError>`,
+        '    <EDMMeasurementMode>Fine</EDMMeasurementMode>',
+        '</Circle>',
+        `<StationID>${s.stationId}</StationID>`,
+        `<BackBearingID>${s.backBearingId}</BackBearingID>`,
+        `<TargetID>${this.targetId(target)}</TargetID>`,
+        `<Pressure>${num(s.pressure)}</Pressure>`,
+        `<Temperature>${num(s.temperature)}</Temperature>`,
+        '',
+        ...gridXml('ComputedGrid', this.reduce(wrap360(s.bsAzimuth + right - (face2 ? 180 : 0)), zenith, edm, target)),
+      ]);
       return { right, zenith, edm, reading: { right, zenith: face2 ? 360 - zenith : zenith, slope, height: target.height } };
     };
     for (let set = 0; set < (o.sets ?? 2); set++) {
       const backPos = o.backsight.truth ?? this.points.get(backName)!;
       const look = (face2: boolean) => {
         this.wait(this.rng.int(6, 14));
-        const b = aim(backPos, o.backsight.target, face2, 0);
+        const b = aim(backName, this.points.get(backName)?.code ?? '', backPos, o.backsight.target, face2, 0);
         readings.push({ role: face2 ? 'BR' : 'BD', name: backName, code: this.points.get(backName)?.code ?? '', reading: b.reading });
         return b;
       };
       const ahead = (face2: boolean) => {
         const list = o.to.map((t) => {
           this.wait(this.rng.int(6, 14));
-          const a = aim(t.pos, t.target, face2, wrap360(azimuth(s.trueStation, t.pos) - s.trueBsAzimuth));
+          const a = aim(t.name, t.code, t.pos, t.target, face2, wrap360(azimuth(s.trueStation, t.pos) - s.trueBsAzimuth));
           readings.push({ role: face2 ? 'FR' : 'FD', name: t.name, code: t.code, reading: a.reading });
           return { t, a };
         });
@@ -1384,10 +1411,44 @@ export class Job {
       const first = all[0].right;
       const right = first + all.reduce((x, y) => x + angleDiff(y.right, first), 0) / all.length;
       const mean = (k: 'zenith' | 'edm') => all.reduce((x, y) => x + y[k], 0) / all.length;
-      const pos = this.reduce(wrap360(s.bsAzimuth + right), mean('zenith'), mean('edm'), t.target);
-      this.store({ ...pos, name: t.name, code: t.code, id: '', surveyMethod: 'Fix', classification: 'Normal', features: '', hasElevation: true }, false);
+      const [zenith, edm] = [mean('zenith'), mean('edm')];
+      const error = (d: number[]) => Math.sqrt(d.reduce((x, y) => x + y * y, 0) / Math.max(1, d.length - 1) / d.length);
+      const pos = this.reduce(wrap360(s.bsAzimuth + right), zenith, edm, t.target);
+      const id = this.rec('PointRecord', [
+        `<Name>${esc(t.name)}</Name>`,
+        `<Code>${esc(t.code)}</Code>`,
+        '<Method>MeanTurnedAngle</Method>',
+        '<SurveyMethod>Fix</SurveyMethod>',
+        '<Classification>MTA</Classification>',
+        '<Deleted>false</Deleted>',
+        '',
+        '<MTA>',
+        `    <HorizontalCircle>${num(wrap360(right))}</HorizontalCircle>`,
+        `    <VerticalCircle>${num(zenith)}</VerticalCircle>`,
+        `    <EDMDistance>${num(edm)}</EDMDistance>`,
+        `    <HorizontalCircleStandardError>${num(error(all.map((x) => angleDiff(x.right, right))))}</HorizontalCircleStandardError>`,
+        `    <VerticalCircleStandardError>${num(error(all.map((x) => x.zenith - zenith)))}</VerticalCircleStandardError>`,
+        `    <EDMDistanceStandardError>${num(error(all.map((x) => x.edm - edm)))}</EDMDistanceStandardError>`,
+        `    <NumberOfHorizontalAngles>${all.length / 2}</NumberOfHorizontalAngles>`,
+        `    <NumberOfVerticalAngles>${all.length / 2}</NumberOfVerticalAngles>`,
+        `    <NumberOfDistances>${all.length}</NumberOfDistances>`,
+        '</MTA>',
+        `<StationID>${s.stationId}</StationID>`,
+        `<BackBearingID>${s.backBearingId}</BackBearingID>`,
+        `<TargetID>${this.targetId(t.target)}</TargetID>`,
+        '',
+        ...gridXml('ComputedGrid', pos),
+        ...(t.note ? notesXml([t.note]) : []),
+      ]);
+      this.store({ ...pos, name: t.name, code: t.code, id, surveyMethod: 'Fix', classification: 'MTA', features: '', hasElevation: true }, false);
       return this.points.get(t.name)!;
     });
+  }
+
+  /** The circle on the backsight on face 2, once it has been read. */
+  private face2Backsight(id: string, circle: number) {
+    const k = this.records.findLastIndex((r) => r.includes(`<BackBearingRecord ID="${id}"`));
+    if (k >= 0) this.records[k] = this.records[k].replace('<Face2HorizontalCircle/>', `<Face2HorizontalCircle>${num(circle)}</Face2HorizontalCircle>`);
   }
 
   // -------------------------------------------------------------- output
@@ -1399,7 +1460,6 @@ export class Job {
 
   /** The job as a JobXML file. */
   toJxl(): string {
-    if (this.notInJxl) throw new Error(`${this.opts.name}: ${this.notInJxl} cannot be written as JobXML`);
     this.endSurvey();
     const o = this.opts;
     const sw = o.software ?? SOFTWARE;

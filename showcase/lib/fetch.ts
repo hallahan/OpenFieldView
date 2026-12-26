@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 export const WORK = process.env.SHOWCASE_DIR ?? 'C:/code/OpenFieldView-showcase';
 export const CACHE = resolve(WORK, 'cache');
 export const OUT = resolve(WORK, 'out');
-const AGENT = 'OpenFieldView-showcase-builder/1.0';
+const AGENT = 'field-book-scout/1.0';
 
 mkdirSync(CACHE, { recursive: true });
 
@@ -110,13 +110,17 @@ function readTiff(b: Uint8Array): { cols: number; rows: number; z: Float32Array 
 }
 
 const NODATA = -9999;
+const USGS_ELEVATION = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer';
+/** NOAA's elevation models of the coast, land and sea bottom together. NAVD88 on the coast of the lower 48. */
+export const NOAA_COAST = 'https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer';
 
 /**
  * USGS 3DEP elevations over a box, at about `pixel` meters. The service
  * gives the best there is: 1 m lidar where it has been flown, else 1/3
  * arc-second, or 5 m radar in Alaska. Positions are NAD83, elevations NAVD88.
+ * NOAA_COAST as the service gives the sea bottom as well.
  */
-export async function fetchDem(want: Bbox, pixel = 1): Promise<Dem> {
+export async function fetchDem(want: Bbox, pixel = 1, service = USGS_ELEVATION): Promise<Dem> {
   // Square pixels in degrees, and a box that is a whole number of them: the
   // service stretches a box whose shape does not match the picture asked for.
   const step = pixel / 110950;
@@ -126,7 +130,7 @@ export async function fetchDem(want: Bbox, pixel = 1): Promise<Dem> {
   const rows = Math.max(8, Math.ceil((want.north - want.south) / d));
   const bbox: Bbox = { south: want.south, west: want.west, north: want.south + rows * d, east: want.west + cols * d };
   const url =
-    'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage' +
+    `${service}/exportImage` +
     `?bbox=${bbox.west},${bbox.south},${bbox.east},${bbox.north}&bboxSR=4326&imageSR=4326&size=${cols},${rows}` +
     `&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&noData=${NODATA}&compression=None&f=image`;
   const tiff = readTiff(await cachedBytes(url, 'tif'));

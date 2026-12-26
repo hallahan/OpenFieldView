@@ -13,5 +13,6 @@ export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>
   'nv-section-claims': () => import('./books/nv-section-claims.ts'),
   'ak-kings-river-pit': () => import('./books/ak-kings-river-pit.ts'),
   'ak-hourglass-lake-lots': () => import('./books/ak-hourglass-lake-lots.ts'),
+  'me-gordons-wharf': () => import('./books/me-gordons-wharf.ts'),
   'me-stetson-town-forest': () => import('./books/me-stetson-town-forest.ts'),
 };

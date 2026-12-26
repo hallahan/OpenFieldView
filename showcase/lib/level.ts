@@ -10,6 +10,8 @@ export interface LevelStop {
   at: Grid;
   /** Where the top of the mark really is, meters. */
   z: number;
+  /** Not a mark: a turning point where the route bends. The level names it itself. */
+  turn?: boolean;
 }
 
 export interface LevelOptions {
@@ -57,7 +59,7 @@ export function levelRun(o: LevelOptions): LevelResult {
         stands.push({ name: `TP${++turns}`, at: { n: from.at.n + (stop.at.n - from.at.n) * f, e: from.at.e + (stop.at.e - from.at.e) * f }, z: from.z + (stop.z - from.z) * f + rng.normal(0, 0.05), mark: false });
       }
     }
-    stands.push({ name: stop.name, at: stop.at, z: stop.z, mark: true });
+    stands.push({ name: stop.turn ? `TP${++turns}` : stop.name, at: stop.at, z: stop.z, mark: !stop.turn });
   });
 
   const leveled = new Map<string, number>();
