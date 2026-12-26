@@ -879,7 +879,10 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
 .kml-desc p { margin: 4px 0; }
 .kml-coords { margin: 8px 0 0; font: 13px var(--font-mono); }
 .kml-coords .muted { font-family: var(--font-sans); }
-.kml-from { margin: 6px 0 0; font: 12px var(--font-sans); color: var(--muted); }
+/* Where the thing tapped came from: its file, layer or folder, and upload day. */
+table.kml-from { margin: 8px 0 0; border-collapse: collapse; font: 12px var(--font-sans); }
+table.kml-from th { padding: 1px 10px 1px 0; color: var(--muted); font-weight: 400; text-align: left; vertical-align: top; white-space: nowrap; }
+table.kml-from td { padding: 1px 0; color: var(--fg); overflow-wrap: anywhere; }
 @media (pointer: coarse) {
   .icon-btn { padding: 10px; }
   .icon-btn svg { width: 22px; height: 22px; }
@@ -888,6 +891,7 @@ li.overlay { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   .overlay-datum select { font-size: 15px; padding: 8px 10px; }
   .kml-desc { font-size: 15px; }
   .kml-desc table { font-size: 14px; }
+  table.kml-from { font-size: 13px; }
 }
 .kml-popup { z-index: 3; }
 

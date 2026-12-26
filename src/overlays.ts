@@ -10,7 +10,7 @@ import { placemarkFeatures, DEFAULT_ICON, type KmlDocument, type KmlFolder, type
 import { assetKey, guessDatum, readOverlayFile, type OverlayDatum } from './kmz';
 import { builtinAnchor, builtinIcon, drawBuiltin, drawImage, ICON_PX } from './kmlicons';
 import { fillBalloon, sanitizeHtml } from './sanitize';
-import { esc } from './util';
+import { esc, sourceRows } from './util';
 
 
 interface Overlay {
@@ -46,6 +46,8 @@ export interface OverlayOptions {
   writePref: (key: string, value: string) => void;
   /** What is on the map changed: a layer added, taken off, or switched on or off. */
   changed?: () => void;
+  /** When a file was uploaded to the field book, and which version it is, for the pop-up of what was tapped in it. */
+  uploaded?: (fileName: string) => { day: string; version?: string } | undefined;
 }
 
 /** A placemark on the map, for a list of what is there. */
@@ -462,11 +464,20 @@ export function initOverlays(opts: OverlayOptions) {
     const coords = point
       ? `<p class="kml-coords">${point[1].toFixed(8)}, ${point[0].toFixed(8)} <span class="muted">${o.datum === 'nad83' ? 'NAD83(2011)' : 'WGS84'} as written</span></p>`
       : '';
+    const uploaded = opts.uploaded?.(o.fileName);
     const html =
       `<div class="kml-pop"><h3>${esc(p.name || kindName(p))}</h3>` +
       (body ? `<div class="kml-desc">${body}</div>` : '') +
       coords +
-      `<p class="kml-from">${esc(o.name)}${where ? ` › ${esc(where)}` : ''}</p></div>`;
+      sourceRows([
+        ['File', o.fileName],
+        // The layer as Map layers lists it, when the file gives it a name of its own.
+        ['Layer', namedForFile(o) ? undefined : o.name],
+        ['Folder', where],
+        ['Uploaded', uploaded?.day],
+        ['Version', uploaded?.version],
+      ]) +
+      '</div>';
     const narrow = window.matchMedia('(max-width: 700px)').matches;
     popup = new maplibregl.Popup({ className: 'kml-popup', maxWidth: narrow ? '92vw' : '380px', focusAfterOpen: false })
       .setLngLat(point ? (project(o)(point) as [number, number]) : at)
@@ -477,6 +488,12 @@ export function initOverlays(opts: OverlayOptions) {
     if (desc) desc.style.maxHeight = `${Math.max(120, map.getContainer().clientHeight * 0.4 - 60)}px`;
     popup.setLngLat(popup.getLngLat());
     popupOf = o;
+  }
+
+  /** The layer goes by its file's name, so the list and pop-ups give just the one. */
+  function namedForFile(o: Overlay): boolean {
+    const stem = o.fileName.replace(/\.(kml|kmz|geojson|json)$/i, '');
+    return o.name === o.fileName || o.name === stem || o.name === stem.replace(/_/g, ' ') || o.name.replace(/ /g, '_') === stem;
   }
 
   function folderPath(o: Overlay, f: number): string {
@@ -531,7 +548,7 @@ export function initOverlays(opts: OverlayOptions) {
         <button class="icon-btn" data-act="zoom" title="Zoom to ${esc(o.name)}" aria-label="Zoom to ${esc(o.name)}">${ZOOM_ICON}</button>
         <button class="icon-btn" data-act="remove" title="Remove ${esc(o.name)}" aria-label="Remove ${esc(o.name)}">${REMOVE_ICON}</button>
       </div>
-      <div class="overlay-meta">${total} placemark${total === 1 ? '' : 's'}${o.doc.groundOverlays.length ? `, ${o.doc.groundOverlays.length} image${o.doc.groundOverlays.length === 1 ? '' : 's'}` : ''} ${o.name === o.fileName || o.name.replace(/ /g, '_') === o.fileName.replace(/\.(kml|kmz|geojson|json)$/i, '') ? '' : ` · ${esc(o.fileName)}`}</div>
+      <div class="overlay-meta">${total} placemark${total === 1 ? '' : 's'}${o.doc.groundOverlays.length ? `, ${o.doc.groundOverlays.length} image${o.doc.groundOverlays.length === 1 ? '' : 's'}` : ''} ${namedForFile(o) ? '' : ` · ${esc(o.fileName)}`}</div>
       <label class="overlay-datum"><span>Coordinates</span>
         <select data-act="datum">
           <option value="wgs84" ${o.datum === 'wgs84' ? 'selected' : ''}>WGS84 (KML standard)</option>
