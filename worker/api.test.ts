@@ -407,7 +407,8 @@ describe('admin', () => {
     expect((await client().get('/admin/overview')).status).toBe(403);
     const overview = await admin.get('/admin/overview');
     expect(overview.data.users.find((u: { id: number }) => u.id === userId)).toMatchObject({ email: 'rodman@example.com', usedBytes: 1000, books: 1, limitBytes: null, disabled: false });
-    expect(overview.data.settings).toEqual({ signupsPaused: false, reportsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 100 * 1024 * 1024 * 1024 });
+    expect(overview.data.settings).toEqual({ signupsPaused: false, reportsPaused: false, defaultLimitBytes: 100 * 1024 * 1024, siteCapBytes: 100 * 1024 * 1024 * 1024, spaceEmail: '' });
+    expect(overview.data.adminMailbox).toBe('admin@example.com');
     expect(overview.data.turnstile).toBe(false);
   });
 
@@ -425,6 +426,31 @@ describe('admin', () => {
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(507);
     await admin.put('/admin/settings', { siteCapBytes: 100 * 1024 * 1024 * 1024 });
     expect((await user.post(`/books/${book}/uploads`, { day: '2026-12-19', files: [big] })).status).toBe(200);
+  });
+
+  it('says what a free account holds, and where to ask for more', async () => {
+    // Signed out: the size, for the signup page, and no address.
+    expect((await client().get('/session')).data).toMatchObject({ freeLimitBytes: 100 * 1024 * 1024, spaceEmail: null });
+    // Nothing typed on the Admin page: requests go to the admin's own address. The admin has no one to ask.
+    expect((await user.get('/session')).data).toMatchObject({ freeLimitBytes: 100 * 1024 * 1024, spaceEmail: 'admin@example.com' });
+    expect((await admin.get('/session')).data.spaceEmail).toBeNull();
+    // The owner's book page has it too, with their own address for the email.
+    expect((await user.get(`/books/${book}`)).data.usage).toMatchObject({ email: 'rodman@example.com', spaceEmail: 'admin@example.com' });
+
+    expect((await admin.put('/admin/settings', { spaceEmail: 'not an address' })).status).toBe(400);
+    expect((await user.put('/admin/settings', { spaceEmail: 'me@example.com' })).status).toBe(403);
+    expect((await admin.put('/admin/settings', { spaceEmail: ' Space@Example.com ' })).status).toBe(200);
+    expect((await admin.get('/admin/overview')).data.settings.spaceEmail).toBe('space@example.com');
+    expect((await user.get('/session')).data.spaceEmail).toBe('space@example.com');
+    expect((await user.get(`/books/${book}`)).data.usage.spaceEmail).toBe('space@example.com');
+
+    // Emptied: back to the admin's own.
+    await admin.put('/admin/settings', { spaceEmail: '' });
+    expect((await user.get('/session')).data.spaceEmail).toBe('admin@example.com');
+    // A new default limit is what the signup page says.
+    await admin.put('/admin/settings', { defaultLimitBytes: 250 * 1024 * 1024 });
+    expect((await client().get('/session')).data.freeLimitBytes).toBe(250 * 1024 * 1024);
+    await admin.put('/admin/settings', { defaultLimitBytes: 100 * 1024 * 1024 });
   });
 
   it('pauses signups', async () => {

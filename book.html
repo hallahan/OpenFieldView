@@ -253,6 +253,8 @@
               <!-- No accept filter: Android pickers gray out unknown extensions like .job, .jxl and .rw5. -->
               <input id="book-file-input" type="file" multiple hidden />
               <input id="book-folder-input" type="file" webkitdirectory multiple hidden />
+              <!-- The account nearly full: how full, and Request more space (src/fieldbook.ts, renderAdd). -->
+              <div id="book-space" hidden></div>
               <p id="book-update-chrome" class="muted book-add-hint" hidden></p>
               <p class="muted book-add-hint">Job files, points files, drawings, map layers and photos. Add the job's folder again each day: only what's new is sent.</p>
               <div id="book-upload" hidden></div>
