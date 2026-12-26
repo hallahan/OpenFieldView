@@ -47,7 +47,7 @@ const MAKERS: { name: string; what: string; text: string; ext: string; topic: st
   },
 ];
 
-/** What the Experimental badge means, when it's pointed at. The line under the three says it in full. */
+/** What the Experimental badge means, when it's pointed at. */
 const EXPERIMENTAL = 'New, and not yet checked against a real raw file: check anything that matters in SurvCE or SurvPC.';
 
 /** What else it reads, by the name a crew knows each file by. */
@@ -202,15 +202,6 @@ function Welcome({ offline, free }: { offline: string; free: number | undefined 
             );
           })}
         </ul>
-        <p className="maker-marks">
-          <strong>Experimental:</strong> the Carlson reader was built from the format's published description and hasn't been checked against a crew's own raw file
-          yet, so check anything that matters in SurvCE or SurvPC, and{' '}
-          <button type="button" className="linkish" onClick={() => void import('../report').then((m) => m.openReport())}>
-            report a problem
-          </button>{' '}
-          when something looks wrong. Trimble, Autodesk, AutoCAD, Civil 3D and Carlson are trademarks of their owners. OpenFieldView is not made or endorsed by any
-          of them.
-        </p>
       </section>
 
       <section className="formats" aria-label="What else it reads">
