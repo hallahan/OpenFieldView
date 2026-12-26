@@ -3,10 +3,12 @@
 // with its panel (what's in it, the layer toggles, crossing breaklines) and
 // the 3D button on the map.
 //
-// 3D is the map tilted: whenever it is, the land rises, from the job's
-// surface (and the land around it) when there is one, else from the open
-// terrain tiles alone. Flat again, the heights go, so a flat map asks for
-// none of them.
+// 3D is a switch, the 3D button. Off, the map looks straight down and only
+// turns: a right-drag or two fingers can't tilt it. On, it tilts and turns
+// every way, and the land rises, from the job's surface (and the land around
+// it) when there is one, else from the open terrain tiles alone. Off again,
+// the map goes back to looking straight down, still turned as it was, and the
+// heights go, so a flat map asks for none of them.
 
 import type maplibregl from 'maplibre-gl';
 import type { FeatureLibrary } from './fxl';
@@ -45,8 +47,12 @@ const DEFAULT: DtmLayers = { contours: true, color: false, hillshade: false };
 const EXAGGERATIONS = [1, 2, 3, 5, 10];
 /** The land's heights wherever the map is tilted and no surface is up. */
 const WORLD_DEM = 'world-dem';
-/** Degrees of tilt that count as 3D. */
+/** Degrees of tilt that still need the land raised, as the map lays itself flat. */
 const TILTED = 0.5;
+/** How far the map can tilt in 3D: steep enough to look along a hillside. */
+const MAX_PITCH = 85;
+/** Where the 3D button tilts the map to. */
+const TILT = 60;
 /** Most crossings listed in the panel; all are ringed on the map. */
 const LIST_MAX = 50;
 
@@ -63,6 +69,8 @@ export function initSurfaceView(o: SurfaceViewOptions) {
   let wanted = false;
   /** The job as it stands, built or not. */
   let latest: Job | null = null;
+  /** The 3D button is on: the map may tilt. */
+  let on3d = false;
 
   function readLayers(): DtmLayers {
     try {
@@ -126,13 +134,22 @@ export function initSurfaceView(o: SurfaceViewOptions) {
   function sync() {
     dtm.setLayers(hidden ? NONE : layers);
     // Over a basemap the land is there to raise even with no surface; a job in its own coordinates has only its surface.
-    $('#view-3d').hidden = !shown && !o.world();
+    const can = !!shown || o.world();
+    $('#view-3d').hidden = !can;
+    // With the button gone, so is 3D: back to straight down once the map is still.
+    if (!can && on3d) {
+      on3d = false;
+      flatten();
+    }
     terrain();
   }
 
-  /** Raise the land while the map is tilted: the surface's heights when it is up, the open terrain tiles otherwise. */
+  /**
+   * Raise the land while 3D is on (or the map is still tilted, laying itself
+   * flat): the surface's heights when it is up, the open terrain tiles otherwise.
+   */
   function terrain() {
-    const tilted = map.getPitch() > TILTED;
+    const tilted = on3d || map.getPitch() > TILTED;
     const surface = tilted && !!shown && !hidden;
     if (surface !== dtm.is3d()) dtm.set3d(surface);
     const world = tilted && !surface && o.world();
@@ -144,9 +161,9 @@ export function initSurfaceView(o: SurfaceViewOptions) {
       map.setTerrain({ source: WORLD_DEM, exaggeration: dtm.exaggeration() });
     } else if (!world && has) map.setTerrain(null);
     const toggle = $('#toggle-3d');
-    toggle.classList.toggle('active', tilted);
-    toggle.setAttribute('aria-pressed', String(tilted));
-    $('#dtm-exaggeration').hidden = !tilted;
+    toggle.classList.toggle('active', on3d);
+    toggle.setAttribute('aria-pressed', String(on3d));
+    $('#dtm-exaggeration').hidden = !on3d;
   }
 
   function render(job: Job | null) {
@@ -214,11 +231,41 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     sync();
   }
 
-  /** 3D: tilt the map (the land rises as it tilts), or lay it flat and north up again. */
+  /**
+   * 3D on: the map may tilt, and tilts to show the land rising. Off: it goes
+   * back to looking straight down, turned as it was, and can't tilt again
+   * until 3D is on.
+   */
   function set3d(on: boolean) {
-    if (on && shown && !layers.contours && !layers.color && !layers.hillshade) setLayers({ ...layers, hillshade: true });
-    if (on) map.easeTo({ pitch: 60, duration: 800 });
-    else map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
+    if (on === on3d) return;
+    on3d = on;
+    if (on) {
+      if (shown && !layers.contours && !layers.color && !layers.hillshade) setLayers({ ...layers, hillshade: true });
+      // Before the move: changing the limit while the camera moves stops the move.
+      map.setMaxPitch(MAX_PITCH);
+      map.easeTo({ pitch: TILT, duration: 800 });
+    } else {
+      map.easeTo({ pitch: 0, duration: 600 });
+      flatten();
+    }
+    terrain();
+  }
+
+  /**
+   * Lock the map looking straight down once it is still (at the end of the
+   * move to straight down, or of whatever cut it short), so that turning it
+   * with a right-drag or two fingers can't tilt it. Locking a map still
+   * tilted brings it straight down at once.
+   */
+  function flatten() {
+    const lock = () => {
+      if (on3d) return;
+      // Changing the limit while the camera moves stops the move: wait for it to stop.
+      if (map.isMoving()) map.once('moveend', () => setTimeout(lock));
+      else if (map.getMaxPitch() !== 0) map.setMaxPitch(0);
+    };
+    // After the move just asked for has started (or, with reduced motion, already ended).
+    setTimeout(lock);
   }
 
   $('#dtm-make').addEventListener('click', () => {
@@ -236,8 +283,8 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     if (!c || !shown) return;
     map.flyTo({ center: shown.input.plane.toLonLat(c.x, c.y), zoom: Math.max(map.getZoom(), 20) });
   });
-  // One button: tilted lays the map flat, flat tilts it.
-  $('#toggle-3d').addEventListener('click', () => set3d(map.getPitch() <= TILTED));
+  // One button: 3D on lets the map tilt (and tilts it), off lays it flat and keeps it so.
+  $('#toggle-3d').addEventListener('click', () => set3d(!on3d));
   const select = $<HTMLSelectElement>('#dtm-exaggeration');
   select.innerHTML = EXAGGERATIONS.map((x) => `<option value="${x}">${x}×</option>`).join('');
   select.value = String(dtm.exaggeration());
@@ -248,8 +295,8 @@ export function initSurfaceView(o: SurfaceViewOptions) {
     if (map.getTerrain()?.source === WORLD_DEM) map.setTerrain({ source: WORLD_DEM, exaggeration: x });
   });
   map.on('pitch', terrain);
-  // Steep enough to look along a hillside. Set once: changing it while the camera moves stops the move.
-  map.setMaxPitch(85);
+  // The map starts in 2D, looking straight down.
+  map.setMaxPitch(0);
 
   return {
     update,

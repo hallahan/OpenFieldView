@@ -307,7 +307,7 @@ export const TOOLS: ToolSpec[] = [
     name: 'set_view',
     title: 'Move the map',
     description:
-      "Moves the map. Give one place: `point` (a point name), `north` and `east` (in the page's unit), `lat` and `lon`, or `fit` (`job` for all the points, `drawn` for what is drawn on the map). `zoom` (0 to 24; about 17 shows a site, 20 a few points), `bearing` (degrees the map is turned) and `pitch` (tilt, 0 to 60) are optional, and can be given alone to keep the place.",
+      "Moves the map. Give one place: `point` (a point name), `north` and `east` (in the page's unit), `lat` and `lon`, or `fit` (`job` for all the points, `drawn` for what is drawn on the map). `zoom` (0 to 24; about 17 shows a site, 20 a few points), `bearing` (degrees the map is turned) and `pitch` (tilt, 0 to 60; more than 0 turns 3D on, as the map only tilts in 3D) are optional, and can be given alone to keep the place.",
     inputSchema: obj({
       point: str('A point name to center on.'),
       north: number("A northing in the page's unit, with `east`."),

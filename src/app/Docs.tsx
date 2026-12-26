@@ -717,9 +717,10 @@ const SECTIONS: Section[] = [
           <strong>Contours</strong>, <strong>Elevation colors</strong> and <strong>Hillshade</strong>.
         </p>
         <p>
-          Tilt the map (drag two fingers up, or right-drag with a mouse) or press <strong>3D</strong> and the land rises: the surface, when there is one, and
-          the hills around it from open terrain data, on any basemap. Heights are drawn up to ten times over (3 by default; on a phone the choice is in the
-          Basemap card) so a flat site shows its shape. Press <strong>3D</strong> again to lay the map flat and north up. Breaklines that cross are ringed in pink and
+          Press <strong>3D</strong> and the map tilts and the land rises: the surface, when there is one, and the hills around it from open terrain data, on
+          any basemap. In 3D, drag two fingers or right-drag with a mouse to tilt and turn the view every way. Heights are drawn up to ten times over (3 by
+          default; on a phone the choice is in the Basemap card) so a flat site shows its shape. Press <strong>3D</strong> again to look straight down, still
+          turned as it was. Out of 3D the map always looks straight down: two fingers or a right-drag only turn it. Breaklines that cross are ringed in pink and
           listed, so they can be fixed in the field.
         </p>
       </>

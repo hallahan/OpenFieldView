@@ -418,6 +418,12 @@ export function initAgent(host: AgentHost) {
         if (Math.abs(args.lat as number) > 90 || Math.abs(args.lon as number) > 180) throw new ToolError('That latitude or longitude is off the globe.');
         center = [args.lon as number, args.lat as number];
       }
+      // The map tilts only in 3D, as with the 3D button.
+      if (((args.pitch as number | undefined) ?? 0) > 0) {
+        const view3d = switches['3d']();
+        if (!view3d) throw new ToolError("This map can't tilt: 3D needs a basemap, or a surface for a job drawn in its own coordinates.");
+        view3d.set(true);
+      }
       const turn = { ...(args.bearing !== undefined ? { bearing: args.bearing as number } : {}), ...(args.pitch !== undefined ? { pitch: args.pitch as number } : {}) };
       if (center) map.easeTo({ center: center, zoom: (args.zoom as number | undefined) ?? Math.max(map.getZoom(), near), ...turn, duration: 500 });
       else if (args.fit === undefined && (args.zoom !== undefined || Object.keys(turn).length)) map.easeTo({ ...(args.zoom !== undefined ? { zoom: args.zoom as number } : {}), ...turn, duration: 500 });
