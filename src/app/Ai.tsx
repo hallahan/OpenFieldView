@@ -154,7 +154,7 @@ export function Ai() {
         <div className="ai-layers-side">
           <figure className="shot">
             <img src="/docs/claude-share.jpg" alt="Share on a field book: the link, the QR code, and under it the Open in Claude button, with where it opens and the one-press setup under the button" loading="lazy" />
-            <figcaption>Made-up data. Share on a field book: Open in Claude is under the QR code.</figcaption>
+            <figcaption>Share on a field book: Open in Claude is under the QR code.</figcaption>
           </figure>
           <ul className="ai-layers-facts">
             <li>
@@ -208,8 +208,8 @@ export function Ai() {
         </div>
         <div className="ai-layers-side">
           <figure className="shot">
-            <img src="/docs/ai-drafting.jpg" alt="A sheet drafted by Claude: red control points, a leader to the iron pipe at CP1, a bearing and distance from CP1 to CP2, a notes block and a legend. Beside it, Draft with AI from the Draft a plan card: what Claude did, the drafting item by item, the next request typed in, and the Draft it with Claude button" loading="lazy" />
-            <figcaption>Made-up data. Left, the sheet as it will be saved; right, Draft with AI, under it on the Draft a plan card.</figcaption>
+            <img src="/docs/ai-drafting.jpg" alt="A plan of a wharf drafted by Claude: red control points with leaders, the bearing and distance from point 1 to point 2, the wall heavy and the riprap dashed, a notes block and a legend. Beside it, Draft with AI from the Draft a plan card: what Claude did, the drafting item by item, the next request typed in, and the Draft it with Claude button" loading="lazy" />
+            <figcaption>Simulated data. Left, the sheet as it will be saved; right, Draft with AI, under it on the Draft a plan card.</figcaption>
           </figure>
           <ul className="ai-layers-facts">
             <li>
@@ -267,8 +267,8 @@ export function Ai() {
         </div>
         <div className="ai-layers-side">
           <figure className="shot">
-            <img src="/docs/ai-layers.jpg" alt="A field book's AI tab: a record map placed on the ground, search marks and an AI copy of the points, each with the AI mark" loading="lazy" />
-            <figcaption>Made-up data. Everything an assistant added is listed on the AI tab and drawn with the violet mark.</figcaption>
+            <img src="/docs/ai-layers.jpg" alt="A field book's AI tab beside the map: a subdivision map placed on the ground, and a point tapped to show the code in the field data, GDN, beside the AI copy's, GND, with the reason" loading="lazy" />
+            <figcaption>Simulated data. Everything an assistant added is listed on the AI tab and drawn with the violet mark.</figcaption>
           </figure>
           <ul className="ai-layers-facts">
             <li>
