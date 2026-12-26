@@ -198,6 +198,45 @@ export const num = (v: number) => {
   return s.includes('e') ? v.toFixed(14).replace(/0+$/, '').replace(/\.$/, '') : s;
 };
 
+const atmosphereBody = (pressure: number, temperature: number, ppm: number) => [
+  `<Pressure>${num(pressure)}</Pressure>`,
+  `<Temperature>${num(temperature)}</Temperature>`,
+  `<PPM>${num(ppm)}</PPM>`,
+  '<ApplyEarthCurvatureCorrection>true</ApplyEarthCurvatureCorrection>',
+  '<ApplyRefractionCorrection>true</ApplyRefractionCorrection>',
+  '<RefractionCoefficient>0.142</RefractionCoefficient>',
+  '<PressureInputMethod>ReadFromInstrument</PressureInputMethod>',
+  '<ApplyPPMToRawDistances>true</ApplyPPMToRawDistances>',
+];
+
+const stationBody = (o: { station: string; hi: number; instrumentId: string; atmosphereId: string; sights: number; points: number; type: 'StationSetup' | 'StandardResection' }) => [
+  `<StationName>${esc(o.station)}</StationName>`,
+  `<TheodoliteHeight>${num(o.hi)}</TheodoliteHeight>`,
+  '<RawTheodoliteHeight>',
+  '    <MeasurementMethod>TrueHeight</MeasurementMethod>',
+  `    <MeasuredHeight>${num(o.hi)}</MeasuredHeight>`,
+  '    <HorizontalOffset>0</HorizontalOffset>',
+  '    <VerticalOffset>0</VerticalOffset>',
+  '</RawTheodoliteHeight>',
+  `<InstrumentID>${o.instrumentId}</InstrumentID>`,
+  `<AtmosphereID>${o.atmosphereId}</AtmosphereID>`,
+  `<NumberOfBacksightMeasurements>${o.sights}</NumberOfBacksightMeasurements>`,
+  `<NumberOfBacksightPoints>${o.points}</NumberOfBacksightPoints>`,
+  '<ScaleFactor>1</ScaleFactor>',
+  '<ScaleType>Fixed</ScaleType>',
+  '<ScaleFactorStandardError/>',
+  `<StationType>${o.type}</StationType>`,
+];
+
+/** The inverse of a symmetric 3 by 3 matrix. */
+function invert3(m: number[][]): number[][] {
+  const [[a, b, c], [, d, e], [, , f]] = m;
+  const [A, B, C] = [d * f - e * e, c * e - b * f, b * e - c * d];
+  const det = a * A + b * B + c * C;
+  const [D, E, F] = [a * f - c * c, b * c - a * e, a * d - b * b];
+  return [[A, B, C], [B, D, E], [C, E, F]].map((row) => row.map((v) => v / det));
+}
+
 const LIB = new Map<string, FeatureSrc>(OPEN_FEATURE_LIBRARY.features.map((f) => [f.code, f]));
 const CONTROL_CODES = new Set(OPEN_FEATURE_LIBRARY.controls.map((c) => c.code));
 
@@ -1183,34 +1222,8 @@ export class Job {
     const temperature = this.weather.temperature;
     // The instrument's own correction for the air, in parts per million.
     const ppm = atmosphericPpm(pressure, temperature);
-    const atmosphereId = this.rec('AtmosphereRecord', [
-      `<Pressure>${num(pressure)}</Pressure>`,
-      `<Temperature>${num(temperature)}</Temperature>`,
-      `<PPM>${num(ppm)}</PPM>`,
-      '<ApplyEarthCurvatureCorrection>true</ApplyEarthCurvatureCorrection>',
-      '<ApplyRefractionCorrection>true</ApplyRefractionCorrection>',
-      '<RefractionCoefficient>0.142</RefractionCoefficient>',
-      '<PressureInputMethod>ReadFromInstrument</PressureInputMethod>',
-      '<ApplyPPMToRawDistances>true</ApplyPPMToRawDistances>',
-    ]);
-    const stationId = this.rec('StationRecord', [
-      `<StationName>${esc(o.station)}</StationName>`,
-      `<TheodoliteHeight>${num(o.hi)}</TheodoliteHeight>`,
-      '<RawTheodoliteHeight>',
-      '    <MeasurementMethod>TrueHeight</MeasurementMethod>',
-      `    <MeasuredHeight>${num(o.hi)}</MeasuredHeight>`,
-      '    <HorizontalOffset>0</HorizontalOffset>',
-      '    <VerticalOffset>0</VerticalOffset>',
-      '</RawTheodoliteHeight>',
-      `<InstrumentID>${this.instrumentId}</InstrumentID>`,
-      `<AtmosphereID>${atmosphereId}</AtmosphereID>`,
-      '<NumberOfBacksightMeasurements>1</NumberOfBacksightMeasurements>',
-      '<NumberOfBacksightPoints>1</NumberOfBacksightPoints>',
-      '<ScaleFactor>1</ScaleFactor>',
-      '<ScaleType>Fixed</ScaleType>',
-      '<ScaleFactorStandardError/>',
-      '<StationType>StationSetup</StationType>',
-    ]);
+    const atmosphereId = this.rec('AtmosphereRecord', atmosphereBody(pressure, temperature, ppm));
+    const stationId = this.rec('StationRecord', stationBody({ station: o.station, hi: o.hi, instrumentId: this.instrumentId, atmosphereId, sights: 1, points: 1, type: 'StationSetup' }));
     const bsAzimuth = azimuth(station, backsight);
     const trueStation = o.truth?.station ?? station;
     const trueBacksight = o.truth?.backsight ?? backsight;
@@ -1244,6 +1257,201 @@ export class Job {
       this.shoot({ name: o.backsight, code: backsight.code, pos: trueBacksight, target: o.target, classification: 'BackSight' }, true);
     }
     return this;
+  }
+
+  /**
+   * Set up anywhere and work out where that is from two or more known points:
+   * a resection. Each is sighted on both faces. The place and the direction of
+   * the circle are the least squares fit to every angle and distance, and what
+   * is left over is stored with each sight, as Trimble Access does it.
+   */
+  resection(o: { station: string; code?: string; at: Grid3; hi: number; to: { name: string; target: Target; truth?: Grid3 }[]; sets?: number; note?: string }): StoredPoint {
+    const i = this.instrument;
+    if (!i) throw new Error('Connect an instrument first');
+    if (o.to.length < 2) throw new Error('A resection needs two known points or more');
+    this.targetIds.clear();
+    const pressure = Math.round(this.weather.pressure * 10) / 10;
+    const temperature = this.weather.temperature;
+    const ppm = atmosphericPpm(pressure, temperature);
+    const known = o.to.map((t) => {
+      const point = this.points.get(t.name);
+      if (!point) throw new Error(`Resection from ${t.name}, which is not in the job`);
+      return { ...t, point, truth: t.truth ?? point };
+    });
+    // The circle is wherever it was left. Everything is read first: the setup's records come before the sights but hold what they gave.
+    const zero = this.rng.uniform(0, 360);
+    const [c, v] = [this.rng.normal(0, 1.5 / 3600), this.rng.normal(0, 1.5 / 3600)];
+    const center = known.map(() => ({ n: this.rng.normal(0, 0.0007), e: this.rng.normal(0, 0.0007) }));
+    const sights: { k: number; face2: boolean; circle: number; zenith: number; edm: number; time: number }[] = [];
+    const started = this.clock;
+    const look = (k: number, face2: boolean) => {
+      this.wait(this.rng.int(12, 40));
+      const t = known[k];
+      const at = { n: t.truth.n + center[k].n, e: t.truth.e + center[k].e, z: t.truth.z };
+      const obs = this.observe(o.at, o.hi, at, t.target, ppm);
+      const reach = Math.hypot(at.n - o.at.n, at.e - o.at.e);
+      sights.push({
+        k, face2, time: this.clock,
+        circle: wrap360(obs.azimuth - zero + (face2 ? 180 - c : c) + this.rng.normal(0, i.angle)),
+        zenith: obs.zenith + (face2 ? -v : v) + this.rng.normal(0, i.angle),
+        edm: obs.edm + this.rng.normal(0, (i.edm + i.ppm * 1e-6 * reach) * 0.6),
+      });
+    };
+    for (let set = 0; set < (o.sets ?? 1); set++) {
+      known.forEach((_, k) => look(k, false));
+      for (let k = known.length - 1; k >= 0; k--) look(k, true);
+    }
+    const ended = this.clock;
+
+    // Distances level with the instrument and on the grid, and how far each target's mark is above the setup's.
+    const leveled = sights.map((s) => {
+      const t = known[s.k];
+      const slope = (s.edm + t.target.constant) * (1 + ppm * 1e-6);
+      const zen = s.zenith * RAD + (0.142 * slope * Math.sin(s.zenith * RAD)) / (2 * EARTH_RADIUS);
+      const level = slope * Math.sin(zen);
+      const rise = slope * Math.cos(zen) + (level * level) / (2 * EARTH_RADIUS);
+      const half = { n: (o.at.n + t.point.n) / 2, e: (o.at.e + t.point.e) / 2 };
+      const hd = level * combinedScale(this.zone, half.n, half.e, this.ellipsoidHeight(half, t.point.z + t.target.height));
+      return { hd, up: o.hi + rise - t.target.height, circle: wrap360(s.circle - (s.face2 ? 180 : 0)), slope };
+    });
+    let [n, e, turn] = [o.at.n + 0.5, o.at.e - 0.5, zero];
+    let inverse: number[][] = [];
+    const [wa, wd] = [1 / (i.angle * RAD), 1 / i.edm];
+    for (let pass = 0; pass < 6; pass++) {
+      const N = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      const u = [0, 0, 0];
+      const add = (row: number[], l: number, w: number) => {
+        for (let a = 0; a < 3; a++) {
+          u[a] += row[a] * l * w * w;
+          for (let b = 0; b < 3; b++) N[a][b] += row[a] * row[b] * w * w;
+        }
+      };
+      sights.forEach((s, j) => {
+        const t = known[s.k].point;
+        const [dn, de] = [t.n - n, t.e - e];
+        const d = Math.hypot(dn, de);
+        add([de / (d * d), -dn / (d * d), -1], angleDiff(leveled[j].circle, wrap360(azimuth({ n, e }, t) - turn)) * RAD, wa);
+        add([-dn / d, -de / d, 0], leveled[j].hd - d, wd);
+      });
+      inverse = invert3(N);
+      const x = inverse.map((row) => row[0] * u[0] + row[1] * u[1] + row[2] * u[2]);
+      n += x[0];
+      e += x[1];
+      turn += x[2] / RAD;
+    }
+    const ups = sights.map((s, j) => known[s.k].point.z - leveled[j].up);
+    const z = ups.reduce((a, b) => a + b, 0) / ups.length;
+    const zError = Math.sqrt(ups.reduce((a, b) => a + (b - z) ** 2, 0) / Math.max(1, ups.length - 1) / ups.length);
+    // A place found from sights is stored to the tenth of a millimeter like any other.
+    const place = { n, e, z };
+    turn = wrap360(turn);
+
+    this.clock = started;
+    const atmosphereId = this.rec('AtmosphereRecord', atmosphereBody(pressure, temperature, ppm));
+    const stationId = this.rec('StationRecord', stationBody({ station: o.station, hi: o.hi, instrumentId: this.instrumentId, atmosphereId, sights: sights.length, points: known.length, type: 'StandardResection' }));
+    const of = (k: number, face2: boolean) => {
+      const list = sights.filter((s) => s.k === k && s.face2 === face2).map((s) => s.circle);
+      return wrap360(list[0] + list.reduce((a, x) => a + angleDiff(x, list[0]), 0) / list.length);
+    };
+    const [f1, f2] = [of(0, false), of(0, true)];
+    // The sight the setup is hung on: its circle, and the azimuth the fit gives it.
+    const circle0 = wrap360(f1 + angleDiff(wrap360(f2 - 180), f1) / 2);
+    const backBearingId = this.rec('BackBearingRecord', [
+      `<StationRecordID>${stationId}</StationRecordID>`,
+      `<Station>${esc(o.station)}</Station>`,
+      `<BackSight>${esc(known[0].name)}</BackSight>`,
+      `<Face1HorizontalCircle>${num(f1)}</Face1HorizontalCircle>`,
+      `<Face2HorizontalCircle>${num(f2)}</Face2HorizontalCircle>`,
+      `<OrientationCorrection>${num(turn)}</OrientationCorrection>`,
+      `<OrientationCorrectionStandardError>${num(Math.sqrt(inverse[2][2]) / RAD)}</OrientationCorrectionStandardError>`,
+    ]);
+    const ids = sights.map((s, j) => {
+      const t = known[s.k];
+      this.clock = s.time;
+      const targetId = this.targetId(t.target);
+      const az = (wrap360(leveled[j].circle + turn) * Math.PI) / 180;
+      return this.rec('PointRecord', [
+        `<Name>${esc(t.name)}</Name>`,
+        `<Code>${esc(t.point.code)}</Code>`,
+        '<Method>DirectReading</Method>',
+        '<SurveyMethod>Fix</SurveyMethod>',
+        '<Classification>BackSight</Classification>',
+        '<Deleted>false</Deleted>',
+        '',
+        '<Circle>',
+        `    <HorizontalCircle>${num(s.circle)}</HorizontalCircle>`,
+        `    <VerticalCircle>${num(s.face2 ? 360 - s.zenith : s.zenith)}</VerticalCircle>`,
+        `    <EDMDistance>${num(s.edm)}</EDMDistance>`,
+        `    <Face>Face${s.face2 ? 2 : 1}</Face>`,
+        `    <HorizontalCircleStandardError>${num(i.angle)}</HorizontalCircleStandardError>`,
+        `    <VerticalCircleStandardError>${num(i.angle)}</VerticalCircleStandardError>`,
+        `    <EDMDistanceStandardError>${num(i.edm + i.ppm * 1e-6 * s.edm)}</EDMDistanceStandardError>`,
+        '    <EDMMeasurementMode>Fine</EDMMeasurementMode>',
+        '</Circle>',
+        `<StationID>${stationId}</StationID>`,
+        `<BackBearingID>${backBearingId}</BackBearingID>`,
+        `<TargetID>${targetId}</TargetID>`,
+        `<Pressure>${num(pressure)}</Pressure>`,
+        `<Temperature>${num(temperature)}</Temperature>`,
+        '',
+        ...gridXml('ComputedGrid', { n: n + leveled[j].hd * Math.cos(az), e: e + leveled[j].hd * Math.sin(az), z: z + leveled[j].up }),
+        '',
+        '<TargetLockDetails>',
+        '    <TargetLocked>true</TargetLocked>',
+        '    <LockType>AutoLock</LockType>',
+        '</TargetLockDetails>',
+      ]);
+    });
+    this.clock = ended;
+    this.wait(this.rng.int(15, 50));
+    const code = o.code ?? '';
+    const features = this.featuresXml(code, undefined);
+    const id = this.rec('PointRecord', [
+      `<Name>${esc(o.station)}</Name>`,
+      `<Code>${esc(code)}</Code>`,
+      '<Method>Resection</Method>',
+      '<SurveyMethod>Fix</SurveyMethod>',
+      '<Classification>Normal</Classification>',
+      '<Deleted>false</Deleted>',
+      ...(features.length ? features : ['']),
+      ...gridXml('Grid', place),
+      '<ResectionStandardErrors>',
+      `    <NorthStandardError>${num(Math.sqrt(inverse[0][0]))}</NorthStandardError>`,
+      `    <EastStandardError>${num(Math.sqrt(inverse[1][1]))}</EastStandardError>`,
+      `    <ElevationStandardError>${num(zError)}</ElevationStandardError>`,
+      '</ResectionStandardErrors>',
+      ...(o.note ? notesXml([o.note]) : []),
+    ]);
+    sights.forEach((s, j) => {
+      const t = known[s.k].point;
+      const az = wrap360(leveled[j].circle + turn);
+      const d = Math.hypot(t.n - n, t.e - e);
+      const [x, y] = [n + leveled[j].hd * Math.cos(az * RAD), e + leveled[j].hd * Math.sin(az * RAD)];
+      this.rec('ResidualsRecord', [
+        `<ObservationID>${ids[j]}</ObservationID>`,
+        `<PointName>${esc(t.name)}</PointName>`,
+        '<ObservationUsedInSolutionFor>HorizontalAndVertical</ObservationUsedInSolutionFor>',
+        '',
+        '<GridResidual>',
+        `    <DeltaNorth>${num(t.n - x)}</DeltaNorth>`,
+        `    <DeltaEast>${num(t.e - y)}</DeltaEast>`,
+        `    <DeltaElevation>${num(t.z - z - leveled[j].up)}</DeltaElevation>`,
+        '</GridResidual>',
+        '',
+        '<AngleResidual>',
+        `    <HorizontalCircle>${num(angleDiff(azimuth(place, t), az))}</HorizontalCircle>`,
+        `    <VerticalCircle>${num((leveled[j].up - (t.z - z)) / d / RAD)}</VerticalCircle>`,
+        `    <SlopeDistance>${num(d - leveled[j].hd)}</SlopeDistance>`,
+        '</AngleResidual>',
+      ]);
+    });
+    this.store({ ...place, name: o.station, code, id, surveyMethod: 'Fix', classification: 'Normal', features: features.join('\n'), hasElevation: true }, false);
+    const station = this.points.get(o.station)!;
+    const back = wrap360(circle0 + turn);
+    // Where the circle really points: what later shots are read from.
+    this.setup = { stationId, backBearingId, station, trueStation: o.at, hi: o.hi, bsAzimuth: back, trueBsAzimuth: wrap360(circle0 + zero), bsCircle: circle0, ppm, pressure, temperature };
+    this.log.push({ time: this.time, kind: 'setup', station, hi: o.hi, backsight: known[0].name, azimuth: back });
+    return station;
   }
 
   /** Measure a point with the instrument. Returns the point as the job stored it. */

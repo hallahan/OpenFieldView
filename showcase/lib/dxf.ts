@@ -67,7 +67,7 @@ export class Dxf {
     out.push('0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS');
     for (const [name, l] of this.layers) out.push('0', 'LAYER', '2', name, '70', '0', '62', String(l.color), '6', l.linetype);
     out.push('0', 'ENDTAB', '0', 'ENDSEC');
-    out.push('0', 'SECTION', '2', 'ENTITIES', ...this.ents, '0', 'ENDSEC', '0', 'EOF');
-    return `${out.join('\r\n')}\r\n`;
+    out.push('0', 'SECTION', '2', 'ENTITIES');
+    return `${out.concat(this.ents, ['0', 'ENDSEC', '0', 'EOF']).join('\r\n')}\r\n`;
   }
 }

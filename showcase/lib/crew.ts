@@ -191,6 +191,18 @@ export class Crew {
     return this;
   }
 
+  /** Set the instrument up where the work is best seen, and find where that is from known points. */
+  resect(station: string, at: Grid3, from: string[], o: { code?: string; sets?: number; note?: string } = {}): StoredPoint {
+    const job = this.job;
+    job.wait(this.station ? this.rng.uniform(420, 900) : this.rng.uniform(300, 600));
+    const hi = ft(Number(this.rng.uniform(4.6, 5.6).toFixed(2)));
+    const to = from.map((name, i) => ({ name, truth: this.o.marks.get(name), target: { name: `Target ${i + 2}`, prism: 'SSeriesTraversePrism' as const, constant: -0.035, height: ft(Number(this.rng.uniform(4.9, 5.8).toFixed(2))) } }));
+    const placed = job.resection({ station, at, hi, to, ...o });
+    this.o.marks.set(station, at);
+    this.station = station;
+    return placed;
+  }
+
   /** The control point the instrument should be on to measure a place. */
   private stationFor(p: Grid): string {
     const job = this.job;

@@ -33,11 +33,12 @@ async function get(url: string, init?: RequestInit, tries = 4): Promise<Response
   throw last;
 }
 
-/** Bytes of a URL, from the cache when it has them. */
-export async function cachedBytes(url: string, ext = 'bin', init?: RequestInit): Promise<Uint8Array> {
+/** Bytes of a URL, from the cache when it has them. `check` throws on an answer that is no good, which is then not kept. */
+export async function cachedBytes(url: string, ext = 'bin', init?: RequestInit, check?: (bytes: Uint8Array) => void): Promise<Uint8Array> {
   const path = cachePath(url + (init?.body ?? ''), ext);
   if (existsSync(path)) return new Uint8Array(readFileSync(path));
   const bytes = new Uint8Array(await (await get(url, init)).arrayBuffer());
+  check?.(bytes);
   writeFileSync(path, bytes);
   return bytes;
 }
@@ -270,9 +271,12 @@ const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 
  * file says it was retrieved: the day the simulated crew got ready.
  */
 export async function fetchDatasheets(pids: string[], retrieved: string): Promise<string> {
+  const down = (bytes: Uint8Array) => {
+    if (/unable to connect/i.test(new TextDecoder().decode(bytes))) throw new Error('NGS cannot reach its database just now: try again later');
+  };
   const sheets: string[] = [];
   for (const pid of pids) {
-    const html = new TextDecoder().decode(await cachedBytes(`https://www.ngs.noaa.gov/cgi-bin/ds_mark.prl?PidBox=${pid}`, 'html'));
+    const html = new TextDecoder().decode(await cachedBytes(`https://www.ngs.noaa.gov/cgi-bin/ds_mark.prl?PidBox=${pid}`, 'html', undefined, down));
     const text = html
       .replace(/<[^>]*>/g, '')
       .replace(/&lt;/g, '<')

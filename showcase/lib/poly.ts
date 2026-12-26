@@ -1,7 +1,7 @@
 // Lines and outlines on the job's grid: the plain geometry a scene is
 // drawn with before anyone measures it.
 
-import { RAD, type Grid } from './geo.ts';
+import { RAD, dist, type Grid } from './geo.ts';
 import type { Rng } from './rng.ts';
 
 export type Line = Grid[];
@@ -283,10 +283,11 @@ export function thin(line: Line, tolerance: number): Line {
   while (stack.length) {
     const [a, b] = stack.pop()!;
     const [p, q] = [line[a], line[b]];
-    const len = Math.hypot(q.n - p.n, q.e - p.e) || 1;
+    const len = Math.hypot(q.n - p.n, q.e - p.e);
     let [worst, at] = [0, -1];
     for (let i = a + 1; i < b; i++) {
-      const d = Math.abs((q.n - p.n) * (line[i].e - p.e) - (q.e - p.e) * (line[i].n - p.n)) / len;
+      // A loop ends where it starts: there is no line between its ends to be off from, only the place.
+      const d = len < 1e-6 ? dist(line[i], p) : Math.abs((q.n - p.n) * (line[i].e - p.e) - (q.e - p.e) * (line[i].n - p.n)) / len;
       if (d > worst) [worst, at] = [d, i];
     }
     if (worst > tolerance && at > 0) {
