@@ -553,7 +553,8 @@ What to look at: eight static logs of two sessions, which the app places from NO
       ...[-9.9, 9.9].map((o): LineWork => ({ code: 'TUN', line: lengthwise(o), z: (p) => under(p) + 0.01, spacing: 9, fuzz: 0.01, attrs: { 'Shot at': 'Wall at floor', Surface: 'Ground under' } })),
       { code: 'TUN', line: lengthwise(0), z: (p) => arch(where(p).s, 0), spacing: 8, fuzz: 0.01, reflectorless: true, attrs: { 'Shot at': 'Crown' }, note: 'Precast segments, joints tight. One shot in each second segment.' },
     ]);
-    crew.survey([...road(SW + 0.6, NE - 0.6, true), rail(1, SW + 0.6, NE - 0.6, true), rail(-1, SW + 0.6, NE - 0.6, true)]);
+    // Each line starts on yesterday's last shot, just outside the portal, and runs on to the first of the next setup.
+    crew.survey([...road(SW - 0.6, NE + 0.6, true), rail(1, SW - 0.6, NE + 0.6, true), rail(-1, SW - 0.6, NE + 0.6, true)]);
     job.note('Clearances: 24 ft and 12 ft each side of the middle and in the middle, at both faces and half way. The number on each point is straight down from the concrete to the pavement or the gravel.');
     for (const s of [SW + 0.35, -51.6, NE - 0.35]) {
       for (const o of [-24, -12, 0, 12, 24].map((v) => v * FT)) {

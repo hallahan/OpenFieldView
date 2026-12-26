@@ -31,6 +31,8 @@ export interface LineWork {
   note?: string;
   /** Measured without a prism. */
   reflectorless?: boolean;
+  /** How near an end of an earlier line of the same code has to be for this line to join to it, meters: a crest or a wall measured in two walks. */
+  meets?: number;
   /** Extra codes on the first shot: a rectangle from three shots. */
   first?: string;
 }
@@ -112,6 +114,10 @@ export class Crew {
   private open = new Map<string, Set<number>>();
   /** The part of each line measured last: its string number, and which end the rod stopped at. */
   private strings = new Map<number, { number: number; part: number; atEnd: 'first' | 'last' }>();
+  /** The shots at the two ends of every part measured so far, for the part beside it to join to: by line, then part. */
+  private partEnds = new Map<number, Map<number, { first: string; last: string }>>();
+  /** Ends of whole lines that nothing has been joined to yet, by code. */
+  private looseEnds: { code: string; name: string; at: Grid; from: Grid }[] = [];
   /** Every string number a line has used, to free when it is done. */
   private numbers = new Map<number, number[]>();
   /** Kinds of line whose attributes have been filled in once already. */
@@ -317,7 +323,9 @@ export class Crew {
   /**
    * Whether a part of a line goes on from the part beside it: only when that
    * part was the last one measured, and the rod starts where it stopped.
-   * Otherwise the part is a line of its own, with the next free number.
+   * Otherwise the part is a line of its own, with the next free number, and
+   * its shot next to a part already measured is coded to join to it (JP and
+   * the point's name), so the line has no gap where the instrument moved.
    */
   private continues(run: Run, reversed: boolean): boolean {
     const prev = this.strings.get(run.lineId);
@@ -334,6 +342,32 @@ export class Crew {
     const code = `${work.code}${number}`;
     const all = pieces ?? [{ shots: reversed ? [...run.shots].reverse() : run.shots }];
     const total = all.reduce((n, x) => n + x.shots.length, 0);
+    const beside = this.partEnds.get(run.lineId);
+    const [before, after] = [beside?.get(run.part - 1)?.last, beside?.get(run.part + 1)?.first];
+    const joins = reversed ? { start: after, end: before } : { start: before, end: after };
+    const order = all.flatMap((x) => x.shots);
+    // Where this part has one of the two ends of the whole line.
+    const outer = { start: reversed ? run.part === run.parts - 1 : run.part === 0, end: reversed ? run.part === 0 : run.part === run.parts - 1 };
+    /** Whether going from a to b to c carries on ahead, with no more than an ordinary bend. */
+    const ahead = (a: Grid, b: Grid, c: Grid) => (b.n - a.n) * (c.n - b.n) + (b.e - a.e) * (c.e - b.e) > 0.35 * dist(a, b) * dist(b, c);
+    const near = (at: Grid, from: Grid) => {
+      const found = this.looseEnds
+        // Across more than a step, only a line that carries on where this one stops: two banks side by side stay two.
+        .filter((x) => x.code === work.code && dist(x.at, at) <= work.meets! && (dist(x.at, at) < 1.5 || (ahead(from, at, x.at) && ahead(at, x.at, x.from)))).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
+      if (found) this.looseEnds.splice(this.looseEnds.indexOf(found), 1);
+      return found?.name;
+    };
+    const last = order.length - 1;
+    const ends = { start: [order[0].p, order[Math.min(1, last)].p], end: [order[last].p, order[Math.max(0, last - 1)].p] } as const;
+    const met = { start: false, end: false };
+    if (work.meets && !work.closed) {
+      for (const k of ['start', 'end'] as const) {
+        if (!outer[k]) continue;
+        const name = near(...ends[k]);
+        if (name) [joins[k], met[k]] = [name, true];
+      }
+    }
+    const names: string[] = [];
     let i = 0;
     for (const piece of all) {
       for (const shot of piece.shots) {
@@ -341,17 +375,28 @@ export class Crew {
         const done = i === total - 1 && lineDone;
         let full = code;
         if (first) full += ` BL${work.first ? ` ${work.first}` : ''}`;
+        if (first && joins.start) full += ` JP ${joins.start}`;
+        if (i === total - 1 && joins.end) full += ` JP ${joins.end}`;
         if (done && work.closed) full += ' CL';
         else if (done && this.o.endCodes && !first) full += ' EL';
         const truth = { ...shot.p, z: this.z(work, shot.p, shot.s) };
         // The controller keeps the last attributes of a code: every shot of a line has them, and only the first line of a kind takes time to fill in.
-        this.shot(full, truth, { attrs: work.attrs, quick: !first || this.described.has(work), note: first && !this.described.has(work) ? work.note : undefined, sky: work.sky, reflectorless: work.reflectorless });
+        const p = this.shot(full, truth, { attrs: work.attrs, quick: !first || this.described.has(work), note: first && !this.described.has(work) ? work.note : undefined, sky: work.sky, reflectorless: work.reflectorless });
+        names.push(p.name);
         if (first) this.described.add(work);
         i++;
       }
       if (piece.then) shootPoint?.(piece.then);
     }
     this.strings.set(run.lineId, { number, part: run.part, atEnd: reversed ? 'first' : 'last' });
+    if (work.meets && !work.closed) {
+      if (outer.start && !met.start) this.looseEnds.push({ code: work.code, name: names[0], at: ends.start[0], from: ends.start[1] });
+      if (outer.end && !met.end) this.looseEnds.push({ code: work.code, name: names[names.length - 1], at: ends.end[0], from: ends.end[1] });
+    }
+    if (run.parts > 1 && names.length) {
+      const ends = reversed ? { first: names[names.length - 1], last: names[0] } : { first: names[0], last: names[names.length - 1] };
+      this.partEnds.set(run.lineId, new Map([...(beside ?? []), [run.part, ends]]));
+    }
   }
 
   private finishLine(run: Run) {

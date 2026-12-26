@@ -470,12 +470,12 @@ What to look at: levels from the bench mark to the wharf, a tide staff and a log
     };
     tide(along(cove, 5).p);
     crew.line({ code: 'RRP', line: rubble, z: truth, spacing: 5, fuzz: 0.25, attrs: { 'Rock size': 'Cut blocks, 2 to 5 ft' }, note: 'Outer edge of the stone lying along the foot of the south wall, weed on it' });
-    crew.line({ code: 'WLB', line: part(wall, corner + 4, wallLength - 0.5).map((p, i, l) => side(p, azimuth(l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]), 0.5)), z: truth, spacing: 6, fuzz: 0.06, attrs: { Wall: 'Seawall or bulkhead', Material: 'Stone', Face: 'Front' }, note: 'South wall, where its face goes into the fallen stone' });
+    crew.line({ code: 'WLB', line: part(wall, corner + 4, wallLength - 0.5).map((p, i, l) => side(p, azimuth(l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]), 0.5)), z: truth, spacing: 6, fuzz: 0.06, meets: 2.5, attrs: { Wall: 'Seawall or bulkhead', Material: 'Stone', Face: 'Front' }, note: 'South wall, where its face goes into the fallen stone' });
     job.wait(420);
     tide(side(along(wall, 6).p, along(wall, 6).az, 3));
     job.setPole(ft(11.5));
     job.note('In the skiff along the west wall. Pole run out to 11.50 ft, its foot on the bottom against the stones.');
-    crew.line({ code: 'WLB', line: part(wall, 1.5, corner + 2.6).map((p, i, l) => side(p, azimuth(l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]), 0.5)), z: truth, spacing: 5.5, fuzz: 0.07, attrs: { Wall: 'Seawall or bulkhead', Material: 'Stone', Face: 'Front' }, note: 'Foot of the west wall under water, on cobble and mud, and round the corner to the fallen stone' });
+    crew.line({ code: 'WLB', line: part(wall, 1.5, corner + 2.6).map((p, i, l) => side(p, azimuth(l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]), 0.5)), z: truth, spacing: 5.5, fuzz: 0.07, meets: 2.5, attrs: { Wall: 'Seawall or bulkhead', Material: 'Stone', Face: 'Front' }, note: 'Foot of the west wall under water, on cobble and mud, and round the corner to the fallen stone' });
     job.setPole(2);
     job.wait(500);
     crew.check('2');

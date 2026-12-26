@@ -555,7 +555,8 @@ export async function build(): Promise<Book> {
     crew.standAt(marks.get(o.begin)!);
     crew.setup(o.begin);
     const mine = (p: Grid) => local(p)[0] < WEST === o.west;
-    const myLines = lines.flatMap((l): LineWork[] => (l.closed || l.corners ? (mine(l.line[0]) ? [l] : []) : clip(l.line, mine, 0.5).filter((piece) => lengthOf(piece) > 1.5).map((piece) => ({ ...l, line: piece }))));
+    // The second day starts each line on the last shot of the first.
+    const myLines = lines.flatMap((l): LineWork[] => (l.closed || l.corners ? (mine(l.line[0]) ? [l] : []) : clip(l.line, mine, 0.5, !o.west).filter((piece) => lengthOf(piece) > 1.5).map((piece) => ({ ...l, line: piece }))));
     const myPoints = [...points, ...allGround].filter((x) => mine(x.pos));
     const ties = o.ties.map((name): PointWork => {
       const m = monuments.find((x) => x.name === name)!;

@@ -258,14 +258,19 @@ export function shotStations(line: Line, o: { spacing: number; bend?: number; co
   return out;
 }
 
-/** Cut a line to the part inside a box or outline. Returns its pieces. */
-export function clip(line: Line, inside: (p: Grid) => boolean, step = 0.5): Line[] {
+/**
+ * Cut a line to the part inside a box or outline. Returns its pieces. With
+ * `meet`, a piece runs on to the first place outside, so that two crews who
+ * split a line between them both shoot the place where they meet.
+ */
+export function clip(line: Line, inside: (p: Grid) => boolean, step = 0.5, meet = false): Line[] {
   const dense = resample(line, step);
   const out: Line[] = [];
   let cur: Line = [];
-  for (const p of dense) {
-    if (inside(p)) cur.push(p);
+  for (const [i, p] of dense.entries()) {
+    if (inside(p)) cur.push(...(meet && !cur.length && i ? [dense[i - 1], p] : [p]));
     else if (cur.length) {
+      if (meet) cur.push(p);
       if (cur.length > 1) out.push(cur);
       cur = [];
     }

@@ -574,7 +574,7 @@ What to look at: the traverse closes on itself after ten setups and most of a mi
   const DITCHES = [N1, N2, S1, S2, M1, M2];
   const flow = (line: Line): LineWork => ({ code: 'FL', line, spacing: ft(50), fuzz: 0.06, attrs: { Channel: 'Ditch', Lining: 'Earth' } });
   const banks = breaklines(bare, { steep: 0.24, height: 1.3, minLength: 32, inside: (p) => deep(p) && !paved(p) });
-  const bank = (code: string, l: Line): LineWork => ({ code, line: smooth(l, 5), spacing: ft(45), bend: 24, fuzz: 0.12, attrs: { Ground: 'Dirt' } });
+  const bank = (code: string, l: Line): LineWork => ({ code, line: smooth(l, 5), spacing: ft(45), bend: 24, fuzz: 0.12, meets: 8, attrs: { Ground: 'Dirt' } });
   const northSide = (l: Line) => S.where(along(l, lengthOf(l) / 2).p).o < 0;
   const wire = { Wire: 'Barbed wire', Strands: 4, Height: 4, Condition: 'Good' };
   const fence = (l: Line, note?: string): LineWork => ({ code: 'FBW', line: l, spacing: ft(110), bend: 4, fuzz: 0.03, attrs: wire, note });

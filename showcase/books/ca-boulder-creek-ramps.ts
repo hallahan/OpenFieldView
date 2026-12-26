@@ -738,15 +738,18 @@ export async function build(): Promise<Book> {
     const crew = new Crew({ job, ground: before, mode: 'ts', next: o.first, rng: rng.fork(`crew ${o.name}`), marks, control: stations, reach: 130, rod, settle: [10, 22], sees: (station, to) => isMark(to) || o.from.some((name) => dist(marks.get(name)!, station) < 0.02) });
     crew.standAt(marks.get(o.begin)!);
     crew.setup(o.begin);
+    // The second day takes up each line at the first day's last shot.
+    const second = topo.length > 0;
     const myLines = lines.flatMap((l): LineWork[] => {
       if (l.closed) return o.mine(l.line[0]) ? [l] : [];
-      if (!l.corners) return clip(l.line, o.mine, 0.5).filter((piece) => lengthOf(piece) > 1.5).map((piece) => ({ ...l, line: piece }));
+      if (!l.corners) return clip(l.line, o.mine, 0.5, second).filter((piece) => lengthOf(piece) > 1.5).map((piece) => ({ ...l, line: piece }));
       // A line shot at its own points goes to each day in the runs of points that are that day's.
       const runs: Line[] = [];
       let run: Line = [];
-      for (const p of l.line) {
-        if (o.mine(p)) run.push(p);
+      for (const [i, p] of l.line.entries()) {
+        if (o.mine(p)) run.push(...(second && !run.length && i ? [l.line[i - 1], p] : [p]));
         else {
+          if (second && run.length) run.push(p);
           if (run.length > 1) runs.push(run);
           run = [];
         }

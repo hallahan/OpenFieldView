@@ -408,7 +408,7 @@ export async function build(): Promise<Book> {
   const banks = (lines: Line[], code: string): LineWork[] =>
     lines
       .filter((l) => lengthOf(l) >= 24 && l.filter((p) => inClump(p) || s.piles.some((pile) => pile.old && (insideRing(pile.ring, p) || Math.abs(project(pile.closed, p).o) < 5))).length < l.length * 0.3)
-      .map((l) => ({ code, line: l, spacing: 13, fuzz: 0.3, bend: 28, attrs: { Area: Math.max(...l.map(ground)) < 177.6 ? 'Bench' : 'Pit' } }));
+      .map((l) => ({ code, line: l, spacing: 13, fuzz: 0.3, bend: 28, meets: 8, attrs: { Area: Math.max(...l.map(ground)) < 177.6 ? 'Bench' : 'Pit' } }));
   const road = [...s.way, ...s.line([[1060, 790], [1000, 770]]), ...s.haul];
   const turnIn = lengthOf([...s.way, ...s.line([[1060, 790], [1000, 770]]), s.haul[0]]);
   const roadHalf = (d: number) => (d < turnIn ? 5 : 6.5);
