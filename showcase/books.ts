@@ -8,6 +8,7 @@ export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>
   'ca-boulder-creek-ramps': () => import('./books/ca-boulder-creek-ramps.ts'),
   'ca-big-basin-boundary': () => import('./books/ca-big-basin-boundary.ts'),
   'ca-errett-circle-tract': () => import('./books/ca-errett-circle-tract.ts'),
+  'ca-quail-hollow-lots': () => import('./books/ca-quail-hollow-lots.ts'),
   'nv-section-claims': () => import('./books/nv-section-claims.ts'),
   'ak-kings-river-pit': () => import('./books/ak-kings-river-pit.ts'),
   'me-stetson-town-forest': () => import('./books/me-stetson-town-forest.ts'),
