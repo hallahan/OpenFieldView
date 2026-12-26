@@ -2049,6 +2049,16 @@ export function initFieldBook(host: FieldBookHost) {
       if (box.checked !== on) box.click();
       return true;
     },
+    /**
+     * When a file on the map was uploaded ("Thu, Dec 19"), and which of its
+     * versions it is ("2 of 3"), for the properties of what was tapped in it.
+     * Undefined outside a field book or for a file it doesn't hold.
+     */
+    uploaded(name: string): { day: string; version?: string } | undefined {
+      const e = at && view ? entries.find((x) => x.shown.name === name) : undefined;
+      if (!e) return undefined;
+      return { day: pickerDay(e.shown.day), ...(e.versions.length > 1 && { version: `${e.versions.indexOf(e.shown) + 1} of ${e.versions.length}` }) };
+    },
     /** A photo in the book by its file name, as a job's attributes give it. */
     photo(name: string): { name: string; url: string } | undefined {
       const base = photoKey(name);

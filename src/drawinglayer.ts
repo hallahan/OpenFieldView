@@ -16,7 +16,7 @@ import { skippedSummary, type Drawing } from './c3d';
 import { DRAWING_FILE } from './drawings';
 import type { Model, Prim } from './dwg/draw/model.js';
 import { visibleColor } from './linemap';
-import { esc } from './util';
+import { esc, sourceRows } from './util';
 
 /** Where a grid position in meters lands on the map: [longitude, latitude]. */
 export type ToMap = (north: number, east: number) => [number, number] | undefined;
@@ -45,6 +45,8 @@ export interface DrawingLayerOptions {
   above: () => string[];
   /** A drawing was taken off the list. */
   removed?: () => void;
+  /** When a file was uploaded to the field book, and which version it is, for the pop-up of what was tapped in it. */
+  uploaded?: (fileName: string) => { day: string; version?: string } | undefined;
 }
 
 interface Layer {
@@ -515,6 +517,7 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
     const l = layers.find((x) => best.layer.id.startsWith(`${idOf(x)}-`));
     if (!l) return false;
     const p = best.properties;
+    const uploaded = opts.uploaded?.(l.fileName);
     popup?.remove();
     const narrow = window.matchMedia('(max-width: 700px)').matches;
     popup = new maplibregl.Popup({ className: 'kml-popup', maxWidth: narrow ? '92vw' : '380px', focusAfterOpen: false })
@@ -523,7 +526,14 @@ export function initDrawingLayers(opts: DrawingLayerOptions) {
         `<div class="kml-pop"><h3>${esc(String(p.layer) || l.name)}</h3>` +
           (p.kind === 'text' || p.kind === 'greek' ? `<div class="kml-desc"><p>${esc(String(p.text)).replace(/\n/g, '<br>')}</p></div>` : '') +
           table(l.model.prims[Number(p.fid)]?.props) +
-          `<p class="kml-from">${esc(entityName(String(p.src)))} on layer ${esc(String(p.layer))} · ${esc(l.fileName)}</p></div>`,
+          sourceRows([
+            ['File', l.fileName],
+            ['Layer', String(p.layer)],
+            ['Object', entityName(String(p.src))],
+            ['Uploaded', uploaded?.day],
+            ['Version', uploaded?.version],
+          ]) +
+          '</div>',
       )
       .addTo(map);
     popupOf = l;
