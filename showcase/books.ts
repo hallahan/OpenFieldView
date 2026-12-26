@@ -12,6 +12,7 @@ export const BOOKS: Record<string, () => Promise<{ build: () => Promise<Book> }>
   'ca-mount-hermon-monuments': () => import('./books/ca-mount-hermon-monuments.ts'),
   'nv-sparks-transit-alta': () => import('./books/nv-sparks-transit-alta.ts'),
   'nv-section-claims': () => import('./books/nv-section-claims.ts'),
+  'nv-deeth-interchange': () => import('./books/nv-deeth-interchange.ts'),
   'nv-ten-mile-crossing': () => import('./books/nv-ten-mile-crossing.ts'),
   'nv-shadscale-bench': () => import('./books/nv-shadscale-bench.ts'),
   'ak-kings-river-pit': () => import('./books/ak-kings-river-pit.ts'),
