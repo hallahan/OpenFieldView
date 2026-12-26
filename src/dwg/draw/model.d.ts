@@ -16,7 +16,16 @@ interface Painted {
 export type Prim = Painted &
   (
     | { k: 'line'; d: [number, number][][]; closed: boolean; dashed: boolean; /** Hundredths of a millimeter. */ lw: number }
-    | { k: 'fill'; d: [number, number][][]; /** A patterned hatch, as against a solid one. */ pattern: boolean }
+    | {
+        k: 'fill';
+        d: [number, number][][];
+        /** A patterned hatch, as against a solid one. */
+        pattern: boolean;
+        /** A polyline's width, filled solid as AutoCAD draws it. */
+        wide?: boolean;
+        /** A patterned hatch whose pattern is drawn too, as lines beside it: the fill itself is clear, there for a tap. */
+        stroked?: boolean;
+      }
     | {
         k: 'text';
         at: [number, number];

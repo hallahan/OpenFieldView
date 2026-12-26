@@ -77,6 +77,111 @@ function bulgePts(a, b, bulge) {
   out[out.length - 1] = b;
   return out;
 }
+/**
+ * A polyline with width as AutoCAD fills it, in the polyline's own plane: a four-sided face for each
+ * stretch between two of its points (each chord of an arc), as wide as the polyline is at either end,
+ * and a wedge on the outside of each bend. A stretch of no width is a thin line, as AutoCAD draws it.
+ * Null for a polyline with no width anywhere. A width at a vertex is taken before the constant width, as
+ * in AutoCAD.
+ */
+export function wideFaces(e) {
+  const n = e.pts.length, segs = n - (e.closed ? 0 : 1);
+  const widthsAt = (i) => { const w = e.widths?.[i]; return w && (w[0] || w[1]) ? w : [e.width || 0, e.width || 0]; };
+  const parts = [];
+  for (let i = 0; i < segs; i++) {
+    const a = e.pts[i], b = e.pts[(i + 1) % n], [w0, w1] = widthsAt(i);
+    const chord = bulgePts(a, b, e.bulges?.[i] || 0);
+    let p = a;
+    chord.forEach((q, j) => { parts.push({ a: p, b: q, wa: w0 + ((w1 - w0) * j) / chord.length, wb: w0 + ((w1 - w0) * (j + 1)) / chord.length }); p = q; });
+  }
+  if (!parts.some((s) => s.wa > 0 || s.wb > 0)) return null;
+  const off = (p, nrm, w) => ({ x: p.x + (nrm.x * w) / 2, y: p.y + (nrm.y * w) / 2 });
+  const cross = (u, v) => u.x * v.y - u.y * v.x;
+  const faces = [], thin = [];
+  const kept = [];
+  for (const s of parts) {
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, L = Math.hypot(dx, dy);
+    if (!(L > 0)) continue;
+    if (!(s.wa > 0 || s.wb > 0)) { thin.push([s.a, s.b]); continue; }
+    s.d = { x: dx / L, y: dy / L };
+    s.nrm = { x: -s.d.y, y: s.d.x };
+    faces.push([off(s.a, s.nrm, s.wa), off(s.b, s.nrm, s.wb), off(s.b, s.nrm, -s.wb), off(s.a, s.nrm, -s.wa)]);
+    kept.push(s);
+  }
+  // the outside of each bend between two wide stretches: mitered, or cut off where the miter would run long
+  const pairs = kept.map((s, i) => [s, kept[i + 1] ?? (e.closed ? kept[0] : null)]);
+  for (const [s, t] of pairs) {
+    if (!t || t === s || s.b !== t.a || !(s.wb > 0) || !(t.wa > 0)) continue;
+    const turn = cross(s.d, t.d);
+    if (Math.abs(turn) < 1e-9) continue;
+    const out = turn > 0 ? -1 : 1, v = s.b;
+    const c1 = off(v, s.nrm, out * s.wb), c2 = off(v, t.nrm, out * t.wa);
+    const u = cross({ x: c2.x - c1.x, y: c2.y - c1.y }, t.d) / turn;
+    const m = { x: c1.x + s.d.x * u, y: c1.y + s.d.y * u };
+    faces.push(Math.hypot(m.x - v.x, m.y - v.y) <= 2 * Math.max(s.wb, t.wa) ? [v, c1, m, c2] : [v, c1, c2]);
+  }
+  return { faces, thin };
+}
+
+/** Most strokes a hatch's pattern is drawn with: a denser one is a light fill, as before. */
+export const MAX_PATTERN_STROKES = 40000;
+
+/**
+ * A hatch's pattern as strokes inside its loops (even-odd, so islands stay clear). Each of the pattern's
+ * lines is a family of parallel lines through its base point, one offset apart, dashed by its dash list:
+ * positive a dash, negative a gap, zero a dot. A hatch keeps its pattern already scaled and turned, in
+ * its own plane, as AutoCAD drew it. Null when the pattern would take more than `max` strokes.
+ */
+export function patternStrokes(loops, lines, max = MAX_PATTERN_STROKES) {
+  const edges = [];
+  for (const l of loops) for (let i = 0; i < l.length; i++) edges.push([l[i], l[(i + 1) % l.length]]);
+  if (!edges.length || !lines?.length) return null;
+  const out = [];
+  for (const L of lines) {
+    const u = { x: Math.cos(L.angle), y: Math.sin(L.angle) }, n = { x: -u.y, y: u.x };
+    // the offset also slides each next line along itself, which moves where its dashes fall
+    const step = L.off.x * n.x + L.off.y * n.y;
+    if (!(Math.abs(step) > 1e-9)) continue;
+    // which of the family's lines cross the loops: from where the loops reach across it
+    let lo = Infinity, hi = -Infinity;
+    for (const [a] of edges) { const d = (a.x - L.base.x) * n.x + (a.y - L.base.y) * n.y; lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    const k0 = Math.ceil(Math.min(lo / step, hi / step)), k1 = Math.floor(Math.max(lo / step, hi / step));
+    if (k1 - k0 > max) return null;
+    const dashes = L.dashes ?? [], period = dashes.reduce((s, d) => s + Math.abs(d), 0);
+    const dot = Math.abs(step) / 50;
+    for (let k = k0; k <= k1; k++) {
+      // this line: o + t u, where its dashes start at t = 0
+      const o = { x: L.base.x + L.off.x * k, y: L.base.y + L.off.y * k };
+      const ts = [];
+      for (const [a, b] of edges) {
+        const da = (a.x - o.x) * n.x + (a.y - o.y) * n.y, db = (b.x - o.x) * n.x + (b.y - o.y) * n.y;
+        if (da > 0 === db > 0) continue;
+        const ta = (a.x - o.x) * u.x + (a.y - o.y) * u.y, tb = (b.x - o.x) * u.x + (b.y - o.y) * u.y;
+        ts.push(ta + ((tb - ta) * da) / (da - db));
+      }
+      ts.sort((p, q) => p - q);
+      const at = (t) => [o.x + u.x * t, o.y + u.y * t];
+      for (let i = 0; i + 1 < ts.length; i += 2) {
+        const t0 = ts[i], t1 = ts[i + 1];
+        if (!(t1 > t0)) continue;
+        if (!(period > 0)) { out.push([at(t0), at(t1)]); continue; }
+        if ((t1 - t0) / period > max) return null;
+        for (let c = Math.floor(t0 / period) * period; c < t1; c += period) {
+          let s = c;
+          for (const d of dashes) {
+            const len = Math.abs(d), a = Math.max(s, t0), b = Math.min(d === 0 ? s + dot : s + len, t1);
+            if (d >= 0 && b > a) out.push([at(a), at(b)]);
+            s += len;
+          }
+          if (out.length > max) return null;
+        }
+      }
+      if (out.length > max) return null;
+    }
+  }
+  return out;
+}
+
 export function ellPts(c, maj, ratio, sa, ea) {
   const ang = Math.atan2(maj.y, maj.x), a = Math.hypot(maj.x, maj.y), b = a * ratio;
   while (ea <= sa) ea += 2 * Math.PI;
@@ -234,10 +339,10 @@ export function modelSpace(drawing, opts = {}) {
   const dashed = (lt) => { const t = lt && ltypes.get(lt); return !!t && t.dashes.some((d) => d.len < 0); };
   const common = (P) => ({ ...paint(P.color), layer: P.layer.name, src: cur?.type, ...(cur?.props ? { props: cur.props } : {}) });
 
-  function emitPath(subpaths, closed, P, ctx, fill = false, pattern = false) {
+  function emitPath(subpaths, closed, P, ctx, fill = false, pattern = false, wide = false, stroked = false) {
     const d = subpaths.map((pts) => pts.map((p) => ap(ctx.m, p))).filter((s) => s.length >= (fill ? 3 : 2));
     if (!d.length) return;
-    if (fill) out.push({ k: 'fill', d, pattern, ...common(P) });
+    if (fill) out.push({ k: 'fill', d, pattern, ...(wide ? { wide: true } : {}), ...(stroked ? { stroked: true } : {}), ...common(P) });
     else out.push({ k: 'line', d, closed, dashed: dashed(P.lt), lw: P.lw, ...common(P) });
   }
   function emitText(at, rotation, height, text, h, v, P, ctx) {
@@ -273,6 +378,13 @@ export function modelSpace(drawing, opts = {}) {
         if (!e.pts.length) break;
         const pts = [e.pts[0]], n = e.pts.length;
         for (let i = 0; i < n - (e.closed ? 0 : 1); i++) pts.push(...bulgePts(e.pts[i], e.pts[(i + 1) % n], e.bulges[i] || 0));
+        // a polyline with width is filled, as AutoCAD draws it
+        const wide = wideFaces(e);
+        if (wide) {
+          emitPath(wide.faces.map((f) => f.map((p) => pt(N, p))), true, P, ctx, true, false, true);
+          if (wide.thin.length) emitPath(wide.thin.map((s) => s.map((p) => pt(N, p))), false, P, ctx);
+          break;
+        }
         emitPath([pts.map((p) => pt(N, p))], e.closed, P, ctx);
         break;
       }
@@ -293,8 +405,12 @@ export function modelSpace(drawing, opts = {}) {
       case '3dface': emitPath([e.pts], true, P, ctx); break;
       case 'point': { const [x, y] = ap(ctx.m, e.p); out.push({ k: 'point', at: [x, y], ...common(P) }); break; }
       case 'hatch': {
-        const loops = hatchLoops(e).map((l) => l.map((p) => pt(N, p))).filter((l) => l.length > 2);
-        emitPath(loops, true, P, ctx, true, !(e.solid || e.gradient));
+        const own = hatchLoops(e).filter((l) => l.length > 2);
+        const pattern = !(e.solid || e.gradient);
+        // a pattern is drawn in its strokes, as AutoCAD draws it; one too dense for that is a light fill
+        const strokes = pattern ? patternStrokes(own, e.lines) : null;
+        emitPath(own.map((l) => l.map((p) => pt(N, p))), true, P, ctx, true, pattern, false, !!strokes);
+        if (strokes?.length) emitPath(strokes.map((s) => s.map(([x, y]) => pt(N, { x, y }))), false, { ...P, lt: null }, ctx);
         break;
       }
       // A wipeout hides what is under it and an image is a picture file beside the drawing: neither is drawn.
