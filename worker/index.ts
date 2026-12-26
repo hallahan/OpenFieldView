@@ -406,6 +406,8 @@ interface Showcase {
   stops: TourStop[];
   /** Where it comes among the others: lowest first. */
   order: number;
+  /** Set when its card shows a picture chosen for it, by the picture's checksum: the owner's page then draws no other over it. */
+  cover?: string;
 }
 
 /** A stop of the guided tour (/tour): the book opened at one thing worth seeing. */
@@ -449,8 +451,10 @@ function showcaseOf(v: unknown): Showcase | undefined {
       : '';
   const [sources, tour, stops] = [list(o.sources, 12, 200), list(o.tour, 8, 300), stopsOf(o.stops)];
   const order = o.order === undefined ? 0 : o.order;
+  const cover = text(o.cover, 64);
+  if (o.cover !== undefined && (!cover || !/^[0-9a-f]+$/.test(cover))) return undefined;
   if (!kind || !state || !place || !blurb || !about || !sources || !tour || !stops || typeof order !== 'number' || !Number.isFinite(order)) return undefined;
-  return { kind, state, place, blurb, about, sources, tour, stops, order };
+  return { kind, state, place, blurb, about, sources, tour, stops, order, ...(cover ? { cover } : {}) };
 }
 
 /** The guided tour's stops in a book, tidied; undefined when one can't be used. */

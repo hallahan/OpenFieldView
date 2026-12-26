@@ -254,6 +254,7 @@ function Welcome({ offline }: { offline: string }) {
               All {books.length} field books
             </Link>
           </div>
+          {picks.some((b) => b.hasThumb) && <MapCredits />}
         </section>
       )}
 

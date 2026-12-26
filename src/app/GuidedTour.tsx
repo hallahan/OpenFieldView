@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api, thumbUrl } from '../api';
 import { tourStops, type Stop } from '../tourstops';
+import { MapCredits } from './App';
 import { Icon } from './icons';
 import { useTitle } from './pagehooks';
 
@@ -81,6 +82,7 @@ export function GuidedTour() {
           </li>
         ))}
       </ol>
+      {stops?.some((s) => s.book.hasThumb) && <MapCredits />}
     </div>
   );
 }

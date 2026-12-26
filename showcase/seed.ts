@@ -5,7 +5,8 @@
 //   npx vite-node showcase/seed.ts -- --url http://localhost:3210 --words [--only key,key]
 //
 // --words leaves the files alone and only says again what the showcase page
-// and the guided tour (tour.ts) say of the books that are already there.
+// and the guided tour (tour.ts) say of the books that are already there, and
+// sends their cards' pictures again (covers/<key>.jpg).
 //
 // Every showcase book is under one account, showcase@openfieldview.org, on
 // any copy of the site. Its password comes from OFV_PASSWORD, or from
@@ -108,6 +109,14 @@ interface Manifest {
   files: { day: string; name: string; bytes: number }[];
 }
 
+/** The picture chosen for a book's card: the map from the view that covers.json gives, without the point numbers. */
+function coverOf(key: string): { jpeg: Uint8Array; sha: string } | undefined {
+  const path = resolve(import.meta.dirname, 'covers', `${key}.jpg`);
+  if (!existsSync(path)) return undefined;
+  const jpeg = new Uint8Array(readFileSync(path));
+  return { jpeg, sha: createHash('sha256').update(jpeg).digest('hex').slice(0, 16) };
+}
+
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 /** The administrator's sign-in, when there is one to be had. */
@@ -129,10 +138,15 @@ async function showOff(books: { id: string; m: Manifest }[]) {
   const order = Object.keys(BOOKS);
   for (const { id, m } of books) {
     const stops = TOUR.filter((s) => s.book === m.key).map(({ book: _, ...stop }) => stop);
-    const showcase = { kind: m.kind, state: m.state, place: m.place, blurb: m.blurb, about: m.about, sources: m.sources, tour: m.tour ?? [], stops, order: order.indexOf(m.key) };
+    const showcase = { kind: m.kind, state: m.state, place: m.place, blurb: m.blurb, about: m.about, sources: m.sources, tour: m.tour ?? [], stops, order: order.indexOf(m.key), cover: coverOf(m.key)?.sha };
     await call('PATCH', `/api/books/${id}`, { showcase });
   }
   console.log(`On the showcase page: ${url}/showcase  (${books.length} ${books.length === 1 ? 'book' : 'books'})`);
+}
+
+async function sendCover(id: string, key: string) {
+  const cover = coverOf(key);
+  if (cover) await call('PUT', `/api/books/${id}/thumbnail`, undefined, cover.jpeg);
 }
 
 async function seedBook(dir: string): Promise<{ id: string; m: Manifest }> {
@@ -140,6 +154,7 @@ async function seedBook(dir: string): Promise<{ id: string; m: Manifest }> {
   let id = seeded[url][m.key];
   if (flag('words')) {
     if (!id) throw new Error(`${m.key} is not on ${url} yet`);
+    await sendCover(id, m.key);
     return { id, m };
   }
   const mine = (await call<{ books: { id: string; name: string }[] }>('GET', '/api/books')).books;
@@ -174,6 +189,7 @@ async function seedBook(dir: string): Promise<{ id: string; m: Manifest }> {
   }
   // The showcase is for looking: nobody else adds files to it.
   await call('PATCH', `/api/books/${id}`, { crewUploads: false });
+  await sendCover(id, m.key);
   console.log(`${m.key}: ${url}/b/${id}  (${sent} of ${m.files.length} files sent)`);
   return { id, m };
 }

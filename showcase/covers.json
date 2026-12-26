@@ -1,0 +1,19 @@
+{
+  "ak-hourglass-lake-lots": {"lat": 61.55692, "lon": -149.972757, "across": 640, "tilt": 50, "turn": 0, "icon": 0.6, "dot": 2.6},
+  "ak-kings-river-pit": {"lat": 61.738579, "lon": -148.759583, "across": 430, "tilt": 52, "turn": 15, "icon": 0.45, "dot": 2},
+  "ca-big-basin-boundary": {"lat": 37.1503, "lon": -122.2528, "across": 2300, "tilt": 50, "turn": 0, "basemap": "topo", "rise": 1, "dot": 3.4, "day": "2022-04-15", "icon": 0.45},
+  "ca-boulder-creek-ramps": {"lat": 37.125411, "lon": -122.12244, "across": 78, "tilt": 45, "turn": 20, "icon": 0.5, "dot": 2.2, "dim": 0.72},
+  "ca-errett-circle-tract": {"lat": 36.959371, "lon": -122.038224, "across": 150, "tilt": 50, "turn": 20, "icon": 0.6, "dot": 2},
+  "ca-mount-hermon-monuments": {"lat": 37.043177, "lon": -122.024689, "across": 160, "tilt": 50, "turn": -20, "icon": 0.75, "dot": 2.4},
+  "ca-quail-hollow-lots": {"lat": 37.080276, "lon": -122.063186, "across": 270, "tilt": 40, "turn": 40, "icon": 0.75, "dot": 3},
+  "ca-scott-creek-bridge": {"lat": 37.040556, "lon": -122.229018, "across": 330, "tilt": 58, "turn": -35, "icon": 0.38, "dot": 2},
+  "ca-sr198-widening": {"lat": 36.184729, "lon": -120.702044, "across": 330, "tilt": 55, "turn": -15, "icon": 0.55, "dot": 2},
+  "ca-watsonville-longview": {"lat": 36.916973, "lon": -121.772325, "across": 165, "tilt": 50, "turn": 10, "icon": 0.45, "dot": 2},
+  "me-gordons-wharf": {"lat": 44.529675, "lon": -68.232708, "across": 235, "tilt": 55, "turn": 20, "icon": 0.38, "dot": 2},
+  "me-stetson-town-forest": {"lat": 44.89563, "lon": -69.139383, "across": 640, "tilt": 50, "turn": 0, "icon": 0.6, "dot": 3},
+  "nv-deeth-interchange": {"lat": 41.072141, "lon": -115.29403, "across": 560, "tilt": 58, "turn": 30, "icon": 0.3, "dot": 1.9},
+  "nv-section-claims": {"lat": 38.1925, "lon": -117.1262, "across": 1900, "tilt": 50, "turn": 0, "icon": 0.52, "dot": 2.6, "flatFirst": true},
+  "nv-shadscale-bench": {"lat": 40.934577, "lon": -117.744664, "across": 300, "tilt": 52, "turn": -25, "icon": 0.34, "dot": 2},
+  "nv-sparks-transit-alta": {"lat": 39.534651, "lon": -119.761413, "across": 190, "tilt": 50, "turn": 8, "icon": 0.45, "dot": 2, "dim": 0.88},
+  "nv-ten-mile-crossing": {"lat": 41.207587, "lon": -114.851559, "across": 420, "tilt": 58, "turn": 15, "icon": 0.41, "dot": 2}
+}

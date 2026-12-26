@@ -1707,7 +1707,8 @@ export function initFieldBook(host: FieldBookHost) {
       const summary = host.summary();
       // The map shows every job file switched on, so the card counts all their points.
       if (summary) await api.updateBook(book.id, { summary: { ...summary, timeZone: timeZone() } }).catch(() => {});
-      const jpeg = await snapshot();
+      // A showcase book's card may have a picture chosen for it, which stays.
+      const jpeg = book.showcase?.cover && book.hasThumb ? null : await snapshot();
       if (jpeg) await sendThumbnail(book.id, jpeg).catch(() => {});
       setPref(`book.${book.id}.card`, state);
     }

@@ -80,7 +80,8 @@ Each account has an upload limit (100 MB unless the site's admin changes it), an
 
 - **A showcase book** is an ordinary field book whose showcase details (`books.showcase`) an administrator has filled in: what kind of survey it is, where, what to look at and what it was built from. On a site with none, the showcase page says so and the tour leads to Getting Started.
 - **The tour's stops** are kept with those details. Each opens its book at one place, with a card that says what is shown and one thing to try (`src/tourcard.ts`). `showcase/tour.ts` holds the words.
-- **Making them.** `npx vite-node showcase/build.ts` writes the books' files, and `npx vite-node showcase/seed.ts -- --url <site>` files them on a site. `--words` changes only what the showcase and the tour say. The Civil 3D drawing in the State Route 198 book was made by Civil 3D itself (`showcase/civil3d/make.mjs`), and is kept so the books can be built without it.
+- **Its card's picture** is chosen, not the plain map the page draws for other books: `showcase/covers/<key>.jpg`, taken from the view in `showcase/covers.json` (the aerial photo or the topo map in 3D, without point numbers). The seeding sends it, and the page leaves it alone.
+- **Making them.** `npx vite-node showcase/build.ts` writes the books' files, and `npx vite-node showcase/seed.ts -- --url <site>` files them on a site. `--words` changes only what the showcase and the tour say, and the cards' pictures. The Civil 3D drawing in the State Route 198 book was made by Civil 3D itself (`showcase/civil3d/make.mjs`), and is kept so the books can be built without it.
 
 ### What's stored where
 

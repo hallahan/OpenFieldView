@@ -449,7 +449,10 @@ describe('admin', () => {
     for (const wrong of [{ n: 0 }, { title: '' }, { text: undefined }, { link: 'point=1" onclick="x' }, { mark: 'a b' }, { day: 'today' }]) {
       expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, stops: [{ ...details.stops[0], ...wrong }] } })).status).toBe(400);
     }
+    expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, cover: '../a picture' } })).status).toBe(400);
+    expect((await admin.patch(`/books/${shown}`, { showcase: { ...details, cover: '0a1b2c' } })).data.book.showcase.cover).toBe('0a1b2c');
     const set = await admin.patch(`/books/${shown}`, { showcase: details, crewUploads: false });
+    expect(set.data.book.showcase).not.toHaveProperty('cover');
     expect(set.data.book.showcase).toMatchObject({ kind: 'Topographic survey', about: 'Simulated field data. Nobody made this survey.\n\nThe ground is real.' });
     const list = (await client().get('/showcase')).data.books;
     expect(list).toHaveLength(1);

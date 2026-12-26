@@ -82,6 +82,8 @@ export interface Showcase {
   stops?: TourStop[];
   /** Where it comes among the others: lowest first. */
   order: number;
+  /** Set when its card shows a picture chosen for it (showcase/covers): the page draws no other over it. */
+  cover?: string;
 }
 
 export interface Book {

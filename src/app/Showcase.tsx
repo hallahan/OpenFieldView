@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type ShowcaseBook } from '../api';
+import { MapCredits } from './App';
 import { Icon } from './icons';
 import { useTitle } from './pagehooks';
 import { ShowcaseCard } from './ShowcaseCard';
@@ -81,6 +82,7 @@ export function Showcase() {
           Have files of your own? <a href="/viewer">Open them in the viewer</a> without an account, or <Link to="/signup">make a field book</Link> for a job.
         </p>
       )}
+      {books?.some((b) => b.hasThumb) && <MapCredits />}
     </div>
   );
 }
