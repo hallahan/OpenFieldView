@@ -194,3 +194,5 @@ export function GitHubMark({ className = '' }: { className?: string }) {
 }
 
 export const GITHUB = 'https://github.com/hallahan/OpenFieldView';
+/** Where the footer's Contact me link writes to. */
+export const CONTACT = 'mailto:nick@theoutpost.io';
