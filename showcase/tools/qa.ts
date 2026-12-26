@@ -1,10 +1,51 @@
 // Looks a generated job over the way a checker would: when the crew worked,
 // how fast, from which setups, how far they shot, how the checks closed.
-//   npx vite-node showcase/tools/qa.ts -- <file.jxl>
+//   npx vite-node showcase/tools/qa.ts -- <file.jxl or file.rw5>
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { parseRw5 } from '../../src/rw5.ts';
+import { ZONES } from '../lib/geo.ts';
 
 const file = process.argv.slice(2).filter((a) => a !== '--')[0];
+if (/\.rw5$/i.test(file)) {
+  checkRw5(readFileSync(file, 'utf8'));
+  process.exit(0);
+}
+
+/** A Carlson file: averaged positions that overlap in time, the pace of the day, precision, and how second looks agree with first ones. */
+function checkRw5(raw: string) {
+  const zone = Object.values(ZONES).find((z) => raw.toLowerCase().includes(z.label.toLowerCase()));
+  if (!zone) throw new Error('No zone named in the file');
+  const doc = parseRw5(raw, { projection: { label: zone.label, proj4: zone.proj4 } });
+  for (const m of doc.metadata.filter((x) => x.title === 'Summary' || x.title === 'Records')) console.log(`${m.title}: ${m.entries.map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  let end = 0;
+  let overlaps = 0;
+  const pace: number[] = [];
+  for (const m of raw.matchAll(/^--GT,PN([^,]+),SW\d+,ST(\d+),EW\d+,ET(\d+)/gm)) {
+    const [start, stop] = [Number(m[2]) / 1000, Number(m[3]) / 1000];
+    if (end && start <= end) {
+      overlaps++;
+      console.log(`  ${m[1]} starts ${end - start} s before the one before it ends`);
+    }
+    if (end) pace.push(start - end);
+    end = stop;
+  }
+  const times = doc.points.map((p) => p.stored).filter((t) => t.includes('T'));
+  if (times.length) console.log(`GNSS from ${times[0].slice(11, 16)} to ${times[times.length - 1].slice(11, 16)}, ${overlaps} overlaps, seconds between points: median ${[...pace].sort((a, b) => a - b)[pace.length >> 1]}`);
+  const hrms = [...raw.matchAll(/^--HRMS:([\d.]+), VRMS:([\d.]+)/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
+  if (hrms.length) console.log(`HRMS median ${hrms[hrms.length >> 1]} m, worst ${hrms[hrms.length - 1]} m`);
+  const at = new Map(doc.points.filter((p) => p.classification !== 'Check shot').map((p) => [p.name, p]));
+  for (const p of doc.points) {
+    const of = p.name.match(/^(.+)CK\d+$/)?.[1] ?? (p.classification === 'Check shot' ? p.name : undefined);
+    const q = of && at.get(of);
+    if (!q || p.coords.north === undefined || q.coords.north === undefined) continue;
+    const ft = 0.3048006;
+    console.log(`  ${p.name.padEnd(8)} off ${(Math.hypot(p.coords.north - q.coords.north, p.coords.east! - q.coords.east!) / ft).toFixed(3)} ft, up ${((p.coords.elevation! - q.coords.elevation!) / ft).toFixed(3)} ft`);
+  }
+  const lost = doc.points.filter((p) => p.coords.north === undefined).map((p) => p.name);
+  if (lost.length) console.log(`No position: ${lost.join(', ')}`);
+}
+
 const doc = new JSDOM(readFileSync(file, 'utf8'), { contentType: 'text/xml' }).window.document;
 const records = [...doc.querySelector('FieldBook')!.children];
 const text = (el: Element, tag: string) => el.querySelector(tag)?.textContent ?? '';

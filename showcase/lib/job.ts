@@ -162,6 +162,31 @@ export interface TsOptions {
   deleted?: boolean;
 }
 
+/**
+ * What the crew did, one thing after another, in plain numbers: for a writer
+ * of another collector's file. Lengths in meters, angles in degrees, times
+ * local with GPS time beside them where a file needs it.
+ */
+export type JobEvent = { time: string } & (
+  | { kind: 'note'; text: string }
+  | { kind: 'point'; name: string; code: string; pos: Grid3 }
+  | { kind: 'base'; name: string; code: string; geo: Geo & { h: number }; height: number; base: Receiver; rover: Receiver; pole: number }
+  | { kind: 'gps'; name: string; code: string; check: boolean; geo: Geo & { h: number }; pos: Grid3; base: string; vector: [number, number, number]; vcv: number[]; h: number; v: number; satellites: number; pdop: number; hdop: number; vdop: number; epochs: number; pole: number; antenna: number; start: { week: number; seconds: number }; end: { week: number; seconds: number }; note?: string }
+  | { kind: 'instrument'; instrument: Instrument; pressure: number; temperature: number }
+  | { kind: 'setup'; station: StoredPoint; hi: number; backsight: string; azimuth: number }
+  | { kind: 'shot'; name: string; code: string; check: boolean; reading: Reading; note?: string }
+  | { kind: 'sets'; readings: { role: 'BD' | 'FD' | 'FR' | 'BR'; name: string; code: string; reading: Reading }[] }
+);
+
+/** One pointing of the instrument: the angle right from the backsight, the zenith angle and the slope distance to the prism. */
+export interface Reading {
+  right: number;
+  zenith: number;
+  slope: number;
+  height: number;
+  reflectorless?: boolean;
+}
+
 const SOFTWARE: [string, string, string, string] = ['25.20', '2520-12', '2025.21 (25.20.303)', '6.33'];
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
@@ -208,6 +233,10 @@ export class Job {
   readonly points = new Map<string, StoredPoint>();
   private order: string[] = [];
   private library = false;
+  /** Everything done, for writers of other formats. */
+  readonly log: JobEvent[] = [];
+  /** Something was measured that this file's format has no record for here. */
+  private notInJxl?: string;
 
   // GNSS state
   private rover?: Receiver;
@@ -370,6 +399,7 @@ export class Job {
 
   note(text: string): this {
     this.rec('NoteRecord', ['<Notes>', `    <Note>${esc(text)}</Note>`, '</Notes>']);
+    this.log.push({ time: this.time, kind: 'note', text });
     return this;
   }
 
@@ -435,6 +465,7 @@ export class Job {
       '</Grid>',
     ]);
     const stored = { ...p.pos, name: p.name, code: p.code, id, surveyMethod: 'KeyedIn', classification, features: features.join('\n'), hasElevation: !p.noElevation };
+    this.log.push({ time: this.time, kind: 'point', name: p.name, code: p.code, pos: p.pos });
     this.store(stored, false);
     return this.points.get(p.name)!;
   }
@@ -781,6 +812,7 @@ export class Job {
     const ant2 = this.antenna(eq2, Math.fround(reduced), 0, false);
     const referenceId = this.rec('ReferenceRecord', [`<PointName>${esc(o.basePoint)}</PointName>`, `<AntennaID>${ant2}</AntennaID>`]);
     this.base = { name: o.basePoint, geo, antennaHeight: Math.fround(reduced), referenceId, network: false };
+    this.log.push({ time: this.time, kind: 'base', name: o.basePoint, code: mark.code, geo, height: o.baseHeight, base: o.base, rover: o.rover, pole: this.roverPole });
     this.tiltStart(o.rover);
     this.wait(this.rng.int(2, 12));
     this.initialised();
@@ -893,6 +925,10 @@ export class Job {
 
     // Covariance of the vector, east-north-up turned into the earth's axes.
     const vcv = enuToEcefCovariance(geo.lat, geo.lon, sn * sn, sn * sn * this.rng.uniform(0.8, 1.3), baseV * baseV, this.rng.uniform(-0.25, 0.25) * sn * sn);
+    this.log.push({
+      time: this.time, kind: 'gps', name: o.name, code: o.code, check: kind === 'check', geo, pos: held, base: this.base.name, vector: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], vcv, h: baseH, v: baseV,
+      satellites: total, pdop, hdop, vdop, epochs, pole: this.roverPole, antenna: r.apc, start, end, note: o.note,
+    });
     const stakeout = o.design ? stakeoutXml(o.design, held) : [];
     const classification = o.classification ?? (o.design ? 'Stakeout' : kind === 'check' ? 'Check' : 'Normal');
     const features = this.featuresXml(o.code, o.attrs);
@@ -1033,6 +1069,7 @@ export class Job {
     if (weather) this.weather = weather;
     this.rec('InstrumentTiltCompensatorStatusRecord', ['<Enabled>true</Enabled>']);
     this.wait(this.rng.int(30, 200));
+    this.log.push({ time: this.time, kind: 'instrument', instrument, ...this.weather });
     const i = instrument;
     this.instrumentId = this.rec(
       'InstrumentRecord',
@@ -1203,6 +1240,7 @@ export class Job {
       pressure,
       temperature,
     };
+    this.log.push({ time: this.time, kind: 'setup', station, hi: o.hi, backsight: o.backsight, azimuth: bsAzimuth });
     if (o.measureBacksight !== false) {
       this.shoot({ name: o.backsight, code: backsight.code, pos: trueBacksight, target: o.target, classification: 'BackSight' }, true);
     }
@@ -1234,6 +1272,10 @@ export class Job {
     const edm = obs.edm + this.rng.normal(0, edmSd * 0.6) + this.rng.normal(0, plumb * 0.5);
     const az = backsight ? s.bsAzimuth : wrap360(s.bsAzimuth + circle - s.bsCircle);
     const measured = this.reduce(az, zenith, edm, target);
+    this.log.push({
+      time: this.time, kind: 'shot', name: o.name, code: o.code, check: backsight || o.classification === 'Check', note: o.note,
+      reading: { right: wrap360(circle - s.bsCircle), zenith, slope: (edm + target.constant) * (1 + s.ppm * 1e-6), height: target.height, reflectorless: dr },
+    });
     const classification = o.classification ?? (o.design ? 'Stakeout' : 'Normal');
     const features = backsight ? [] : this.featuresXml(o.code, o.attrsOf ? { ...o.attrs, ...o.attrsOf(measured) } : o.attrs);
     const mode = dr || backsight ? (dr ? 'Track' : 'Fine') : 'Track';
@@ -1282,6 +1324,72 @@ export class Job {
     return keep ? this.points.get(o.name)! : { ...measured, name: o.name, code: o.code, id, surveyMethod: 'Fix', classification, features: '', hasElevation: true, time: this.time };
   }
 
+  /**
+   * Angles turned in sets from the backsight to one or more foresights, on
+   * both faces: a traverse leg. The mean of the sets is what is stored. A
+   * Carlson raw file keeps every pointing; JobXML has other records for
+   * rounds, which are not written yet.
+   */
+  turnSets(o: { backsight: { target: Target; truth?: Grid3 }; to: { name: string; code: string; pos: Grid3; target: Target }[]; sets?: number }): StoredPoint[] {
+    const s = this.setup;
+    const i = this.instrument;
+    if (!s || !i) throw new Error('Set up the instrument first');
+    this.notInJxl = 'rounds of angles';
+    const back = this.log.findLast((e) => e.kind === 'setup');
+    if (back?.kind !== 'setup') throw new Error('No setup to turn sets from');
+    const backName = back.backsight;
+    const readings: Extract<JobEvent, { kind: 'sets' }>['readings'] = [];
+    const sums = new Map(o.to.map((t) => [t.name, [] as { right: number; zenith: number; edm: number }[]]));
+    // What is left of the instrument's collimation, which the two faces cancel.
+    const c = this.rng.normal(0, 1.5 / 3600);
+    const v = this.rng.normal(0, 1.5 / 3600);
+    const aim = (pos: Grid3, target: Target, face2: boolean, trueRight: number) => {
+      const obs = this.observe(s.trueStation, s.hi, pos, target, s.ppm);
+      const reach = Math.hypot(pos.n - s.trueStation.n, pos.e - s.trueStation.e);
+      const right = wrap360(trueRight + (face2 ? 180 - c : c) + this.rng.normal(0, i.angle));
+      const zenith = obs.zenith + (face2 ? -v : v) + this.rng.normal(0, i.angle);
+      const edm = obs.edm + this.rng.normal(0, (i.edm + i.ppm * 1e-6 * reach) * 0.6);
+      const slope = (edm + target.constant) * (1 + s.ppm * 1e-6);
+      return { right, zenith, edm, reading: { right, zenith: face2 ? 360 - zenith : zenith, slope, height: target.height } };
+    };
+    for (let set = 0; set < (o.sets ?? 2); set++) {
+      const backPos = o.backsight.truth ?? this.points.get(backName)!;
+      const look = (face2: boolean) => {
+        this.wait(this.rng.int(6, 14));
+        const b = aim(backPos, o.backsight.target, face2, 0);
+        readings.push({ role: face2 ? 'BR' : 'BD', name: backName, code: this.points.get(backName)?.code ?? '', reading: b.reading });
+        return b;
+      };
+      const ahead = (face2: boolean) => {
+        const list = o.to.map((t) => {
+          this.wait(this.rng.int(6, 14));
+          const a = aim(t.pos, t.target, face2, wrap360(azimuth(s.trueStation, t.pos) - s.trueBsAzimuth));
+          readings.push({ role: face2 ? 'FR' : 'FD', name: t.name, code: t.code, reading: a.reading });
+          return { t, a };
+        });
+        return list;
+      };
+      // Backsight, foresights, turn over, foresights, backsight.
+      const b1 = look(false);
+      const f1 = ahead(false);
+      this.wait(this.rng.int(8, 20));
+      const f2 = ahead(true);
+      const b2 = look(true);
+      for (const { t, a } of f1) sums.get(t.name)!.push({ right: wrap360(a.right - b1.right), zenith: a.zenith, edm: a.edm });
+      for (const { t, a } of f2) sums.get(t.name)!.push({ right: wrap360(a.right - b2.right), zenith: a.zenith, edm: a.edm });
+    }
+    this.log.push({ time: this.time, kind: 'sets', readings });
+    return o.to.map((t) => {
+      const all = sums.get(t.name)!;
+      const first = all[0].right;
+      const right = first + all.reduce((x, y) => x + angleDiff(y.right, first), 0) / all.length;
+      const mean = (k: 'zenith' | 'edm') => all.reduce((x, y) => x + y[k], 0) / all.length;
+      const pos = this.reduce(wrap360(s.bsAzimuth + right), mean('zenith'), mean('edm'), t.target);
+      this.store({ ...pos, name: t.name, code: t.code, id: '', surveyMethod: 'Fix', classification: 'Normal', features: '', hasElevation: true }, false);
+      return this.points.get(t.name)!;
+    });
+  }
+
   // -------------------------------------------------------------- output
 
   /** The points as the job has them, in the order they were first stored. */
@@ -1291,6 +1399,7 @@ export class Job {
 
   /** The job as a JobXML file. */
   toJxl(): string {
+    if (this.notInJxl) throw new Error(`${this.opts.name}: ${this.notInJxl} cannot be written as JobXML`);
     this.endSurvey();
     const o = this.opts;
     const sw = o.software ?? SOFTWARE;
