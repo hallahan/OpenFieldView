@@ -2,9 +2,10 @@
 // a boundary and topographic survey of a strip of city land, of the kind made
 // before a sidewalk or small park is designed.
 //
-// The land is real and so is its boundary: Record of Survey, Volume 141 of
-// Maps, page 40, Santa Cruz County Records, filed in 2025, maps this strip
-// and the monuments along it. The dimensions below are read from that map,
+// The land is real, and its lines are taken from a real map: Record of
+// Survey, Volume 141 of Maps, page 40, Santa Cruz County Records, filed in
+// 2025, maps this strip and the monuments along it. The license numbers on
+// their caps and tags are left out on purpose. The dimensions below are read from that map,
 // and the simulated crew finds the monuments where the map puts them. Curbs,
 // walks, poles and trees are where the aerial photo shows them. No field
 // measurement here was made by anyone: the survey itself is made up.
@@ -224,24 +225,24 @@ export async function build(): Promise<Book> {
     const q = { n: p.n + noise.normal(0, 0.004), e: p.e + noise.normal(0, 0.004) };
     return { name, key, truth: at3(q, dz), attrs: { ...attrs, Condition: 'Good' }, what };
   };
-  const well = { Monument: 'Monument in well', Size: '2-1/2 in brass disk', Marking: 'RCE 20474', 'Set in': 'Monument well', Origin: 'Licensed surveyor of record', Record: '67 M 11' };
-  const pipe = { Monument: 'Iron pipe with cap', Size: '1/2 in', Marking: 'LS 6832', 'Set in': 'Ground', Origin: 'Licensed surveyor of record', Corner: 'Property corner', Record: '141 M 40' };
+  const well = { Monument: 'Monument in well', Size: '2-1/2 in brass disk', Marking: 'Tagged, number left out', 'Set in': 'Monument well', Origin: 'Licensed surveyor of record', Record: '67 M 11' };
+  const pipe = { Monument: 'Iron pipe with cap', Size: '1/2 in', Marking: 'Cap, number left out', 'Set in': 'Ground', Origin: 'Licensed surveyor of record', Corner: 'Property corner', Record: '141 M 40' };
   const tag = { Monument: 'Nail and tag', Marking: 'CALIF DOT', Origin: 'Agency', Corner: 'Right of way', Record: '115 M 13' };
   const monuments: Monument[] = [
-    found('101', 'm1', -0.21, 'FD 2.5" BRASS DISK IN WELL RCE 20474', { ...well, Corner: 'Centerline intersection', 'Corner ID': 'Longview Dr at Progress Ave' }),
-    found('102', 'm2', -0.19, 'FD 2.5" BRASS DISK IN WELL RCE 20474', { ...well, Corner: 'Angle point', 'Corner ID': 'Longview Dr centerline' }),
-    found('103', 'm3', 0.15, 'FD 2.5" BRASS DISK IN MEDIAN RCE 20474', { ...well, Monument: 'Brass disk', Size: '2-1/2 in', 'Set in': 'Concrete', Corner: 'Centerline intersection', 'Corner ID': 'Longview Dr at Pennsylvania Dr' }),
-    found('104', 'tagged', 0.03, 'FD 1/2" IP TAG LS 2362', { Monument: 'Iron pipe', Size: '1/2 in', Marking: 'Tag LS 2362', 'Set in': 'Ground', Height: 0.1, Origin: 'Unknown surveyor', Corner: 'Right of way', Record: '141 M 40' }),
+    found('101', 'm1', -0.21, 'FD 2.5" BRASS DISK IN WELL', { ...well, Corner: 'Centerline intersection', 'Corner ID': 'Longview Dr at Progress Ave' }),
+    found('102', 'm2', -0.19, 'FD 2.5" BRASS DISK IN WELL', { ...well, Corner: 'Angle point', 'Corner ID': 'Longview Dr centerline' }),
+    found('103', 'm3', 0.15, 'FD 2.5" BRASS DISK IN MEDIAN', { ...well, Monument: 'Brass disk', Size: '2-1/2 in', 'Set in': 'Concrete', Corner: 'Centerline intersection', 'Corner ID': 'Longview Dr at Pennsylvania Dr' }),
+    found('104', 'tagged', 0.03, 'FD 1/2" IP AND TAG', { Monument: 'Iron pipe', Size: '1/2 in', Marking: 'Tagged, number left out', 'Set in': 'Ground', Height: 0.1, Origin: 'Unknown surveyor', Corner: 'Right of way', Record: '141 M 40' }),
     found('105', 'pipe', -0.02, 'FD 1" IP PLASTIC PLUG CALIF DOT', { Monument: 'Iron pipe with cap', Size: '1 in', Marking: 'CALIF DOT', 'Set in': 'Ground', Origin: 'Agency', Corner: 'Right of way', Record: '115 M 13' }),
-    found('106', 'p1', 0.02, 'FD 1/2" IP CAP LS 6832', { ...pipe, 'Corner ID': 'Parcel 1 southwest' }),
-    found('107', 'p2', 0.0, 'FD 1/2" IP CAP LS 6832', { ...pipe, 'Set in': 'Curb', 'Corner ID': 'Parcel 1 and Parcel 2', Note: 'At back of curb' }),
+    found('106', 'p1', 0.02, 'FD 1/2" IP AND CAP', { ...pipe, 'Corner ID': 'Parcel 1 southwest' }),
+    found('107', 'p2', 0.0, 'FD 1/2" IP AND CAP', { ...pipe, 'Set in': 'Curb', 'Corner ID': 'Parcel 1 and Parcel 2', Note: 'At back of curb' }),
     found('108', 'conc', 0.06, 'FD 6X6 CONC MON DIV OF HWYS', { Monument: 'Concrete monument', Size: '6 x 6 in', 'Set in': 'Ground', Height: 0.2, Origin: 'Agency', Corner: 'Right of way', Record: '29 M 38' }),
     found('109', 'ne', 0.0, 'FD PK NAIL BRASS WASHER CALIF DOT', { ...tag, Monument: 'Nail and washer', 'Set in': 'Concrete' }),
     found('110', 'se', 0.0, 'FD NAIL BRASS TAG CALIF DOT', { ...tag, 'Set in': 'Sidewalk' }),
-    found('111', 'p4', 0.03, 'FD 1/2" IP CAP LS 6832', { ...pipe, 'Corner ID': 'Parcel 1 east jog' }),
+    found('111', 'p4', 0.03, 'FD 1/2" IP AND CAP', { ...pipe, 'Corner ID': 'Parcel 1 east jog' }),
     found('112', 'tagE', 0.0, 'FD NAIL BRASS TAG CALIF DOT', { ...tag, 'Set in': 'Curb' }),
     found('113', 'tagW', 0.0, 'FD NAIL BRASS TAG CALIF DOT', { ...tag, 'Set in': 'Sidewalk' }),
-    found('114', 'p3', 0.02, 'FD 1/2" IP CAP LS 6832', { ...pipe, 'Corner ID': 'Parcel 1 west jog' }),
+    found('114', 'p3', 0.02, 'FD 1/2" IP AND CAP', { ...pipe, 'Corner ID': 'Parcel 1 west jog' }),
     found('115', 'axle', -0.76, 'FD AXLE 2.5 FT DEEP', { Monument: 'Axle or scrap iron', 'Set in': 'Ground', Height: -2.5, Origin: 'Unknown', Corner: 'Property corner', 'Corner ID': 'Parcel 2 west', Record: '141 M 40' }),
   ];
   /** Too much tree over these for the receiver: they wait for the instrument. */
@@ -431,7 +432,7 @@ export async function build(): Promise<Book> {
     name: 'Longview Drive at Main Street, Watsonville: boundary and topographic survey',
     blurb: 'A strip of city land beside State Route 152: the monuments of a recorded map found and tied, then curbs, walks, utilities and trees for design.',
     about:
-      'A boundary and topographic survey of a strip of city land between Longview Drive and Main Street (State Route 152) in Watsonville, of the kind made before a sidewalk or small park is designed. The boundary is real: it is the one mapped on the Record of Survey filed in Volume 141 of Maps, page 40, Santa Cruz County Records, and the search positions and the record drawing in this book are worked up from that map and placed by eye on an aerial photo.\n\nDay one sets control by network RTK, tied to a published NGS mark and a county benchmark, and finds the centerline disks, right-of-way tags and corner pipes the map shows. Days two and three measure the curbs, walks, pavement, signal equipment, utilities and trees by total station, and tie the monuments a second time.\n\nThe field measurements are simulated: nobody made this survey, and its positions are good to about a meter on the ground.',
+      'A boundary and topographic survey of a strip of city land between Longview Drive and Main Street (State Route 152) in Watsonville, of the kind made before a sidewalk or small park is designed. The lines are taken from a real map, the Record of Survey filed in Volume 141 of Maps, page 40, Santa Cruz County Records: the search positions and the record drawing in this book are worked up from it and placed by eye on an aerial photo.\n\nDay one sets control by network RTK, tied to a published NGS mark and a county benchmark, and finds the centerline disks, right-of-way tags and corner pipes the map shows. Days two and three measure the curbs, walks, pavement, signal equipment, utilities and trees by total station, and tie the monuments a second time.\n\nNobody made this survey, and no sidewalk or park is planned here that we know of. The crew, every measurement, and which monuments it finds and in what condition are made up. The positions are good to about a meter on the ground, and nothing here says where any real line is or whether a real monument is still there. The surveyor who made the map had no part in this and is not named, and license numbers are left out.',
     kind: 'Boundary and topographic survey',
     state: 'California',
     place: 'Watsonville, Santa Cruz County',

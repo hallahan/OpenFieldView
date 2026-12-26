@@ -44,7 +44,7 @@ export function levelRun(o: LevelOptions): LevelResult {
   const value = (label: string, m: number, places: number) => `${label.padEnd(3)}${feet(m, places).padStart(12)} ft`;
   const row = (info: string, ...values: string[]) => `For M5|Adr ${String(++address).padStart(5)}|${info.padEnd(30)}|${[0, 1, 2].map((i) => (values[i] ?? '').padEnd(21)).join('|')}| `;
   const kd1 = (name: string) => `KD1 ${name.padEnd(9)}`;
-  const rows = [row(`TO  ${o.name}.DAT`), row('TO  Start-Line         BFFB'), row(kd1(o.stops[0].name), '', '', value('Z', o.given, 4))];
+  const rows = [row(`TO  ${o.name}.DAT`), row('TO  SIMULATED, NOT A SURVEY'), row('TO  Start-Line         BFFB'), row(kd1(o.stops[0].name), '', '', value('Z', o.given, 4))];
 
   // Where the rod stands, in order: every mark, with turning points on the pavement between marks too far apart.
   const stands: { name: string; z: number; at: Grid; mark: boolean }[] = [];

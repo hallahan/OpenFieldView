@@ -550,7 +550,7 @@ export async function build(): Promise<Book> {
     blurb: 'A downtown intersection surveyed for new curb ramps, the ramps staked and checked once built, and a state control disk tied out and set again.',
     about:
       'Survey work for new curb ramps where Big Basin Way (State Route 236) meets Highway 9 in downtown Boulder Creek. Control is set by GNSS and leveled. Two days with a total station pick up the curbs, gutters, walks, crosswalks, building faces and the three ramps that are there, which a report then measures against the slope limits. Four new ramps are staked from a list of design points, each stake stored with its offset and its cut or fill, and after the concrete is poured the finished ramps are measured against the design. A state control disk at the south-west corner is inside the work: it is tied to four reference marks before the corner is cut, and set again from them afterward.\n\n' +
-      'The place is real. Curbs, walks, crosswalks, buildings and trees are where Santa Cruz County\'s 2025 aerial photo shows them, and the ground is from USGS lidar. The two state control marks and the highway centerline are those of Corner Record 779, Santa Cruz County, at the coordinates that record gives; the 2.9 ft the crew finds between those 1992 coordinates and today\'s is an estimate of how far the ground here has moved against the datum since, not a measurement. Every measurement in the book is made up. So are the ramp design, its construction, the lids and boxes in the street, and what the photo cannot show under porch roofs and trees. Nothing here says such work is planned or was done.',
+      'The place is real. Curbs, walks, crosswalks, buildings and trees are where Santa Cruz County\'s 2025 aerial photo shows them, and the ground is from USGS lidar. The two state control marks and the highway centerline are those of Corner Record 779, Santa Cruz County, at the coordinates that record gives; the 2.9 ft the crew finds between those 1992 coordinates and today\'s is an estimate of how far the ground here has moved against the datum since, not a measurement. Every measurement in the book is made up. So are the ramp design, its construction, the lids and boxes in the street, and what the photo cannot show under porch roofs and trees. Nothing here says such work is planned or was done, that a ramp at this corner does or does not meet any standard, or that either of the state\'s marks was touched.',
     kind: 'Topographic survey and construction staking',
     state: 'California',
     place: 'Boulder Creek, Santa Cruz County',
@@ -776,6 +776,9 @@ export async function build(): Promise<Book> {
   {
     const rows = [...heading('THE CURB RAMPS THAT ARE THERE, from the topo of 19 and 20 August 2026')];
     rows.push(
+      'These slopes are made up. No ramp here was measured, and nothing below says whether a real one',
+      'meets any standard.',
+      '',
       'Worked out from the shots at the corners of each ramp and of its warning surface. Limits used:',
       'ramp 8.33 percent, cross slope 2.0 percent, a landing at the top 48 in deep and no steeper than',
       '2.0 percent either way, warning surface 36 in deep.',
@@ -1061,6 +1064,8 @@ export async function build(): Promise<Book> {
     // The ramps against the limits.
     const rows = [...heading(`THE NEW CURB RAMPS AS BUILT, measured ${asDay}`)];
     rows.push(
+      'No such ramps were built. These slopes are made up and say nothing about the real ones.',
+      '',
       'Worked out from the as-built shots at the design points. Limits used: ramp 8.33 percent, cross',
       'slope 2.0 percent, landing 2.0 percent either way and 48 in deep, ramp 48 in wide.',
       'The drawings call for ramps of 7.5 percent or flatter and landings of 1.5 percent.',

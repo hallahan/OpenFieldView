@@ -234,7 +234,7 @@ export async function build(): Promise<Book> {
     name: 'Sparks transit station: a made-up land title survey of a real parcel',
     blurb: 'An ALTA/NSPS land title survey of 2.67 acres between Victorian Avenue and Interstate 80: GNSS control tied to two city points, eleven corners found and four replaced, the record figure fitted to them, and a bus station, its canopies, curbs, fence, striping and utility lids located.',
     about:
-      `A land title survey that was never made, of a parcel that is real. Parcel 2 of Parcel Map 4728 in Sparks, Nevada, is 2.67 acres of public land between Victorian Avenue, 14th Street and Interstate 80 (1421 Victorian Avenue, Assessor's parcel 032-171-33), with a bus station on it. The parcel map, filed in 2007 before the station was built, gives the parcel eight curves and seven lines, prints state plane coordinates for two of its corners and for two city control points, and grants the easements that cross it.\n\n` +
+      `A land title survey that was never made, of a parcel that is real. Parcel 2 of Parcel Map 4728 in Sparks, Nevada, is 2.67 acres of public land between Victorian Avenue, 14th Street and Interstate 80, with a bus station on it. The parcel map, filed in 2007 before the station was built, gives the parcel eight curves and seven lines, prints state plane coordinates for two of its corners and for two city control points, and grants the easements that cross it.\n\n` +
       'In this simulation a crew makes the kind of survey a buyer or a lender orders, to the ALTA/NSPS standard, in October and November 2026. A day with a network rover sets seven control points and ties the two city points half a mile away. Two days with a total station find eleven of the fifteen corners the map set, search for the other four where the ground has been dug or the walks are newer, find the quarter corner in the plaza, and locate what is on the ground: the station building, two long canopies and their columns, curbs, the fence along the freeway, stall striping, light poles, signs, lids and trees. The office fits the figure of the map to the corners found, and a last day replaces the four that are gone.\n\n' +
       `The parcel map is real and public, and the county keeps it at ${MAP_COPY}. Every bearing, distance, curve and coordinate of record here was read off it. The people and the firm it names are left out. The outlines of the building and canopies are the county's public building footprints, and the flood zone is from FEMA's public map. Everything the crew does and finds is made up: which corners are still there, every measurement, the fence, curbs, stripes, poles, lids and trees, the parking count, and the drawing. No sale, loan or title order stands behind it: the easements shown are the ones the parcel map itself shows, not the result of a title search. No monument was set, and nothing here says where any real line or improvement is.`,
     kind: 'ALTA/NSPS land title survey',
@@ -262,7 +262,7 @@ export async function build(): Promise<Book> {
   const caster = { mount: 'VRS_RTCM32_NVW', host: '10.44.18.6', port: 2101 };
   const PROJECT = 'SPARKS TRANSIT ALTA';
   const CONTROL_FILE = 'STA CONTROL.csv';
-  const DRAWING = 'STA LAND TITLE SURVEY.dxf';
+  const DRAWING = 'STA SIMULATED LAND TITLE SURVEY.dxf';
   const RESEARCH_DAY = '2026-10-13';
   const GNSS_DAY = '2026-10-15';
   const NORTH_DAY = '2026-10-20';

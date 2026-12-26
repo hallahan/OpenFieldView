@@ -49,7 +49,8 @@ export function GuidedTour() {
         <p className="simulated-note">
           <Icon name="help" />
           <span>
-            <strong>The field data is simulated.</strong> The places and the ground are real, but no crew made these measurements.
+            <strong>The field data is simulated.</strong> The places and the ground are real, but no crew made these measurements and they are not land
+            surveys. Don't use them for anything but looking.
           </span>
         </p>
       </header>

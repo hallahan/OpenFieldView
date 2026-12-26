@@ -48,8 +48,10 @@ export function Showcase() {
           <Icon name="help" />
           <span>
             <strong>The field data here is simulated.</strong> Real survey data belongs to the people who paid for it, so these jobs were made up to show what
-            the site does. The places are real: the ground comes from public elevation data, and where a book retraces a recorded map it says which one. No
-            crew made these measurements. Don't use them for anything but looking.
+            the site does. The places are real: the ground comes from public elevation data, and where a book draws on a recorded map it says which one. No
+            crew made these measurements and no surveyor signed or certified them. They are a demonstration of software, not land surveys or an offer of
+            surveying services, and nothing in them says where a real corner, line or structure is. The agencies, landowners and mapmakers had no part in
+            them. Don't use them for anything but looking.
           </span>
         </p>
       </header>

@@ -1,6 +1,6 @@
 // Five old lots between Quail Hollow Road and the ridge behind it, near
-// Felton in Santa Cruz County, California: today two county parcels with
-// county or state land on every side. The book is a record of survey
+// Felton in Santa Cruz County, California: public land today, in a county
+// park. The book is a record of survey
 // that was never made. A made-up crew retraces the lots in September 2026
 // from the two old maps that show them, finds some of the old pipes and not
 // others, puts the center line of the road of 1912 back from what is left,
@@ -235,7 +235,7 @@ export async function build(): Promise<Book> {
     name: 'Quail Hollow Road: a made-up record of survey that follows two old maps',
     blurb: 'Five old lots on a county road in the Santa Cruz Mountains, retraced from maps of 1948 and 1952: GNSS control, a total station traverse through woods and chaparral, old pipes found and lost, the road of 1912 put back from three pipes and a blazed oak, and five new pipes set.',
     about:
-      `A record of survey that was never made, of land that is real. Five old lots lie between Quail Hollow Road and the ridge behind it, near Felton in Santa Cruz County: today two county parcels (Assessor's parcels 073-011-03 and 073-011-07) with county park, other county land or state land on every side. Two old maps show them. A record of survey of 1948, in Volume 29 of Maps at page 4, found a spike and a hub in the center line of the road as it was laid out in 1912, 391.00 ft apart, and rests its bearings on them. A map of 1952 in the County Surveyor's files, A80-164, shows the lots, five half-inch pipes found along their back line, and four pipes set for a small lot of 0.358 acre.\n\n` +
+      `A record of survey that was never made, of land that is real. Five old lots lie between Quail Hollow Road and the ridge behind it, near Felton in Santa Cruz County. They are public land today: the national map of protected areas has them in a county park. Two old maps show them. A record of survey of 1948, in Volume 29 of Maps at page 4, found a spike and a hub in the center line of the road as it was laid out in 1912, 391.00 ft apart, and rests its bearings on them. A map of 1952 in the County Surveyor's files, A80-164, shows the lots, five half-inch pipes found along their back line, and four pipes set for a small lot of 0.358 acre.\n\n` +
       'In this simulation a crew retraces the lots in September 2026. A day with a network rover sets seven control points and finds three of the old pipes on the ridge. Two days with a total station run a traverse along the road and round the lots, through the woods and the chaparral. Most of the old pipes are found again and some are not, and neither the spike nor the hub can be had: the road was rebuilt in 1938, and where the old line bends its pavement lies to one side of it. So the center line is put back from three pipes of 1952, and proved against the oak that the map of 1948 used as a witness to the hub. The lot lines are then run from the old pipes to that center line, and a last day sets five new pipes.\n\n' +
       `The two maps are real and public, and the county keeps them at ${RS_COPY} and ${UM_COPY}. Every bearing, distance and monument of record here was read off them. The owners and the surveyor they name are left out. Everything the crew does and finds is made up: which pipes are still in the ground, the oak, every measurement, what is held and why, and the drawing. The lots are placed on the ground from the county's public parcel map and an aerial photo, which are not surveys. No record of survey like this is filed, no monument was set, and nothing here says where any real line is.`,
     kind: 'Record of survey',
@@ -264,7 +264,7 @@ export async function build(): Promise<Book> {
   const CONTROL_FILE = 'QH CONTROL.csv';
   const TRAVERSE_FILE = 'QH TRAVERSE.csv';
   const ADJUSTED_FILE = 'QH TRAVERSE TURNED.csv';
-  const FINAL_DRAWING = 'QH RECORD OF SURVEY.dxf';
+  const FINAL_DRAWING = 'QH SIMULATED RECORD OF SURVEY.dxf';
   const RESEARCH_DAY = '2026-09-11';
   const GNSS_DAY = '2026-09-15';
   const ROAD_DAY = '2026-09-16';
@@ -777,9 +777,9 @@ export async function build(): Promise<Book> {
       ...NEW_PIPES.map((n) => `  ${n}  ${NEW[n].what.padEnd(52)} ${coords(calc.get(n)!)}`),
       '',
       'AREAS',
-      `  The small lot, to its pipes at the road (parcel 073-011-07):   ${AREAS.small.toFixed(3)} acre against ${SMALL.acres} (R2)`,
+      `  The small lot, to its pipes at the road:                      ${AREAS.small.toFixed(3)} acre against ${SMALL.acres} (R2)`,
       `  The same to the center line of 1912:                          ${AREAS.smallToCenter.toFixed(3)} acre`,
-      `  The rest of the lots, to the center line (parcel 073-011-03): ${(AREAS.whole - AREAS.smallToCenter).toFixed(3)} acres`,
+      `  The rest of the lots, to the center line:                     ${(AREAS.whole - AREAS.smallToCenter).toFixed(3)} acres`,
       '',
     ];
     book.add(OFFICE_DAY, 'QH FOUND AND HELD.txt', crlf(text));

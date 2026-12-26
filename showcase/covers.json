@@ -1,9 +1,7 @@
 {
   "ak-hourglass-lake-lots": {"lat": 61.55692, "lon": -149.972757, "across": 640, "tilt": 50, "turn": 0, "icon": 0.6, "dot": 2.6},
   "ak-kings-river-pit": {"lat": 61.738579, "lon": -148.759583, "across": 430, "tilt": 52, "turn": 15, "icon": 0.45, "dot": 2},
-  "ca-big-basin-boundary": {"lat": 37.1503, "lon": -122.2528, "across": 2300, "tilt": 50, "turn": 0, "basemap": "topo", "rise": 1, "dot": 3.4, "day": "2022-04-15", "icon": 0.45},
   "ca-boulder-creek-ramps": {"lat": 37.125411, "lon": -122.12244, "across": 78, "tilt": 45, "turn": 20, "icon": 0.5, "dot": 2.2, "dim": 0.72},
-  "ca-errett-circle-tract": {"lat": 36.959371, "lon": -122.038224, "across": 150, "tilt": 50, "turn": 20, "icon": 0.6, "dot": 2},
   "ca-mount-hermon-monuments": {"lat": 37.043177, "lon": -122.024689, "across": 160, "tilt": 50, "turn": -20, "icon": 0.75, "dot": 2.4},
   "ca-quail-hollow-lots": {"lat": 37.080276, "lon": -122.063186, "across": 270, "tilt": 40, "turn": 40, "icon": 0.75, "dot": 3},
   "ca-scott-creek-bridge": {"lat": 37.040556, "lon": -122.229018, "across": 330, "tilt": 58, "turn": -35, "icon": 0.38, "dot": 2},

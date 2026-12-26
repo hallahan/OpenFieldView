@@ -203,7 +203,7 @@ export function Ai() {
           <ul className="ai-asks">
             <Ask>Edge of pavement heavier, fence dashed, control as a circle with a cross in red, and a legend in the bottom right.</Ask>
             <Ask>Turn the sheet so CP1 to CP2 runs across, and put the bearing and distance on it.</Ask>
-            <Ask>Add a leader to point 104: FD 3/4" IP, LS 4567. And general notes for the basis of bearings and the datum.</Ask>
+            <Ask>Add a leader to point 104: FD 3/4" IP, TAGGED. And general notes for the basis of bearings and the datum.</Ask>
           </ul>
         </div>
         <div className="ai-layers-side">
