@@ -332,8 +332,8 @@ export class Crew {
         if (done && work.closed) full += ' CL';
         else if (done && this.o.endCodes && !first) full += ' EL';
         const truth = { ...shot.p, z: this.z(work, shot.p, shot.s) };
-        // The controller keeps the last attributes of a code: only the first line of a kind takes time to fill in.
-        this.shot(full, truth, { attrs: first ? work.attrs : undefined, quick: first && this.described.has(work), note: first && !this.described.has(work) ? work.note : undefined, sky: work.sky, reflectorless: work.reflectorless });
+        // The controller keeps the last attributes of a code: every shot of a line has them, and only the first line of a kind takes time to fill in.
+        this.shot(full, truth, { attrs: work.attrs, quick: !first || this.described.has(work), note: first && !this.described.has(work) ? work.note : undefined, sky: work.sky, reflectorless: work.reflectorless });
         if (first) this.described.add(work);
         i++;
       }

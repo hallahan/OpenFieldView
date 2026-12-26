@@ -466,6 +466,7 @@ export async function build(): Promise<Book> {
   const checks: { from: string; to: string; p: StoredPoint }[] = [];
   /** What was measured of each line and ring, for the drawing and the report. */
   const drawn = new Map<string, Grid[]>();
+  const lineAttrs = new Map<string, Attrs>();
   const located: { code: string; p: Grid }[] = [];
   const searched = new Map<string, StoredPoint>();
   const station = (o: { name: string; created: string; open: string; next: number; note: string; pressure: number; temperature: number }) => {
@@ -496,10 +497,13 @@ export async function build(): Promise<Book> {
     /** Part of a line: the first shot of a code begins it, and the last one ends or closes it. */
     const part = (code: string, pts: Grid[], q: { attrs?: Attrs; note?: string; last?: 'EL' | 'CL'; reflectorless?: boolean; sd?: number } = {}) => {
       const sofar = drawn.get(code) ?? [];
+      // Every shot of a line has its attributes, on the days it goes on as well.
+      const attrs = q.attrs ?? lineAttrs.get(code);
+      if (attrs) lineAttrs.set(code, attrs);
       pts.forEach((p, i) => {
         const first = sofar.length === 0;
         const end = q.last && i === pts.length - 1 ? ` ${q.last}` : '';
-        sofar.push(crew.shot(`${code}${first ? ' BL' : end}`, on(wobble(p, q.sd)), { attrs: first ? q.attrs : undefined, note: first ? q.note : undefined, reflectorless: q.reflectorless }));
+        sofar.push(crew.shot(`${code}${first ? ' BL' : end}`, on(wobble(p, q.sd)), { attrs, quick: !first, note: first ? q.note : undefined, reflectorless: q.reflectorless }));
       });
       drawn.set(code, sofar);
     };
@@ -534,12 +538,12 @@ export async function build(): Promise<Book> {
   };
   /** A small building by three corners: two along one side and one on the far side. The fourth is out of sight. */
   const shed = (crew: Crew, code: string, corners: Grid[]) => {
-    const three = corners.map((p, i) => crew.shot(`${code}${i ? '' : ' R3'}`, on(wobble(p, 0.015)), { attrs: i ? undefined : { Use: 'Shed or outbuilding', Stories: 1, Material: 'Metal' }, note: i ? undefined : 'Three corners. The fourth is out of sight behind it.' }));
+    const three = corners.map((p, i) => crew.shot(`${code}${i ? '' : ' R3'}`, on(wobble(p, 0.015)), { attrs: { Use: 'Shed or outbuilding', Stories: 1, Material: 'Metal' }, quick: i > 0, note: i ? undefined : 'Three corners. The fourth is out of sight behind it.' }));
     drawn.set(code, [...three, { n: three[0].n + three[2].n - three[1].n, e: three[0].e + three[2].e - three[1].e }]);
   };
   /** A crosswalk by its outline. */
   const crosswalk = (crew: Crew, code: string, corners: Grid[]) => {
-    drawn.set(code, corners.map((p, i) => crew.shot(`${code}${i ? (i === corners.length - 1 ? ' CL' : '') : ' BL'}`, on(wobble(p, 0.02)), { attrs: i ? undefined : { Stripe: 'Crosswalk', Color: 'White', Pattern: 'Solid', Width: '24 in' }, note: i ? undefined : 'Outline of the crosswalk, not each bar.' })));
+    drawn.set(code, corners.map((p, i) => crew.shot(`${code}${i ? (i === corners.length - 1 ? ' CL' : '') : ' BL'}`, on(wobble(p, 0.02)), { attrs: { Stripe: 'Crosswalk', Color: 'White', Pattern: 'Solid', Width: '24 in' }, quick: i > 0, note: i ? undefined : 'Outline of the crosswalk, not each bar.' })));
   };
   const canopyAttrs: Attrs = { Kind: 'Canopy', Height: 16 };
   const columnAttrs: Attrs = { Shape: 'Round', Size: '12 in. steel', 'Shot at': 'Face' };
@@ -651,9 +655,10 @@ export async function build(): Promise<Book> {
     part('BLD2', ring([...STATION.slice(19), STATION[0]]), { last: 'EL', reflectorless: true, sd: 0.015 });
     for (const p of between(COLUMNS_SOUTH, -200, WEST)) located.push({ code: 'COL', p: crew.shot('COL', on(wobble(p)), { attrs: columnAttrs }) });
     shed(crew, 'BLD3', ring([SHED_A[1], SHED_A[0], SHED_A[3]]));
+    const stall = { Stripe: 'Parking stall', Color: 'White', Pattern: 'Solid', Width: '4 in' };
     STALLS.forEach(([a, b], i) => {
-      crew.shot(`STR${i + 1} BL`, on(wobble(a)), { attrs: i ? undefined : { Stripe: 'Parking stall', Color: 'White', Pattern: 'Solid', Width: '4 in' } });
-      crew.shot(`STR${i + 1} EL`, on(wobble(b)));
+      crew.shot(`STR${i + 1} BL`, on(wobble(a)), { attrs: stall, quick: i > 0 });
+      crew.shot(`STR${i + 1} EL`, on(wobble(b)), { attrs: stall, quick: true });
       drawn.set(`STR${i + 1}`, [a, b]);
     });
     located.push({ code: 'PKC', p: crew.shot('PKC', on(yard(6.7, 3.6)), { attrs: { Stalls: STALLS.length - 1, Stall: 'Standard' }, note: 'Four stalls in the yard, striped, none marked accessible. No other striped parking on the parcel: the rest of the pavement is bus lane.' }) });

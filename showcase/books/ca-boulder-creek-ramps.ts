@@ -1035,7 +1035,7 @@ export async function build(): Promise<Book> {
     // The crosswalk's new south line, as painted.
     newStripe.forEach((x, i) => {
       const at = { n: x.pos.n + crew.rng.normal(0, 0.012), e: x.pos.e + crew.rng.normal(0, 0.012) };
-      crew.shot(`STR1${i ? '' : ' BL'}`, { ...at, z: built(at) }, { attrs: i ? undefined : crosswalk, note: i ? undefined : 'New south line of the crosswalk, painted 12/03' });
+      crew.shot(`STR1${i ? '' : ' BL'}`, { ...at, z: built(at) }, { attrs: crosswalk, quick: i > 0, note: i ? undefined : 'New south line of the crosswalk, painted 12/03' });
     });
     // The disk: staked from control where the old one was, drilled and set in the new walk.
     job.note('Set 900 again. Staked from 2 to the control coordinates, drilled the new walk, disk in epoxy.');
