@@ -88,6 +88,8 @@ body.book-owner #book-name { cursor: text; }
 #simulated-open b { font-weight: 700; }
 #simulated-open i { font-style: normal; }
 #simulated-pop { width: min(440px, calc(100vw - 20px)); overflow-wrap: anywhere; }
+/* On a phone the card is longer than the screen: its heading and close button stay at the top while it scrolls. */
+#simulated-pop .pop-head { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 0; padding: 10px 6px 4px 14px; background: var(--bg); }
 #simulated-pop h3 { margin: 4px 0 0; font: 700 13px var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 #simulated-pop ol, #simulated-pop ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 #simulated-pop ul { font: 14px/1.4 var(--font-sans); }
