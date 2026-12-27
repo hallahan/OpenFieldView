@@ -184,7 +184,12 @@
           <button type="button" id="book-delete" class="link danger">Delete this field book…</button>
         </section>
         <section id="simulated-pop" class="pop" aria-label="About this simulated field book" hidden>
-          <div class="pop-head"><h2>This field data is simulated</h2></div>
+          <div class="pop-head">
+            <h2>This field data is simulated</h2>
+            <button id="simulated-close" class="icon-btn" type="button" aria-label="Close" title="Close">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
           <p class="sim-warn">No crew made these measurements and no surveyor signed or certified them. The job was made up to show what OpenFieldView does. It is not a land survey, and it says nothing about where a real corner, line or structure is. Don't use it for anything but looking.</p>
           <div id="simulated-about"></div>
           <h3 id="simulated-tour-head">Things to try</h3>
