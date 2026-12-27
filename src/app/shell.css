@@ -89,6 +89,9 @@ input {
 input:focus-visible, .btn:focus-visible, .top nav a:focus-visible, .nav-button:focus-visible, .book-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .error, .ok, .warn { padding: 9px 12px; border-radius: 7px; font-family: var(--font-sans); font-size: 14.5px; margin: 0; }
 .error { background: #fde8e4; color: #8a1c10; border: 1px solid #f0b8ae; }
+.load-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; }
+.load-failed p { margin: 0; flex: 1 1 240px; }
+.load-failed .btn { flex: none; }
 .ok { background: #e3f1e6; color: #1f5a31; border: 1px solid #b4d6bc; }
 .warn { background: #fdf0c8; color: #6b4a00; border: 1px solid #ecd58a; margin-top: 14px; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--active); color: var(--bg); font-size: 12px; font-weight: 700; letter-spacing: .03em; }

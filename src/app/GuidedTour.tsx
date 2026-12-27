@@ -4,25 +4,19 @@
 // the next (src/tourcard.ts). The stops come with the books, so a site
 // without showcase books has no tour, and says where there is one.
 
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { api, thumbUrl } from '../api';
-import { tourStops, type Stop } from '../tourstops';
+import { tourStops } from '../tourstops';
 import { MapCredits } from './App';
 import { Icon } from './icons';
-import { useTitle } from './pagehooks';
+import { useAsk, useTitle } from './pagehooks';
+import { LoadFailed } from './parts';
 
 export function GuidedTour() {
   useTitle('Guided tour · OpenFieldView');
-  const [stops, setStops] = useState<Stop[]>();
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    api
-      .showcase()
-      .then((r) => setStops(tourStops(r.books)))
-      .catch(() => setError("The tour couldn't be loaded. Check the connection and try again."));
-  }, []);
+  const { answer, error, again } = useAsk(() => api.showcase());
+  const stops = useMemo(() => answer && tourStops(answer.books), [answer]);
 
   return (
     <div className="guided">
@@ -55,8 +49,8 @@ export function GuidedTour() {
         </p>
       </header>
 
-      {error && <p className="error">{error}</p>}
-      {!stops && !error && <p className="loading">Loading…</p>}
+      {error !== undefined && <LoadFailed what="The tour" error={error} onRetry={again} />}
+      {!stops && error === undefined && <p className="loading">Loading…</p>}
       {stops && stops.length === 0 && (
         <p className="none">
           This copy of the site has no showcase field books, so there is no tour here. <a href="https://openfieldview.org/tour">Take it on openfieldview.org</a>, or read{' '}

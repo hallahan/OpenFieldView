@@ -288,8 +288,36 @@ export class ApiError extends Error {
   }
 }
 
-/** `body` goes as JSON, or as it is when it's a file. */
+/**
+ * A reading that failed on the way rather than by the server's choice: the
+ * connection dropped (a phone moving between Wi-Fi and cellular, a tab put in
+ * the background), or Cloudflare or the database had a moment. Asking again
+ * usually works.
+ */
+const passing = (e: unknown) =>
+  e instanceof ApiError &&
+  [0, 500, 502, 503, 504].includes(e.status) &&
+  // A copy of the site with no database says so with a 503, and always will.
+  !e.data.noStorage &&
+  // A device that knows it's offline is told so at once.
+  !(typeof navigator !== 'undefined' && navigator.onLine === false);
+
+/** How long to wait before each further try of a reading, in ms. */
+export const RETRY_DELAYS = [700, 2000];
+
+/** `body` goes as JSON, or as it is when it's a file. A GET that fails on the way is tried again. */
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await callOnce<T>(method, path, body);
+    } catch (e) {
+      if (method !== 'GET' || tries >= RETRY_DELAYS.length || !passing(e)) throw e;
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS[tries]));
+    }
+  }
+}
+
+async function callOnce<T>(method: string, path: string, body?: unknown): Promise<T> {
   const file = typeof Blob !== 'undefined' && body instanceof Blob;
   let res: Response;
   try {

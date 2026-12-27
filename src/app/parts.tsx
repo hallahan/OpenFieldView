@@ -2,9 +2,41 @@
 
 import { memo, useEffect, useRef } from 'react';
 import { formatBytes } from '../util';
-import type { User } from '../api';
+import { ApiError, type User } from '../api';
 import { moreSpaceHref, NEARLY_FULL, roundSize } from '../morespace';
 import { Icon } from './icons';
+
+/**
+ * What a page went to get and couldn't: why, and a button to ask again. It
+ * asks again by itself when the device comes back online or the tab is looked
+ * at again, which is when a phone that dropped the connection has it back.
+ */
+export function LoadFailed({ what, error, onRetry }: { what: string; error: unknown; onRetry: () => void }) {
+  const retry = useRef(onRetry);
+  retry.current = onRetry;
+  useEffect(() => {
+    const again = () => document.visibilityState === 'visible' && retry.current();
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, []);
+  const why = !(error instanceof ApiError)
+    ? `${what} couldn't be loaded.`
+    : error.status === 0
+      ? `${what} couldn't be loaded, because this device couldn't reach OpenFieldView. Check the connection.`
+      : `${what} couldn't be loaded. ${error.message}`;
+  return (
+    <div className="error load-failed" role="alert">
+      <p>{why}</p>
+      <button type="button" className="btn small" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 /** How much of a storage allowance is used. */
 export function Meter({ used, limit, label }: { used: number; limit: number; label?: string }) {
