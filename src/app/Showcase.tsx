@@ -3,26 +3,20 @@
 // The books are ordinary field books that an administrator has marked
 // (worker/index.ts, /api/showcase); their own pages say the data is made up.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { api, type ShowcaseBook } from '../api';
+import { api } from '../api';
 import { MapCredits } from './App';
 import { Icon } from './icons';
-import { useTitle } from './pagehooks';
+import { useAsk, useTitle } from './pagehooks';
+import { LoadFailed } from './parts';
 import { ShowcaseCard } from './ShowcaseCard';
 
 export function Showcase() {
   useTitle('Showcase · OpenFieldView');
-  const [books, setBooks] = useState<ShowcaseBook[]>();
-  const [error, setError] = useState('');
+  const { answer, error, again } = useAsk(() => api.showcase());
+  const books = answer?.books;
   const [state, setState] = useState('');
-
-  useEffect(() => {
-    api
-      .showcase()
-      .then((r) => setBooks(r.books))
-      .catch(() => setError("The showcase couldn't be loaded. Check the connection and try again."));
-  }, []);
 
   // The states that have a book, in the order their first book comes.
   const states = useMemo(() => [...new Set((books ?? []).map((b) => b.showcase.state))], [books]);
@@ -56,8 +50,8 @@ export function Showcase() {
         </p>
       </header>
 
-      {error && <p className="error">{error}</p>}
-      {!books && !error && <p className="loading">Loading…</p>}
+      {error !== undefined && <LoadFailed what="The showcase" error={error} onRetry={again} />}
+      {!books && error === undefined && <p className="loading">Loading…</p>}
       {books && books.length === 0 && <p className="none">No showcase field books here yet.</p>}
 
       {states.length > 1 && (

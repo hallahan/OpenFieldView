@@ -76,6 +76,7 @@ describe('listShared', () => {
   it('is empty when there is no site to ask', async () => {
     vi.stubGlobal('fetch', answer(503, { error: 'This copy of OpenFieldView has no database.', noStorage: true }));
     expect(await listShared()).toEqual([]);
+    vi.stubGlobal('navigator', { onLine: false });
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
     expect(await listShared()).toEqual([]);
     // The app shell answering in place of an API.
